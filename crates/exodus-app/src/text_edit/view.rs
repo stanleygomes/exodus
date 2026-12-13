@@ -171,7 +171,10 @@ impl TextEditor {
     ) {
         if self.model.version() != version {
             window.invalidate_character_coordinates();
-            cx.emit(EditorEvent::Changed);
+            // Texto em composição só conta quando o IME confirma.
+            if !self.model.composing() {
+                cx.emit(EditorEvent::Changed);
+            }
         }
         self.autoscroll = true;
         cx.notify();

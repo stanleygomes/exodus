@@ -113,7 +113,13 @@ impl Buffer {
         let offset = self.clamp(offset);
         let line = self.line_range(self.line_of(offset));
         if offset <= line.start {
-            return self.clamp(offset.saturating_sub(1));
+            // Começo da linha: volta para antes da quebra inteira (`\r\n`).
+            let n = self.line_of(offset);
+            return if n == 0 {
+                0
+            } else {
+                self.line_range(n - 1).end
+            };
         }
         let text = self.slice(line.start..offset);
         let last = text
@@ -217,6 +223,9 @@ mod tests {
         assert_eq!(b.line(2), "");
         assert_eq!(b.line_range(3), 10..10);
         assert_eq!(b.line_of(5), 1);
+        assert_eq!(b.prev_grapheme(4), 2, "\\r\\n volta inteiro");
+        assert_eq!(b.next_grapheme(2), 4);
+        assert_eq!(Buffer::new("a\rb").line_count(), 1, "\\r solto não quebra");
     }
 
     #[test]

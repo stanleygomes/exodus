@@ -68,7 +68,11 @@ impl EntityInputHandler for TextEditor {
     }
 
     fn unmark_text(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+        let composing = self.model.composing();
         self.model.unmark();
+        if composing {
+            cx.emit(super::EditorEvent::Changed);
+        }
         cx.notify();
     }
 

@@ -52,7 +52,17 @@ pub struct TextModel {
     sel: Selection,
     history: History,
     marked: Option<Range<usize>>,
+    /// Composição do IME em curso (o que havia antes dela).
+    compose: Option<Compose>,
     version: u64,
+}
+
+/// O estado de antes de uma composição do IME.
+#[derive(Debug, Clone, Default)]
+struct Compose {
+    at: usize,
+    removed: String,
+    before: Selection,
 }
 
 impl TextModel {
@@ -125,18 +135,43 @@ impl TextModel {
     /// Troca `range` por `text` e põe o cursor no fim do que entrou.
     pub fn replace(&mut self, range: Range<usize>, text: &str) {
         let before = self.sel;
+        self.replace_from(range, text, before);
+    }
+
+    /// Troca sem histórico; devolve o que saiu e onde.
+    fn swap(&mut self, range: Range<usize>, text: &str) -> (usize, String) {
         let removed = self.buffer.slice(range.clone());
         let gone = self.buffer.replace(range, text);
-        let end = gone.start + text.len();
-        self.sel = Selection::caret(end);
+        self.sel = Selection::caret(gone.start + text.len());
         self.marked = None;
         self.version += 1;
+        (gone.start, removed)
+    }
+
+    /// Como [`Self::replace`], com a seleção que o desfazer devolve.
+    fn replace_from(&mut self, range: Range<usize>, text: &str, before: Selection) {
+        if let Some(c) = self.compose.take() {
+            // Confirmação do IME: um passo só, contra o texto de antes da
+            // composição (os passos intermediários não entram).
+            let (at, _) = self.swap(range, text);
+            let inserted = self.buffer.slice(c.at..at + text.len());
+            return self.record(c.at, c.removed, inserted, c.before);
+        }
+        let (at, removed) = self.swap(range, text);
+        self.record(at, removed, text.to_owned(), before);
+    }
+
+    fn record(&mut self, at: usize, removed: String, inserted: String, before: Selection) {
+        if removed == inserted {
+            return;
+        }
+        let after = self.sel;
         self.history.record(Edit {
-            at: gone.start,
+            at,
             removed,
-            inserted: text.to_owned(),
+            inserted,
             before,
-            after: self.sel,
+            after,
         });
     }
 
@@ -147,9 +182,19 @@ impl TextModel {
     }
 
     /// Composição do IME: troca `range` por `text` e marca o que entrou;
-    /// `inner` é a seleção dentro do texto novo (bytes relativos).
+    /// `inner` é a seleção dentro do texto novo (bytes relativos). Não
+    /// entra no desfazer até ser confirmada.
     pub fn replace_marked(&mut self, range: Range<usize>, text: &str, inner: Option<Range<usize>>) {
-        self.replace(range, text);
+        let compose = match self.compose.take() {
+            Some(c) => c,
+            None => Compose {
+                at: self.buffer.clamp(range.start),
+                removed: self.buffer.slice(range.clone()),
+                before: self.sel,
+            },
+        };
+        self.swap(range, text);
+        self.compose = Some(compose);
         let start = self.sel.head - text.len();
         self.marked = (!text.is_empty()).then(|| start..start + text.len());
         if let Some(inner) = inner {
@@ -163,39 +208,54 @@ impl TextModel {
 
     /// Confirma a composição (o texto fica como está).
     pub fn unmark(&mut self) {
-        self.marked = None;
+        let marked = self.marked.take();
+        if let Some(c) = self.compose.take() {
+            let end = marked.map_or(c.at, |m| m.end);
+            let inserted = self.buffer.slice(c.at..end.max(c.at));
+            self.record(c.at, c.removed, inserted, c.before);
+        }
+    }
+
+    /// Há texto em composição?
+    #[must_use]
+    pub const fn composing(&self) -> bool {
+        self.compose.is_some()
     }
 
     /// Backspace (`word` = Ctrl: a palavra anterior).
     pub fn backspace(&mut self, word: bool) {
-        if self.sel.is_empty() {
-            let head = self.sel.head;
-            let to = if word {
-                self.buffer.prev_word(head)
-            } else {
-                self.buffer.prev_grapheme(head)
-            };
-            self.sel.anchor = to;
-        }
-        if !self.sel.is_empty() {
-            self.insert("");
+        let head = self.sel.head;
+        let to = if word {
+            self.buffer.prev_word(head)
+        } else {
+            self.buffer.prev_grapheme(head)
+        };
+        self.erase(to);
+    }
+
+    /// Apaga a seleção, ou de `to` até o cursor; o desfazer volta o cursor
+    /// (não uma seleção).
+    fn erase(&mut self, to: usize) {
+        let before = self.sel;
+        let range = if before.is_empty() {
+            to.min(before.head)..to.max(before.head)
+        } else {
+            before.range()
+        };
+        if !range.is_empty() {
+            self.replace_from(range, "", before);
         }
     }
 
     /// Delete (`word` = Ctrl: até o fim da palavra).
     pub fn delete(&mut self, word: bool) {
-        if self.sel.is_empty() {
-            let head = self.sel.head;
-            let to = if word {
-                self.buffer.next_word(head)
-            } else {
-                self.buffer.next_grapheme(head)
-            };
-            self.sel.anchor = to;
-        }
-        if !self.sel.is_empty() {
-            self.insert("");
-        }
+        let head = self.sel.head;
+        let to = if word {
+            self.buffer.next_word(head)
+        } else {
+            self.buffer.next_grapheme(head)
+        };
+        self.erase(to);
     }
 
     /// Esquerda: com seleção (sem Shift) vai ao começo dela.
@@ -287,6 +347,7 @@ impl TextModel {
         self.sel = Selection::default();
         self.history.clear();
         self.marked = None;
+        self.compose = None;
         self.version += 1;
     }
 
@@ -309,6 +370,7 @@ impl TextModel {
     }
 
     fn apply(&mut self, edit: &Edit) {
+        self.compose = None;
         let end = edit.at + edit.removed.len();
         self.buffer.replace(edit.at..end, &edit.inserted);
         self.sel = edit.after;

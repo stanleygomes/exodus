@@ -139,6 +139,38 @@ fn composicao_do_ime() {
     m.insert("!");
     assert_eq!(m.text(), "x!", "texto confirmado troca o marcado");
     assert_eq!(m.marked(), None);
+    m.undo();
+    assert_eq!(m.text(), "x", "a composição não fica no desfazer");
+}
+
+#[test]
+fn tecla_morta_confirmada_desfaz_inteira() {
+    let mut m = typed("caf");
+    m.replace_marked(3..3, "´", None);
+    assert!(m.composing());
+    m.replace_marked(m.marked().unwrap(), "é", None);
+    m.unmark();
+    assert_eq!(m.text(), "café");
+    m.undo();
+    assert_eq!(m.text(), "", "agrupa com a digitação; nunca volta \"caf´\"");
+}
+
+#[test]
+fn desfazer_backspace_volta_o_cursor_sem_selecao() {
+    let mut m = typed("abc");
+    m.backspace(false);
+    m.undo();
+    assert_eq!(m.selection(), Selection::caret(3));
+    m.insert("x");
+    assert_eq!(m.text(), "abcx");
+}
+
+#[test]
+fn crlf_backspace_apaga_a_quebra_inteira() {
+    let mut m = TextModel::new("a\r\nb");
+    m.move_to(3, false);
+    m.backspace(false);
+    assert_eq!(m.text(), "ab");
 }
 
 #[test]
