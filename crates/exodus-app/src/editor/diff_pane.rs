@@ -157,7 +157,9 @@ impl EditorTab {
             let r = task.await;
             let _ = this.update_in(cx, |t, window, cx| {
                 if let Err(e) = r {
-                    t.notice = Some(Notice::Info(format!("git: {e}").into()));
+                    t.notice = Some(Notice::Info(
+                        crate::git_panel::human::explain(&e).title.into(),
+                    ));
                 }
                 t.reload_diff(false, window, cx);
                 t.refresh_marks(cx);
