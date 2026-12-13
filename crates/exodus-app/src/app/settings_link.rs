@@ -42,8 +42,9 @@ impl Root {
                 let dark = appearance_is_dark(window.appearance());
                 r.live.update(cx, |l, cx| l.set_system_dark(dark, cx));
             }),
-            cx.on_app_quit(|r, _| {
+            cx.on_app_quit(|r, cx| {
                 r.power.shutdown();
+                r.persist_editors(cx);
                 async {}
             }),
         ];

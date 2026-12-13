@@ -23,6 +23,7 @@ mod look;
 pub mod metrics;
 mod paint;
 pub mod paste;
+pub mod path_hover;
 pub mod resize;
 mod retry;
 pub mod runs;
@@ -128,6 +129,8 @@ pub struct TerminalView {
     find: find::Find,
     /// Tema do config (o do client vence o que vem no stream).
     theme: Option<exodus_term::Theme>,
+    /// Caminho sublinhado (Ctrl) e o menu do caminho.
+    paths: path_hover::PathHover,
 }
 
 impl TerminalView {
@@ -204,6 +207,7 @@ impl TerminalView {
             shared: None,
             find: find::Find::default(),
             theme: None,
+            paths: path_hover::PathHover::default(),
         };
         view.adopt_active_look(cx);
         activation.detach();
@@ -331,7 +335,13 @@ impl Render for TerminalView {
             .on_mouse_up_out(gpui::MouseButton::Left, cx.listener(Self::on_mouse_up))
             .on_mouse_move(cx.listener(Self::on_mouse_move))
             .on_scroll(cx.listener(Self::on_scroll))
+            .on_modifiers_changed(cx.listener(|v, e: &gpui::ModifiersChangedEvent, _, cx| {
+                if !e.modifiers.control {
+                    v.ctrl_released(cx);
+                }
+            }))
             .child(TerminalElement::new(cx.entity()))
             .children(self.find_bar(cx))
+            .children(self.path_menu(cx))
     }
 }

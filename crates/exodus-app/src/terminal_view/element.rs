@@ -98,14 +98,21 @@ impl Element for TerminalElement {
         let focused = focus.is_focused(window);
         let cell = prepared.cell;
         // O cache sai da vista durante a pintura (a pintura precisa de `cx`).
-        let (painter, font, spans) = self.view.update(cx, |v, _| {
-            (std::mem::take(&mut v.cache), v.font.clone(), v.find_spans())
+        let (painter, font, spans, underline) = self.view.update(cx, |v, _| {
+            let underline = v.paths.underline.clone();
+            (
+                std::mem::take(&mut v.cache),
+                v.font.clone(),
+                v.find_spans(),
+                underline,
+            )
         });
         let grid = Grid {
             cache: &painter,
             font: &font,
             cell,
             spans: &spans,
+            underline,
         };
         window.with_content_mask(Some(gpui::ContentMask { bounds }), |window| {
             grid.paint(focused, window, cx);
@@ -173,6 +180,8 @@ struct Grid<'a> {
     cell: CellSize,
     /// Ocorrências da busca na viewport.
     spans: &'a [super::find::state::Span],
+    /// Caminho sob o mouse com Ctrl (linha, colunas).
+    underline: Option<(u16, std::ops::Range<usize>)>,
 }
 
 impl Grid<'_> {
@@ -190,6 +199,19 @@ impl Grid<'_> {
             cx,
         );
         self.paint_cursor(origin, focused, window, cx);
+        if let Some((row, cols)) = &self.underline {
+            #[allow(clippy::cast_precision_loss)]
+            let at = point(
+                origin.x + px(cell.width * cols.start as f32),
+                origin.y + px(cell.height * (f32::from(*row) + 1.0) - 1.5),
+            );
+            #[allow(clippy::cast_precision_loss)]
+            let w = px(cell.width * cols.len() as f32);
+            window.paint_quad(fill(
+                Bounds::new(at, gpui::size(w, px(1.0))),
+                crate::app::theme::color(crate::app::theme::TEXT),
+            ));
+        }
     }
 
     fn paint_cursor(

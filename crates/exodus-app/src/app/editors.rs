@@ -1,0 +1,207 @@
+//! Abas de editor na casca: abrir (na sessão da aba de onde veio, logo
+//! depois dela), criar a vista só quando a aba é focada, ● de modificado,
+//! fechar perguntando se há mudança e a lista salva em
+//! `~/.local/state/exodus/editors.json`. A vista de editor não entra no
+//! limite de terminais vivos ([`super::tabs::Lru`]): soltá-la perderia o
+//! que não foi salvo.
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+
+use gpui::{AppContext, Context, Entity, Subscription, Window};
+
+use super::{LOCAL_HOST, Root};
+use crate::editor::saved::{self, SavedTab};
+use crate::editor::tab::{EditorTab, TabEvent};
+use crate::workspace::TabKey;
+use crate::workspace::editors::{editor_id, editor_number, editor_tab};
+
+/// As abas de editor vivas e a lista salva.
+#[derive(Default)]
+pub(super) struct EditorSlot {
+    views: HashMap<TabKey, Entity<EditorTab>>,
+    subs: HashMap<TabKey, Subscription>,
+    /// Guardadas cuja sessão ainda não chegou.
+    pending: Vec<SavedTab>,
+    /// O que foi gravado por último (linha do cursor de abas sem vista).
+    saved: Vec<SavedTab>,
+    /// Linha e coluna para abrir, de abas ainda sem vista.
+    goto: HashMap<TabKey, (u32, u32)>,
+    next: u64,
+    file: Option<PathBuf>,
+}
+
+impl EditorSlot {
+    /// Lê a lista salva (só o JSON; nenhum arquivo é aberto).
+    pub(super) fn load() -> Self {
+        let file = exodus_core::config::Paths::from_env()
+            .ok()
+            .map(|p| saved::file_in(p.state_dir()));
+        let list = file.as_deref().map(saved::load).unwrap_or_default();
+        let next = list
+            .iter()
+            .filter_map(|t| editor_number(&t.id))
+            .max()
+            .map_or(1, |n| n + 1);
+        Self {
+            pending: list.clone(),
+            saved: list,
+            next,
+            file,
+            ..Self::default()
+        }
+    }
+
+    /// A vista viva da aba.
+    pub(super) fn view(&self, key: &TabKey) -> Option<&Entity<EditorTab>> {
+        self.views.get(key)
+    }
+}
+
+impl Root {
+    /// Põe no modelo as abas guardadas cuja sessão já chegou.
+    pub(super) fn restore_editors(&mut self) {
+        if self.editors.pending.is_empty() {
+            return;
+        }
+        let placed = saved::restore(&mut self.ws, &mut self.editors.pending);
+        for key in placed {
+            let line = self
+                .editors
+                .saved
+                .iter()
+                .find(|t| t.id == key.window.as_str())
+                .map_or(0, |t| t.line);
+            if line > 0 {
+                self.editors.goto.insert(key, (line + 1, 1));
+            }
+        }
+    }
+
+    /// Abre `path` num editor (na linha/coluna, 1 = a primeira), na sessão
+    /// de `origin` (ou da aba ativa), logo depois dela.
+    pub(crate) fn open_editor(
+        &mut self,
+        path: PathBuf,
+        at: Option<(u32, u32)>,
+        origin: Option<TabKey>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(origin) = origin.or_else(|| self.active.clone()) else {
+            return;
+        };
+        let text = path.to_string_lossy().into_owned();
+        if let Some(key) = self.ws.find_editor(&origin.host, &origin.session, &text) {
+            if let (Some(view), Some((l, c))) = (self.editors.views.get(&key).cloned(), at) {
+                view.update(cx, |v, cx| v.goto(l, c, window, cx));
+            } else if let Some(at) = at {
+                self.editors.goto.insert(key.clone(), at);
+            }
+            return self.activate(&key, window, cx);
+        }
+        let pos = self
+            .session_tabs(&origin.host, &origin.session)
+            .iter()
+            .position(|k| *k == origin)
+            .map(|p| p + 1);
+        let id = editor_id(self.editors.next);
+        self.editors.next += 1;
+        let home = std::env::var("HOME").ok();
+        let tab = editor_tab(id, &text, home.as_deref());
+        let Some(key) = self.ws.add_editor(&origin.host, &origin.session, tab, pos) else {
+            return;
+        };
+        if let Some(at) = at {
+            self.editors.goto.insert(key.clone(), at);
+        }
+        self.persist_editors(cx);
+        self.activate(&key, window, cx);
+    }
+
+    /// A vista do editor da aba (criada agora, se preciso: lê o arquivo).
+    pub(super) fn editor_view(
+        &mut self,
+        key: &TabKey,
+        path: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<Entity<EditorTab>> {
+        if let Some(v) = self.editors.views.get(key) {
+            return Some(v.clone());
+        }
+        let goto = self.editors.goto.remove(key);
+        let remote = key.host != LOCAL_HOST;
+        let mono = self.font.family.clone();
+        let file = PathBuf::from(path);
+        let view = cx.new(|cx| EditorTab::new(file, goto, remote, mono, window, cx));
+        let k = key.clone();
+        let sub = cx.subscribe_in(
+            &view,
+            window,
+            move |r, _, e: &TabEvent, window, cx| match e {
+                TabEvent::Modified(m) => {
+                    if r.ws.set_modified(&k, *m) {
+                        cx.notify();
+                    }
+                }
+                TabEvent::Close => r.remove_editor(&k, window, cx),
+            },
+        );
+        self.editors.subs.insert(key.clone(), sub);
+        self.editors.views.insert(key.clone(), view.clone());
+        Some(view)
+    }
+
+    /// Fechar a aba de editor: com mudança não salva, a aba pergunta.
+    pub(super) fn close_editor(&mut self, key: &TabKey, cx: &mut Context<Self>) {
+        match self.editors.views.get(key).cloned() {
+            Some(v) if v.read(cx).is_modified() => {
+                self.want = Some(key.clone());
+                v.update(cx, EditorTab::request_close);
+            }
+            _ => {
+                if self.active.as_ref() == Some(key) {
+                    self.fallback = self.neighbor(key);
+                }
+                self.drop_editor(key, cx);
+            }
+        }
+    }
+
+    fn remove_editor(&mut self, key: &TabKey, window: &mut Window, cx: &mut Context<Self>) {
+        if self.active.as_ref() == Some(key) {
+            self.fallback = self.neighbor(key);
+        }
+        self.drop_editor(key, cx);
+        if let Some(k) = self.want.take() {
+            self.activate(&k, window, cx);
+        }
+    }
+
+    fn drop_editor(&mut self, key: &TabKey, cx: &mut Context<Self>) {
+        self.ws.remove_local(key);
+        self.editors.views.remove(key);
+        self.editors.subs.remove(key);
+        self.editors.goto.remove(key);
+        self.persist_editors(cx);
+        self.model_changed(cx);
+    }
+
+    /// Grava a lista das abas (com a linha do cursor de cada uma).
+    pub(super) fn persist_editors(&mut self, cx: &mut Context<Self>) {
+        let Some(file) = self.editors.file.clone() else {
+            return;
+        };
+        let views = &self.editors.views;
+        let line = |k: &TabKey| views.get(k).and_then(|v| v.read(cx).cursor_line(cx));
+        let list = saved::snapshot(&self.ws, &self.editors.pending, line, &self.editors.saved);
+        if list == self.editors.saved {
+            return;
+        }
+        if let Err(e) = saved::save(&file, &list) {
+            tracing::warn!(error = %e, "lista das abas de editor não gravou");
+        }
+        self.editors.saved = list;
+    }
+}

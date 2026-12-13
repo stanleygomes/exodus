@@ -12,6 +12,7 @@ use gpui::{AnyView, App, AppContext, Context, Entity, FocusHandle, Focusable, Wi
 
 use super::Root;
 use crate::connection::Target;
+use crate::editor::tab::EditorTab;
 use crate::terminal_view::{Link, TerminalView};
 use crate::workspace::order::{session_order, tab_order};
 use crate::workspace::{TabKey, TabKind};
@@ -81,12 +82,13 @@ impl<V> Lru<V> {
     }
 }
 
-/// A vista de uma aba viva. Hoje só terminal; o editor local (M12) entra
-/// como outra variante sem mexer na troca de abas.
+/// A vista de uma aba viva: terminal do Rex ou editor local.
 #[derive(Clone)]
 pub enum TabView {
     /// Terminal do Rex.
     Terminal(Entity<TerminalView>),
+    /// Editor de arquivo (M12).
+    Editor(Entity<EditorTab>),
 }
 
 impl TabView {
@@ -94,6 +96,7 @@ impl TabView {
     pub fn focus_handle(&self, cx: &App) -> FocusHandle {
         match self {
             Self::Terminal(v) => v.focus_handle(cx),
+            Self::Editor(v) => v.focus_handle(cx),
         }
     }
 
@@ -102,6 +105,7 @@ impl TabView {
     pub fn terminal(&self) -> Option<&Entity<TerminalView>> {
         match self {
             Self::Terminal(v) => Some(v),
+            Self::Editor(_) => None,
         }
     }
 
@@ -110,6 +114,7 @@ impl TabView {
     pub fn any_view(&self) -> AnyView {
         match self {
             Self::Terminal(v) => v.clone().into(),
+            Self::Editor(v) => v.clone().into(),
         }
     }
 }
@@ -143,8 +148,12 @@ impl Root {
         cx: &mut Context<Self>,
     ) -> Option<TabView> {
         let tab = self.ws.tab(key)?;
-        match tab.kind {
-            TabKind::Editor { .. } => None, // M12
+        match &tab.kind {
+            TabKind::Editor { path, .. } => {
+                let path = path.clone();
+                self.editor_view(key, &path, window, cx)
+                    .map(TabView::Editor)
+            }
             TabKind::Terminal => {
                 let block = tab.block.clone()?;
                 let stale = self
@@ -187,6 +196,11 @@ impl Root {
         let font = self.font.clone();
         let link = Link { control, target };
         let view = cx.new(|cx| TerminalView::new_shared(term, link, font, window, cx));
+        let k = key.clone();
+        cx.subscribe_in(&view, window, move |r, _, e, window, cx| {
+            r.on_path_event(&k, e, window, cx);
+        })
+        .detach();
         let dropped = self
             .views
             .insert(key.clone(), TabView::Terminal(view.clone()))
@@ -212,7 +226,11 @@ impl Root {
 
     /// A vista da aba ativa.
     pub(super) fn active_view(&self) -> Option<TabView> {
-        self.views.get(self.active.as_ref()?).cloned()
+        let key = self.active.as_ref()?;
+        self.views
+            .get(key)
+            .cloned()
+            .or_else(|| self.editors.view(key).cloned().map(TabView::Editor))
     }
 
     /// Abas da sessão de `key` na ordem da tela.
@@ -271,6 +289,7 @@ impl Root {
     /// Depois de mudar o modelo: solta vistas de abas que sumiram, escolhe
     /// outra aba se a ativa sumiu, foca a aba esperada quando ela chega.
     pub(super) fn model_changed(&mut self, cx: &mut Context<Self>) {
+        self.restore_editors();
         let (ws, active) = (&self.ws, self.active.as_ref());
         // Host recolhido segue conectado, mas sem streams de terminal: só
         // a aba na tela fica viva.

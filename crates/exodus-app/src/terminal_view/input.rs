@@ -87,7 +87,7 @@ impl TerminalView {
         !m.shift && self.term.mouse_tracking().unwrap_or(false)
     }
 
-    fn cell_at(&self, p: Point<Pixels>) -> Option<GridPos> {
+    pub(super) fn cell_at(&self, p: Point<Pixels>) -> Option<GridPos> {
         let (cell, origin) = (self.cell?, self.cache.origin()?);
         let (cols, rows) = self.term.size().ok()?;
         let x = f32::from(p.x - origin.x);
@@ -95,7 +95,7 @@ impl TerminalView {
         Some(cell.cell_at(x, y, cols, rows))
     }
 
-    fn row_chars(&self, row: u16) -> Vec<char> {
+    pub(super) fn row_chars(&self, row: u16) -> Vec<char> {
         self.cache.row_chars(row)
     }
 
@@ -106,6 +106,9 @@ impl TerminalView {
         cx: &mut Context<Self>,
     ) {
         w.focus(&self.focus, cx);
+        if self.ctrl_click(e, cx) {
+            return;
+        }
         let Some(at) = self.cell_at(e.position) else {
             return;
         };
@@ -142,6 +145,8 @@ impl TerminalView {
         {
             self.last_motion = Some(at);
             self.send_mouse("press", e.button, at, &e.modifiers, cx);
+        } else if e.button == MouseButton::Right {
+            self.path_menu_at(e, cx);
         }
     }
 
@@ -165,6 +170,7 @@ impl TerminalView {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.hover_path(e.position, e.modifiers.control, cx);
         let Some(at) = self.cell_at(e.position) else {
             return;
         };

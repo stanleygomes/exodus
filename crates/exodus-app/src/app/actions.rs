@@ -102,7 +102,7 @@ impl Root {
         .detach();
     }
 
-    fn expect_tab(&mut self, key: TabKey, cx: &mut Context<Self>) {
+    pub(super) fn expect_tab(&mut self, key: TabKey, cx: &mut Context<Self>) {
         self.pending = Some(key);
         self.model_changed(cx);
     }
@@ -111,6 +111,9 @@ impl Root {
     /// antes de fechar a sessão, a menos que `[tabs] close_last =
     /// "keep-session"`.
     pub(super) fn close_tab(&mut self, key: &TabKey, cx: &mut Context<Self>) {
+        if key.is_local() {
+            return self.close_editor(key, cx);
+        }
         let tabs = self
             .ws
             .session(&key.host, &key.session)

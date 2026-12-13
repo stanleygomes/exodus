@@ -11,6 +11,7 @@ mod card;
 pub(crate) mod chrome;
 mod confirm;
 mod drag;
+mod editors;
 mod fleet;
 mod hidden;
 mod history_tip;
@@ -19,6 +20,7 @@ pub mod keys;
 mod menu;
 mod pane;
 mod panel;
+mod path_open;
 mod rows;
 mod search;
 mod settings_link;
@@ -114,6 +116,8 @@ pub struct Root {
     zoom: f32,
     /// Painel direito (Git · Notas), criado no primeiro uso.
     panel: panel::PanelSlot,
+    /// Abas de editor (vistas e a lista salva).
+    editors: editors::EditorSlot,
 }
 
 impl Root {
@@ -170,6 +174,7 @@ impl Root {
             settings_win: None,
             power: crate::power::Power::default(),
             zoom: 0.0,
+            editors: editors::EditorSlot::load(),
         };
         root.connect_host(LOCAL_HOST, None, cx);
         root.fleet_init(cx);
