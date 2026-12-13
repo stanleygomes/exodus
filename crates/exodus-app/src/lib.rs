@@ -4,13 +4,14 @@
 //! - [`terminal_view`]: um terminal na tela (desenho + entrada).
 //! - [`app`]: a janela (o M5 põe a lateral e as abas aqui).
 //! - [`notify`]: notificações nativas e contador da dock (D-Bus).
-//! - [`power`]: impedir suspensão (portal e logind).
+//! - [`power`]: impedir suspensão; [`glass`]: vidro Automático.
 //! - [`bench`] e [`probe`]: medições do M4 (`make bench`).
 
 pub mod app;
 pub mod bench;
 pub mod cli;
 pub mod connection;
+pub mod glass;
 pub mod notify;
 pub mod power;
 pub mod probe;
