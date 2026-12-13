@@ -116,7 +116,7 @@ impl Store {
         };
         result.map_err(|e| {
             tracing::warn!(error = %e, "config.toml não gravado");
-            e.to_string()
+            crate::i18n::core_text::config_error(&e)
         })
     }
 

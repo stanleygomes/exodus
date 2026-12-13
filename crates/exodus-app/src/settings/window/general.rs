@@ -13,8 +13,11 @@ impl SettingsWindow {
         let choice = segmented(
             "close-last",
             [
-                (CloseLastTab::CloseSession, "Fecha a sessão"),
-                (CloseLastTab::KeepSession, "Mantém a sessão vazia"),
+                (
+                    CloseLastTab::CloseSession,
+                    t!("settings.tabs.close_session"),
+                ),
+                (CloseLastTab::KeepSession, t!("settings.tabs.keep_session")),
             ]
             .into_iter()
             .map(|(v, l)| (l, now == v, self.on(Edit::CloseLast(v), cx)))
@@ -23,8 +26,12 @@ impl SettingsWindow {
         div()
             .flex()
             .flex_col()
-            .child(section("Fechar a última aba"))
-            .child(card(vec![row("Ao fechar a última aba", None, choice)]))
+            .child(section(t!("settings.tabs.section_close_last")))
+            .child(card(vec![row(
+                t!("settings.tabs.on_close_last"),
+                None,
+                choice,
+            )]))
             .into_any_element()
     }
 
@@ -33,9 +40,12 @@ impl SettingsWindow {
         let choice = segmented(
             "inhibit",
             [
-                (InhibitSuspend::Never, "Nunca"),
-                (InhibitSuspend::AgentWorking, "Agente trabalhando"),
-                (InhibitSuspend::Always, "Sempre"),
+                (InhibitSuspend::Never, t!("settings.power.never")),
+                (
+                    InhibitSuspend::AgentWorking,
+                    t!("settings.power.agent_working"),
+                ),
+                (InhibitSuspend::Always, t!("settings.power.always")),
             ]
             .into_iter()
             .map(|(v, l)| (l, p.inhibit_suspend == v, self.on(Edit::Inhibit(v), cx)))
@@ -45,16 +55,16 @@ impl SettingsWindow {
         div()
             .flex()
             .flex_col()
-            .child(section("Não deixar o computador dormir"))
+            .child(section(t!("settings.power.section")))
             .child(card(vec![
                 row(
-                    "Impedir suspensão",
-                    Some("\"Agente trabalhando\": enquanto alguma aba estiver em working".into()),
+                    t!("settings.power.inhibit"),
+                    Some(t!("settings.power.inhibit_hint").into()),
                     choice,
                 ),
                 row(
-                    "Ignorar fechar a tampa",
-                    Some("só vale junto com a opção acima (logind)".into()),
+                    t!("settings.power.lid"),
+                    Some(t!("settings.power.lid_hint").into()),
                     lid,
                 ),
             ]))
@@ -66,21 +76,21 @@ impl SettingsWindow {
         div()
             .flex()
             .flex_col()
-            .child(section("Notificações nativas"))
+            .child(section(t!("settings.notifications.section")))
             .child(card(vec![
                 row(
-                    "Notificar",
-                    Some("agente esperando, terminou, erro e bell".into()),
+                    t!("settings.notifications.notify"),
+                    Some(t!("settings.notifications.notify_hint").into()),
                     toggle("notify", n.enabled, self.on(Edit::Notify(!n.enabled), cx)),
                 ),
                 row(
-                    "Som",
+                    t!("settings.notifications.sound"),
                     None,
                     toggle("sound", n.sound, self.on(Edit::Sound(!n.sound), cx)),
                 ),
                 row(
-                    "Só com a janela sem foco",
-                    Some("o agente esperando resposta avisa sempre".into()),
+                    t!("settings.notifications.only_unfocused"),
+                    Some(t!("settings.notifications.only_unfocused_hint").into()),
                     toggle(
                         "unfocused",
                         n.only_unfocused,

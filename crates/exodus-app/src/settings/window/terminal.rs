@@ -31,7 +31,7 @@ fn sample(look: &Look, auto: &str) -> gpui::Div {
         .text_color(rgb(to_u32(look.theme.foreground)))
         .font_family(family)
         .text_size(px(look.size))
-        .child("~/projetos $ cargo run ▮")
+        .child(t!("settings.terminal.preview"))
 }
 
 impl SettingsWindow {
@@ -48,9 +48,9 @@ impl SettingsWindow {
         let cursor = segmented(
             "cursor",
             [
-                (CursorStyle::Block, "Bloco"),
-                (CursorStyle::Bar, "Barra"),
-                (CursorStyle::Underline, "Sublinhado"),
+                (CursorStyle::Block, t!("settings.terminal.block")),
+                (CursorStyle::Bar, t!("settings.terminal.bar")),
+                (CursorStyle::Underline, t!("settings.terminal.underline")),
             ]
             .into_iter()
             .map(|(s, l)| (l, t.cursor_style == s, self.on(Edit::Cursor(s), cx)))
@@ -63,28 +63,28 @@ impl SettingsWindow {
         );
         let auto = cx
             .try_global::<AutoMono>()
-            .map_or_else(|| "DejaVu Sans Mono".into(), |m| m.0.clone());
+            .map_or_else(|| "DejaVu Sans Mono".into(), |m| m.0.clone()); // no-i18n: fonte
         let sample = sample(&look, &auto);
         div()
             .flex()
             .flex_col()
-            .child(section("Fonte"))
+            .child(section(t!("settings.terminal.section_font")))
             .child(card(vec![
-                row("Tamanho", None, size),
+                row(t!("settings.terminal.size"), None, size),
                 div().p(px(10.0)).child(sample).into_any_element(),
             ]))
-            .child(section("Família"))
+            .child(section(t!("settings.terminal.section_family")))
             .child(self.font_list(&t.font_family, cx))
-            .child(section("Cursor"))
+            .child(section(t!("settings.terminal.section_cursor")))
             .child(card(vec![
                 row(
-                    "Formato",
-                    Some("quando o programa não pede outro".into()),
+                    t!("settings.terminal.shape"),
+                    Some(t!("settings.terminal.shape_hint").into()),
                     cursor,
                 ),
                 row(
-                    "Piscar",
-                    Some("guardado; o pisca ainda não é desenhado".into()),
+                    t!("settings.terminal.blink"),
+                    Some(t!("settings.terminal.blink_hint").into()),
                     blink,
                 ),
             ]))
@@ -103,7 +103,7 @@ impl SettingsWindow {
         for (i, name) in names.enumerate() {
             let on = name == current;
             let label = if name == AUTO_FAMILY {
-                "Automática (a primeira mono boa instalada)".to_owned()
+                t!("settings.terminal.auto_font").to_owned()
             } else {
                 name.clone()
             };

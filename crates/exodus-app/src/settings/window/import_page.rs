@@ -1,7 +1,7 @@
 //! "Importar do VS Code" na tela Atalhos: origem (só as
 //! encontradas), as listas "vai entrar", "conflita" (manter ou
-//! substituir, por item e todos) e "pulados" com o motivo, e "Aplicar",
-//! que grava só o `[keybindings]`. Tecla do terminal pede "Confirmo".
+//! substituir, por item e todos) e "pulados" com o motivo, e t!("settings.import.apply"),
+//! que grava só o `[keybindings]`. Tecla do terminal pede t!("settings.import.confirm").
 
 use exodus_core::keymap::import::{Entry, find_sources, read_plan};
 use gpui::{
@@ -45,7 +45,7 @@ impl SettingsWindow {
         let Some(source) = state.sources.get(index) else {
             return;
         };
-        let plan = read_plan(source, &keymap).map_err(|e| e.to_string());
+        let plan = read_plan(source, &keymap).map_err(|e| crate::i18n::core_text::import_error(&e));
         state.set_plan(index, plan);
         cx.notify();
     }
@@ -59,9 +59,7 @@ impl SettingsWindow {
             let merged = state.merged(&l.config().keybindings);
             l.edit(|c| c.keybindings = merged, cx);
         });
-        self.import_done = Some(format!(
-            "{count} atalho(s) importado(s) para o [keybindings]"
-        ));
+        self.import_done = Some(tp!("settings.import.done", count));
         cx.notify();
     }
 
@@ -85,13 +83,18 @@ impl SettingsWindow {
         };
         let mut page = div().flex().flex_col().child(self.import_bar(state, cx));
         if state.sources.is_empty() {
-            page = page.child(div().pt(px(12.0)).child(dim(
-                "Nenhum keybindings.json do VS Code, Code - OSS, VSCodium ou Cursor \
-                 encontrado em ~/.config.",
-            )));
+            page = page.child(
+                div()
+                    .pt(px(12.0))
+                    .child(dim(t!("settings.import.none_found"))),
+            );
         }
         if let Some(e) = &state.error {
-            page = page.child(div().pt(px(12.0)).child(dim(format!("Não leu: {e}"))));
+            page = page.child(
+                div()
+                    .pt(px(12.0))
+                    .child(dim(t!("settings.import.read_failed", error = e))),
+            );
         }
         if state.plan.is_none() {
             return page.into_any_element();
@@ -106,7 +109,10 @@ impl SettingsWindow {
             .collect();
         if !skipped.is_empty() {
             page = page
-                .child(section(format!("Pulados ({})", skipped.len())))
+                .child(section(t!(
+                    "settings.import.skipped",
+                    count = skipped.len()
+                )))
                 .child(card(skipped));
         }
         page.into_any_element()
@@ -119,7 +125,7 @@ impl SettingsWindow {
             .flex_row()
             .items_center()
             .gap(px(8.0))
-            .child(dim("Importar de:"));
+            .child(dim(t!("settings.import.from")));
         for (i, source) in state.sources.iter().enumerate() {
             let name = source.editor.name();
             let label = if state.chosen == Some(i) {
@@ -139,13 +145,13 @@ impl SettingsWindow {
         if state.plan.is_some() {
             bar = bar.child(primary_button(
                 "import-apply",
-                "Aplicar",
+                t!("settings.import.apply"),
                 Box::new(cx.listener(|this, _: &ClickEvent, _, cx| this.apply_import(cx))),
             ));
         }
         bar.child(small_button(
             "import-cancel",
-            "Cancelar",
+            t!("settings.hosts.cancel"),
             Box::new(cx.listener(|this, _: &ClickEvent, _, cx| {
                 this.import = None;
                 cx.notify();
@@ -165,11 +171,15 @@ impl SettingsWindow {
             return None;
         }
         let (title, on, off) = match list {
-            List::Ready => ("Vai entrar", "Marcar todos", "Desmarcar todos"),
+            List::Ready => (
+                t!("settings.import.will_add"),
+                t!("settings.import.check_all"),
+                t!("settings.import.uncheck_all"),
+            ),
             List::Conflicts => (
-                "Conflita (ligado = substituir)",
-                "Substituir todos",
-                "Manter todos",
+                t!("settings.import.conflicts"),
+                t!("settings.import.replace_all"),
+                t!("settings.import.keep_all"),
             ),
         };
         let all = div()
@@ -194,12 +204,16 @@ impl SettingsWindow {
         Some(
             div()
                 .child(
-                    section(format!("{title} ({})", entries.len()))
-                        .flex()
-                        .flex_row()
-                        .items_center()
-                        .justify_between()
-                        .child(all),
+                    section(t!(
+                        "settings.import.list_title",
+                        title = title,
+                        count = entries.len()
+                    ))
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .justify_between()
+                    .child(all),
                 )
                 .child(card(rows))
                 .into_any_element(),
@@ -222,12 +236,12 @@ impl SettingsWindow {
                 .gap(px(6.0))
                 .child(small_button(
                     id("yes"),
-                    "Confirmo",
+                    t!("settings.import.confirm"),
                     self.import_click(cx, move |s| s.confirm(list, i)),
                 ))
                 .child(small_button(
                     id("no"),
-                    "Cancelar",
+                    t!("settings.hosts.cancel"),
                     self.import_click(cx, move |s| s.toggle(list, i)),
                 ));
             return div()
@@ -245,7 +259,7 @@ impl SettingsWindow {
             hint.push(current_text(entry));
         }
         if entry.guarded {
-            hint.push("tecla do terminal: pede confirmação".to_owned());
+            hint.push(t!("settings.import.terminal_key").to_owned());
         }
         row(
             entry_text(entry),

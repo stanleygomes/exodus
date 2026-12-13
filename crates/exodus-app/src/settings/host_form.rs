@@ -157,7 +157,7 @@ impl HostForm {
             Mode::Add => HostEdit::Put(Box::new(Host {
                 label: self.label.clone(),
                 endpoints: self.endpoint_list(),
-                added_from: Some("Exodus (Linux)".to_owned()),
+                added_from: Some("Exodus (Linux)".to_owned()), // no-i18n: dado do Rex
                 ..Host::default()
             })),
             Mode::Rename(id) => HostEdit::Rename {

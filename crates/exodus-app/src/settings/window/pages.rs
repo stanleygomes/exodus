@@ -7,6 +7,7 @@ use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, div, px};
 
 use super::{Page, SettingsWindow, WARN};
 use crate::app::theme;
+use crate::i18n::core_text;
 use crate::settings::widgets::{card, dim, row};
 
 impl SettingsWindow {
@@ -34,9 +35,9 @@ impl SettingsWindow {
     /// falhou). Os do `[keybindings]` ficam na tela Atalhos.
     fn warnings_card(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let store = self.live.read(cx).store();
-        let mut lines: Vec<String> = store.warnings().iter().map(ToString::to_string).collect();
+        let mut lines: Vec<String> = store.warnings().iter().map(core_text::warning).collect();
         if let Some(e) = store.save_error() {
-            lines.push(format!("não gravado: {e}"));
+            lines.push(t!("settings.not_saved", error = e));
         }
         if lines.is_empty() {
             return None;
@@ -58,7 +59,7 @@ impl SettingsWindow {
         Some(
             div()
                 .pt(px(8.0))
-                .child(dim("Avisos do config.toml (o resto vale normalmente)"))
+                .child(dim(t!("settings.warnings_title")))
                 .child(div().pt(px(6.0)).child(card(rows)))
                 .into_any_element(),
         )

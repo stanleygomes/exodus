@@ -5,8 +5,8 @@
 
 use crate::press::Press;
 use gpui::{
-    AnyElement, App, AppContext, Bounds, ClickEvent, Context, Entity, FocusHandle,
-    InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Render, SharedString,
+    AnyElement, App, AppContext, Bounds, ClickEvent, Context, ElementId, Entity, FocusHandle,
+    InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Render,
     StatefulInteractiveElement, Styled, Subscription, Task, TitlebarOptions, Window, WindowBounds,
     WindowDecorations, WindowHandle, WindowOptions, div, prelude::FluentBuilder, px, size,
 };
@@ -62,18 +62,18 @@ impl Page {
         Self::About,
     ];
 
-    /// Nome na lista.
+    /// Nome na lista (no idioma da interface).
     #[must_use]
-    pub const fn title(self) -> &'static str {
+    pub fn title(self) -> &'static str {
         match self {
-            Self::Hosts => "Hosts",
-            Self::Appearance => "Aparência",
-            Self::Terminal => "Terminal",
-            Self::Tabs => "Abas",
-            Self::Power => "Energia",
-            Self::Notifications => "Notificações",
-            Self::Shortcuts => "Atalhos",
-            Self::About => "Sobre",
+            Self::Hosts => t!("settings.page.hosts"),
+            Self::Appearance => t!("settings.page.appearance"),
+            Self::Terminal => t!("settings.page.terminal"),
+            Self::Tabs => t!("settings.page.tabs"),
+            Self::Power => t!("settings.page.power"),
+            Self::Notifications => t!("settings.page.notifications"),
+            Self::Shortcuts => t!("settings.page.shortcuts"),
+            Self::About => t!("settings.page.about"),
         }
     }
 
@@ -200,7 +200,7 @@ impl SettingsWindow {
             let on = page == self.page;
             list = list.child(
                 div()
-                    .id(SharedString::from(page.title()))
+                    .id(ElementId::NamedInteger("settings-page".into(), page as u64))
                     .h(px(30.0))
                     .px(px(10.0))
                     .flex()
@@ -224,7 +224,7 @@ impl SettingsWindow {
         list
     }
 
-    /// Rodapé da lista: "Abrir config.toml" numa aba do editor.
+    /// Rodapé da lista: t!("settings.open_config") numa aba do editor.
     fn footer(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         div()
             .id("open-config")
@@ -240,7 +240,7 @@ impl SettingsWindow {
             .on_press(cx.listener(|this, _, _, cx| {
                 this.live.update(cx, LiveConfig::open_config_file);
             }))
-            .child("Abrir config.toml")
+            .child(t!("settings.open_config"))
     }
 
     fn top_bar(&self, side: Side, window: &Window, cx: &App) -> gpui::Div {
@@ -339,7 +339,7 @@ pub fn open(
             cx,
         ))),
         titlebar: Some(TitlebarOptions {
-            title: Some("Configurações — Exodus".into()),
+            title: Some(t!("settings.window_title").into()),
             ..Default::default()
         }),
         app_id: Some("dev.exodus.Exodus".into()),

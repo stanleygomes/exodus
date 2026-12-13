@@ -198,7 +198,7 @@ fn keybindings_sobrescreve_none_desliga_e_conflito_aparece() {
         issues.iter().any(|i| i.starts_with("Ctrl+Alt+X:")),
         "{issues:?}"
     );
-    assert!(issues.iter().any(|i| i.contains("\"voar\"")), "{issues:?}");
+    assert!(issues.iter().any(|i| i.contains("voar")), "{issues:?}");
     let list = rows(km);
     let close = list
         .iter()

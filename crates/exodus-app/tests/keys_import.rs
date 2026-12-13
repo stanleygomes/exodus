@@ -104,7 +104,7 @@ fn salvar_pelo_editor_recarrega_o_mapa() {
     }
     assert_eq!(store.keymap().lookup(&key), Some(Action::TabNew));
     let notice = file_notice(store.issues(), store.warnings()).unwrap();
-    assert!(notice.contains("\"voar\""), "{notice}");
+    assert!(notice.contains("voar"), "{notice}");
     drop(store);
     std::fs::remove_dir_all(&dir).unwrap();
 }

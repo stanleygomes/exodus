@@ -50,23 +50,25 @@ impl SettingsWindow {
                 )
             })
             .collect();
-        let error = dir.error().map(|e| format!("o Rex recusou: {e}"));
+        let error = dir
+            .error()
+            .map(|e| t!("settings.hosts.rex_refused", error = e));
         div()
             .flex()
             .flex_col()
-            .child(section("Máquinas"))
+            .child(section(t!("settings.hosts.section_machines")))
             .child(card(rows))
             .when(!diags.is_empty(), |d| {
-                d.child(section("Avisos do Rex sobre os hosts declarados"))
+                d.child(section(t!("settings.hosts.section_rex_warnings")))
                     .child(card(diags))
             })
-            .child(section("Adicionar"))
+            .child(section(t!("settings.hosts.section_add")))
             .child(self.add_card(cx))
             .when_some(error, |d, e| d.child(div().pt(px(8.0)).child(warn_text(e))))
-            .child(section("Host principal"))
+            .child(section(t!("settings.hosts.section_primary")))
             .child(card(vec![row(
-                "Casa: esta máquina",
-                Some("a lista de máquinas vem do Rex local e é a mesma do iPhone e do Mac".into()),
+                t!("settings.hosts.home_this"),
+                Some(t!("settings.hosts.home_hint").into()),
                 div().into_any_element(),
             )]))
             .into_any_element()
@@ -87,10 +89,10 @@ impl SettingsWindow {
             .child(dim(line.status.clone()));
         let actions = match line.kind {
             LineKind::Local => vec![
-                dim("esta máquina").into_any_element(),
+                dim(t!("settings.hosts.this_machine")).into_any_element(),
                 self.rename_button(line, cx),
             ],
-            LineKind::Declared => vec![dim("somente leitura").into_any_element()],
+            LineKind::Declared => vec![dim(t!("settings.hosts.read_only")).into_any_element()],
             LineKind::Remote => self.row_actions(line, cx),
         };
         let control = div()
@@ -104,12 +106,12 @@ impl SettingsWindow {
         row(line.label.clone(), Some(line.address.clone()), control)
     }
 
-    /// "Renomear": abre o formulário só com o nome, já preenchido.
+    /// t!("settings.hosts.rename"): abre o formulário só com o nome, já preenchido.
     fn rename_button(&self, line: &HostLine, cx: &mut Context<Self>) -> AnyElement {
         let (id, label) = (line.id.clone(), line.label.clone());
         small_button(
             SharedString::from(format!("rename:{id}")),
-            "Renomear",
+            t!("settings.hosts.rename"),
             self.click(cx, move |w, _| {
                 w.form = Some(HostForm::rename(&id, &label));
             }),
@@ -122,7 +124,11 @@ impl SettingsWindow {
         let asking = self.confirm_remove.as_deref() == Some(id.as_str());
         let remove = small_button(
             SharedString::from(format!("remove:{id}")),
-            if asking { "Confirmar" } else { "Remover" },
+            if asking {
+                t!("settings.hosts.confirm")
+            } else {
+                t!("settings.hosts.remove")
+            },
             self.click(cx, move |w, cx| {
                 if w.confirm_remove.as_deref() == Some(id.as_str()) {
                     w.confirm_remove = None;
@@ -140,22 +146,22 @@ impl SettingsWindow {
         let Some(form) = &self.form else {
             let open = small_button(
                 "host-add",
-                "Adicionar",
+                t!("settings.hosts.section_add"),
                 self.click(cx, |w, _| w.form = Some(HostForm::add())),
             );
             return card(vec![row(
-                "Host por endereço",
-                Some("no tailnet: nome.example.ts.net (HTTPS do Rex com --tailscale)".into()),
+                t!("settings.hosts.by_address"),
+                Some(t!("settings.hosts.by_address_hint").into()),
                 open,
             )])
             .into_any_element();
         };
         let title = match &form.mode {
-            Mode::Add => "Nome",
-            Mode::Rename(_) => "Novo nome",
+            Mode::Add => t!("settings.hosts.name"),
+            Mode::Rename(_) => t!("settings.hosts.new_name"),
         };
         let hint = (form.mode == Mode::Rename(LOCAL_HOST.to_owned()))
-            .then(|| "desta máquina, só neste Exodus; vazio = o nome do sistema".into());
+            .then(|| t!("settings.hosts.label_hint").into());
         let mut rows = vec![row(
             title,
             hint,
@@ -163,8 +169,8 @@ impl SettingsWindow {
         )];
         if form.has_endpoints() {
             rows.push(row(
-                "Endereços",
-                Some("em ordem, com vírgula entre eles".into()),
+                t!("settings.hosts.addresses"),
+                Some(t!("settings.hosts.addresses_hint").into()),
                 self.field(form, Field::Endpoints, "studio.example.ts.net", cx),
             ));
         }
@@ -176,19 +182,19 @@ impl SettingsWindow {
         let busy = self.hosts.read(cx).busy();
         let note = form.error.clone().map(warn_text).unwrap_or_else(|| {
             dim(if busy {
-                "mandando ao Rex…"
+                t!("settings.hosts.sending")
             } else {
-                "Enter salva, Esc cancela"
+                t!("settings.hosts.form_keys")
             })
         });
         let save = small_button(
             "host-save",
-            "Salvar",
+            t!("settings.hosts.save"),
             self.click(cx, |w, cx| w.submit_form(cx)),
         );
         let cancel = small_button(
             "host-cancel",
-            "Cancelar",
+            t!("settings.hosts.cancel"),
             self.click(cx, |w, _| w.form = None),
         );
         div()

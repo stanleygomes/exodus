@@ -23,7 +23,7 @@ impl SettingsWindow {
         let mut page = div().flex().flex_col().child(actions);
         if !issues.is_empty() {
             page = page
-                .child(section("Problemas no [keybindings]"))
+                .child(section(t!("settings.keys.section_problems")))
                 .child(card(issues.into_iter().map(|t| warn_row(&t)).collect()));
         }
         if self.import.is_some() {
@@ -33,10 +33,7 @@ impl SettingsWindow {
         let shown = filter(&all, &self.query);
         page = page
             .child(div().pt(px(10.0)).child(search_box(&self.query)))
-            .child(div().pt(px(6.0)).child(dim(
-                "Para mudar, edite o [keybindings] do config.toml (\"none\" libera a \
-                 tecla); salvar aplica na hora. Todos os padrões: keybindings.reference.toml",
-            )));
+            .child(div().pt(px(6.0)).child(dim(t!("settings.keys.how_to"))));
         for group in Group::ALL {
             let mine: Vec<&Row> = shown.iter().copied().filter(|r| r.group == group).collect();
             if mine.is_empty() {
@@ -46,24 +43,28 @@ impl SettingsWindow {
             page = page.child(section(group.title())).child(card(lines));
         }
         if shown.is_empty() {
-            page = page.child(div().pt(px(16.0)).child(dim("nenhum atalho encontrado")));
+            page = page.child(
+                div()
+                    .pt(px(16.0))
+                    .child(dim(t!("settings.keys.none_found"))),
+            );
         }
         page.into_any_element()
     }
 
-    /// "Editar atalhos" e "Importar do VS Code" (e o resultado da última
+    /// t!("settings.keys.edit") e t!("settings.keys.import_vscode") (e o resultado da última
     /// importação).
     fn key_actions(&self, cx: &mut Context<Self>) -> AnyElement {
         let edit = small_button(
             "edit-keys",
-            "Editar atalhos",
+            t!("settings.keys.edit"),
             Box::new(cx.listener(|this, _: &ClickEvent, _, cx| {
                 this.live.update(cx, LiveConfig::open_keybindings);
             })),
         );
         let import = small_button(
             "import-vscode",
-            "Importar do VS Code",
+            t!("settings.keys.import_vscode"),
             Box::new(cx.listener(|this, _: &ClickEvent, _, cx| this.start_import(cx))),
         );
         div()
@@ -82,12 +83,15 @@ impl SettingsWindow {
         let toml = r.toml.clone();
         let copy = small_button(
             ElementId::Name(format!("copy-{}-{}", r.action, r.toml).into()),
-            "Copiar TOML",
+            t!("settings.keys.copy_toml"),
             Box::new(cx.listener(move |_, _: &ClickEvent, _, cx| {
                 cx.write_to_clipboard(ClipboardItem::new_string(toml.clone()));
             })),
         );
-        let key = r.key.clone().unwrap_or_else(|| "sem tecla".to_owned());
+        let key = r
+            .key
+            .clone()
+            .unwrap_or_else(|| t!("settings.keys.no_key").to_owned());
         let pill = div()
             .px(px(6.0))
             .py(px(1.0))
@@ -112,7 +116,7 @@ impl SettingsWindow {
             tags = tags.child(tag("desligado", 0xffff_ff99));
         }
         let hint = r.conflict.clone().or_else(|| Some(r.action.name()));
-        // "Copiar TOML" em toda linha virava ruído: só com o mouse em cima.
+        // t!("settings.keys.copy_toml") em toda linha virava ruído: só com o mouse em cima.
         let group = SharedString::from(format!("key-row-{}", r.action.name()));
         let copy = div()
             .invisible()
@@ -140,7 +144,7 @@ fn search_box(query: &str) -> impl IntoElement + use<> {
     let text = if query.is_empty() {
         div()
             .text_color(theme::color(TEXT_DIM))
-            .child("Buscar atalhos (digite)")
+            .child(t!("settings.keys.search"))
     } else {
         div().child(format!("{query}▏"))
     };

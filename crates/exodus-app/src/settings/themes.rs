@@ -24,9 +24,9 @@ use exodus_term::{Rgb, Theme};
 use crate::connection::parse_hex;
 
 /// Nome do tema escuro embutido (padrão do `config.toml`).
-pub const DARK: &str = "Exodus Dark";
+pub const DARK: &str = "Exodus Dark"; // no-i18n: nome de tema
 /// Nome do tema claro embutido.
-pub const LIGHT: &str = "Exodus Light";
+pub const LIGHT: &str = "Exodus Light"; // no-i18n: nome de tema
 /// Tamanho máximo de um arquivo de tema (os do Ghostty têm ~1 KB).
 const MAX_FILE: u64 = 64 * 1024;
 

@@ -24,40 +24,40 @@ impl SettingsWindow {
             });
         let open = small_button(
             "open-repo",
-            "Abrir",
+            t!("settings.about.open"),
             Box::new(cx.listener(|_, _: &ClickEvent, _, cx| cx.open_url(REPO))),
         );
         div()
             .flex()
             .flex_col()
-            .child(section("Exodus"))
+            .child(section("Exodus")) // no-i18n: nome do app
             .child(card(vec![
                 row(
-                    "Versão",
+                    t!("settings.about.version"),
                     None,
                     dim(SharedString::from(format!("{version} ({commit})"))).into_any_element(),
                 ),
-                row("Licença", None, dim("MIT").into_any_element()),
-                row("Código", Some(REPO.to_owned()), open),
+                row(
+                    t!("settings.about.license"),
+                    None,
+                    dim("MIT").into_any_element(),
+                ),
+                row(t!("settings.about.code"), Some(REPO.to_owned()), open),
             ]))
-            .child(section("Arquivos"))
+            .child(section(t!("settings.about.section_files")))
             .child(card(vec![
                 row(
-                    "Configurações",
+                    t!("settings.about.settings"),
                     Some(config),
-                    dim("só o que difere do padrão").into_any_element(),
+                    dim(t!("settings.about.settings_hint")).into_any_element(),
                 ),
                 row(
-                    "Temas",
-                    Some("~/.config/exodus/themes/ (formato do Ghostty)".into()),
+                    t!("settings.about.themes"),
+                    Some(t!("settings.about.themes_hint").into()),
                     div().into_any_element(),
                 ),
             ]))
-            .child(
-                div()
-                    .pt(px(12.0))
-                    .child(dim("Client Linux independente do Rex Personal Server.")),
-            )
+            .child(div().pt(px(12.0)).child(dim(t!("settings.about.tagline"))))
             .into_any_element()
     }
 }

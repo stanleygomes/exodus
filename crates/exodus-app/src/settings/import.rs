@@ -8,6 +8,7 @@
 //! - [`ImportState::merged`] devolve o `[keybindings]` novo; quem grava é a
 //!   `Store` (só essa seção, pelo caminho normal do config).
 
+use crate::i18n::join_and;
 use std::collections::BTreeMap;
 
 use exodus_core::keymap::import::{
@@ -196,71 +197,74 @@ const fn initial(entry: &Entry, on: bool) -> Mark {
 #[must_use]
 pub fn entry_text(entry: &Entry) -> String {
     let what = if entry.action == exodus_core::keymap::Action::None {
-        format!(
-            "desliga \"{}\"",
-            entry.current.map(label).unwrap_or_default()
+        t!(
+            "settings.import.disables",
+            key = entry.current.map(label).unwrap_or_default()
         )
     } else {
         label(entry.action)
     };
-    format!(
-        "{} → {what} ({})",
-        pretty(&entry.key),
-        context_text(entry.context)
+    t!(
+        "settings.import.entry",
+        key = pretty(&entry.key),
+        what = what,
+        context = context_text(entry.context)
     )
 }
 
 /// O atalho atual que a entrada substitui.
 #[must_use]
 pub fn current_text(entry: &Entry) -> String {
-    entry
-        .current
-        .map_or_else(String::new, |a| format!("hoje: {}", label(a)))
+    entry.current.map_or_else(String::new, |a| {
+        t!("settings.import.current", action = label(a))
+    })
 }
 
-const fn context_text(context: Context) -> &'static str {
+fn context_text(context: Context) -> &'static str {
     match context {
-        Context::Global => "global",
-        Context::Editor => "no editor",
-        Context::Terminal => "no terminal",
+        Context::Global => t!("settings.import.ctx_global"),
+        Context::Editor => t!("settings.import.ctx_editor"),
+        Context::Terminal => t!("settings.import.ctx_terminal"),
     }
 }
 
-/// Um pulado com o motivo, em português.
+/// Um pulado com o motivo, no idioma da interface.
 #[must_use]
 pub fn skipped_text(s: &Skipped) -> String {
     let why = match &s.reason {
-        SkipReason::Chord => "sequência de teclas (o Exodus usa uma tecla só)".to_owned(),
-        SkipReason::InvalidKey(e) => format!("tecla sem equivalente ({e})"),
-        SkipReason::UnsupportedWhen(w) => format!("\"when\" sem equivalente: {w}"),
-        SkipReason::UnknownCommand => "comando sem par no Exodus".to_owned(),
-        SkipReason::HasArgs => "comando com argumentos".to_owned(),
+        SkipReason::Chord => t!("settings.import.skip_chord").to_owned(),
+        SkipReason::InvalidKey(e) => t!("settings.import.skip_invalid_key", error = e),
+        SkipReason::UnsupportedWhen(w) => t!("settings.import.skip_when", when = w),
+        SkipReason::UnknownCommand => t!("settings.import.skip_unknown").to_owned(),
+        SkipReason::HasArgs => t!("settings.import.skip_args").to_owned(),
         SkipReason::WrongContext(c) => {
-            format!("a ação não vale {}", context_text(*c))
+            t!("settings.import.skip_context", context = context_text(*c))
         }
-        SkipReason::RemovalWithoutPair => "remoção sem par no Exodus".to_owned(),
+        SkipReason::RemovalWithoutPair => t!("settings.import.skip_removal").to_owned(),
         SkipReason::SameKey(actions) => {
             let names: Vec<String> = actions.iter().map(|a| a.name()).collect();
-            format!("a mesma tecla para {}", names.join(" e "))
+            t!("settings.import.skip_same_key", actions = join_and(&names))
         }
-        SkipReason::AlreadyBound => "já é assim no Exodus".to_owned(),
-        SkipReason::Malformed => "entrada sem \"key\" ou \"command\"".to_owned(),
+        SkipReason::AlreadyBound => t!("settings.import.skip_bound").to_owned(),
+        SkipReason::Malformed => t!("settings.import.skip_malformed").to_owned(),
     };
     let key = if s.key.is_empty() {
         "?".to_owned()
     } else {
         super::shortcuts::pretty_text(&s.key)
     };
-    format!("{key} · {}: {why}", s.command)
+    t!(
+        "settings.import.skipped_line",
+        key = key,
+        command = s.command,
+        why = why
+    )
 }
 
 /// Aviso das teclas do terminal.
 #[must_use]
 pub fn guard_text(entry: &Entry) -> String {
-    format!(
-        "{} deixa de chegar ao terminal (Ctrl+C/D/K/L/R/Z são do shell). Confirma?",
-        pretty(&entry.key)
-    )
+    t!("settings.import.guard", key = pretty(&entry.key))
 }
 
 #[cfg(test)]

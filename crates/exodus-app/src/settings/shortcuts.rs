@@ -2,6 +2,7 @@
 //! agrupadas, com busca, marca de personalizado, conflito e a linha TOML
 //! para copiar. Edição só pelo `[keybindings]` do `config.toml` na v1.
 
+use crate::i18n::join_and;
 use exodus_core::config::{Warning, WarningKind};
 use exodus_core::keymap::{Action, EditorAction, Issue, Key, Keymap};
 
@@ -32,13 +33,13 @@ impl Group {
 
     /// Título do grupo.
     #[must_use]
-    pub const fn title(self) -> &'static str {
+    pub fn title(self) -> &'static str {
         match self {
-            Self::Tabs => "Abas",
-            Self::Sessions => "Sessões e agentes",
-            Self::Terminal => "Terminal",
-            Self::Window => "Janela",
-            Self::Editor => "Editor (com o foco nele)",
+            Self::Tabs => t!("settings.keys.group.tabs"),
+            Self::Sessions => t!("settings.keys.group.sessions"),
+            Self::Terminal => t!("settings.keys.group.terminal"),
+            Self::Window => t!("settings.keys.group.window"),
+            Self::Editor => t!("settings.keys.group.editor"),
         }
     }
 }
@@ -88,59 +89,59 @@ pub const fn group(action: Action) -> Group {
     }
 }
 
-/// O que a ação faz, em português.
+/// O que a ação faz, no idioma da interface.
 #[must_use]
 pub fn label(action: Action) -> String {
     let text = match action {
-        Action::TabGoto(n) => return format!("Ir para a aba {n}"),
+        Action::TabGoto(n) => return t!("action.tab_goto", n = n),
         Action::Editor(e) => editor_label(e),
-        Action::TabNew => "Nova aba",
-        Action::TabClose => "Fechar a aba",
-        Action::TabReopen => "Reabrir a última aba fechada",
-        Action::TabNext => "Próxima aba",
-        Action::TabPrev => "Aba anterior",
-        Action::SessionNew => "Nova sessão",
-        Action::SessionSwitch => "Busca global",
-        Action::AgentNextWaiting => "Próximo agente esperando",
-        Action::TerminalFind => "Buscar no terminal",
-        Action::Copy => "Copiar a seleção",
-        Action::Paste => "Colar",
-        Action::FontBigger => "Aumentar a fonte",
-        Action::FontSmaller => "Diminuir a fonte",
-        Action::FontReset => "Fonte no tamanho padrão",
-        Action::SidebarToggle => "Mostrar ou esconder a lateral",
-        Action::PanelToggle => "Mostrar ou esconder o painel direito",
-        Action::Settings => "Configurações",
-        Action::None => "Desligado",
+        Action::TabNew => t!("action.tab_new"),
+        Action::TabClose => t!("action.tab_close"),
+        Action::TabReopen => t!("action.tab_reopen"),
+        Action::TabNext => t!("action.tab_next"),
+        Action::TabPrev => t!("action.tab_prev"),
+        Action::SessionNew => t!("action.session_new"),
+        Action::SessionSwitch => t!("action.session_switch"),
+        Action::AgentNextWaiting => t!("action.agent_next_waiting"),
+        Action::TerminalFind => t!("action.terminal_find"),
+        Action::Copy => t!("action.copy"),
+        Action::Paste => t!("action.paste"),
+        Action::FontBigger => t!("action.font_bigger"),
+        Action::FontSmaller => t!("action.font_smaller"),
+        Action::FontReset => t!("action.font_reset"),
+        Action::SidebarToggle => t!("action.sidebar_toggle"),
+        Action::PanelToggle => t!("action.panel_toggle"),
+        Action::Settings => t!("action.settings"),
+        Action::None => t!("action.none"),
     };
     text.to_owned()
 }
 
-const fn editor_label(action: EditorAction) -> &'static str {
+fn editor_label(action: EditorAction) -> &'static str {
     use EditorAction as E;
     match action {
-        E::Save => "Salvar o arquivo",
-        E::Undo => "Desfazer",
-        E::Redo => "Refazer",
-        E::Find => "Buscar no arquivo",
-        E::Replace => "Buscar e substituir",
-        E::GotoLine => "Ir para a linha",
-        E::SelectNext => "Selecionar a próxima ocorrência",
-        E::ToggleComment => "Comentar ou descomentar",
-        E::MoveLineUp => "Mover linhas para cima",
-        E::MoveLineDown => "Mover linhas para baixo",
-        E::CopyLineUp => "Duplicar linhas acima",
-        E::CopyLineDown => "Duplicar linhas abaixo",
-        E::Outdent => "Tirar um nível de recuo",
-        E::ToggleWrap => "Quebra de linha",
-        E::DocStart => "Começo do arquivo",
-        E::DocEnd => "Fim do arquivo",
-        E::WordLeft => "Palavra anterior",
-        E::WordRight => "Próxima palavra",
-        E::LineStart => "Começo da linha",
-        E::LineEnd => "Fim da linha",
-        E::PageUp => "Página acima",
-        E::PageDown => "Página abaixo",
+        E::Save => t!("action.editor.save"),
+        E::Undo => t!("action.editor.undo"),
+        E::Redo => t!("action.editor.redo"),
+        E::Find => t!("action.editor.find"),
+        E::Replace => t!("action.editor.replace"),
+        E::GotoLine => t!("action.editor.goto_line"),
+        E::SelectNext => t!("action.editor.select_next"),
+        E::ToggleComment => t!("action.editor.toggle_comment"),
+        E::MoveLineUp => t!("action.editor.move_line_up"),
+        E::MoveLineDown => t!("action.editor.move_line_down"),
+        E::CopyLineUp => t!("action.editor.copy_line_up"),
+        E::CopyLineDown => t!("action.editor.copy_line_down"),
+        E::Outdent => t!("action.editor.outdent"),
+        E::ToggleWrap => t!("action.editor.toggle_wrap"),
+        E::DocStart => t!("action.editor.doc_start"),
+        E::DocEnd => t!("action.editor.doc_end"),
+        E::WordLeft => t!("action.editor.word_left"),
+        E::WordRight => t!("action.editor.word_right"),
+        E::LineStart => t!("action.editor.line_start"),
+        E::LineEnd => t!("action.editor.line_end"),
+        E::PageUp => t!("action.editor.page_up"),
+        E::PageDown => t!("action.editor.page_down"),
     }
 }
 
@@ -239,16 +240,22 @@ pub fn filter<'a>(rows: &'a [Row], query: &str) -> Vec<&'a Row> {
 #[must_use]
 pub fn issue_text(issue: &Issue) -> String {
     match issue {
-        Issue::InvalidKey { key, error } => format!("\"{key}\": tecla inválida ({error})"),
+        Issue::InvalidKey { key, error } => {
+            t!("settings.keys.issue_invalid_key", key = key, error = error)
+        }
         Issue::UnknownAction { key, action } => {
-            format!("\"{key}\": ação desconhecida \"{action}\"")
+            t!(
+                "settings.keys.issue_unknown_action",
+                key = key,
+                action = action
+            )
         }
         Issue::Conflict { key, actions } => {
             let names: Vec<String> = actions.iter().map(|a| a.name()).collect();
-            format!(
-                "{}: {} na mesma tecla; ficou o padrão",
-                pretty(key),
-                names.join(" e ")
+            t!(
+                "settings.keys.issue_conflict",
+                key = pretty(key),
+                actions = join_and(&names)
             )
         }
     }
@@ -261,13 +268,13 @@ pub fn file_notice(issues: &[Issue], warnings: &[Warning]) -> Option<String> {
     let mut lines: Vec<String> = warnings
         .iter()
         .filter(|w| matches!(w.kind, WarningKind::Syntax(_)) || w.path.starts_with("keybindings"))
-        .map(ToString::to_string)
+        .map(crate::i18n::core_text::warning)
         .collect();
     lines.extend(issues.iter().map(issue_text));
     match lines.len() {
         0 => None,
         1 => lines.pop(),
-        n => Some(format!("{n} problemas: {}", lines.join(" · "))),
+        n => Some(tp!("settings.keys.problems", n, list = lines.join(" · "))),
     }
 }
 
