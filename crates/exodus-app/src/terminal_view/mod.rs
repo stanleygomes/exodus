@@ -5,6 +5,7 @@
 //! terminal mudou (`cx.notify`), então parado não gasta CPU.
 
 mod bench_hooks;
+mod blink;
 mod cache;
 mod control;
 mod element;
@@ -114,6 +115,8 @@ pub struct TerminalView {
     focused: bool,
     /// Texto em composição no IME.
     preedit: Option<String>,
+    /// Cursor piscante (timer só com foco).
+    blink: blink::Blink,
     /// Fração de linha acumulada da rolagem (touchpad).
     scroll_rest: f32,
     /// Idem, da roda repassada ao programa.
@@ -166,13 +169,18 @@ impl TerminalView {
         let activation = cx.observe_window_activation(window, |this, window, cx| {
             this.active = window.is_window_active();
             this.take_ownership(cx);
+            this.sync_blink(cx);
         });
         let focus_sub = cx.on_focus(&focus, window, |this, window, cx| {
             this.focused = true;
             this.active = window.is_window_active();
             this.take_ownership(cx);
+            this.sync_blink(cx);
         });
-        let blur_sub = cx.on_blur(&focus, window, |this, _, _| this.focused = false);
+        let blur_sub = cx.on_blur(&focus, window, |this, _, cx| {
+            this.focused = false;
+            this.sync_blink(cx);
+        });
         let mut view = Self {
             term,
             link: None,
@@ -200,6 +208,7 @@ impl TerminalView {
             active: window.is_window_active(),
             focused: false,
             preedit: None,
+            blink: blink::Blink::default(),
             scroll_rest: 0.0,
             wheel_rest: 0.0,
             last_motion: None,
@@ -255,6 +264,7 @@ impl TerminalView {
         }
         self.pull_term_events();
         self.find_on_output(cx);
+        self.restart_blink();
         self.probe.batch_applied();
         self.busy += started.elapsed();
         tracing::trace!(events, us = started.elapsed().as_micros(), "lote aplicado");

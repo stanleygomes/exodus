@@ -95,16 +95,18 @@ impl Element for TerminalElement {
             ElementInputHandler::new(bounds, self.view.clone()),
             cx,
         );
-        let focused = focus.is_focused(window);
+        let (active, lit) = self.view.read(cx).cursor_state();
+        let focused = active && focus.is_focused(window);
         let cell = prepared.cell;
         // O cache sai da vista durante a pintura (a pintura precisa de `cx`).
-        let (painter, font, spans, underline) = self.view.update(cx, |v, _| {
+        let (painter, font, spans, underline, preedit) = self.view.update(cx, |v, _| {
             let underline = v.paths.underline.clone();
             (
                 std::mem::take(&mut v.cache),
                 v.font.clone(),
                 v.find_spans(),
                 underline,
+                v.preedit.clone(),
             )
         });
         let grid = Grid {
@@ -113,9 +115,10 @@ impl Element for TerminalElement {
             cell,
             spans: &spans,
             underline,
+            preedit: preedit.filter(|_| focused),
         };
         window.with_content_mask(Some(gpui::ContentMask { bounds }), |window| {
-            grid.paint(focused, window, cx);
+            grid.paint((focused, lit), window, cx);
         });
         self.view.update(cx, |v, _| v.cache = painter);
         let (elapsed, shaped) = (prepared.started.elapsed(), prepared.shaped);
@@ -150,6 +153,8 @@ impl TerminalView {
             Ok(frame) => self.cache.sync(frame, &self.font, cell, window),
             Err(e) => tracing::warn!(error = %e, "quadro do terminal falhou"),
         }
+        // O cursor pode ter aparecido ou sumido neste quadro.
+        self.sync_blink(cx);
         cell
     }
 
@@ -182,10 +187,12 @@ struct Grid<'a> {
     spans: &'a [super::find::state::Span],
     /// Caminho sob o mouse com Ctrl (linha, colunas).
     underline: Option<(u16, std::ops::Range<usize>)>,
+    /// Texto em composição no IME (só com foco).
+    preedit: Option<String>,
 }
 
 impl Grid<'_> {
-    fn paint(&self, focused: bool, window: &mut Window, cx: &mut App) {
+    fn paint(&self, (focused, lit): (bool, bool), window: &mut Window, cx: &mut App) {
         let cell = self.cell;
         let Some(origin) = self.cache.origin() else {
             return;
@@ -198,7 +205,11 @@ impl Grid<'_> {
             window,
             cx,
         );
-        self.paint_cursor(origin, focused, window, cx);
+        if let Some(text) = &self.preedit {
+            super::ime::paint_preedit(text, self.cache, (self.font, cell), window, cx);
+        } else if lit || !focused {
+            self.paint_cursor(origin, focused, window, cx);
+        }
         if let Some((row, cols)) = &self.underline {
             #[allow(clippy::cast_precision_loss)]
             let at = point(

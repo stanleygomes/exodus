@@ -1484,6 +1484,7 @@ dependencies = [
  "tree-sitter-typescript",
  "tree-sitter-yaml",
  "unicode-segmentation",
+ "unicode-width",
  "wayland-client",
  "zbus 5.19.0",
 ]

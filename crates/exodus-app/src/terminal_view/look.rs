@@ -19,6 +19,7 @@ impl TerminalView {
             self.cell = None;
         }
         self.take_look(look);
+        self.set_blink(look.blink, cx);
         cx.notify();
     }
 
@@ -38,6 +39,7 @@ impl TerminalView {
         if let Some(active) = cx.try_global::<ActiveLook>() {
             let look = active.0.clone();
             self.take_look(&look);
+            self.blink.enabled = look.blink;
         }
     }
 
