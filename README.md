@@ -1,62 +1,68 @@
 # Exodus
 
-Client nativo para Linux do Rex (Superlogical): máquinas, sessões e abas na
-lateral, um terminal por aba, as mesmas sessões do Rex no Mac e no iPhone.
-Rust + GPUI + libghostty-vt.
+Native Linux client for Rex (Superlogical): machines, sessions and tabs in
+the sidebar, one terminal per tab, the same Rex sessions as on the Mac and
+iPhone. Rust + GPUI + libghostty-vt.
 
-> Projeto independente, sem vínculo com a Superlogical. Requer um Rex Server.
+> Independent project, not affiliated with Superlogical. Requires a Rex Server.
 
-**Status:** v1 fechada (terminal, lateral, agentes, várias máquinas,
-configurações, notas, Git e editor), aguardando a primeira release
-([relatório](docs/REPORT.md), [marcos](docs/EXECUTION.md)).
+**Status:** v1 complete (terminal, sidebar, agents, multiple machines,
+settings, notes, Git and editor), waiting for the first release
+([report](docs/REPORT.md), [milestones](docs/EXECUTION.md)).
 
-## Requisitos
+## Requirements
 
-- Linux com Wayland ou X11, glibc ≥ 2.35 (Ubuntu 22.04+)
-- `rex` instalado e o server rodando (`rex server install`)
-- Bibliotecas (já vêm no Ubuntu desktop): `libxcb1 libxkbcommon0
+- Linux with Wayland or X11, glibc ≥ 2.35 (Ubuntu 22.04+)
+- `rex` installed and the server running (`rex server install`)
+- Libraries (already on Ubuntu desktop): `libxcb1 libxkbcommon0
   libxkbcommon-x11-0 libwayland-client0 libwayland-egl1 libegl1`
 
-## Instalar
+## Install
 
-Ainda sem release publicada. Cada release traz três formatos:
+No release published yet. Each release ships three formats:
 
 - `.deb`: `sudo apt install ./exodus-vX.Y.Z-linux-amd64.deb`
 - `.tar.gz`: `tar xzf exodus-*.tar.gz && exodus-*/install.sh`
-- AppImage: `chmod +x exodus-*.AppImage && ./exodus-*.AppImage` (pede `fuse3`)
-- Do código: `make install` (em `~/.local`; `make uninstall` desfaz)
+- AppImage: `chmod +x exodus-*.AppImage && ./exodus-*.AppImage` (needs `fuse3`)
+- From source: `make install` (into `~/.local`; `make uninstall` undoes it)
 
-## Compilar
+## Build
 
 ```sh
 sudo apt install clang libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
   libvulkan-dev libfontconfig-dev libfreetype-dev libssl-dev libdbus-1-dev \
   libx11-xcb-dev libxcb1-dev
-# Rust via rustup (versão fixa em rust-toolchain.toml) e Zig 0.17.1 no PATH
-make run            # abre no seu Rex
-make run-isolated   # abre num Rex isolado e descartável
+# Rust via rustup (pinned in rust-toolchain.toml) and Zig 0.17.1 on PATH
+make run            # opens on your Rex
+make run-isolated   # opens on a throwaway, isolated Rex
 ```
 
-`make help` lista o resto (`check`, `test`, `bench`, `package`).
+`make help` lists the rest (`check`, `test`, `bench`, `package`).
 
-## Configuração
+## Configuration
 
-| O quê | Onde |
+| What | Where |
 | --- | --- |
-| Config (TOML, só o que difere do padrão) | `~/.config/exodus/config.toml` |
-| Notas | `~/.config/exodus/notes/*.md` |
-| Histórico dos agentes | `~/.local/state/exodus/history.db` |
+| Config (TOML, only what differs from the defaults) | `~/.config/exodus/config.toml` |
+| Notes | `~/.config/exodus/notes/*.md` |
+| Agent history | `~/.local/state/exodus/history.db` |
 
-Os atalhos usam Ctrl+Shift: T nova aba, W fecha, K busca, F busca no terminal,
-B lateral, E painel. A lista completa fica em Configurações › Atalhos; para
-redefinir, use `[keybindings]` ("Editar atalhos" abre no editor do Exodus;
-"Importar do VS Code" traz os seus).
+Shortcuts use Ctrl+Shift: T new tab, W close, K search, F find in terminal,
+B sidebar, E panel. The full list is in Settings › Shortcuts; to rebind, use
+`[keybindings]` ("Edit Shortcuts" opens it in the Exodus editor; "Import from
+VS Code" brings yours).
 
-## Docs
+## Language
 
-[Plano](docs/PLAN.md) · [Design](docs/DESIGN.md) · [Qualidade](docs/QUALITY.md) ·
-[Protocolo do Rex](docs/phase0/SPEC.md) · [Para agentes](AGENTS.md)
+English by default; Brazilian Portuguese when `LANG` starts with `pt`.
+Settings › Appearance › Language (`[appearance] language`) overrides it and
+switches live. Adding a language: [crates/exodus-app/README.md](crates/exodus-app/README.md#idioma-i18n).
 
-## Licença
+## Docs (Portuguese)
+
+[Plan](docs/PLAN.md) · [Design](docs/DESIGN.md) · [Quality](docs/QUALITY.md) ·
+[Rex protocol](docs/phase0/SPEC.md) · [For agents](AGENTS.md)
+
+## License
 
 [MIT](LICENSE)
