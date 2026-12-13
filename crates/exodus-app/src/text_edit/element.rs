@@ -252,6 +252,9 @@ impl TextEditor {
 
     fn font(&self, style: SpanStyle) -> Font {
         let mut font = gpui::font(self.style.font_family.clone());
+        // Ligadura junta `->` num glifo só e desalinha a grade de colunas
+        // (cursor e seleção medem caractere a caractere).
+        font.features = gpui::FontFeatures::disable_ligatures();
         if style.bold {
             font.weight = FontWeight::BOLD;
         }
