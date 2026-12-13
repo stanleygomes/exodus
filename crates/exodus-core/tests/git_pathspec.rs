@@ -70,3 +70,24 @@ fn bracket_names_stage_and_resolve_only_themselves() {
     assert_eq!(status.staged.len(), 1);
     assert_eq!(status.changes.len(), 2);
 }
+
+#[test]
+fn twenty_thousand_paths_stage_and_unstage_in_one_go() {
+    require_git!();
+    let sb = common::init();
+    sb.commit_file("keep.txt", "k\n", "base");
+    let dir = sb.path().join("d");
+    std::fs::create_dir(&dir).expect("mkdir");
+    // ~2.8 MB of names: more than ARG_MAX (2 MB) would allow as arguments.
+    let pad = "p".repeat(128);
+    let paths: Vec<String> = (0..20_000).map(|i| format!("d/{pad}{i:05}")).collect();
+    for p in &paths {
+        std::fs::write(sb.path().join(p), "x").expect("write");
+    }
+    let refs: Vec<&str> = paths.iter().map(String::as_str).collect();
+    sb.repo.stage_paths(&refs).expect("stage all of them");
+    let staged = sb.git(&["diff", "--cached", "--name-only", "-z"]);
+    assert_eq!(staged.split('\0').filter(|p| !p.is_empty()).count(), 20_000);
+    sb.repo.unstage_paths(&refs).expect("unstage all of them");
+    assert!(sb.git(&["diff", "--cached", "--name-only"]).is_empty());
+}

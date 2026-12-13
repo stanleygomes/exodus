@@ -27,9 +27,10 @@ impl Repo {
         self.run_stdin(args, &patch).map(|_| ())
     }
 
-    /// `git add` for the given paths.
+    /// `git add` for the given paths (any number: they go on stdin, so a
+    /// group of 20 000 files does not hit the argument size limit).
     pub fn stage_paths(&self, paths: &[&str]) -> Result<(), GitError> {
-        self.run_with_paths(&["add", "--"], paths)
+        self.run_with_paths(&["add", "--all"], paths)
     }
 
     /// Stages everything, including untracked files.
@@ -40,9 +41,9 @@ impl Repo {
     /// Takes the paths out of the index (works before the first commit).
     pub fn unstage_paths(&self, paths: &[&str]) -> Result<(), GitError> {
         if self.has_head()? {
-            self.run_with_paths(&["restore", "--staged", "--"], paths)
+            self.run_with_paths(&["restore", "--staged"], paths)
         } else {
-            self.run_with_paths(&["rm", "--cached", "-r", "-q", "--"], paths)
+            self.run_with_paths(&["rm", "--cached", "-r", "-q"], paths)
         }
     }
 
@@ -69,12 +70,19 @@ impl Repo {
             .success())
     }
 
+    /// Runs `base` with `paths` fed NUL-separated on stdin (literal, as
+    /// every pathspec of the runner).
     fn run_with_paths(&self, base: &[&str], paths: &[&str]) -> Result<(), GitError> {
         if paths.is_empty() {
             return Ok(());
         }
         let mut args = base.to_vec();
-        args.extend_from_slice(paths);
-        self.run(&args).map(|_| ())
+        args.extend(["--pathspec-from-file=-", "--pathspec-file-nul"]);
+        let mut list = Vec::with_capacity(paths.iter().map(|p| p.len() + 1).sum());
+        for path in paths {
+            list.extend_from_slice(path.as_bytes());
+            list.push(0);
+        }
+        self.run_stdin(&args, &list).map(|_| ())
     }
 }
