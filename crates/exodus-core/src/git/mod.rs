@@ -20,6 +20,23 @@
 //! | Stash | [`Repo::stashes`], [`Repo::stash_push`] |
 //! | History | [`Repo::log_page`], [`GraphState`] |
 //! | Conflicts | [`Repo::read_conflicts`], [`Repo::mark_resolved`] |
+//!
+//! Safety rules every command follows:
+//!
+//! - Paths are literal (`GIT_LITERAL_PATHSPECS=1`): `x*` or `[ab].txt`
+//!   never match other files. Path lists go on stdin
+//!   (`--pathspec-from-file`), so any number fits.
+//! - Diffs that feed patches pin the format against the user's config
+//!   (`a/` `b/` prefixes, no textconv, no external tool, no color) and are
+//!   parsed from bytes: text that is not UTF-8 is kept exact in
+//!   [`DiffLine::raw`] and written back unchanged.
+//! - Parts of binary, renamed, new or deleted files are refused with
+//!   [`GitError::WholeFileOnly`].
+//! - Stash actions name the stash by hash too; a moved stash is found by
+//!   it, a vanished one is [`GitError::Stale`].
+//! - [`Repo::status`] follows `status.showUntrackedFiles` (unset = one by
+//!   one) and flags hidden untracked files in
+//!   [`Status::untracked_hidden`].
 
 mod blame;
 mod branch;

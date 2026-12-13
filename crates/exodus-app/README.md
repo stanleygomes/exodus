@@ -197,6 +197,14 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   ao trocar de nota, ao voltar à lista, ao sair do app (`on_app_quit`) e
   ao soltar a vista (`Drop`). Vigia `notify` na pasta: sem edição local
   recarrega; com edição, aviso "manter a minha / usar a do disco".
+  Nada de varrer a pasta na thread da UI: lista e busca rodam em
+  `background_spawn` (resposta velha descartada pela geração); salvar,
+  criar, renomear e apagar atualizam só a entrada (`NoteStore::summary`,
+  que lê 8 KB); o eco do próprio save no vigia não relê a lista; com o
+  painel fechado ou na aba Git o vigia só junta os caminhos e confere
+  ao voltar. Medido com 2500 notas (debug, cache quente): o Ctrl+Shift+K
+  fazia 31–58 ms de I/O na thread da UI e cada tecla da busca 35–87 ms;
+  agora zero, e atualizar a entrada salva custa 0,02 ms.
 - **Editor** (`text_edit/`): rope (`ropey`), posições em bytes UTF-8,
   grafemas e palavras (`unicode-segmentation`); seleção com mouse
   (duplo = palavra, triplo = linha, Shift estende, arrastar rola),
@@ -205,8 +213,9 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   sublinhado. Só as linhas visíveis são moldadas. A quebra é incremental:
   cada mudança refaz só as linhas lógicas tocadas (o diário de trocas do
   modelo diz quais). Mede caractere a caractere (fonte mono).
-- **Busca global:** grupo "Notas" (`Item::note`, lido da pasta quando a
-  busca abre); Enter abre a nota no painel.
+- **Busca global:** grupo "Notas" (`Item::note`, lido da pasta numa
+  thread de fundo quando a busca abre, 64 KB por nota; o flutuante
+  aparece na hora com as abas); Enter abre a nota no painel.
 
 ## Editor de arquivos (M12)
 
@@ -316,6 +325,17 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   quando a rolagem chega a 60 do fim; grafo pintado num `canvas` por
   linha (curvas, cor por coluna, até 12 colunas), refs, assunto, autor,
   data relativa e hash. Clique: arquivos do commit, "Copiar hash", diff.
+- **Segurança:** caminhos sempre literais (`GIT_LITERAL_PATHSPECS`; o
+  stash usa noglob) e passados pelo stdin (`--pathspec-from-file`, sem
+  limite de quantidade); diffs que viram patch fixam `a/` `b/`, sem
+  textconv, ferramenta externa nem cor, contra o gitconfig do usuário
+  (testado com um gitconfig hostil); bytes que não são UTF-8 voltam
+  intactos no stage por linha. Parte de arquivo novo, apagado, renomeado
+  ou binário é recusada com mensagem. Stash age pelo hash (se a lista
+  mudou, acha pelo hash ou recusa) e a confirmação fecha quando a lista
+  muda. O status segue `status.showUntrackedFiles` (sem ele, um a um;
+  com `no`, a lista avisa que estão ocultos). Desfazer é ignorado
+  durante a composição do IME.
 - **Conflitos:** regiões abertas com nosso/deles e "Nosso / Deles /
   Ambos" por região, "Tudo nosso/deles" e "Marcar como resolvido" (só
   sem marcadores; o core recusa antes).
@@ -497,8 +517,7 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
 
 - Notas: sem renomear/apagar pela lista (só na nota aberta); prévia sem
   tabelas nem imagens (viram texto). Arquivo renomeado fora do app com
-  edição pendente é regravado com o nome antigo. A busca global lê
-  as notas na thread da UI ao abrir (até 2000, 64 KB cada).
+  edição pendente é regravado com o nome antigo.
 - Notas com conflito sem resolver: trocar de nota ou voltar à lista é
   recusado; ao fechar o app, a edição local vira a nota "<id> (conflito)".
 - Lateral: renomear aba/sessão, menu `•••` no hover, animação da
