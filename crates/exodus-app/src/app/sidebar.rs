@@ -231,7 +231,8 @@ impl Root {
         };
         let selected = self.active.as_ref() == Some(&key);
         let now = self.ws.agent_now_ms();
-        let tip = (tab.app.is_some() || tab.agent.is_some()).then(|| {
+        let tip_on = self.pane_menu.is_none() && (tab.app.is_some() || tab.agent.is_some());
+        let tip = tip_on.then(|| {
             let status = crate::workspace::elapsed::status_line(tab, now);
             super::history_tip::builder(core_key(&key), status, now)
         });
