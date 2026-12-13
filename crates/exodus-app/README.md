@@ -9,9 +9,9 @@ Rex, cada um com sua conexão.
 ## Rodar
 
 ```sh
-make run                 # rex server isolado e descartável (/bin/sh)
-EXODUS_SHELL=/bin/zsh make run
-make run-rex             # o Rex de verdade (socket local), release
+make run                 # o Rex de verdade (socket local), release
+make run-isolated        # rex server isolado e descartável (/bin/sh)
+EXODUS_SHELL=/bin/zsh make run-isolated
 exodus --endpoint unix:///abs/rex.sock --session <id|rótulo>
 ```
 

@@ -26,7 +26,7 @@ sequencial, um agente por vez.
 | M0 | **Esqueleto**: workspace com 3 crates, `rust-toolchain.toml`, lints, `Makefile`, CI no GitHub Actions, `AGENTS.md` | `make check` verde local e no CI | 45 min |
 | M1 | **Motor (spike de risco)**: `exodus-term` compila a libghostty-vt (Zig, Ghostty em commit fixo) e expõe API segura | teste restaura um snapshot real (`GHOSTSNP`, gravado de um server isolado) e o texto da tela bate com `rex capture`. **Falhou → plano B** (`alacritty_terminal`), anotado no relatório | 2 h |
 | M2 | **Protocolo**: `exodus-proto` com control (hello, request/response, eventos com `seq`) e data stream (ticket, snapshot, bytes, mensagens de tamanho), reconexão | testes contra server isolado: criar sessão, digitar `echo oi`, ler `oi`; dois clients veem os mesmos bytes; queda e retomada sem perder byte | 2 h |
-| M3 | **Terminal na tela**: janela GPUI desenhando a grade, input por `client.key`, paste, resize + `own_block` no foco, seleção e cópia | `make run` abre um terminal funcional num server isolado; teste mede o frame | 2 h |
+| M3 | **Terminal na tela**: janela GPUI desenhando a grade, input por `client.key`, paste, resize + `own_block` no foco, seleção e cópia | `make run-isolated` abre um terminal funcional num server isolado; teste mede o frame | 2 h |
 | M4 | **Benchmarks** (§6 do PLAN): vazão, frame p99, tecla→frame, CPU parado, RAM com 20 abas, abertura | `make bench` gera tabela com números vs metas; meta estourada vira item do relatório (não bloqueia o resto) | 1 h |
 | M4b | **Buscar no terminal** (Ctrl+Shift+F): barra de busca no terminal atual com scrollback, próximo/anterior, destaque, contagem (módulo `search` do ghostty-vt) | teste com texto conhecido no scrollback: acha todas as ocorrências e rola até elas | 1 h |
 | M5 | **Casca**: lateral host → sessões → abas, nova/fechar/reabrir aba, arrastar para reordenar, ordenação Manual/Nome/Atividade separada para sessões e abas, Ctrl+Shift+K (busca global: abas/sessões; notas entram no M10), ícones por agente → linguagem rodando → tecnologia da pasta (regras do Starship) → `>_` + caminho (DESIGN.md) + lateral translúcida e vidro desenhado nos flutuantes (DESIGN.md § Vidro) | testes de estado da lateral contra server isolado (criar/fechar/mover aparece na hora; mudança feita por outro client também); tabela de detecção testada com pastas de exemplo; ordenações testadas (natural, estável, arrastar em Nome/Atividade vira Manual) | 2 h |
@@ -66,7 +66,7 @@ temas extras além de 1 claro + 1 escuro.
 ## Relatório da manhã (`docs/REPORT.md`)
 
 1. Resumo em 5 linhas: o que dá pra usar agora.
-2. Como rodar (`make run`), e como apontar pro Rex real.
+2. Como rodar (`make run` no Rex real, `make run-isolated` num descartável).
 3. Tabela de marcos: ✅ / ⚠️ parcial / ❌, com o motivo.
 4. Desempenho: tabela de números vs metas.
 5. `make check` e CI: resultado.

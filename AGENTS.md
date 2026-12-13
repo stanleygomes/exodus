@@ -31,8 +31,9 @@ código da libghostty-vt (precisa de rede).
 ## `make check` é obrigatório (é o mesmo do CI)
 
 `fmt --check` · `clippy -D warnings` · `test` · `cargo deny` · `cargo machete` ·
-`typos`. Vermelho = não commita. Outros: `make run`, `make test`, `make fmt`,
-`make bench`, `make help`.
+`typos`. Vermelho = não commita. Outros: `make run` (Rex real),
+`make run-isolated` (Rex descartável), `make test`, `make fmt`, `make bench`,
+`make help`.
 
 ## Lints (viram erro; `Cargo.toml` + `clippy.toml`)
 

@@ -33,8 +33,8 @@ sudo apt install clang libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
   libvulkan-dev libfontconfig-dev libfreetype-dev libssl-dev libdbus-1-dev \
   libx11-xcb-dev libxcb1-dev
 # Rust via rustup (versão fixa em rust-toolchain.toml) e Zig 0.17.1 no PATH
-make run-rex   # abre no seu Rex
-make run       # abre num Rex isolado e descartável
+make run            # abre no seu Rex
+make run-isolated   # abre num Rex isolado e descartável
 ```
 
 `make help` lista o resto (`check`, `test`, `bench`, `package`).

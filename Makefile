@@ -2,7 +2,7 @@
 export PATH := $(HOME)/.cargo/bin:$(HOME)/.local/zig:$(PATH)
 
 .DEFAULT_GOAL := help
-.PHONY: help check fmt run run-rex test bench structure release-preview package
+.PHONY: help check fmt run run-isolated test bench structure release-preview package
 
 help: ## lista os alvos
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -18,11 +18,11 @@ check: ## tudo que o CI roda (formato, lints, testes, deny, machete, typos)
 fmt: ## formata o código
 	cargo fmt --all
 
-run: ## abre o Exodus num rex server isolado e descartável
-	scripts/run-isolated.sh
-
-run-rex: ## abre o Exodus no Rex de verdade (socket local)
+run: ## abre o Exodus no Rex de verdade (socket local)
 	cargo run --release -p exodus-app --bin exodus
+
+run-isolated: ## abre o Exodus num rex server isolado e descartável
+	scripts/run-isolated.sh
 
 test: ## roda os testes
 	cargo test --workspace
