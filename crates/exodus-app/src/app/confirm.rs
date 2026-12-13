@@ -163,7 +163,7 @@ impl Root {
             .items_center()
             .justify_center()
             .rounded(px(self.corner))
-            .bg(theme::color(0x0000_0055))
+            .bg(theme::color(scrim(theme::is_light())))
             .on_click(
                 cx.listener(|this, _, window, cx| this.answer_confirm(Answer::No, window, cx)),
             )
@@ -175,6 +175,14 @@ impl Root {
             )
             .into_any_element()
     }
+}
+
+/// Véu atrás do diálogo. No claro, 33% de preto já escurece bem; no
+/// escuro o fundo é quase preto e 33% some (#16171b vira #0f0f12, o print
+/// do QA não mostrava), então lá o véu é 60%: o texto do terminal e da
+/// lateral apaga e o diálogo fica na frente.
+fn scrim(light: bool) -> u32 {
+    if light { 0x0000_0055 } else { 0x0000_0099 }
 }
 
 fn title(ask: &Ask, label: &str) -> String {
