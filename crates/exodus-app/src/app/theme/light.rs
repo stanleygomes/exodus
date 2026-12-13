@@ -9,6 +9,7 @@
 //! - Véu branco translúcido (seleção, hover, bordas, texto secundário):
 //!   vira véu preto; os fracos (< 25%) a 3/4 da opacidade, como na Apple
 //!   (seleção branco 8% → preto 6%).
+//! - O brilho fino do topo dos flutuantes continua branco.
 //! - O resto (cores de marca, sombras pretas, branco opaco) fica igual.
 
 /// Fundos e texto: `(escuro, claro)`, `0xRRGGBB`.
@@ -46,11 +47,18 @@ const ACCENTS: &[(u32, u32)] = &[
     (0xa3_a3a3, 0x52_5252),
 ];
 
+/// Brilho do topo dos flutuantes no claro: branco 70% sobre a tinta clara.
+const SHINE: u32 = 0xffff_ffb3;
+
 /// Abaixo disso (25%) o véu é fundo e fica a 3/4 da opacidade.
 const FAINT: u32 = 0x40;
 
 /// A cor `0xRRGGBBAA` (tokens escuros) no modo claro.
 pub(super) fn resolve(rgba_hex: u32) -> u32 {
+    if rgba_hex == super::FLOAT_SHINE {
+        // O brilho do topo dos flutuantes continua branco (é luz, não véu).
+        return SHINE;
+    }
     let (rgb, alpha) = (rgba_hex >> 8, rgba_hex & 0xFF);
     if rgb == 0xFF_FFFF && alpha < 0xFF {
         let alpha = if alpha < FAINT {
