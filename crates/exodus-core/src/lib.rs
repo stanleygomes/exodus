@@ -5,6 +5,7 @@
 //! sozinha. O app (`exodus-app`) só desenha o que esta crate decide.
 
 pub mod agents;
+pub mod config;
 pub mod detect;
 pub mod hosts;
 pub mod notes;
