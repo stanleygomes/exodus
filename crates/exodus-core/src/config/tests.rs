@@ -275,3 +275,26 @@ fn bad_cached_hosts_are_skipped_with_a_warning() {
     assert_eq!(loaded.warnings.len(), 1);
     assert_eq!(loaded.warnings[0].path, "hosts.cached");
 }
+
+#[test]
+fn save_section_keeps_hand_edits_made_after_load() {
+    let dir = tempfile::tempdir().unwrap();
+    let p = paths(dir.path());
+    // The app loaded an empty file (all defaults)...
+    let mut config = Config::load(&p).unwrap().config;
+    // ...then the user edited the file by hand...
+    std::fs::create_dir_all(p.config_dir()).unwrap();
+    let hand = "[terminal]\nfont_size = 17.0 # bigger\n\n[keybindings]\n\"ctrl+shift+t\" = \"tab.close\"\n";
+    std::fs::write(p.config_file(), hand).unwrap();
+    // ...and only the session sort changed in the app.
+    config.sessions.sort_sessions = SortMode::Name;
+    let text = config.save_section(&p, Section::Sessions).unwrap();
+    let loaded = Config::load(&p).unwrap().config;
+    assert!((loaded.terminal.font_size - 17.0).abs() < 1e-9, "{text}");
+    assert!(text.contains("# bigger"), "{text}");
+    assert_eq!(
+        loaded.keybindings.get("ctrl+shift+t").map(String::as_str),
+        Some("tab.close")
+    );
+    assert_eq!(loaded.sessions.sort_sessions, SortMode::Name);
+}

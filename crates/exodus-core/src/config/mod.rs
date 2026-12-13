@@ -58,6 +58,20 @@ pub enum Section {
     Keybindings,
 }
 
+impl Section {
+    /// Every section, in file order.
+    pub const ALL: [Self; 8] = [
+        Self::Appearance,
+        Self::Terminal,
+        Self::Tabs,
+        Self::Power,
+        Self::Notifications,
+        Self::Hosts,
+        Self::Sessions,
+        Self::Keybindings,
+    ];
+}
+
 /// Errors of the config module (content problems are [`Warning`]s instead).
 #[derive(Debug, thiserror::Error)]
 pub enum ConfigError {

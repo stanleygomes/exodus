@@ -7,7 +7,7 @@ use toml_edit::{DocumentMut, Item, Table, Value};
 
 use super::fields::Writer;
 use super::sections::FileSection;
-use super::{Config, ConfigError, Paths};
+use super::{Config, ConfigError, Paths, Section};
 
 impl Config {
     /// Produce the new file text from the current one (`existing` may be
@@ -16,15 +16,46 @@ impl Config {
         let mut doc: DocumentMut = existing
             .parse()
             .map_err(|e: toml_edit::TomlError| ConfigError::Syntax(e.to_string()))?;
-        write_section(&mut doc, &self.appearance);
-        write_section(&mut doc, &self.terminal);
-        write_section(&mut doc, &self.tabs);
-        write_section(&mut doc, &self.power);
-        write_section(&mut doc, &self.notifications);
-        write_section(&mut doc, &self.hosts);
-        write_section(&mut doc, &self.sessions);
-        write_keybindings(&mut doc, self);
+        for section in Section::ALL {
+            self.write_one(&mut doc, section);
+        }
         Ok(doc.to_string())
+    }
+
+    /// Like [`Config::render`], but only `section` comes from `self`: the
+    /// rest of `existing` stays as it is, including hand edits made after
+    /// this config was loaded.
+    pub fn render_section(&self, existing: &str, section: Section) -> Result<String, ConfigError> {
+        let mut doc: DocumentMut = existing
+            .parse()
+            .map_err(|e: toml_edit::TomlError| ConfigError::Syntax(e.to_string()))?;
+        self.write_one(&mut doc, section);
+        Ok(doc.to_string())
+    }
+
+    /// Save only `section`, re-reading the file first (atomic, like
+    /// [`Config::save`]).
+    pub fn save_section(&self, paths: &Paths, section: Section) -> Result<String, ConfigError> {
+        let path = paths.config_file();
+        let existing = read_or_empty(&path)?;
+        let text = self.render_section(&existing, section)?;
+        if text != existing {
+            write_atomic(&path, &text)?;
+        }
+        Ok(text)
+    }
+
+    fn write_one(&self, doc: &mut DocumentMut, section: Section) {
+        match section {
+            Section::Appearance => write_section(doc, &self.appearance),
+            Section::Terminal => write_section(doc, &self.terminal),
+            Section::Tabs => write_section(doc, &self.tabs),
+            Section::Power => write_section(doc, &self.power),
+            Section::Notifications => write_section(doc, &self.notifications),
+            Section::Hosts => write_section(doc, &self.hosts),
+            Section::Sessions => write_section(doc, &self.sessions),
+            Section::Keybindings => write_keybindings(doc, self),
+        }
     }
 
     /// Save to `config.toml`, atomically (temp file + rename).
