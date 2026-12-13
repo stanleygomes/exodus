@@ -27,8 +27,9 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
 | `src/connection/` | cola proto ↔ term sem UI: escolher sessão/bloco, aplicar o stream no `Term`, tema (texto → `Rgb`) |
 | `src/terminal_view/` | a vista: `link.rs` (stream), `control.rs` (eventos, dono, reconexão), `retry.rs`/`resize.rs` (políticas sem UI, testadas), `element.rs` + `cache.rs` (pintura), `runs.rs`, `input.rs`/`keys.rs`/`ime.rs`/`paste.rs` (entrada), `selection.rs`, `metrics.rs`, `font.rs`, `find/` (busca, Ctrl+Shift+F) |
 | `src/workspace/` | modelo da lateral **sem GPUI** (testado sem janela): `apply.rs` (eventos, views, dados da aba), `icons.rs` (`exodus-core::detect` + `list_dir`), `order.rs` (Manual/Nome/Atividade, arrastar), `find.rs` (busca global), `net.rs` (pedidos de cada efeito e ações com desfazer), `agents.rs` (eventos → `exodus-core::agents`, Ctrl+Shift+J), `elapsed.rs` (textos de tempo) |
-| `src/app/` | a janela: `hub.rs` (um control por host), `fleet.rs` (lista de hosts, remotos, tela Hosts), `tabs.rs` (vistas vivas), `actions.rs` (atalhos e cliques), `chrome.rs` (decoração própria), `sidebar.rs`/`rows.rs`, `card.rs`, `panel.rs` (painel: abrir, borda, config), `search.rs`, `menu.rs`, `theme.rs` (tokens e regras do vidro), `keys.rs`, `tour.rs`, `agents.rs` (notificações, dock, histórico, relógio), `attention.rs`, `history_tip.rs` |
-| `src/text_edit/` | editor de texto reutilizável (notas; base do editor do M12): `buffer.rs` (rope), `model.rs` + `history.rs` (seleção, edição, desfazer), `layout.rs` (quebra visual), `highlight.rs` (trait do realce), `keys.rs`; GPUI em `view.rs`, `input.rs`, `ime.rs`, `element.rs` |
+| `src/app/` | a janela: `hub.rs` (um control por host), `fleet.rs` (lista de hosts, remotos, tela Hosts), `tabs.rs` (vistas vivas), `editors.rs` (abas de editor na casca), `path_open.rs` (caminho clicado no terminal), `actions.rs` (atalhos e cliques), `chrome.rs` (decoração própria), `sidebar.rs`/`rows.rs`, `card.rs`, `panel.rs` (painel: abrir, borda, config), `search.rs`, `menu.rs`, `theme.rs` (tokens e regras do vidro), `keys.rs`, `tour.rs`, `agents.rs` (notificações, dock, histórico, relógio), `attention.rs`, `history_tip.rs` |
+| `src/text_edit/` | editor de texto reutilizável (notas e o editor de arquivos). Sem GPUI: `buffer.rs` (rope, diário de trocas), `model.rs` + `history.rs` (várias seleções, transações, desfazer), `edit.rs`, `ops.rs` (comentar, mover/duplicar linha, recuo, Ctrl+D, ir para linha), `search.rs`, `layout.rs` (quebra **incremental por linha**), `highlight.rs` (trait do realce), `keys.rs`. GPUI: `view.rs`, `commands.rs`, `input.rs`, `ime.rs`, `element.rs`, `gutter.rs` (números e marcas do git) |
+| `src/editor/` | abas de editor (M12). Sem GPUI: `lang.rs` (linguagem pelo nome/shebang), `syntax/` (tree-sitter: gramáticas sob demanda, captura → cor do tema, realce incremental), `file.rs` (ler/gravar, binário, grande, mudança de fora), `saved.rs` (lista salva), `path_link.rs` (caminhos na tela do terminal), `keys.rs` (mapa `editor.*` → comando), `changes.rs` (diff e marcas do git). GPUI: `tab.rs` (a aba), `actions.rs` (salvar, vigiar, avisos), `find_bar.rs` (Ctrl+F/H/G), `diff_pane.rs` + `diff_rows.rs` ("ver mudanças"), `style.rs` |
 | `src/notes/` | notas globais: `state.rs` (camada sem GPUI sobre `exodus-core::notes`), `markdown.rs` (realce), `preview.rs` (pulldown-cmark → blocos), `watch.rs` (notify), `index.rs` (busca global), vista em `view.rs`/`list.rs`/`page.rs` |
 | `src/git_panel/` | aba Git (M11). Sem GPUI: `target.rs` (repositório da aba focada), `groups.rs`, `diff_model.rs` + `words.rs` (linhas, seleção, palavras alteradas), `ops.rs` (cada mudança como dado), `snapshot.rs`, `history.rs`, `branches.rs`, `message.rs` (contador de 72), `human.rs` (erros em português), `watch.rs`; testes em `tests.rs`. GPUI: `view.rs`, `tasks.rs` (git em thread de fundo), `render.rs` e um `*_view.rs` por tela |
 | `src/panel/` | painel direito: `PanelView` (abas Git · Notas) e `width.rs` (limites, arrasto, decisão do resize) |
@@ -148,10 +149,9 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   `client.undo_close` a devolve com o mesmo ID (testado contra o server
   isolado). O × do cartão fica do lado oposto ao × da janela e só aparece
   com o mouse no cabeçalho.
-- **Abas de editor (M12):** o modelo já aceita `TabKind::Editor` (abas
-  locais, ID com `local:`, que nunca vão ao Rex e sobrevivem às views) e a
-  troca usa `tabs::TabView`; falta só a variante do editor. Abertura leve:
-  janela, lateral, conexão e a aba focada; nada pesado no caminho.
+- **Abas de editor (M12):** `TabKind::Editor` (abas locais, ID
+  `local:editor:N`, que nunca vão ao Rex e sobrevivem às views). Abertura
+  leve: janela, lateral, conexão e a aba focada; nada pesado no caminho.
 - **Ordem:** abas e sessões na ordem do server (`move_window` e
   `session.move`, que sincronizam com Mac/iPhone; aplicadas já no modelo
   e relidas se o pedido falhar). Só o modo (Manual/Nome/Atividade) fica
@@ -202,11 +202,73 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   (duplo = palavra, triplo = linha, Shift estende, arrastar rola),
   copiar/recortar/colar (soltar copia para a primária), desfazer/refazer
   agrupando digitação, quebra visual, IME com texto em composição
-  sublinhado. Só as linhas visíveis são moldadas. Limite: a quebra
-  refaz o texto todo a cada mudança (bom para notas; o M12 deve refazer
-  só as linhas sujas). A quebra mede caractere a caractere (fonte mono).
+  sublinhado. Só as linhas visíveis são moldadas. A quebra é incremental:
+  cada mudança refaz só as linhas lógicas tocadas (o diário de trocas do
+  modelo diz quais). Mede caractere a caractere (fonte mono).
 - **Busca global:** grupo "Notas" (`Item::note`, lido da pasta quando a
   busca abre); Enter abre a nota no painel.
+
+## Editor de arquivos (M12)
+
+- **Abrir:** Ctrl+clique num caminho do terminal (`arq`, `arq:linha`,
+  `arq:linha:col`: rustc/cargo, pytest e traceback do Python, node, tsc,
+  go, gcc, Claude Code), resolvido contra a pasta da aba; com Ctrl, o
+  caminho sob o mouse ganha sublinhado. Clique direito no caminho: abrir
+  no editor do Exodus, no `$EDITOR` numa aba nova do Rex (na pasta do
+  arquivo, digitando `"${EDITOR:-vi}" +linha 'arq'`) ou a pasta pelo
+  sistema (portal OpenURI). A aba nasce na sessão de onde veio, logo
+  depois da aba de origem, com o ícone da linguagem; arquivo já aberto na
+  sessão só ganha o foco.
+- **Lista salva** em `~/.local/state/exodus/editors.json` (sessão,
+  posição, caminho, linha do cursor), gravada ao abrir/fechar e ao sair.
+  Na abertura volta ao modelo **sem ler os arquivos**: a vista (e a
+  leitura, numa tarefa de fundo) só nasce quando a aba é focada. Volta
+  só quando a sessão já tem as abas do Rex (senão perderia a posição);
+  sessão de host fora do ar espera. A vista não entra no limite de
+  terminais vivos (soltá-la perderia o que não foi salvo).
+- **Arquivo:** binário (byte zero ou UTF-8 inválido) não abre; acima de
+  20 MB abre só para ler (com aviso); acima de 256 MB não abre; sem
+  permissão de escrita, só leitura. Gravar: temporário na mesma pasta com
+  as permissões do original + `rename` (link simbólico grava no destino).
+  Antes de gravar confere o carimbo (data, tamanho, hash): mudou no disco
+  → "Sobrescrever / Recarregar / Cancelar". Vigia (`notify`) a pasta: sem
+  edição local recarrega; com edição, avisa. Fechar com ● pergunta
+  (Salvar e fechar / Descartar / Cancelar).
+- **Editar:** números de linha, linha atual, marcas do git na margem;
+  várias seleções (Ctrl+D, Alt+clique; digitar, apagar, colar uma linha
+  por cursor); comentar (Ctrl+/, pela linguagem: linha ou bloco); mover e
+  duplicar linha (Alt+↑/↓, Shift+Alt+↑/↓); recuo automático (abre bloco
+  depois de `{([`, `:` no Python); Tab/Shift+Tab em várias linhas;
+  quebra opcional (Alt+Z, desligada no código); Ctrl+Home/End,
+  Ctrl+←/→, Home inteligente, PgUp/PgDn; buscar/substituir (Ctrl+F/H, até
+  100 mil ocorrências, maiúsculas opcionais; Substituir todas = um passo
+  do desfazer) e ir para linha (Ctrl+G, `linha[:col]`).
+- **Atalhos:** os do editor são ações `editor.*` do mapa do core
+  (redefiníveis no `[keybindings]`, grupo "Editor" na tela Atalhos) e só
+  valem com o foco no editor; os Ctrl+Shift da casca continuam vencendo.
+  Navegação com Shift estende a seleção sem precisar de outra entrada.
+- **Realce (tree-sitter):** Rust, Python, JS/JSX, TS/TSX, Go, PHP, Java,
+  C/C++, Bash, JSON, YAML, TOML, Markdown, HTML, CSS, SQL
+  (`tree-sitter-sequel`) e Dockerfile (`tree-sitter-containerfile`): os
+  dois sem crate oficial. Cada gramática só é carregada quando abre o
+  primeiro arquivo da linguagem. Cada troca vira um `InputEdit` e o
+  reparse é incremental (um por mudança, não por quadro); a consulta roda
+  só nas linhas visíveis. Cores do tema do terminal em uso (paleta ANSI).
+  Na sobreposição de capturas, o nó de dentro vence e, no mesmo nó, o
+  padrão mais novo (as consultas oficiais põem o geral antes). Acima de
+  4 MB, sem realce.
+- **Ver mudanças:** o diff do arquivo (índice → disco; não rastreado =
+  arquivo inteiro) na própria aba, com o `DiffDoc` e o `ops::run` do
+  `git_panel` (unificado/lado a lado, clique/Ctrl+clique/arrasto escolhe
+  linhas, Stage/Descartar). A mais que o painel: realce de sintaxe dos
+  dois lados (antigo de `git show :arq`, novo do disco) e rolagem lateral
+  (Shift+roda ou roda horizontal).
+- **Host remoto:** "Edição remota: em breve". O Rex não tem método de
+  ler/gravar arquivo: `terminal.download_begin` lê um arquivo (stream
+  `rex.data.bytes.v1`, que o `exodus-proto` ainda não fala) e
+  `fs.upload_begin` grava por tar num bloco `fs`; um bloco oculto com
+  `cat`/escrita segura ainda não existe. O `$EDITOR` numa aba nova
+  funciona no remoto.
 
 ## Git (M11)
 
@@ -423,9 +485,15 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
 ## Pendências conhecidas
 
 - Git: host remoto ainda não (o `GitRunner` por bloco oculto do Rex);
-  diff sem realce de sintaxe nem rolagem lateral (o diff numa aba de
-  editor é do M12); blame não aparece; conflito de apagar/criar sem
+  o diff do painel não tem realce nem rolagem lateral (o "ver mudanças"
+  da aba de editor tem); blame não aparece; conflito de apagar/criar sem
   marcadores só tem "marcar como resolvido" (mantém o arquivo).
+
+- Editor: sem edição remota (ver Editor de arquivos); digitar com vários
+  cursores não agrupa no desfazer (cada tecla é um passo); busca sem
+  regex e maiúsculas só ASCII; sem minimapa, dobras nem LSP; abrir
+  arquivo só pelo terminal (sem diálogo de abrir); o realce não troca de
+  cor ao mudar o tema com a aba aberta (só ao reabrir).
 
 - Notas: sem renomear/apagar pela lista (só na nota aberta); prévia sem
   tabelas nem imagens (viram texto). Arquivo renomeado fora do app com
