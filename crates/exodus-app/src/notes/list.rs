@@ -26,9 +26,9 @@ impl NotesView {
             .map(|(i, n)| self.row(i, n, now, cx))
             .collect();
         let empty = if searching {
-            "nada encontrado"
+            "Nada encontrado"
         } else {
-            "nenhuma nota: + cria uma"
+            "Nenhuma nota. + Nova cria a primeira."
         };
         div()
             .size_full()
