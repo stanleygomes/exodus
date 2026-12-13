@@ -43,6 +43,32 @@ Charme principal do visual Apple atual; feito sem quebrar onde não há suporte.
    acompanhada pelo sinal `ExtensionStateChanged` (ligou/desligou a extensão →
    o app muda na hora).
 
+**Regras (sutil, como na Apple — vale para todo agente que mexer no visual):**
+
+Referência: os prints em `design/ref/mac/` (a lateral do Rex é quase opaca: o
+vidro se percebe, não se vê) e os "materials" do Apple HIG (vibrancy discreta).
+O vidro é **acabamento**, não efeito. Na dúvida, mais opaco.
+
+| Regra | Valor |
+| --- | --- |
+| Opacidade da lateral (padrão) | **88 %** (12 % deixa passar o fundo desfocado) |
+| Opacidade mínima permitida (slider no máximo) | **80 %** — nunca abaixo |
+| Flutuantes (busca, menus, popovers, avisos) | 85–92 %, tinta do tema por cima |
+| Cartão do terminal, campos de texto, editor de notas, diff | **100 % opaco, sempre** |
+| Texto sobre vidro | contraste ≥ 4,5:1 contra o **pior caso** (fundo branco e fundo preto atrás); se não passa, sobe a opacidade, não muda a cor do texto |
+| Desfoque | forte o bastante para o fundo virar só cor (nada legível atrás); sem desfoque disponível → sólido, nunca transparente cru |
+| Bordas | 1 px, branco 6–10 % (escuro) / preto 6–8 % (claro); brilho de topo só nos flutuantes, 1 px, ≤ 12 % |
+| Sombras | suaves e curtas (blur 16–24 px, opacidade ≤ 25 %); nada de sombra dura |
+| Saturação/tinta | leve, puxada da cor de fundo do tema; nada de arco-íris |
+| Animações | 120–200 ms, ease-out; nada de "liquid" exagerado, ondas ou distorção |
+
+- O slider "intensidade" vai de 0 % (sólido) a 20 % de transparência; padrão 12 %.
+- Proibido: janela inteira translúcida, terminal translúcido, gradientes
+  chamativos, desfoque em texto corrido, efeito de refração/distorção.
+- Teste visual obrigatório antes de aceitar mudança de vidro: print com
+  wallpaper muito claro, muito escuro e muito colorido; em todos, o app tem que
+  parecer **sólido à primeira vista**.
+
 **Configuração** (Aparência › Vidro): **Automático** (padrão) / Ligado /
 Desligado, e intensidade da transparência.
 - Automático = translúcido **só** se (1) ou (2) estiver disponível; senão, fundo
