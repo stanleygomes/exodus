@@ -91,8 +91,8 @@ Desligado, e intensidade da transparência.
 - **Ordenação** (decidido 2026-12-13), escolhida separado para **sessões** e
   para **abas**, no botão de filtro do rodapé da lateral (`≡`):
   - **Manual** (padrão): arrastar para reordenar. Abas: a ordem vai pro
-    servidor (`session.move_window`) e aparece igual no Mac/iPhone. Sessões: a
-    API não ordena sessões, então a ordem fica no `config.toml`.
+    servidor (`session.move_window`) e aparece igual no Mac/iPhone. Sessões: o Rex 1.0.1
+    tem `session.move`, então a ordem manual também fica no servidor e sincroniza.
   - **Nome**: alfabética, sem diferenciar maiúsculas; números em ordem natural
     (`api-2` antes de `api-10`).
   - **Atividade**: primeiro o que precisa de você (bloqueado, erro, terminou e
