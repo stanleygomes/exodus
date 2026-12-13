@@ -6,6 +6,8 @@
 // `allow-*-in-tests` doesn't cover helper functions.
 #![allow(dead_code, clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+pub mod fake;
+
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -179,6 +181,7 @@ pub fn wait_block_event(c: &Control, pred: impl Fn(&BlockEvent) -> bool) -> Bloc
                 }
             }
             Ok(ControlEvent::Gap(g)) => panic!("unexpected seq gap {g:?}"),
+            Ok(ControlEvent::Overflow { dropped }) => panic!("{dropped} events dropped"),
             Ok(ControlEvent::Closed(r)) => panic!("control closed: {r:?}"),
             Err(_) => std::thread::sleep(Duration::from_millis(5)),
         }

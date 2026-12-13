@@ -9,8 +9,12 @@ use std::net::Shutdown;
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 use crate::error::{Error, Result};
+
+/// Longest a write may block before the connection is considered dead.
+const WRITE_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Address of a Rex server.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -88,6 +92,9 @@ impl Connector for UnixConnector {
     fn open(&self) -> Result<Conn> {
         let stream = UnixStream::connect(&self.path)?;
         let writer = stream.try_clone()?;
+        // A peer that stops reading must not block a writer forever (the
+        // timeout is per socket, so it covers the reader's clone too).
+        writer.set_write_timeout(Some(WRITE_TIMEOUT))?;
         let closer_handle = stream.try_clone()?;
         Ok(Conn {
             reader: Box::new(stream),

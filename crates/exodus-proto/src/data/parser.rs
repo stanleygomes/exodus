@@ -117,13 +117,35 @@ fn emit_output(bytes: &[u8], out: &mut Vec<DataEvent>) {
     }
 }
 
+/// Message types this client understands; a failure on one of them means
+/// state (size, theme, exit) was lost, unlike an unknown type.
+const KNOWN_TYPES: &[&str] = &["resize", "theme", "child_exited"];
+
 fn push_apc(json: &[u8], out: &mut Vec<DataEvent>) {
     match serde_json::from_slice::<Apc>(json) {
         Ok(Apc::Resize { cols, rows }) => out.push(DataEvent::Size { cols, rows }),
         Ok(Apc::Theme(t)) => out.push(DataEvent::Theme(t)),
         Ok(Apc::ChildExited { exit_code }) => out.push(DataEvent::Exit { exit_code }),
-        Err(_) => tracing::debug!(msg = %String::from_utf8_lossy(json), "skipping Rex message"),
+        Err(e) => out.extend(skipped(json, &e)),
     }
+}
+
+/// What a message that failed to parse becomes: a resync request if its type
+/// is known (state was lost), nothing if it is a type we don't know.
+fn skipped(json: &[u8], error: &serde_json::Error) -> Option<DataEvent> {
+    let Some(message_type) = known_type(json) else {
+        tracing::debug!(msg = %String::from_utf8_lossy(json), "skipping Rex message");
+        return None;
+    };
+    tracing::warn!(%message_type, %error, "malformed Rex message");
+    Some(DataEvent::Resync { message_type })
+}
+
+/// The `type` of a Rex message, if it is one of [`KNOWN_TYPES`].
+fn known_type(json: &[u8]) -> Option<String> {
+    let value: serde_json::Value = serde_json::from_slice(json).ok()?;
+    let kind = value.get("type")?.as_str()?;
+    KNOWN_TYPES.contains(&kind).then(|| kind.to_owned())
 }
 
 fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
@@ -192,6 +214,28 @@ mod tests {
             };
             assert_eq!(typed(&ev), typed(&reference), "cut at {cut}");
         }
+    }
+
+    #[test]
+    fn malformed_known_message_asks_for_resync() {
+        let mut p = StreamParser::new(NONCE);
+        p.feed(&stream());
+        let mut bytes = apc(r#"{"type":"resize","cols":"wide","rows":24}"#);
+        bytes.extend(apc(r#"{"type":"theme","foreground":5}"#));
+        bytes.extend(apc(r#"{"type":"future_thing","x":1}"#));
+        bytes.extend(apc("not json"));
+        let ev = p.feed(&bytes);
+        assert_eq!(
+            ev,
+            vec![
+                DataEvent::Resync {
+                    message_type: "resize".into()
+                },
+                DataEvent::Resync {
+                    message_type: "theme".into()
+                },
+            ]
+        );
     }
 
     #[test]

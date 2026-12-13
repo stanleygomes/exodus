@@ -4,16 +4,19 @@
 //! no async runtime is needed and a keystroke never waits behind a read.
 //! Results come back through runtime-agnostic futures and channels.
 
+mod events;
 pub mod session;
 pub mod terminal;
 pub mod view;
 pub mod wire;
 
+mod threads;
+pub(crate) use threads::{run_off_thread, spawn};
+
 use std::collections::HashMap;
 use std::future::Future;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::thread;
 
 use async_channel::{Receiver, Sender};
 use serde::de::DeserializeOwned;
@@ -25,8 +28,9 @@ use crate::event::EventMsg;
 use crate::ids::ClientId;
 use crate::ws::frame::{self, Message};
 use crate::ws::{self, WsConn};
+use events::{EVENT_CAPACITY, EventSink};
+use wire::ServerMsg;
 pub use wire::{ClientInfo, Response, SeqGap};
-use wire::{SeqTracker, ServerMsg};
 
 /// Generous cap until the welcome tells the real limit.
 const PRE_WELCOME_LIMIT: usize = 1 << 20;
@@ -38,6 +42,13 @@ pub enum ControlEvent {
     Event(EventMsg),
     /// Events went missing: re-read state (`session.view`) before trusting it.
     Gap(SeqGap),
+    /// The consumer fell behind and the channel filled up: `dropped` events
+    /// were discarded just before this one. Re-read state (`session.view`)
+    /// before trusting it, as after a [`ControlEvent::Gap`].
+    Overflow {
+        /// How many events were lost.
+        dropped: u64,
+    },
     /// The connection ended; `Some((code, reason))` if the server sent a close.
     Closed(Option<(u16, String)>),
 }
@@ -46,6 +57,16 @@ enum Outgoing {
     Text(String),
     Pong(Vec<u8>),
     Close,
+}
+
+/// Closes the connection when the last [`Control`] handle is dropped (the
+/// reader and writer threads keep `Shared` alive, so it can't do that itself).
+struct DropGuard(Arc<Shared>);
+
+impl Drop for DropGuard {
+    fn drop(&mut self) {
+        let _ = self.0.out.try_send(Outgoing::Close);
+    }
 }
 
 type Pending = Mutex<HashMap<String, Sender<std::result::Result<Response, Error>>>>;
@@ -64,6 +85,8 @@ pub struct Control {
     shared: Arc<Shared>,
     events: Receiver<ControlEvent>,
     endpoint: Endpoint,
+    /// Shuts the connection down when the last handle goes away.
+    _guard: Arc<DropGuard>,
     client_id: Option<ClientId>,
     reconnect_token: Option<String>,
     resumed: bool,
@@ -123,7 +146,7 @@ impl Control {
 
     fn start(endpoint: Endpoint, conn: WsConn, welcome: wire::Welcome) -> Self {
         let (out_tx, out_rx) = async_channel::unbounded();
-        let (ev_tx, ev_rx) = async_channel::unbounded();
+        let (ev_tx, ev_rx) = async_channel::bounded(EVENT_CAPACITY);
         let shared = Arc::new(Shared {
             out: out_tx,
             pending: Mutex::new(HashMap::new()),
@@ -138,8 +161,9 @@ impl Control {
         } = conn;
         let read_shared = Arc::clone(&shared);
         spawn("rex-control-read", move || {
-            let reason = read_loop(&mut reader, &read_shared, &ev_tx);
-            shutdown(&read_shared, &ev_tx, reason);
+            let mut sink = EventSink::new(ev_tx);
+            let reason = read_loop(&mut reader, &read_shared, &mut sink);
+            shutdown(&read_shared, &mut sink, reason);
         });
         spawn("rex-control-write", move || {
             write_loop(writer, &out_rx, &closer)
@@ -149,6 +173,7 @@ impl Control {
             None => (None, None, false),
         };
         Self {
+            _guard: Arc::new(DropGuard(Arc::clone(&shared))),
             shared,
             events: ev_rx,
             endpoint,
@@ -266,12 +291,11 @@ type PendingTx = Sender<std::result::Result<Response, Error>>;
 fn read_loop<R: std::io::Read>(
     reader: &mut frame::FrameReader<R>,
     shared: &Shared,
-    events: &Sender<ControlEvent>,
+    events: &mut EventSink,
 ) -> Option<(u16, String)> {
-    let mut seq = SeqTracker::default();
     loop {
         match reader.read_message() {
-            Ok(Message::Text(text)) => handle_text(&text, shared, events, &mut seq),
+            Ok(Message::Text(text)) => handle_text(&text, shared, events),
             Ok(Message::Ping(p)) => {
                 let _ = shared.out.try_send(Outgoing::Pong(p));
             }
@@ -291,10 +315,10 @@ fn server_closed(shared: &Shared, code: u16, reason: String) -> (u16, String) {
     (code, reason)
 }
 
-fn handle_text(text: &str, shared: &Shared, events: &Sender<ControlEvent>, seq: &mut SeqTracker) {
+fn handle_text(text: &str, shared: &Shared, events: &mut EventSink) {
     match wire::parse_server_msg(text) {
         Ok(ServerMsg::Response { id, result }) => deliver_response(shared, &id, result),
-        Ok(ServerMsg::Event(ev)) => deliver_event(events, seq, ev),
+        Ok(ServerMsg::Event(ev)) => events.event(ev),
         other => log_skipped(other),
     }
 }
@@ -325,15 +349,7 @@ fn deliver_response(
     let _ = tx.try_send(result.map_err(Error::Server));
 }
 
-fn deliver_event(events: &Sender<ControlEvent>, seq: &mut SeqTracker, ev: EventMsg) {
-    if let Some(gap) = seq.observe(ev.seq) {
-        tracing::warn!(?gap, "control event seq gap");
-        let _ = events.try_send(ControlEvent::Gap(gap));
-    }
-    let _ = events.try_send(ControlEvent::Event(ev));
-}
-
-fn shutdown(shared: &Shared, events: &Sender<ControlEvent>, reason: Option<(u16, String)>) {
+fn shutdown(shared: &Shared, events: &mut EventSink, reason: Option<(u16, String)>) {
     // Close the queue first so no request can slip in after the clear below.
     shared.out.close();
     // Dropping the senders fails every in-flight request with Disconnected.
@@ -342,8 +358,7 @@ fn shutdown(shared: &Shared, events: &Sender<ControlEvent>, reason: Option<(u16,
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .clear();
-    let _ = events.try_send(ControlEvent::Closed(reason));
-    events.close();
+    events.finish(ControlEvent::Closed(reason));
     shared.closer.close();
 }
 
@@ -368,22 +383,4 @@ fn write_loop(
     }
     out.close();
     closer.close();
-}
-
-/// Spawns a named thread; a spawn failure is logged (nothing else can be done).
-pub(crate) fn spawn(name: &str, f: impl FnOnce() + Send + 'static) {
-    if let Err(e) = thread::Builder::new().name(name.to_owned()).spawn(f) {
-        tracing::error!(error = %e, thread = name, "could not spawn I/O thread");
-    }
-}
-
-/// Runs blocking work on a helper thread and awaits it from any executor.
-pub(crate) fn run_off_thread<T: Send + 'static>(
-    f: impl FnOnce() -> Result<T> + Send + 'static,
-) -> impl Future<Output = Result<T>> + Send + 'static {
-    let (tx, rx) = async_channel::bounded(1);
-    spawn("rex-connect", move || {
-        let _ = tx.try_send(f());
-    });
-    async move { rx.recv().await.map_err(|_| Error::Disconnected)? }
 }

@@ -16,14 +16,30 @@ runtime async. Referência do protocolo: `docs/phase0/SPEC.md`.
   `block_event`, `data_connect`, `write`, `resize`, `set_theme`, `process`,
   `pwd`, `title`, `program_status`, `list_dir`, `block_method`).
   Erro do server vira `Error::Server(ServerError)` com `kind()` tipado.
-- `Control::events()`: `ControlEvent::{Event, Gap, Closed}`. `Event` e
+- `Control::events()`: `ControlEvent::{Event, Gap, Overflow, Closed}` (canal
+  limitado a 4096; nunca bloqueia a leitura). Soltar o último clone de
+  `Control` fecha a conexão. `Event` e
   `SessionEvent` tipados; `BlockEvent` cobre bell, desktop_notification,
   program_status_changed/removed, process/pwd/title_changed, progress_report,
   size_changed, child_exited. Desconhecido vira `Unknown { name, raw }`.
 - `DataStream::open(endpoint, ticket)`: `events()` entrega `DataEvent::{
-  Snapshot, Output, Size, Theme, Exit }`. As mensagens `ESC _ rex1;<nonce>;`
+  Snapshot, Output, Size, Theme, Exit, Resync }`. As mensagens `ESC _ rex1;<nonce>;`
   são tiradas do `Output` e viram eventos tipados. Queda de conexão = retoma sozinho do
   byte exato (sem snapshot novo). `interrupt()` simula a queda.
+
+## O que o app precisa tratar (re-sincronizar)
+
+- `ControlEvent::Gap` e `ControlEvent::Overflow { dropped }`: eventos se
+  perderam (salto de `seq` / consumidor lento). Reler o estado
+  (`session.view`) antes de confiar nele.
+- `DataEvent::Resync { message_type }`: mensagem conhecida do Rex
+  (`resize`, `theme`, `child_exited`) veio malformada e foi descartada;
+  tamanho/tema podem estar errados. Reler o tamanho/tema do bloco ou
+  reabrir o stream.
+- Canal de eventos terminado sem `Closed` (canal cheio no fim): trate como
+  conexão encerrada.
+- `DataStream::close()`/`Drop` nunca bloqueiam (o close frame vai numa
+  thread); escrita em socket tem timeout de 5 s.
 
 ## Threads (e por que não tokio)
 

@@ -6,6 +6,8 @@
 
 pub mod handshake;
 pub mod parser;
+#[cfg(test)]
+mod tests;
 
 use std::future::Future;
 use std::io::Write;
@@ -52,6 +54,14 @@ pub enum DataEvent {
         /// Exit code, -1 for a signal.
         exit_code: i32,
     },
+    /// A Rex message of a known type (`resize`, `theme`, `child_exited`) was
+    /// malformed and skipped, so the size/theme/exit state the app tracks may
+    /// be stale. The app must re-sync (re-read the block's size and theme, or
+    /// reopen the stream with a new ticket). Unknown types are still ignored.
+    Resync {
+        /// The `type` of the message that failed to parse.
+        message_type: String,
+    },
 }
 
 /// Terminal default colors (`RRGGBB` or `#RRGGBB`; `None` = built-in).
@@ -84,6 +94,8 @@ pub enum StreamEnd {
 }
 
 struct Ctl {
+    /// Kept so `close()` can wake a reader blocked on a full channel.
+    events_tx: Sender<DataEvent>,
     writer: Mutex<Option<Box<dyn Write + Send>>>,
     closer: Mutex<Option<Closer>>,
     stop: AtomicBool,
@@ -120,6 +132,7 @@ impl DataStream {
         let (conn, welcome) = handshake_on(connector.as_ref(), &hello)?;
         let (tx, rx) = async_channel::bounded(CHANNEL_CAPACITY);
         let ctl = Arc::new(Ctl {
+            events_tx: tx.clone(),
             writer: Mutex::new(None),
             closer: Mutex::new(None),
             stop: AtomicBool::new(false),
@@ -128,7 +141,9 @@ impl DataStream {
             end: Mutex::new(None),
         });
         let thread_ctl = Arc::clone(&ctl);
-        let reader = install(&ctl, conn);
+        let Some(reader) = install(&ctl, conn) else {
+            return Err(Error::Disconnected);
+        };
         spawn("rex-data", move || {
             let end = run(reader, welcome, connector.as_ref(), &thread_ctl, &tx);
             tracing::debug!(?end, "data stream ended");
@@ -174,13 +189,31 @@ impl DataStream {
         }
     }
 
-    /// Ends the stream (close 1000).
+    /// Ends the stream (close 1000). Never blocks on the network: the close
+    /// frame and the socket shutdown happen on a helper thread.
     pub fn close(&self) {
         self.ctl.stop.store(true, Ordering::SeqCst);
-        if let Some(w) = Ctl::lock(&self.ctl.writer).as_mut() {
+        // Wakes a reader blocked sending to a consumer that stopped draining.
+        self.ctl.events_tx.close();
+        let ctl = Arc::clone(&self.ctl);
+        if !spawn("rex-data-close", move || ctl.shutdown()) {
+            self.interrupt();
+        }
+    }
+}
+
+impl Ctl {
+    /// Best-effort close frame, then the socket goes down.
+    fn shutdown(&self) {
+        // `try_lock`: a pong stuck on a full socket must not delay the close.
+        if let Ok(mut w) = self.writer.try_lock()
+            && let Some(w) = w.as_mut()
+        {
             let _ = frame::write_frame(w, frame::OP_CLOSE, &1000u16.to_be_bytes());
         }
-        self.interrupt();
+        if let Some(c) = Self::lock(&self.closer).as_ref() {
+            c.close();
+        }
     }
 }
 
@@ -212,11 +245,20 @@ fn handshake_on(connector: &dyn Connector, first: &[u8]) -> Result<(WsConn, Data
     }
 }
 
-/// Stores the writer/closer of a new connection; returns its reader.
-fn install(ctl: &Ctl, conn: WsConn) -> Reader {
+/// Stores the writer/closer of a new connection and returns its reader.
+///
+/// Returns `None` (and shuts the connection) if the stream was closed
+/// meanwhile. `stop` is re-checked under the `closer` mutex, which
+/// `Ctl::shutdown` also takes after setting it, so a late resume can't leak.
+fn install(ctl: &Ctl, conn: WsConn) -> Option<Reader> {
+    let mut closer = Ctl::lock(&ctl.closer);
+    if ctl.stop.load(Ordering::SeqCst) {
+        conn.closer.close();
+        return None;
+    }
     *Ctl::lock(&ctl.writer) = Some(conn.writer);
-    *Ctl::lock(&ctl.closer) = Some(conn.closer);
-    conn.reader
+    *closer = Some(conn.closer);
+    Some(conn.reader)
 }
 
 enum Outcome {
@@ -252,9 +294,13 @@ fn run(
         match resume(connector, &welcome, ctl) {
             Ok((conn, next)) => {
                 welcome = next;
-                reader = install(ctl, conn);
+                let Some(next_reader) = install(ctl, conn) else {
+                    return StreamEnd::Closed;
+                };
+                reader = next_reader;
                 ctl.resumes.fetch_add(1, Ordering::Relaxed);
             }
+            Err(_) if ctl.stop.load(Ordering::SeqCst) => return StreamEnd::Closed,
             Err(e) => return StreamEnd::Failed(format!("resume failed: {e}")),
         }
     }
@@ -303,9 +349,15 @@ fn dropped(e: &Error) -> Outcome {
     Outcome::Dropped
 }
 
+/// Answers a ping. A failed (or timed out) write may leave half a frame on the
+/// wire, so the connection is dropped and the stream resumes on a new one.
 fn pong(ctl: &Ctl, payload: &[u8]) {
-    if let Some(w) = Ctl::lock(&ctl.writer).as_mut() {
-        let _ = frame::write_frame(w, frame::OP_PONG, payload);
+    let failed = match Ctl::lock(&ctl.writer).as_mut() {
+        Some(w) => frame::write_frame(w, frame::OP_PONG, payload).is_err(),
+        None => false,
+    };
+    if failed && let Some(c) = Ctl::lock(&ctl.closer).as_ref() {
+        c.close();
     }
 }
 
