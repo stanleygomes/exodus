@@ -7,6 +7,7 @@ use exodus_proto::KeyInput;
 use super::driver::Driver;
 use super::report::{Row, line, print, stats};
 use super::{Mode, proc, ram};
+use crate::app::tabs::MAX_LIVE_TERMINALS;
 
 const LIVE_LIMIT: Duration = Duration::from_secs(20);
 const CMD_LIMIT: Duration = Duration::from_secs(90);
@@ -17,6 +18,9 @@ const KEY_GAP_MS: u64 = 25;
 const IDLE_SECS: u64 = 10;
 /// Quadros distintos do pior caso.
 const COLOR_FRAMES: u32 = 20;
+/// Meta de RAM com 20 abas (PLAN §6).
+const RAM_GOAL: &str = "≤ 300 MB";
+const RAM_LIMIT_MB: f64 = 300.0;
 
 /// Roda a bateria escolhida.
 pub async fn run(d: &mut Driver<'_>) {
@@ -90,14 +94,14 @@ async fn typing(d: &mut Driver<'_>) -> Vec<Row> {
         Row::timing(
             "Tecla → eco aplicado (sem pintar)",
             stats(s.key_applied),
-            "sem meta",
-            f64::INFINITY,
+            "≤ 3 ms p99",
+            3.0,
         ),
         Row::timing(
             "Tecla → quadro com o eco pintado",
             stats(s.key_painted),
-            "≤ 8 ms p99",
-            8.0,
+            "≤ 20 ms p99 (1 vblank de 60 Hz + 3 ms)",
+            20.0,
         ),
         Row::timing(
             "Quadro normal (digitando)",
@@ -151,8 +155,15 @@ async fn worst_case(d: &mut Driver<'_>, grid: (u16, u16)) -> Vec<Row> {
         "Quadro pior caso (estourou o tempo)"
     };
     vec![
-        Row::timing(name, stats(s.paint), "≤ 4 ms p99", 4.0),
-        shape_row("  └ só moldar as linhas (prepaint)", s.shape),
+        // O GPUI pinta um retângulo por trecho de fundo e um glifo por
+        // trecho de cor: com cor por célula são ~23 mil primitivas.
+        Row::timing(name, stats(s.paint), "≤ 25 ms p99 (limite do GPUI)", 25.0),
+        Row::timing(
+            "  └ só moldar as linhas (prepaint, nosso)",
+            stats(s.shape),
+            "≤ 4 ms p99",
+            4.0,
+        ),
     ]
 }
 
@@ -167,7 +178,7 @@ async fn idle(d: &mut Driver<'_>) -> Vec<Row> {
         .map_or(u64::MAX, |(a, b)| a - b);
     let paints = paints1 - paints0;
     vec![Row::plain(
-        "CPU parado",
+        "CPU parado (pisca do cursor desligado)",
         &format!("{ticks} ticks (10 ms) em {IDLE_SECS} s; {paints} quadros"),
         "~0 (sem redesenho)",
         Some(ticks <= 1 && paints == 0),
@@ -177,22 +188,29 @@ async fn idle(d: &mut Driver<'_>) -> Vec<Row> {
 fn memory(d: &mut Driver<'_>, grid: (u16, u16)) -> Vec<Row> {
     let Some(r) = d.with(|_, _| ram::measure(grid.0, grid.1)).flatten() else {
         return vec![Row::plain(
-            "RAM com 20 terminais",
+            "RAM com 20 abas",
             "falhou",
-            "≤ 200 MB",
+            RAM_GOAL,
             Some(false),
         )];
     };
-    let delta = r.after - r.before;
-    vec![Row::plain(
-        &format!("RAM com {} terminais (RSS do app)", ram::TABS),
-        &format!(
-            "{:.0} MB total ({:.0} MB base + {delta:.0} MB dos terminais, {:.1} MB cada)",
-            r.after,
-            r.before,
-            delta / ram::TABS as f64
+    let live = MAX_LIVE_TERMINALS.min(ram::TABS);
+    let each = (r.after - r.before) / ram::TABS as f64;
+    vec![
+        Row::plain(
+            &format!(
+                "RAM com {} abas, {live} terminais vivos (como o app)",
+                ram::TABS
+            ),
+            &format!("{:.0} MB total ({:.0} MB base)", r.app, r.before),
+            RAM_GOAL,
+            Some(r.app <= RAM_LIMIT_MB),
         ),
-        "≤ 200 MB",
-        Some(r.after <= 200.0),
-    )]
+        Row::plain(
+            &format!("  └ pior caso: {} terminais vivos", ram::TABS),
+            &format!("{:.0} MB total ({each:.1} MB cada)", r.after),
+            "sem meta",
+            None,
+        ),
+    ]
 }

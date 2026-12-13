@@ -1,10 +1,12 @@
-//! RAM com 20 terminais. Sem abas até o M5, o equivalente é: 20 `Term`
-//! (um por aba) com a grade ultrawide e um histórico realista cada, no mesmo
-//! processo da janela, e a diferença de RSS.
+//! RAM com 20 abas: `Term` com a grade ultrawide e um histórico realista
+//! cada, no mesmo processo da janela, e a diferença de RSS. Duas medidas:
+//! como o app faz (só as [`MAX_LIVE_TERMINALS`] mais recentes ficam vivas;
+//! as outras voltam com snapshot) e o pior caso, com as 20 vivas.
 
 use exodus_term::Term;
 
 use super::proc::rss_mb;
+use crate::app::tabs::MAX_LIVE_TERMINALS;
 
 /// Abas simuladas.
 pub const TABS: usize = 20;
@@ -18,7 +20,9 @@ const SCROLLBACK: usize = 10 * 1024 * 1024;
 pub struct RamResult {
     /// RSS do app antes de criar os terminais (MB).
     pub before: f64,
-    /// RSS do app com os 20 terminais vivos (MB).
+    /// RSS com as abas vivas que o app mantém (MB).
+    pub app: f64,
+    /// RSS com os 20 terminais vivos (MB).
     pub after: f64,
 }
 
@@ -44,15 +48,24 @@ pub fn measure(cols: u16, rows: u16) -> Option<RamResult> {
     let data = history();
     let before = rss_mb()?;
     let mut terms = Vec::with_capacity(TABS);
-    for _ in 0..TABS {
-        let mut term = Term::new(cols, rows, SCROLLBACK).ok()?;
-        for chunk in data.chunks(64 * 1024) {
-            term.feed(chunk);
+    let mut app = before;
+    for i in 0..TABS {
+        if i == MAX_LIVE_TERMINALS.min(TABS) {
+            app = rss_mb()?;
         }
-        term.frame().ok()?;
-        terms.push(term);
+        terms.push(filled(cols, rows, &data)?);
     }
     let after = rss_mb()?;
     drop(terms);
-    Some(RamResult { before, after })
+    Some(RamResult { before, app, after })
+}
+
+/// Um terminal com o histórico aplicado e um quadro lido.
+fn filled(cols: u16, rows: u16, data: &[u8]) -> Option<Term> {
+    let mut term = Term::new(cols, rows, SCROLLBACK).ok()?;
+    for chunk in data.chunks(64 * 1024) {
+        term.feed(chunk);
+    }
+    term.frame().ok()?;
+    Some(term)
 }

@@ -36,6 +36,14 @@ created=$(env -u REX_BLOCK -u REX_SESSION rex -S "unix://$sock" --autostart=fals
   api call session.create '{"label":"bench","initial_windows":[{"layout":{"block":{"flavor":"com.superlogical.terminal.shell","options":{"shell":"/bin/sh"}}}}]}')
 session=$(printf '%s' "$created" | grep -o '"session_id" *: *"[^"]*"' | head -n 1 | sed 's/.*"\([^"]*\)"$/\1/')
 
+# Config e cache do client no temporário: o config.toml do usuário traz a
+# lista de hosts (o app conectaria nos remotos dele e gravaria a lista do
+# server isolado por cima). O pisca do cursor fica desligado: é o único
+# timer permitido e acordaria a medida de CPU parado.
+mkdir -p "$tmp/config/exodus" "$tmp/cache"
+printf '[terminal]\ncursor_blink = false\n' > "$tmp/config/exodus/config.toml"
+export XDG_CONFIG_HOME="$tmp/config" XDG_CACHE_HOME="$tmp/cache"
+
 # Estado do client sempre no temporário (nunca o do usuário). Um com uma
 # aba de editor salva (M12): a abertura não pode ler o arquivo nem
 # carregar o tree-sitter enquanto a aba não é focada.
@@ -74,9 +82,13 @@ emedian=$(median_of "$eopens")
 emax=$(max_of "$eopens")
 if [ "$emedian" -le 300 ]; then est=ok; else est="acima da meta"; fi
 
+# tamanho do binário release: como sai do cargo e sem símbolos (o pacote)
+size_mb() { awk -v b="$(stat -c %s "$1")" 'BEGIN { printf "%.1f", b / 1048576 }'; }
+stripped="$tmp/exodus-stripped"
+strip -o "$stripped" "$bin"
 cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | sed 's/^ //')
 {
-  echo "# Resultados do benchmark (M4)"
+  echo "# Resultados do benchmark"
   echo
   echo "Gerado por \`make bench\` em $(date +%F), contra um rex server isolado."
   echo "CPU: $cpu ($(nproc) núcleos). Build release. Método e limites: bench/README.md."
@@ -84,6 +96,7 @@ cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | sed 's/^ //')
   echo "$table"
   echo "| Abertura até o primeiro quadro com o terminal | mediana ${median} ms (máx ${max} ms; ${OPEN_RUNS} execuções:${opens}) | ≤ 300 ms | $st |"
   echo "| Idem, com uma aba de editor salva (M12) | mediana ${emedian} ms (máx ${emax} ms; ${OPEN_RUNS} execuções:${eopens}) | ≤ 300 ms | $est |"
+  echo "| Binário release (sem símbolos, como no pacote) | $(size_mb "$stripped") MB ($(size_mb "$bin") MB antes do strip) | sem meta | sem meta |"
   echo
   echo "## Vazão do feed (exodus-term, 300x80, sem rede nem GPU)"
   echo
