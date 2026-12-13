@@ -294,11 +294,13 @@ impl Root {
             .child(self.settings_button(cx))
             .child(div().flex_1())
             .children(reopen)
-            .child(chrome::icon_button("search", "⌕").on_click(cx.listener(
-                |this, _, window, cx| {
-                    this.toggle_search(window, cx);
-                },
-            )))
+            .child(
+                chrome::svg_button("search", chrome::SEARCH_SVG).on_click(cx.listener(
+                    |this, _, window, cx| {
+                        this.toggle_search(window, cx);
+                    },
+                )),
+            )
             .child(
                 chrome::icon_button("sort", "≡").on_click(cx.listener(|this, _, _, cx| {
                     this.menu = !this.menu;

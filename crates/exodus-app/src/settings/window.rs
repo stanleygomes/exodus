@@ -82,10 +82,10 @@ impl Page {
             Self::Appearance => "◐",
             Self::Terminal => ">_",
             Self::Tabs => "▤",
-            Self::Power => "⏻",
+            Self::Power => "☾",
             Self::Notifications => "◉",
             Self::Shortcuts => "⌘",
-            Self::About => "ⓘ",
+            Self::About => "ℹ",
         }
     }
 }

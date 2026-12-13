@@ -188,6 +188,22 @@ pub(crate) fn icon_button(
         .child(glyph)
 }
 
+/// Lupa do rodapé da lateral (SVG nosso: o `⌕` não existe nas fontes
+/// padrão do Ubuntu 22.04 e virava quadradinho).
+pub(crate) const SEARCH_SVG: &[u8] = include_bytes!("../../assets/ui/search.svg");
+
+/// [`icon_button`] com um SVG de um traço só no lugar do glifo; a cor
+/// segue o hover do botão.
+pub(crate) fn svg_button(id: &'static str, svg_bytes: &'static [u8]) -> gpui::Stateful<Div> {
+    icon_button(id, "").group(id).child(
+        gpui::svg()
+            .data(svg_bytes)
+            .size(px(14.0))
+            .text_color(theme::color(theme::TEXT_DIM))
+            .group_hover(id, |s| s.text_color(theme::color(TEXT))),
+    )
+}
+
 /// Bordas e cantos de redimensionar (só com decoração própria e janela
 /// solta).
 pub(crate) fn resize_edges(window: &Window) -> Vec<AnyElement> {
