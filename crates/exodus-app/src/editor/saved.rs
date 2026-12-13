@@ -40,14 +40,20 @@ pub fn file_in(state_dir: &Path) -> PathBuf {
     state_dir.join(FILE)
 }
 
-/// Lê a lista; arquivo ausente ou quebrado = vazia.
+/// Lê a lista; arquivo ausente ou quebrado = vazia (o quebrado vira
+/// `editors.json.bak`).
 #[must_use]
 pub fn load(file: &Path) -> Vec<SavedTab> {
     let Ok(text) = std::fs::read_to_string(file) else {
         return Vec::new();
     };
     let Ok(v) = serde_json::from_str::<Value>(&text) else {
-        tracing::warn!("lista das abas de editor ilegível; começando vazia");
+        // Guarda o quebrado antes que a próxima gravação o sobrescreva.
+        let bak = file.with_extension("json.bak");
+        if let Err(e) = std::fs::rename(file, &bak) {
+            tracing::warn!(error = %e, "lista ilegível não foi para o .bak");
+        }
+        tracing::warn!("lista das abas de editor ilegível (.bak); começando vazia");
         return Vec::new();
     };
     v.get("tabs")
@@ -188,6 +194,9 @@ mod tests {
         assert_eq!(load(&file), tabs);
         std::fs::write(&file, "{ quebrado").unwrap();
         assert!(load(&file).is_empty());
+        let bak = file.with_extension("json.bak");
+        assert_eq!(std::fs::read_to_string(&bak).unwrap(), "{ quebrado");
+        assert!(!file.exists(), "o quebrado sai do caminho antes de gravar");
         std::fs::write(
             &file,
             r#"{"tabs":[{"id":"window:1","host":"h","session":"s","path":"/a"}]}"#,

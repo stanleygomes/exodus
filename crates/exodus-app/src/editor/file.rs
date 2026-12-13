@@ -158,23 +158,56 @@ pub fn save(
     Ok(stamp_of(&meta, text.as_bytes()))
 }
 
+/// Nome do temporário ao lado do alvo, com sufixo aleatório (o
+/// `RandomState` do std é semeado pelo sistema): ninguém prevê o nome
+/// para plantar um link antes.
 fn temp_path(target: &Path) -> PathBuf {
+    use std::hash::BuildHasher;
     let name = target
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
-    target.with_file_name(format!(".{name}.exodus-{}", std::process::id()))
+    let random = std::collections::hash_map::RandomState::new().hash_one(std::process::id());
+    target.with_file_name(format!(".{name}.exodus-{random:016x}"))
 }
 
-fn write_atomic(target: &Path, bytes: &[u8]) -> Result<(), FileError> {
-    let tmp = temp_path(target);
-    let result = (|| {
-        let mut f = std::fs::File::create(&tmp)?;
-        f.write_all(bytes)?;
-        f.sync_all()?;
-        if let Ok(meta) = std::fs::metadata(target) {
-            std::fs::set_permissions(&tmp, meta.permissions())?;
+/// Cria o temporário com `create_new` (falha se já existe, sem seguir
+/// link) e já com o modo do original.
+fn create_temp(target: &Path, mode: u32) -> std::io::Result<(PathBuf, std::fs::File)> {
+    use std::os::unix::fs::OpenOptionsExt;
+    let mut last = None;
+    for _ in 0..8 {
+        let tmp = temp_path(target);
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(mode)
+            .open(&tmp)
+        {
+            Ok(f) => return Ok((tmp, f)),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => last = Some(e),
+            Err(e) => return Err(e),
         }
+    }
+    Err(last.unwrap_or_else(|| std::io::Error::other("sem nome livre")))
+}
+
+/// Grava num temporário e troca pelo `rename`: modo (sem a máscara do
+/// processo) e, quando dá, dono e grupo do original (`fchown`). Atributos
+/// estendidos (xattr, ACL) não são copiados: precisaria de dependência.
+fn write_atomic(target: &Path, bytes: &[u8]) -> Result<(), FileError> {
+    use std::os::unix::fs::MetadataExt;
+    let meta = std::fs::metadata(target).ok();
+    let mode = meta.as_ref().map_or(0o666, |m| m.mode() & 0o7777);
+    let (tmp, mut f) = create_temp(target, mode)?;
+    let result = (|| {
+        f.write_all(bytes)?;
+        if let Some(m) = &meta {
+            f.set_permissions(m.permissions())?;
+            // Sem permissão (arquivo de outro dono) fica o nosso.
+            let _ = std::os::unix::fs::fchown(&f, Some(m.uid()), Some(m.gid()));
+        }
+        f.sync_all()?;
         std::fs::rename(&tmp, target)
     })();
     if result.is_err() {
@@ -281,5 +314,29 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&real).unwrap(), "echo oi");
         let mode = std::fs::metadata(&real).unwrap().permissions().mode();
         assert_eq!(mode & 0o777, 0o755);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn temporario_nao_previsivel_e_nao_segue_link() {
+        use std::os::unix::fs::symlink;
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("a.txt");
+        let (a, b) = (temp_path(&target), temp_path(&target));
+        assert_ne!(a, b, "nome aleatório");
+        // Um link plantado no nome não é seguido: `create_new` recusa.
+        let victim = dir.path().join("vitima");
+        std::fs::write(&victim, "intacto").unwrap();
+        symlink(&victim, &a).unwrap();
+        assert!(
+            std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&a)
+                .is_err()
+        );
+        save(&target, "novo", None, false).unwrap();
+        assert_eq!(std::fs::read_to_string(&victim).unwrap(), "intacto");
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), "novo");
     }
 }
