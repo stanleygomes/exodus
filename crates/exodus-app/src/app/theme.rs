@@ -51,8 +51,10 @@ pub const SIDEBAR_OPACITY: f32 = 0.94;
 /// Opacidade mínima permitida da lateral (90%): abaixo disso o texto
 /// secundário sobre aba selecionada não passa 4,5:1 com branco atrás.
 pub const SIDEBAR_MIN_OPACITY: f32 = 0.90;
-/// Opacidade dos flutuantes (busca, menus): dentro de 90–92%.
-pub const FLOAT_OPACITY: f32 = 0.90;
+/// Opacidade dos flutuantes (busca, menus): 97%. Sem desfoque de verdade
+/// (o GPUI não desfoca o próprio conteúdo), 90% deixava o texto do
+/// terminal legível atrás da busca, sobretudo no modo claro.
+pub const FLOAT_OPACITY: f32 = 0.97;
 /// Borda dos flutuantes (branco 8%, dentro de 6–10%).
 pub const FLOAT_BORDER: u32 = 0xffff_ff14;
 /// Brilho fino do topo dos flutuantes (branco 12%, o máximo).
@@ -195,7 +197,7 @@ mod tests {
         assert!((sidebar_opacity(20) - SIDEBAR_MIN_OPACITY).abs() < 1e-6);
         assert!((sidebar_opacity(200) - SIDEBAR_MIN_OPACITY).abs() < 1e-6);
         assert!((sidebar_opacity(0) - 1.0).abs() < 1e-6);
-        assert!((0.90..=0.92).contains(&FLOAT_OPACITY));
+        assert!((0.96..=0.98).contains(&FLOAT_OPACITY));
         assert!(FLOAT_SHADOW_ALPHA <= 0.25 && (16.0..=24.0).contains(&FLOAT_SHADOW_BLUR));
         assert!((FLOAT_SHINE & 0xFF) as f32 / 255.0 <= 0.12 + 1e-3);
     }
