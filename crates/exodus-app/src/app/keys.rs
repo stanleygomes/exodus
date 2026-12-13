@@ -76,10 +76,14 @@ pub enum ShellKey {
 }
 
 /// Decide o que fazer com o evento: `None` = não é da casca (vai ao
-/// terminal).
+/// terminal). Com o programa na tela alternativa (`alt_screen`: vim, mc,
+/// weechat), Alt+1..9 é dele.
 #[must_use]
-pub fn shell_key(keymap: &Keymap, e: &KeyDownEvent) -> Option<ShellKey> {
+pub fn shell_key(keymap: &Keymap, e: &KeyDownEvent, alt_screen: bool) -> Option<ShellKey> {
     let action = shell_action(keymap, &e.keystroke)?;
+    if alt_screen && matches!(action, Action::TabGoto(_)) {
+        return None;
+    }
     Some(if e.is_held {
         ShellKey::Swallow
     } else {
@@ -145,16 +149,30 @@ mod tests {
         let map = Keymap::defaults();
         for text in ["ctrl-shift-w", "ctrl-shift-t", "ctrl-shift-n", "alt-2"] {
             assert!(
-                matches!(shell_key(&map, &down(text, false)), Some(ShellKey::Run(_))),
+                matches!(
+                    shell_key(&map, &down(text, false), false),
+                    Some(ShellKey::Run(_))
+                ),
                 "{text}"
             );
             assert_eq!(
-                shell_key(&map, &down(text, true)),
+                shell_key(&map, &down(text, true), false),
                 Some(ShellKey::Swallow),
                 "{text}"
             );
         }
-        assert_eq!(shell_key(&map, &down("a", true)), None);
+        assert_eq!(shell_key(&map, &down("a", true), false), None);
+    }
+
+    #[test]
+    fn alt_numero_vai_ao_programa_na_tela_alternativa() {
+        let map = Keymap::defaults();
+        assert_eq!(shell_key(&map, &down("alt-3", false), true), None);
+        assert_eq!(shell_key(&map, &down("alt-3", true), true), None);
+        assert_eq!(
+            shell_key(&map, &down("ctrl-shift-t", false), true),
+            Some(ShellKey::Run(Action::TabNew))
+        );
     }
 
     #[test]

@@ -25,7 +25,11 @@ impl Root {
         if self.confirm.is_some() {
             return; // o diálogo responde (Enter/Esc) e engole o resto
         }
-        match keys::shell_key(&self.keymap, e) {
+        let alt_screen = self
+            .active_view()
+            .and_then(|v| v.terminal().map(|t| t.read(cx).alt_screen()))
+            .unwrap_or(false);
+        match keys::shell_key(&self.keymap, e, alt_screen) {
             Some(keys::ShellKey::Run(action)) => {
                 cx.stop_propagation();
                 self.perform(action, window, cx);

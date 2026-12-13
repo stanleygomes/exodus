@@ -209,6 +209,12 @@ impl TerminalView {
         &self.title
     }
 
+    /// O programa está na tela alternativa (vim, mc, weechat)?
+    #[must_use]
+    pub fn alt_screen(&self) -> bool {
+        self.term.alt_screen().unwrap_or(false)
+    }
+
     /// Estado da conexão.
     #[must_use]
     pub const fn status(&self) -> &Status {
