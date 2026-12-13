@@ -211,7 +211,9 @@ impl Grid<'_> {
                 px(cell.width * f32::from(col)),
                 px(cell.height * f32::from(row)),
             );
-        let full = size(px(cell.width), px(cell.height));
+        // Sobre um caractere largo o cursor cobre as duas células.
+        let span = f32::from(self.cache.cell_span(col, row));
+        let full = size(px(cell.width * span), px(cell.height));
         let shape = if focused {
             cursor.shape
         } else {
@@ -220,7 +222,8 @@ impl Grid<'_> {
         match shape {
             CursorShape::Block => {
                 window.paint_quad(fill(Bounds::new(at, full), hsla(color)));
-                self.paint_char_over(col, row, at, self.cache.background_rgb(), window, cx);
+                let over = (col, row, full.width);
+                self.paint_char_over(over, at, self.cache.background_rgb(), window, cx);
             }
             CursorShape::BlockHollow => {
                 window.paint_quad(outline(
@@ -248,8 +251,7 @@ impl Grid<'_> {
     /// Redesenha o caractere sob o cursor de bloco na cor do fundo.
     fn paint_char_over(
         &self,
-        col: u16,
-        row: u16,
+        (col, row, width): (u16, u16, Pixels),
         at: Point<Pixels>,
         color: Rgb,
         window: &mut Window,
@@ -258,7 +260,7 @@ impl Grid<'_> {
         let Some(ch) = self
             .cache
             .cell_char(col, row)
-            .filter(|c| !c.is_whitespace())
+            .filter(|c| !c.is_whitespace() && *c != super::selection::WIDE_SPACER)
         else {
             return;
         };
@@ -272,10 +274,9 @@ impl Grid<'_> {
             underline: None,
             strikethrough: None,
         };
-        let line =
-            window
-                .text_system()
-                .shape_line(text, px(self.font.size), &[run], Some(px(cell.width)));
+        let line = window
+            .text_system()
+            .shape_line(text, px(self.font.size), &[run], Some(width));
         let _ = line.paint(at, px(cell.height), TextAlign::Left, None, window, cx);
     }
 }

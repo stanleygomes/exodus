@@ -37,6 +37,11 @@ pub struct Drag {
     pub moved: bool,
 }
 
+/// Marca a coluna do espaçador de um caractere largo nas linhas do cache
+/// (um não-caractere do Unicode: nunca aparece em texto). Conta como parte
+/// da palavra do caractere largo.
+pub const WIDE_SPACER: char = '\u{FDD0}';
+
 /// Separadores de palavra além de espaço.
 const DELIMITERS: &str = "\"'`()[]{}<>|│,;";
 
@@ -142,6 +147,16 @@ mod tests {
         assert_eq!(word_bounds(&row, 2), (2, 2));
         assert_eq!(word_bounds(&row, 15), (15, 16));
         assert_eq!(word_bounds(&row, 99), (99, 99));
+    }
+
+    #[test]
+    fn espacador_de_caractere_largo_nao_separa_palavra() {
+        let s = WIDE_SPACER;
+        let row = vec!['中', s, '文', s, ' ', 'a', 'b'];
+        assert_eq!(word_bounds(&row, 0), (0, 3));
+        assert_eq!(word_bounds(&row, 1), (0, 3));
+        assert_eq!(word_bounds(&row, 3), (0, 3));
+        assert_eq!(word_bounds(&row, 5), (5, 6));
     }
 
     #[test]

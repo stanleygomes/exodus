@@ -1,7 +1,7 @@
 //! Cache do desenho: uma linha moldada por linha da grade. Só as linhas
 //! sujas (`Frame::dirty_rows`) são refeitas; o resto é reaproveitado.
 
-use exodus_term::{Cursor, Frame, Rgb, Row};
+use exodus_term::{CellFlags, Cursor, Frame, Rgb, Row};
 use gpui::{
     Hsla, Pixels, Point, Rgba, ShapedLine, SharedString, StrikethroughStyle, TextRun,
     UnderlineStyle, Window, px,
@@ -10,6 +10,7 @@ use gpui::{
 use super::font::TermFont;
 use super::metrics::CellSize;
 use super::runs::{BgRun, Palette, RowText};
+use super::selection::WIDE_SPACER;
 
 /// Fundo da seleção (azul do destaque, escurecido).
 pub const SELECTION: Rgb = Rgb::new(0x26, 0x4f, 0x78);
@@ -156,12 +157,28 @@ impl RenderCache {
         out.line = line;
         out.bgs.clone_from(&self.scratch.bgs);
         out.chars.clear();
-        out.chars.extend(row.cells().iter().map(|c| c.ch));
+        out.chars.extend(row.cells().iter().map(|c| {
+            if c.flags.contains(CellFlags::SPACER) {
+                WIDE_SPACER
+            } else {
+                c.ch
+            }
+        }));
     }
 
     /// Linhas para pintar: (linha moldada, fundos).
     pub fn rows(&self) -> impl Iterator<Item = (&ShapedLine, &[BgRun])> {
         self.rows.iter().map(|r| (&r.line, r.bgs.as_slice()))
+    }
+
+    /// Células que o caractere em (`col`, `row`) ocupa: 2 se for largo.
+    #[must_use]
+    pub fn cell_span(&self, col: u16, row: u16) -> u16 {
+        if self.cell_char(col.saturating_add(1), row) == Some(WIDE_SPACER) {
+            2
+        } else {
+            1
+        }
     }
 
     /// Texto da célula (para redesenhar sob o cursor de bloco).
