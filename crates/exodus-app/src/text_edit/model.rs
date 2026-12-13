@@ -238,6 +238,7 @@ impl TextModel {
     /// Aplica as trocas (sem sobreposição, em qualquer ordem) como um
     /// passo do desfazer. Fecha a composição do IME, se houver.
     pub fn transact(&mut self, edits: Vec<(Range<usize>, String)>, after: After) {
+        self.settle_compose();
         let (before, primary) = (self.sels.clone(), self.primary);
         let mut edits: Vec<(Range<usize>, String)> = edits
             .into_iter()
@@ -311,8 +312,12 @@ impl TextModel {
         self.saved = 0;
     }
 
-    /// Desfaz o último passo; `false` se não havia.
+    /// Desfaz o último passo; `false` se não havia ou se o IME compõe (o
+    /// histórico não conhece o texto em composição).
     pub fn undo(&mut self) -> bool {
+        if self.composing() {
+            return false;
+        }
         let Some(step) = self.history.pop_undo() else {
             return false;
         };
@@ -320,8 +325,11 @@ impl TextModel {
         true
     }
 
-    /// Refaz o último desfeito; `false` se não havia.
+    /// Refaz o último desfeito; `false` se não havia ou se o IME compõe.
     pub fn redo(&mut self) -> bool {
+        if self.composing() {
+            return false;
+        }
         let Some(step) = self.history.pop_redo() else {
             return false;
         };

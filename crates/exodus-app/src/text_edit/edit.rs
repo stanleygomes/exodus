@@ -86,6 +86,14 @@ impl TextModel {
         }
     }
 
+    /// Confirma a composição do IME antes de um comando que desloca
+    /// offsets (o histórico precisa do texto composto já registrado).
+    pub(super) fn settle_compose(&mut self) {
+        if self.compose.is_some() {
+            self.unmark();
+        }
+    }
+
     /// Há texto em composição?
     #[must_use]
     pub const fn composing(&self) -> bool {
@@ -212,6 +220,7 @@ impl TextModel {
     /// Cola (um passo próprio). Com tantas linhas quanto cursores, cada
     /// cursor recebe uma.
     pub fn paste(&mut self, text: &str) {
+        self.settle_compose();
         self.history.seal();
         let lines: Vec<&str> = text.lines().collect();
         if self.sels.len() > 1 && lines.len() == self.sels.len() && self.marked.is_none() {
@@ -234,9 +243,9 @@ impl TextModel {
         if self.buffer.text() == text {
             return;
         }
+        self.settle_compose();
         let keep = self.selection();
         self.history.seal();
-        self.compose = None;
         let len = self.buffer.len();
         self.transact(vec![(0..len, text.to_owned())], After::Given(vec![keep]));
         self.history.seal();

@@ -187,3 +187,32 @@ fn recarga_de_fora_mantem_o_cursor_e_desfaz() {
     m.reset("novo");
     assert!(!m.undo(), "outro documento começa sem histórico");
 }
+
+#[test]
+fn desfazer_durante_a_composicao_e_ignorado() {
+    let mut m = typed("abc");
+    m.move_to(0, false);
+    m.replace_marked(0..0, "に", None);
+    assert!(!m.undo(), "o IME compõe: nada a desfazer por cima");
+    assert!(!m.redo());
+    assert_eq!(m.text(), "にabc", "sem trocar trechos");
+    assert!(m.composing());
+    m.unmark();
+    assert!(m.undo());
+    assert_eq!(m.text(), "abc");
+    assert!(m.undo());
+    assert_eq!(m.text(), "");
+}
+
+#[test]
+fn apagar_durante_a_composicao_confirma_antes() {
+    let mut m = typed("abc");
+    m.replace_marked(3..3, "に", Some(0..0));
+    m.backspace(false);
+    assert!(!m.composing());
+    assert_eq!(m.text(), "abに", "o backspace apaga antes do cursor");
+    m.undo();
+    assert_eq!(m.text(), "abcに");
+    m.undo();
+    assert_eq!(m.text(), "", "a composição agrupa com a digitação, inteira");
+}
