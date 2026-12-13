@@ -26,6 +26,9 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
 | `src/workspace/` | modelo da lateral **sem GPUI** (testado sem janela): `apply.rs` (eventos, views, dados da aba), `icons.rs` (`exodus-core::detect` + `list_dir`), `order.rs` (Manual/Nome/Atividade, arrastar), `find.rs` (busca global), `net.rs` (pedidos de cada efeito e ações com desfazer), `agents.rs` (eventos → `exodus-core::agents`, Ctrl+Shift+J), `elapsed.rs` (textos de tempo) |
 | `src/app/` | a janela: `hub.rs` (um control por host), `tabs.rs` (vistas vivas), `actions.rs` (atalhos e cliques), `chrome.rs` (decoração própria), `sidebar.rs`/`rows.rs`, `card.rs`, `search.rs`, `menu.rs`, `theme.rs` (tokens e regras do vidro), `keys.rs`, `tour.rs`, `agents.rs` (notificações, dock, histórico, relógio), `attention.rs`, `history_tip.rs` |
 | `src/notify/` | notificações nativas e contador da dock: `center.rs` (lógica atrás da trait `DesktopBus`), `dbus.rs` (zbus) |
+| `src/settings/` | Configurações (M7). Sem GPUI: `store.rs` (config ao vivo), `themes.rs` (embutidos + Ghostty), `look.rs` (fonte/tema/cursor dos terminais), `shortcuts.rs` (tela Atalhos), `edit.rs` (cada controle = um `Edit`). Com GPUI: `live.rs` (entidade + globais), `window.rs` + `window/` (uma página por categoria), `widgets.rs` |
+| `src/power/` | impedir suspensão: `wanted` (Nunca/Agente/Sempre), `Guard` atrás da trait `InhibitBus`, `portal.rs` (zbus: portal `Inhibit` + logind) |
+| `src/glass/` | vidro Automático: `wayland.rs` (globais do compositor), `gnome.rs` (extensões pelo D-Bus do Shell), `translucent` |
 | `src/trace.rs` | p50/p99 do quadro (base do M4) |
 
 ## Como desenha (desempenho)
@@ -126,8 +129,9 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   padrão no keymap; botão ↺ no rodapé), nova sessão, próxima/anterior,
   Alt+1..9 (vai ao programa se ele está na tela alternativa), busca
   (Ctrl+Shift+K), lateral (Ctrl+Shift+B). Repetição de tecla segurada é
-  engolida (segurar Ctrl+Shift+W não fecha em cascata). Copiar/colar,
-  buscar e fonte continuam no terminal.
+  engolida (segurar Ctrl+Shift+W não fecha em cascata). Configurações
+  (Ctrl+,) e zoom da fonte também são da casca; copiar/colar e buscar
+  continuam no terminal (pelo mesmo mapa ativo).
 - **Última aba:** com `close_last = "close-session"`, fechar pede
   confirmação (`app/confirm.rs`) e manda `session.destroy` com
   `undoable`; o Rex guarda a sessão inteira (tudo rodando) ~1 min e o
@@ -147,8 +151,9 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   pasta; `pwd`/`process_changed` relê a pasta, a velha vale até a nova
   chegar; listagem que falhou não fica). Desenho: sigla na cor da marca (`workspace::icons::glyph` e
   `app::rows::badge`, o ponto de troca para os SVGs do Simple Icons).
-- **Vidro:** `theme::glass_available` (hoje só `glass = "on"`; Automático
-  = sólido até o M7) pede `WindowBackgroundAppearance::Blurred` e pinta a
+- **Vidro:** `glass::translucent` (modo do config + suporte detectado,
+  ver Configurações) troca o fundo da janela entre
+  `WindowBackgroundAppearance::Blurred` e `Opaque` na hora e pinta a
   lateral a 94% (mínimo 90%); terminal sempre opaco; flutuantes com vidro
   desenhado a 90%. Contraste ≥ 4,5:1 no pior caso testado em `theme.rs`.
 - **Janela:** `WindowDecorations::Client`; botões pelo `cx.button_layout()`
@@ -214,11 +219,60 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
 - Ação vinda de tarefa (sem `Window`): guarde a aba em `want` e ative no
   próximo `render`.
 
+## Configurações (M7)
+
+- **Config ao vivo:** `LiveConfig` (entidade) lê o `config.toml` uma vez
+  na abertura, regrava o `keybindings.reference.toml` (só se mudou) e
+  segue o `ConfigWatcher`. Toda gravação (janela, ordenação da lateral)
+  passa pelo `ConfigWatcher::save`: só o que difere do padrão,
+  comentários e campos desconhecidos ficam, sem eco. Cada evento chega à
+  casca por seção (`app/settings_link.rs`): `[terminal]`/`[appearance]`
+  → `TerminalView::set_look` em todos os terminais abertos (o novo lê o
+  global `ActiveLook`); `[keybindings]` → global `ActiveKeymap` (casca,
+  copiar/colar e buscar leem dele); vidro; energia. Aviso no arquivo
+  (campo inválido, TOML quebrado, atalho em conflito) = ponto laranja no
+  ⚙ e a lista no topo da janela.
+- **Janela** (Ctrl+, ou ⚙; `EXODUS_SETTINGS=1` abre na partida): janela
+  própria com decoração do app, categorias à esquerda (Hosts, Aparência,
+  Terminal, Abas, Energia, Notificações, Atalhos, Sobre), cartões à
+  direita. Atalhos: digite para buscar; "Copiar TOML" por linha; mudar é
+  pelo `[keybindings]`. Hosts: lista local e a casa; adicionar remoto é
+  do M8.
+- **Temas:** "Exodus Dark" e "Exodus Light" embutidos; arquivos do
+  Ghostty em `~/.config/exodus/themes/` (nome = arquivo; `background`,
+  `foreground`, `cursor-color`, `palette = N=#rrggbb`; o resto é
+  ignorado). O modo Automático segue o `color-scheme` do portal
+  (`window.appearance()`). O tema do client vence o que vem no stream do
+  Rex (reaplicado a cada `theme`/snapshot); não mandamos
+  `terminal.set_theme` (não muda a tela dos outros clients). A casca
+  (lateral, barra) ainda é só escura.
+- **Fonte:** `font_family = "monospace"` = a primeira mono boa instalada
+  (`TermFont::detect`); Ctrl+Shift+= / - / 0 = zoom só nesta execução.
+  Cursor do config vale quando o programa não pede outro (DECSCUSR).
+- **Energia:** `power::Power` sobe a thread na primeira trava pedida;
+  "Agente trabalhando" = alguma aba em `working` (rechecado a cada
+  mudança dos agentes). Suspensão + ociosidade pelo portal
+  `org.freedesktop.portal.Inhibit` (`Request.Close` solta); tampa pelo
+  logind (`handle-lid-switch`, desligada por padrão, só junto da
+  suspensão). Fechar o app solta tudo (`on_app_quit`; o barramento
+  também solta as travas de quem saiu). Testes com dublê.
+- **Vidro Automático:** translúcido só com `ext_background_effect_manager_v1`
+  ou `org_kde_kwin_blur_manager` nos globais do Wayland, ou com uma
+  extensão do GNOME que desfoca janelas ativa (`liquid-glass@…`,
+  `blur-my-shell@…`, achadas pelo começo do UUID em `ListExtensions` de
+  `org.gnome.Shell`, acompanhando `ExtensionStateChanged`). Ligado força;
+  Desligado nunca. O nome `org.gnome.Shell.Extensions` é o app Extensões
+  (ativável): não chame lá.
+- **Notificações:** `[notifications]` decide (desligado = nada; "só sem
+  foco" não segura o agente esperando; sem som = `suppress-sound`).
+
 ## Pendências conhecidas
 
 - Lateral: renomear aba/sessão, menu `•••` no hover, animação da
-  reordenação em Atividade; visão "Atividade" com todo o histórico; configurações (⚙)
-  é do M7. Busca sem IME. Cantos da janela retos (sem sombra/inset do
+  reordenação em Atividade; visão "Atividade" com todo o histórico. Busca
+  sem IME. Configurações: casca só escura (o modo Claro troca o tema do
+  terminal), sem versão do Rex por host no Sobre, busca dos atalhos sem
+  IME. Cantos da janela retos (sem sombra/inset do
   CSD). Só o host local; remoto no M8.
 - Formato de `block.event` `mouse`/`wheel` não está no `llms.txt`; achado
   testando (rex 1.0.1): `{action: press|release|motion, button: left|right|
