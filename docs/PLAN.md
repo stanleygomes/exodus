@@ -35,7 +35,7 @@ iPhone): abrir/fechar/digitar aparece em todos.
 | Dono do tamanho | **ao focar a janela/aba** o client chama `session.own_block` e redimensiona | resposta do dono (redimensiona os outros clients, aceito) |
 | Máquinas | **várias** na barra lateral (local por unix socket + remotas via Tailscale) | dono tem outras máquinas |
 | Ordem das sessões | guardada localmente (API não reordena sessões); abas via `session.move_window` | — |
-| Notificações | bell (`com.superlogical.terminal.bell`) → notificação nativa (D-Bus); clicar foca a aba | único evento de notificação exposto pela API |
+| Notificações | `bell`, `desktop_notification` (OSC 9/777) e mudança de estado do agente (`blocked`/`done`/`error`) → notificação nativa (D-Bus); clicar foca a aba | eventos nativos do bloco terminal (verificado em `block_creator.list`) |
 | Nome | **Exodus** | a saída: deixar o Orca e a dependência do Mac; é no livro de Êxodo que o tabernáculo (a morada portátil) é construído |
 | Licença | MIT | deps compatíveis (GPUI Apache-2.0, Ghostty MIT) |
 | Repo | `~/projects/exodus` | separado dos outros projetos; "Rex" fora do nome (marca da Superlogical) |
@@ -101,7 +101,7 @@ Medidas na máquina alvo, comparadas com Ghostty/Ptyxis rodando o mesmo conteúd
    resize + `own_block` no foco, tema vindo do server.
 4. **Casca da UI**: barra lateral máquinas → sessões → abas; arrastar p/ reordenar,
    nova, fechar, reabrir (`client.undo_close`); navegação por teclado; visual Apple.
-5. **Notificações**: bell → D-Bus; investigar se OSC 9/777 sai por algum lugar.
+5. **Notificações e agentes**: estado do agente por `program_status_*`, histórico local (SQLite), notificações por `bell`/`desktop_notification`/estado → D-Bus.
 6. **Várias máquinas**: lista de servidores, status de conexão, reconexão.
 7. **Tela de configurações**: base nos prints do Rex iOS, cortada ao mínimo
    (seção 7.1 — aprovada).
@@ -123,12 +123,23 @@ está focada).
 | **Aparência** | Auto/Claro/Escuro; tema claro e tema escuro (galeria com prévia `Aa ~/ ▮` + paleta) | "Tint with Theme" e "Match Program Backgrounds" viram comportamento fixo (sempre ligados), sem toggle |
 | **Terminal** | fonte, tamanho (−/+ com prévia ao vivo), estilo do cursor, piscar sim/não | "Improve Text Contrast" fixo ligado; "Force Theme Palette" e "Force Style" cortados |
 | **Abas** | fechar a última aba: fecha a sessão / mantém a sessão vazia | — |
+| **Energia** | não deixar o computador dormir: **Nunca** / **Enquanto um agente estiver trabalhando** / **Sempre com o app aberto**; opção separada para ignorar fechar a tampa | — |
 | **Atalhos** | só lista (leitura) na v1 | edição de atalhos (depois, se fizer falta) |
 | **Sobre** | versão, commit, versão do Rex de cada host | What's New, Developer, Tailscale (página própria), App Icon |
 
 Temas: poucos embutidos, criados por nós (não copiar nomes/paletas do Rex), e
 **importar tema no formato do Ghostty** (arquivo de texto) para não inventar
 editor de tema.
+
+### 7.2 Impedir suspensão (pedido do dono, 2026-12-13)
+
+- Via **portal do desktop** (`org.freedesktop.portal.Inhibit`, flags
+  suspensão + ociosidade): é o jeito padrão no GNOME e mostra o motivo
+  ("Exodus: agente trabalhando") nas configurações de energia.
+- Fechar a tampa é outra trava (`handle-lid-switch` do logind via D-Bus); fica
+  como opção separada, desligada por padrão.
+- "Agente trabalhando" = alguma aba com `program_status` = `working` (OSC 7501,
+  nativo do Claude Code). A trava é solta quando nenhuma aba está `working`.
 
 ## 8. Execução noturna (regras)
 

@@ -33,26 +33,111 @@ Seguir o **espírito** (layout, ritmo, sobriedade), desenhado por nós: nada de 
 - Arrastar para reordenar abas (dentro da sessão) e sessões (dentro do host).
 - Rodapé discreto: configurações e adicionar host.
 
-## Ícone da aba (ref: `mac/IMG_8018`, `IMG_8016`, `IMG_8014`)
+## Linha da aba: ícone + rótulo (ref: `ios/IMG_8022`, `mac/IMG_8018`)
 
-Pedido do dono: **agente rodando = ícone do agente na barra lateral; terminal
-normal = ícone de terminal.**
+Formato da linha: **ícone · nome · caminho apagado** (`Antigravity ~/projects/solomon`,
+`zsh ~/projects/gmb`), cortado com `…` no fim. Abas de uma sessão ficam num
+cartão arredondado único, separadas por linha fina. Cabeçalho da sessão: nome
+apagado + `⊕` (nova aba) + `⌄` (recolher). Cabeçalho do host: ícone
+(notebook/servidor) + nome em destaque + `•••`.
 
-- **Agentes (v1):** Claude Code, Antigravity (agy), Codex, Grok, Gemini CLI,
-  OpenCode. Ícone = logo da ferramenta (uso pessoal, para identificar), em
-  quadradinho arredondado como no Mac.
-- **Resto:** ícone genérico de terminal (`>_`). Sem zoológico de ícones para
-  nvim/node/python na v1 (minimalismo); dá pra crescer o mapa depois.
-- **Detecção:** `com.superlogical.terminal.process` → processo `foreground`.
-  Rótulo = primeiro de `script`, `argv0`, `name` (regra da própria API); agentes
-  em node são achados pelo `script` (ex.: `.../claude-code/cli.js`). Casamento
-  por tabela de padrões, fácil de estender.
-- **Quando checar (sem polling caro):** ao abrir a aba, no evento
-  `title_changed` (agentes trocam o título ao iniciar/trabalhar), no bell e ao
-  focar. Fallback: 1 checagem a cada 2 s só nas abas visíveis na lateral, e só se
-  o título não mudou (medir custo).
-- **Título da aba:** título do terminal (`com.superlogical.terminal.title`); se
-  vazio, `processo cwd` (ex.: `zsh ~`), como no Mac.
+### Qual ícone (prioridade, o primeiro que casar vence)
+
+1. **Agente de IA rodando** → logo do agente (Claude Code, Antigravity, Codex,
+   Grok, Gemini CLI, OpenCode). Nome = nome do agente.
+2. **Linguagem/runtime rodando** no primeiro plano → ícone dela (node, bun,
+   deno, python, php, java, go, ruby, rust/cargo, dotnet, elixir…, e
+   ferramentas fortes: docker, psql, mysql, redis-cli, nvim/vim, ssh).
+   Nome = processo.
+3. **Tecnologia da pasta** (shell parado numa pasta de projeto) → ícone da
+   tecnologia detectada, como o Starship faz. Nome = shell.
+4. **Nada especial** → ícone genérico de terminal `>_` e o caminho, como no print
+   (`zsh ~`).
+
+### Detecção
+
+- **Processo:** `com.superlogical.terminal.process` → `foreground`; rótulo pelo
+  primeiro de `script`, `argv0`, `name`. Agentes em node achados pelo `script`.
+- **Pasta:** `com.superlogical.terminal.list_dir` (com arquivos) no `cwd` do
+  shell — funciona igual em host remoto, sem acesso direto ao disco. Regras
+  portadas do **Starship** (`detect_files` / `detect_extensions` /
+  `detect_folders` de cada módulo, ISC): `package.json` → Node (refinado por
+  `next.config.*`, `vite.config.*`, `nest-cli.json`, `angular.json`…),
+  `Cargo.toml` → Rust, `go.mod` → Go, `pyproject.toml`/`requirements.txt` →
+  Python, `composer.json` → PHP (`artisan` → Laravel), `pom.xml`/`build.gradle*`
+  → Java/Kotlin, `Gemfile` → Ruby, `*.csproj` → .NET, `mix.exs` → Elixir,
+  `pubspec.yaml` → Flutter/Dart, `Dockerfile`/`compose.yaml` → Docker,
+  `*.tf` → Terraform. Framework vence linguagem.
+- **Quando checar:** só por eventos do server (`process_changed`,
+  `pwd_changed`, `title_changed`) + ao abrir a aba. Sem polling. Resultado da
+  pasta em cache por `(host, cwd)`.
+
+### Os ícones
+
+- Glifos do **Simple Icons** (simpleicons.org, SVG CC0) em **branco**, sobre
+  **fundo na cor da marca** (o próprio Simple Icons fornece o hex), num
+  quadradinho arredondado (squircle) como no iOS. Agentes: logo em cores sobre
+  branco, como o Antigravity no print, quando a marca é colorida.
+- Embutidos no binário (SVG → atlas na GPU), mapa `tecnologia → (svg, cor)` num
+  arquivo de dados único, fácil de estender.
+- Terminal genérico: `>_` verde sobre cinza escuro (como no print).
+
+### Estados da linha
+
+- `•••` animado = **agente trabalhando** (`program_status` = `working`; ver seção Agentes).
+- Ícone empilhado (cartões atrás) = a aba tem mais de um painel (splits feitos
+  em outro client); o Linux mostra só o focado.
+- Ponto azul no ícone = bell/aviso não visto.
+
+### Rodapé da lateral
+
+Configurações à esquerda; à direita busca (= troca rápida Ctrl+Shift+K). Filtro
+e "olho" do Rex ficam fora da v1.
+
+## Agentes: estado, atenção e histórico (ref: `ios/IMG_8023`)
+
+O Rex já sabe o estado dos agentes: programas reportam status por **OSC 7501**
+e o Claude Code faz isso nativamente (verificado ao vivo: `state: working`,
+`msg`, subtarefas com id). O terminal do Rex emite eventos — sem polling:
+
+| Evento do bloco | Uso no Exodus |
+| --- | --- |
+| `program_status_changed` / `_removed` | estado do agente na aba |
+| `desktop_notification` (OSC 9/777) | notificação nativa (além do bell) |
+| `bell` | ponto azul + notificação |
+| `process_changed` | troca de ícone (agente/linguagem/terminal) |
+| `pwd_changed` | caminho da linha + detecção da tecnologia da pasta |
+| `title_changed` | título da aba (o Claude põe o assunto: "Contexto rex-linux-client") |
+| `progress_report` | barra de progresso fina sob a linha (OSC 9;4) |
+
+### Estados na linha da aba
+
+| Estado (`state`) | Visual | Notifica? |
+| --- | --- | --- |
+| `working` | `•••` animado + tempo decorrido ("12 min") | não |
+| `blocked` (`permission`/`question`/`auth`) | selo laranja "precisa de você" | **sim** |
+| `done` | ✓ verde até você focar a aba | **sim** (se a janela não está focada) |
+| `error` | selo vermelho | **sim** |
+| `idle` / sem registro | nada | não |
+
+`msg` do status aparece no tooltip/hover da linha (texto puro, cortado).
+
+### Histórico
+
+O server guarda só o estado atual; o **Exodus grava as transições** num
+SQLite local (`~/.local/state/exodus/history.db`): agente, host, sessão, aba,
+pasta, início, fim, duração, estado final, `msg` final. Limite: só registra
+enquanto o Exodus está aberto (o servidor não guarda passado).
+
+- v1: hover/menu `•••` da aba mostra "trabalhando há 12 min" ou "terminou há
+  3 min · durou 8 min" e as últimas execuções daquela aba.
+- Depois (painel direito): visão "Atividade" com todas as execuções, filtro por
+  host/agente.
+
+### "Precisa de atenção"
+
+Abas em `blocked`, `done` não visto ou `error` sobem um indicador no cabeçalho
+da sessão e do host (mesmo recolhidos), para achar rápido o que precisa de você.
 
 ## Configurações (ref: `mac/IMG_8019`, `ios/*`)
 
