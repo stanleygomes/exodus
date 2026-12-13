@@ -3,6 +3,8 @@
 
 use std::collections::BTreeMap;
 
+use crate::hosts::HostCache;
+
 /// Declares a string-backed enum usable as a TOML choice.
 macro_rules! choice_enum {
     ($(#[$meta:meta])* $name:ident { $($(#[$vmeta:meta])* $variant:ident = $text:literal),+ $(,)? }) => {
@@ -143,26 +145,6 @@ pub struct Notifications {
     pub only_unfocused: bool,
 }
 
-/// One host kept in the local cache of the Rex host list.
-#[derive(Debug, Clone, PartialEq)]
-pub struct CachedHost {
-    /// Display name.
-    pub name: String,
-    /// Address (socket path or URL).
-    pub address: String,
-    /// Icon name used by the other Rex clients, when known.
-    pub icon: Option<String>,
-}
-
-/// `[hosts]`.
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct Hosts {
-    /// Name of the home server; `None` means the local socket.
-    pub primary: Option<String>,
-    /// Last known host list, used while the home server is down.
-    pub cached: Vec<CachedHost>,
-}
-
 /// `[sessions]`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Sessions {
@@ -187,8 +169,8 @@ pub struct Config {
     pub power: Power,
     /// Desktop notifications.
     pub notifications: Notifications,
-    /// Hosts.
-    pub hosts: Hosts,
+    /// `[hosts]`: home server, last known list and its hash.
+    pub hosts: HostCache,
     /// Session ordering.
     pub sessions: Sessions,
     /// Raw `[keybindings]` (`key -> action`); `keymap` interprets it.

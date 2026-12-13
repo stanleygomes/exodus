@@ -11,6 +11,7 @@
 //! - `[keybindings]` is kept as a raw table; the `keymap` module interprets it.
 
 mod fields;
+mod hosts;
 mod model;
 mod paths;
 mod sections;
@@ -25,8 +26,8 @@ use toml_edit::{DocumentMut, Item};
 
 pub use fields::Choice;
 pub use model::{
-    Appearance, CachedHost, CloseLastTab, Config, CursorStyle, GlassMode, Hosts, InhibitSuspend,
-    Notifications, Power, Sessions, SortMode, Tabs, Terminal, ThemeMode,
+    Appearance, CloseLastTab, Config, CursorStyle, GlassMode, InhibitSuspend, Notifications, Power,
+    Sessions, SortMode, Tabs, Terminal, ThemeMode,
 };
 pub use paths::Paths;
 pub use warning::{Warning, WarningKind};

@@ -4,6 +4,7 @@ use std::sync::mpsc::Receiver;
 use std::time::Duration;
 
 use super::*;
+use crate::hosts::{Host, HostCache, HostList};
 
 const HAND_WRITTEN: &str = "\
 # my settings
@@ -105,10 +106,11 @@ fn round_trip_writes_only_the_difference() {
     let mut config = Config::default();
     config.appearance.glass = GlassMode::Off;
     config.terminal.font_size = 16.0;
-    config.hosts.cached = vec![CachedHost {
-        name: "vps".into(),
-        address: "https://vps.example".into(),
-        icon: Some("server".into()),
+    config.hosts.hosts = vec![Host {
+        id: "host:1".into(),
+        label: "vps".into(),
+        endpoints: vec!["vps.example.ts.net".into()],
+        ..Host::default()
     }];
     config.sessions.order = vec!["b".into(), "a".into()];
     config.keybindings.insert("alt+1".into(), "none".into());
@@ -222,4 +224,54 @@ fn watcher_reports_external_edits_and_ignores_its_own_saves() {
     let swapped = wait(&rx);
     assert_eq!(swapped.config.appearance.mode, ThemeMode::Light);
     assert!(swapped.changed.contains(&Section::Appearance));
+}
+
+const HOSTS: &str = r#"{
+  "hosts": [{
+    "id": "host:0199abcd-1234-7abc-8def-0123456789ab",
+    "label": "studio",
+    "endpoints": ["studio.example.ts.net", "192.168.1.20:7297"],
+    "icon": "server",
+    "updated_at": "2026-10-03T12:00:00Z",
+    "future": {"k": [1, 2.5, "x"], "on": true, "none": null}
+  }],
+  "hash": "9f2c4e1a"
+}"#;
+
+#[test]
+fn host_cache_round_trips_with_hash_and_unknown_fields() {
+    let list: HostList = serde_json::from_str(HOSTS).unwrap();
+    let config = Config {
+        hosts: HostCache {
+            primary: Some("home.example.ts.net".into()),
+            hosts: list.hosts,
+            hash: Some(list.hash),
+        },
+        ..Config::default()
+    };
+    let text = config.render("").unwrap();
+    assert!(text.contains("[[hosts.cached]]"), "{text}");
+    assert!(text.contains("hash = \"9f2c4e1a\""), "{text}");
+    let loaded = Config::parse(&text).unwrap();
+    assert!(loaded.warnings.is_empty(), "{:?}", loaded.warnings);
+    let host = &loaded.config.hosts.hosts[0];
+    assert_eq!(host.extra["future"]["k"], serde_json::json!([1, 2.5, "x"]));
+    assert!(
+        host.extra["future"].get("none").is_none(),
+        "TOML has no null"
+    );
+    let mut expected = config.clone();
+    expected.hosts.hosts[0].extra = host.extra.clone();
+    assert_eq!(loaded.config, expected);
+    assert_eq!(expected.render(&text).unwrap(), text, "stable rewrite");
+}
+
+#[test]
+fn bad_cached_hosts_are_skipped_with_a_warning() {
+    let text = "[hosts]\n[[hosts.cached]]\nlabel = \"a\"\nendpoints = [\"a\"]\n\
+                [[hosts.cached]]\nicon = \"x\"\n";
+    let loaded = Config::parse(text).unwrap();
+    assert_eq!(loaded.config.hosts.hosts.len(), 1);
+    assert_eq!(loaded.warnings.len(), 1);
+    assert_eq!(loaded.warnings[0].path, "hosts.cached");
 }
