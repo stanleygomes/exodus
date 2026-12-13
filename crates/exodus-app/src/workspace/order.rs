@@ -8,6 +8,7 @@
 //!   da tela como a nova manual (`sort::adopt_view_order`) e volta a Manual.
 
 use exodus_core::config;
+use exodus_core::detect::Source;
 use exodus_core::sort::{self, ActivityLevel, SortItem, SortMode};
 use exodus_proto::{SessionId, WindowId};
 
@@ -55,15 +56,31 @@ impl SortPrefs {
     }
 }
 
-/// Nome mostrado na linha: o rótulo da janela, se houver; senão o nome
-/// da detecção (agente, processo ou shell).
+/// Nome mostrado na linha, como no Rex: o rótulo dado à janela, se
+/// houver; senão o título que o programa pôs no terminal (OSC 0/2), e o
+/// ícone diz quem é; senão o nome da detecção (agente, processo ou
+/// shell). Título de shell parado não conta: ele só copia a pasta.
 #[must_use]
 pub fn display_name(tab: &Tab) -> &str {
-    if tab.label.is_empty() || is_auto_label(&tab.label, tab.window.as_str()) {
-        &tab.detection.title
-    } else {
+    if named(tab) {
         &tab.label
+    } else if titled(tab) {
+        &tab.title
+    } else {
+        &tab.detection.title
     }
+}
+
+/// A janela tem um rótulo dado por alguém (não o automático do Rex)?
+fn named(tab: &Tab) -> bool {
+    !tab.label.is_empty() && !is_auto_label(&tab.label, tab.window.as_str())
+}
+
+/// O nome da aba é o título do terminal (ver [`display_name`])?
+#[must_use]
+pub fn titled(tab: &Tab) -> bool {
+    let program = matches!(tab.detection.source, Source::Agent | Source::Runtime);
+    !named(tab) && program && !tab.title.is_empty() && tab.title != tab.detection.title
 }
 
 /// O rótulo é o que o Rex põe sozinho numa janela nova (`Window` + o fim
@@ -207,7 +224,26 @@ pub fn plan_session_drop(
 
 #[cfg(test)]
 mod tests {
-    use super::is_auto_label;
+    use super::{display_name, is_auto_label, titled};
+    use exodus_core::detect::Source;
+
+    #[test]
+    fn titulo_do_programa_vira_o_nome_e_o_de_shell_nao() {
+        let id = exodus_proto::WindowId("window:1".into());
+        let mut tab = super::super::editors::editor_tab(id, "/tmp/a.rs", None);
+        tab.label = String::new();
+        tab.detection.title = "Claude Code".into();
+        tab.title = "Contexto rex-linux-client".into();
+        tab.detection.source = Source::Agent;
+        assert!(titled(&tab));
+        assert_eq!(display_name(&tab), "Contexto rex-linux-client");
+        tab.detection.source = Source::Terminal;
+        assert!(!titled(&tab), "shell parado: o título só copia a pasta");
+        assert_eq!(display_name(&tab), "Claude Code");
+        tab.detection.source = Source::Agent;
+        tab.label = "revisão".into();
+        assert_eq!(display_name(&tab), "revisão", "nome dado vence o título");
+    }
 
     #[test]
     fn rotulo_window_id_do_rex_nao_e_nome() {

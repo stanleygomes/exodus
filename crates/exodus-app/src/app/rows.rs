@@ -12,7 +12,7 @@ use exodus_core::agents::BlockKind;
 use super::agents::DOTS_STEP_MS;
 use super::theme::{self, TEXT, TEXT_DIM};
 use crate::notify::center::block_reason;
-use crate::workspace::order::display_name;
+use crate::workspace::order::{display_name, titled};
 use crate::workspace::{AgentState, Tab, TabKind, elapsed};
 
 /// Laranja de `blocked`, verde de `done`, vermelho de `error`.
@@ -50,24 +50,12 @@ fn dots(now_ms: i64) -> Div {
         }))
 }
 
-fn small(text: String) -> Div {
-    div()
-        .flex_none()
-        .text_size(px(10.5))
-        .text_color(theme::color(TEXT_DIM))
-        .child(text)
-}
-
 /// O que vai à direita da linha conforme o estado do agente.
-fn state_marks(tab: &Tab, now_ms: i64) -> Vec<Div> {
+pub(super) fn state_marks(tab: &Tab, now_ms: i64) -> Vec<Div> {
     let info = &tab.agent_info;
-    let since = |t: Option<i64>| t.map(|t| now_ms - t);
     match tab.agent {
-        Some(AgentState::Working) => {
-            let mut out = vec![dots(now_ms)];
-            out.extend(since(info.started_ms).map(|ms| small(elapsed::short(ms))));
-            out
-        }
+        // Só os pontos, como no Rex: o tempo fica na dica.
+        Some(AgentState::Working) => vec![dots(now_ms)],
         Some(AgentState::Blocked) => {
             vec![pill(
                 block_reason(info.kind.unwrap_or(BlockKind::Other)),
@@ -93,12 +81,11 @@ fn state_marks(tab: &Tab, now_ms: i64) -> Vec<Div> {
     }
 }
 
-/// Texto apagado depois do nome: num agente com título (o assunto que
-/// ele põe no terminal), o título; senão o caminho, encurtado no meio.
+/// Texto apagado depois do nome: o caminho, encurtado no meio; nada
+/// quando o nome já é o título que o programa pôs (`titled`).
 pub(super) fn secondary(tab: &Tab) -> String {
-    let agent = tab.detection.icon.starts_with("agent.");
-    if agent && !tab.title.is_empty() && tab.title != tab.detection.title {
-        return tab.title.clone();
+    if titled(tab) {
+        return String::new();
     }
     compact_path(&tab.detection.path)
 }
@@ -146,10 +133,17 @@ fn compact_path(path: &str) -> String {
 /// `blocked`, duas linhas: nome e selo; embaixo a pergunta e a espera.
 pub(super) fn tab_line(tab: &Tab, now_ms: i64, hover_group: SharedString) -> Div {
     let waiting = waiting_line(tab, now_ms);
+    // Título como nome ocupa a linha toda; nome curto deixa espaço ao
+    // caminho.
     let name = div()
-        .flex_none()
-        .max_w(px(140.0))
         .truncate()
+        .map(|d| {
+            if titled(tab) {
+                d.min_w_0().flex_shrink_1()
+            } else {
+                d.flex_none().max_w(px(140.0))
+            }
+        })
         .child(display_name(tab).to_owned());
     let marks = div()
         .flex_none()
