@@ -40,4 +40,7 @@ jobs:
         with:
           tool: cargo-deny,cargo-machete,typos-cli
 
+      - name: Rex (testes de integração do exodus-proto)
+        run: sh scripts/proto-install-rex.sh
+
       - run: make check
