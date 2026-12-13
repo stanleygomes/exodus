@@ -22,7 +22,7 @@ de login. Log: `EXODUS_LOG=debug`. Tempo de pintura por quadro:
 | Pasta | O quê |
 | --- | --- |
 | `src/connection/` | cola proto ↔ term sem UI: escolher sessão/bloco, aplicar o stream no `Term`, tema (texto → `Rgb`) |
-| `src/terminal_view/` | a vista: `link.rs` (tarefas de rede, reconexão), `element.rs` + `cache.rs` (pintura), `runs.rs` (linha → trechos), `input.rs`/`keys.rs`/`ime.rs` (entrada), `selection.rs`, `metrics.rs`, `font.rs` |
+| `src/terminal_view/` | a vista: `link.rs` (stream), `control.rs` (eventos, dono, reconexão), `retry.rs`/`resize.rs` (políticas sem UI, testadas), `element.rs` + `cache.rs` (pintura), `runs.rs`, `input.rs`/`keys.rs`/`ime.rs`/`paste.rs` (entrada), `selection.rs`, `metrics.rs`, `font.rs` |
 | `src/app/` | janela: fundo, cartão inset, cabeçalho com título e estado |
 | `src/trace.rs` | p50/p99 do quadro (base do M4) |
 
@@ -47,24 +47,34 @@ de login. Log: `EXODUS_LOG=debug`. Tempo de pintura por quadro:
   (`!` → `digit_1` + shift). Layout não-US pode mandar código físico
   errado; o `text` vai certo.
 - Atalhos do app: Ctrl+Shift+C copia a seleção, Ctrl+Shift+V cola
-  (`block.event` paste; bracketed paste é do server). O resto vai cru.
+  (`block.event` paste, em pedaços de 256 KB que cabem no limite de 1 MiB
+  da mensagem, na ordem). Bracketed paste é do server, que troca o ESC de
+  um `ESC[201~` colado por espaço (`tests/edges.rs`). O resto vai cru.
 - IME/compose: texto confirmado vai como tecla com `text`
   (`EntityInputHandler`); o texto em composição ainda não aparece na tela.
 - Mouse: arrastar seleciona (duplo clique = palavra, triplo = linha); soltar
   copia para a seleção primária. Se o programa ligou o mouse, os eventos vão
   por `block.event` `mouse`/`wheel` (Shift força a seleção local). Roda: no
   histórico local; na tela alternativa ou com mouse ligado, vai pro programa.
-- Foco/ativação da janela → `own_block` (Take) → `terminal.resize` com a
-  grade que cabe (respiro de 12 px), com debounce de 60 ms. Tamanho vindo de
-  outro dono: desenha no tamanho do server (sobra = fundo; falta = corta).
+- Janela ativa **e** terminal com foco → `own_block` (Take); sem isso não
+  rouba o bloco de quem está usando. Como dono: `terminal.resize` com a
+  grade que cabe (respiro de 12 px), debounce de 60 ms com geração própria;
+  se o server ficar noutro tamanho, pede de novo (até 2 vezes). Quem não é
+  dono: desenha no tamanho do server (sobra = fundo; falta = corta).
+- Mouse para o programa: `motion` só ao mudar de célula; roda/touchpad
+  acumula frações e manda linhas inteiras.
 
 ## Reconexão
 
 - Queda do data stream: o proto retoma sozinho do byte exato. Stream
-  encerrado (`ReconnectRequired`/falha/`Resync`): pede ticket novo e reabre
-  (snapshot novo substitui o estado; o quadro antigo fica na tela até lá).
-  Cabeçalho mostra "reconectando…".
-- Queda do control: reconecta com o `reconnect_token`, reanexa e reabre.
+  encerrado (`ReconnectRequired`/falha/`Resync`/erro no lote): pede ticket
+  novo e reabre com o recuo de `retry.rs` (snapshot novo substitui o
+  estado). Cabeçalho: "reconectando…"; 10 falhas seguidas (stream que
+  durou 5 s zera) ou sessão/bloco sumido = fechado, com o erro.
+- Queda do control: reconecta com o `reconnect_token`, reanexa e reabre;
+  teclas digitadas no meio ficam numa fila (256) e vão no reanexo.
+- `Gap`/`Overflow` do control: relê `session.view`, título e processo.
+- Motor do terminal não iniciou: o erro aparece no cartão (o app fica).
 
 ## Pegadinhas do GPUI 0.3 (para o M5)
 
@@ -91,4 +101,6 @@ de login. Log: `EXODUS_LOG=debug`. Tempo de pintura por quadro:
   em silêncio. O botão esquerdo só chega ao programa se o client for dono
   do bloco (direito e roda chegam sempre). Teste: `tests/connection.rs`.
 - Cursor piscante e texto em composição do IME não são desenhados.
+- Duplo clique não atravessa linha quebrada (o `Frame` não diz se a linha
+  continua na próxima).
 - Layout de teclado não-US: código físico aproximado (ver Entrada).
