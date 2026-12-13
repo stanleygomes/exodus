@@ -217,11 +217,18 @@ impl TextModel {
         Some(text)
     }
 
-    /// Cola (um passo próprio). Com tantas linhas quanto cursores, cada
-    /// cursor recebe uma.
+    /// Cola (um passo próprio), com as quebras do arquivo. Com tantas
+    /// linhas quanto cursores, cada cursor recebe uma.
     pub fn paste(&mut self, text: &str) {
         self.settle_compose();
         self.history.seal();
+        // As quebras coladas seguem as do arquivo (CRLF ou LF).
+        let unix = text.replace("\r\n", "\n");
+        let text = match self.newline_text() {
+            "\r\n" => unix.replace('\n', "\r\n"),
+            _ => unix,
+        };
+        let text = text.as_str();
         let lines: Vec<&str> = text.lines().collect();
         if self.sels.len() > 1 && lines.len() == self.sels.len() && self.marked.is_none() {
             let edits = self
@@ -235,6 +242,16 @@ impl TextModel {
             self.insert(text);
         }
         self.history.seal();
+    }
+
+    /// Troca o texto todo sem histórico (recarga de fora sem edição
+    /// local: log que muda direto não acumula desfazer). O cursor fica
+    /// onde estava, ajustado ao texto novo, e o texto conta como salvo.
+    pub fn replace_clean(&mut self, text: &str) {
+        let keep = self.selection();
+        self.reset(text);
+        let (anchor, head) = (self.buffer.clamp(keep.anchor), self.buffer.clamp(keep.head));
+        self.select(Selection { anchor, head });
     }
 
     /// Troca o texto todo (recarga de fora), dá para desfazer. O cursor

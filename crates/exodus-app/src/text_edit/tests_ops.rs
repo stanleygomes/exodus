@@ -143,3 +143,56 @@ fn colar_uma_linha_por_cursor() {
     m.paste("1\n2");
     assert_eq!(m.text(), "a1\nb2");
 }
+
+#[test]
+fn trocas_sobrepostas_viram_uma_so() {
+    // Ctrl+Backspace com 2 cursores na mesma palavra.
+    let mut m = at("hello world", 4);
+    m.add_selection(Selection::caret(5));
+    m.backspace(true);
+    assert_eq!(m.text(), " world");
+    m.undo();
+    assert_eq!(m.text(), "hello world");
+}
+
+#[test]
+fn descomentar_bloco_com_abertura_e_fecho_colados() {
+    let mut h = at("<!--->", 0);
+    h.toggle_comment(CommentStyle::Block("<!--", "-->"));
+    assert_eq!(h.text(), "");
+    let mut c = at("/*/", 0);
+    c.toggle_comment(CommentStyle::Block("/*", "*/"));
+    assert_eq!(c.text(), "");
+}
+
+#[test]
+fn mover_linhas_inteiras_mantem_o_bloco() {
+    let mut m = TextModel::new("a\nb\nc\nd");
+    m.select(Selection { anchor: 0, head: 4 });
+    m.move_lines(false);
+    assert_eq!(m.text(), "c\na\nb\nd");
+    assert_eq!(m.selection(), Selection { anchor: 2, head: 6 });
+    m.move_lines(true);
+    assert_eq!(m.text(), "a\nb\nc\nd");
+    assert_eq!(m.selection(), Selection { anchor: 0, head: 4 });
+}
+
+#[test]
+fn duplicar_com_muitos_cursores_soma_os_deslocamentos() {
+    let mut m = at("a\nb\nc", 0);
+    m.add_selection(Selection::caret(4));
+    m.duplicate_lines(false);
+    assert_eq!(m.text(), "a\na\nb\nc\nc");
+    let carets: Vec<usize> = m.selections().iter().map(|s| s.head).collect();
+    assert_eq!(carets, [2, 8], "cada cursor na sua cópia de baixo");
+}
+
+#[test]
+fn colar_em_arquivo_crlf_normaliza_as_quebras() {
+    let mut m = at("a\r\nb", 1);
+    m.paste("x\ny\r\nz");
+    assert_eq!(m.text(), "ax\r\ny\r\nz\r\nb");
+    let mut u = at("a\nb", 1);
+    u.paste("x\r\ny");
+    assert_eq!(u.text(), "ax\ny\nb");
+}

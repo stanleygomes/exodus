@@ -42,7 +42,7 @@ impl TextModel {
         out
     }
 
-    fn newline_text(&self) -> &'static str {
+    pub(super) fn newline_text(&self) -> &'static str {
         if self.buffer.crlf() { "\r\n" } else { "\n" }
     }
 
@@ -115,7 +115,8 @@ impl TextModel {
         let mut out = vec![(start..start + cut, String::new())];
         if !close.is_empty() {
             let end = r.start + text.trim_end().len();
-            let mut from = end - close.len();
+            // `<!--->` e `/*/`: o fecho divide letras com a abertura.
+            let mut from = (end - close.len()).max(start + cut);
             if from > start + cut && text[..from - r.start].ends_with(' ') {
                 from -= 1;
             }
@@ -159,14 +160,20 @@ impl TextModel {
                 (range, format!("{other}{nl}{block}"), delta)
             };
             edits.push((range, text));
-            shifts.push((
-                self.buffer.line_start(a),
-                self.buffer.line_range(b).end,
-                delta,
-            ));
+            shifts.push((self.buffer.line_start(a), self.block_end(b), delta));
         }
         let sels = self.shifted(&shifts);
         self.transact(edits, After::Given(sels));
+    }
+
+    /// Fim do bloco que termina na linha `b` para deslocar seleções: o
+    /// começo da linha seguinte (seleção de linhas inteiras termina lá).
+    fn block_end(&self, b: usize) -> usize {
+        if b + 1 < self.buffer.line_count() {
+            self.buffer.line_start(b + 1)
+        } else {
+            self.buffer.line_range(b).end
+        }
     }
 
     /// Seleções deslocadas: as que caem em `[start, end]` andam `delta`.
@@ -192,16 +199,20 @@ impl TextModel {
         let nl = self.newline_text();
         let mut edits = Vec::new();
         let mut shifts = Vec::new();
+        // Cada cópia empurra as seleções dos blocos seguintes.
+        let mut before = 0isize;
         for (a, b) in self.line_blocks() {
             let block = self.lines_text(a, b);
             let (start, end) = (self.buffer.line_start(a), self.buffer.line_range(b).end);
+            let added = (block.len() + nl.len()) as isize;
             if up {
                 edits.push((start..start, format!("{block}{nl}")));
-                shifts.push((start, end, 0));
+                shifts.push((start, self.block_end(b), before));
             } else {
                 edits.push((end..end, format!("{nl}{block}")));
-                shifts.push((start, end, (block.len() + nl.len()) as isize));
+                shifts.push((start, self.block_end(b), before + added));
             }
+            before += added;
         }
         let sels = self.shifted(&shifts);
         self.transact(edits, After::Given(sels));

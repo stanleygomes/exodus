@@ -11,7 +11,7 @@
 use std::ops::Range;
 
 use super::buffer::{Buffer, Change};
-use super::history::{Edit, History, Step};
+use super::history::{Edit, History, Step, map_pos, merge_overlaps};
 
 /// Seleção: `anchor` fica parado, `head` é o cursor.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -235,8 +235,8 @@ impl TextModel {
         (!sel.is_empty()).then(|| self.buffer.slice(sel.range()))
     }
 
-    /// Aplica as trocas (sem sobreposição, em qualquer ordem) como um
-    /// passo do desfazer. Fecha a composição do IME, se houver.
+    /// Aplica as trocas (em qualquer ordem; as que se sobrepõem viram uma
+    /// só) como um passo do desfazer. Fecha a composição do IME, se houver.
     pub fn transact(&mut self, edits: Vec<(Range<usize>, String)>, after: After) {
         self.settle_compose();
         let (before, primary) = (self.sels.clone(), self.primary);
@@ -248,6 +248,7 @@ impl TextModel {
             })
             .filter(|(r, t)| !(r.is_empty() && t.is_empty()))
             .collect();
+        merge_overlaps(&mut edits);
         // De trás para a frente: cada troca usa as posições originais.
         edits.sort_by_key(|(r, _)| std::cmp::Reverse(r.start));
         let mut done = Vec::with_capacity(edits.len());
@@ -373,22 +374,4 @@ fn merge(sorted: Vec<(Selection, bool)>) -> Vec<(Selection, bool)> {
         out.push((s, p));
     }
     out
-}
-
-/// Posição `pos` do texto de antes no texto de depois das trocas (de trás
-/// para a frente, nas posições originais). Dentro de um trecho trocado
-/// vai para o fim do que entrou.
-#[must_use]
-pub fn map_pos(pos: usize, edits: &[(Range<usize>, String)]) -> usize {
-    let mut delta: isize = 0;
-    for (range, text) in edits.iter().rev() {
-        if pos >= range.end {
-            delta += text.len() as isize - range.len() as isize;
-        } else if pos >= range.start {
-            return range.start.saturating_add_signed(delta) + text.len();
-        } else {
-            break;
-        }
-    }
-    pos.saturating_add_signed(delta)
 }

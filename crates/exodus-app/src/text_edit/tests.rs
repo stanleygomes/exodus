@@ -216,3 +216,16 @@ fn apagar_durante_a_composicao_confirma_antes() {
     m.undo();
     assert_eq!(m.text(), "", "a composição agrupa com a digitação, inteira");
 }
+
+#[test]
+fn recarga_sem_edicao_troca_o_texto_sem_historico() {
+    let mut m = TextModel::new("linha 1\nlinha 2\n");
+    m.move_to(10, false);
+    m.replace_clean("linha 1\nlinha 2\nlinha 3\n");
+    assert_eq!(m.text(), "linha 1\nlinha 2\nlinha 3\n");
+    assert!(!m.is_modified(), "conta como salvo");
+    assert!(!m.undo(), "sem passo de desfazer");
+    assert_eq!(m.selection().head, 10, "o cursor fica");
+    m.replace_clean("x");
+    assert_eq!(m.selection().head, 1, "ajustado ao texto menor");
+}
