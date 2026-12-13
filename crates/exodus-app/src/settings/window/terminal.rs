@@ -1,6 +1,7 @@
 //! Terminal: fonte (lista das mono instaladas), tamanho com prévia ao
 //! vivo, formato do cursor e piscar.
 
+use crate::press::Press;
 use exodus_core::config::CursorStyle;
 use gpui::{
     AnyElement, Context, ElementId, InteractiveElement, IntoElement, ParentElement,
@@ -116,7 +117,7 @@ impl SettingsWindow {
                     .rounded(px(6.0))
                     .when(on, |d| d.bg(theme::color(SELECTED)))
                     .when(!on, |d| d.hover(|s| s.bg(theme::color(HOVER))))
-                    .on_click(self.on(Edit::FontFamily(name), cx))
+                    .on_press(self.on(Edit::FontFamily(name), cx))
                     .child(label),
             );
         }

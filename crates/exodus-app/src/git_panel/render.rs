@@ -2,9 +2,10 @@
 //! Mudanças · Histórico · Stash, as faixas de erro/aviso/confirmação e o
 //! corpo da tela atual. Estados vazios: sem aba, sem repositório, remoto.
 
+use crate::press::Press;
 use gpui::{
     AnyElement, Context, InteractiveElement, IntoElement, ParentElement, Render, SharedString,
-    StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
+    Styled, Window, div, prelude::FluentBuilder, px,
 };
 
 use super::groups;
@@ -50,7 +51,7 @@ impl GitView {
             .child(
                 button("git-branch", format!("⎇ {name} ▾"))
                     .text_color(c(TEXT))
-                    .on_click(cx.listener(|v, _, w, cx| v.open_branches(w, cx))),
+                    .on_press(cx.listener(|v, _, w, cx| v.open_branches(w, cx))),
             )
             .when(ahead > 0, |d| d.child(dim(format!("↑{ahead}"))))
             .when(behind > 0, |d| d.child(dim(format!("↓{behind}"))))
@@ -58,16 +59,16 @@ impl GitView {
             .when_some(self.busy, |d, label| d.child(dim(label)))
             .child(
                 button("git-fetch", "⟳ Fetch")
-                    .on_click(cx.listener(|v, _, _, cx| v.run_op(Op::Fetch, cx))),
+                    .on_press(cx.listener(|v, _, _, cx| v.run_op(Op::Fetch, cx))),
             )
             .when(has_upstream, |d| {
-                d.child(button("git-pull", "↓ Pull").on_click(
+                d.child(button("git-pull", "↓ Pull").on_press(
                     cx.listener(|v, _, _, cx| v.run_op(Op::Pull(PullMode::FastForwardOnly), cx)),
                 ))
             })
             .child(
                 button("git-push", push_label)
-                    .on_click(cx.listener(|v, _, _, cx| v.run_op(Op::Push, cx))),
+                    .on_press(cx.listener(|v, _, _, cx| v.run_op(Op::Push, cx))),
             )
             .into_any_element()
     }
@@ -76,7 +77,7 @@ impl GitView {
         let active = self.tab == tab && self.screen == Screen::Main;
         button(SharedString::from(format!("git-tab-{label}")), label)
             .when(active, |d| d.bg(c(SELECTED)).text_color(c(TEXT)))
-            .on_click(cx.listener(move |v, _, _, cx| v.set_tab(tab, cx)))
+            .on_press(cx.listener(move |v, _, _, cx| v.set_tab(tab, cx)))
             .into_any_element()
     }
 
@@ -112,11 +113,11 @@ impl GitView {
                             .flex()
                             .gap(px(4.0))
                             .child(
-                                ui::primary("git-yes", confirm.yes, true).on_click(
+                                ui::primary("git-yes", confirm.yes, true).on_press(
                                     cx.listener(move |v, _, _, cx| v.run_op(op.clone(), cx)),
                                 ),
                             )
-                            .child(button("git-no", "Cancelar").on_click(cx.listener(
+                            .child(button("git-no", "Cancelar").on_press(cx.listener(
                                 |v, _, _, cx| {
                                     v.confirm = None;
                                     cx.notify();
@@ -133,9 +134,9 @@ impl GitView {
                     _ => "Apagar mesmo assim",
                 };
                 ui::primary("git-offer", label, true)
-                    .on_click(cx.listener(move |v, _, _, cx| v.run_op(op.clone(), cx)))
+                    .on_press(cx.listener(move |v, _, _, cx| v.run_op(op.clone(), cx)))
             });
-            let close = button("git-problem-x", "Fechar").on_click(cx.listener(|v, _, _, cx| {
+            let close = button("git-problem-x", "Fechar").on_press(cx.listener(|v, _, _, cx| {
                 v.problem = None;
                 v.problem_op = None;
                 cx.notify();

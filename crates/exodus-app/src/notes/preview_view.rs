@@ -117,6 +117,7 @@ fn rich(i: usize, inlines: &[Inline]) -> AnyElement {
     let ranges = links.iter().map(|(r, _)| r.clone()).collect();
     let urls: Vec<String> = links.into_iter().map(|(_, u)| u).collect();
     InteractiveText::new(("preview-text", i), styled)
+        // no-pointer: InteractiveText already shows the hand over links.
         .on_click(ranges, move |n, _, cx| {
             if let Some(url) = urls.get(n) {
                 cx.open_url(url);

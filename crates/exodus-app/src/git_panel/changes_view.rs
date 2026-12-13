@@ -2,13 +2,13 @@
 //! a lista em grupos, com stage/unstage num clique (botão no hover),
 //! descartar com confirmação e clique no arquivo para abrir o diff.
 
+use crate::press::Press;
 use std::ops::Range;
 
 use exodus_core::git::{ChangeKind, FileChange};
 use gpui::{
     AnyElement, Context, InteractiveElement, IntoElement, KeyDownEvent, ParentElement,
-    SharedString, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
-    uniform_list,
+    SharedString, Styled, Window, div, prelude::FluentBuilder, px, uniform_list,
 };
 
 use super::diff_model::DiffSource;
@@ -129,11 +129,11 @@ impl GitView {
                     .child(div().flex_1())
                     .child(
                         button("git-amend", check)
-                            .on_click(cx.listener(|v, _, _, cx| v.toggle_amend(cx))),
+                            .on_press(cx.listener(|v, _, _, cx| v.toggle_amend(cx))),
                     )
                     .child(
                         ui::primary("git-commit", label, ready)
-                            .on_click(cx.listener(|v, _, _, cx| v.commit(cx))),
+                            .on_press(cx.listener(|v, _, _, cx| v.commit(cx))),
                     ),
             )
             .into_any_element()
@@ -213,7 +213,7 @@ impl GitView {
                     button(SharedString::from(format!("git-group-act-{g}")), label)
                         .invisible()
                         .group_hover(id, |s| s.visible())
-                        .on_click(cx.listener(move |v, _, _, cx| v.run_op(op.clone(), cx))),
+                        .on_press(cx.listener(move |v, _, _, cx| v.run_op(op.clone(), cx))),
                 )
             })
             .into_any_element()
@@ -242,7 +242,7 @@ impl GitView {
             .text_size(px(12.5))
             .cursor_pointer()
             .hover(|s| s.bg(c(HOVER)))
-            .on_click(cx.listener(move |v, _, _, cx| v.open_entry(kind, &open, cx)))
+            .on_press(cx.listener(move |v, _, _, cx| v.open_entry(kind, &open, cx)))
             .child(badge(entry.letter))
             .child(
                 div()
@@ -284,7 +284,7 @@ impl GitView {
             let question = discard_question(&change);
             out.push(
                 button(id("discard"), "↶")
-                    .on_click(cx.listener(move |v, _, _, cx| {
+                    .on_press(cx.listener(move |v, _, _, cx| {
                         v.ask(&question, "Descartar", Op::Discard(change.clone()), cx);
                     }))
                     .into_any_element(),
@@ -297,7 +297,7 @@ impl GitView {
         out.push(
             button(id("stage"), label)
                 .text_size(px(14.0))
-                .on_click(cx.listener(move |v, _, _, cx| v.run_op(op.clone(), cx)))
+                .on_press(cx.listener(move |v, _, _, cx| v.run_op(op.clone(), cx)))
                 .into_any_element(),
         );
         out

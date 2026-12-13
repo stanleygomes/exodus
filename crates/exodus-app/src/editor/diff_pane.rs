@@ -5,13 +5,13 @@
 //! realce de sintaxe dos dois lados e rolagem lateral (Shift+roda ou
 //! roda horizontal).
 
+use crate::press::Press;
 use std::ops::Range;
 
 use exodus_core::git::{PatchAction, Repo};
 use gpui::{
     AnyElement, AppContext, Context, InteractiveElement, IntoElement, MouseButton, ParentElement,
-    ScrollEvent, SharedString, StatefulInteractiveElement, Styled, UniformListScrollHandle, Window,
-    div, px, uniform_list,
+    ScrollEvent, SharedString, Styled, UniformListScrollHandle, Window, div, px, uniform_list,
 };
 
 use super::changes::{self, Changes};
@@ -185,12 +185,12 @@ impl EditorTab {
             .border_color(ui_color(BORDER))
             .child(
                 button("diff-back", "← Editor")
-                    .on_click(cx.listener(|t, _, w, cx| t.toggle_diff(w, cx))),
+                    .on_press(cx.listener(|t, _, w, cx| t.toggle_diff(w, cx))),
             )
             .child(dim(format!("+{added} −{removed}")))
             .child(self.side_switch(d, cx))
             .child(
-                button("diff-mode", if split { "Unificado" } else { "Lado a lado" }).on_click(
+                button("diff-mode", if split { "Unificado" } else { "Lado a lado" }).on_press(
                     cx.listener(move |t, _, _, cx| {
                         if let Some(d) = &mut t.diff {
                             d.doc.set_layout(if split {
@@ -217,7 +217,7 @@ impl EditorTab {
             };
             bar = bar.child(
                 button(SharedString::from(format!("diff-{action:?}")), label)
-                    .on_click(cx.listener(move |t, _, w, cx| t.apply_picks(action, w, cx))),
+                    .on_press(cx.listener(move |t, _, w, cx| t.apply_picks(action, w, cx))),
             );
         }
         Some(bar.into_any_element())
@@ -242,7 +242,7 @@ impl EditorTab {
             .child(side)
             .child(
                 button("diff-side", other)
-                    .on_click(cx.listener(|t, _, w, cx| t.switch_side(w, cx))),
+                    .on_press(cx.listener(|t, _, w, cx| t.switch_side(w, cx))),
             )
             .into_any_element()
     }

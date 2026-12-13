@@ -5,12 +5,13 @@
 //! seguindo os agentes em `working`. "Editar atalhos" e "Abrir
 //! config.toml" chegam como `ConfigEvent::OpenFile` e viram aba de editor.
 
+use crate::press::Press;
 use std::sync::Arc;
 
 use exodus_core::config::Section;
 use gpui::{
-    Context, Entity, IntoElement, ParentElement, StatefulInteractiveElement, Styled,
-    WindowAppearance, WindowBackgroundAppearance, div, prelude::FluentBuilder, px,
+    Context, Entity, IntoElement, ParentElement, Styled, WindowAppearance,
+    WindowBackgroundAppearance, div, prelude::FluentBuilder, px,
 };
 
 use super::Root;
@@ -189,7 +190,7 @@ impl Root {
         let problems = self.live.read(cx).store().problem_count();
         super::chrome::svg_button("settings", super::chrome::icon::GEAR)
             .relative()
-            .on_click(cx.listener(|this, _, _, cx| this.open_settings(cx)))
+            .on_press(cx.listener(|this, _, _, cx| this.open_settings(cx)))
             .when(problems > 0, |d| {
                 d.child(
                     div()

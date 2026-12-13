@@ -2,10 +2,11 @@
 //! 90%, brilho de 1 px no topo, borda interna clara, sombra curta) e o
 //! menu `≡` de ordenação (sessões e abas, separados).
 
+use crate::press::Press;
 use exodus_core::sort::SortMode;
 use gpui::{
-    BoxShadow, Context, Div, FontWeight, InteractiveElement, IntoElement, ParentElement,
-    StatefulInteractiveElement, Styled, div, hsla, point, prelude::FluentBuilder, px,
+    BoxShadow, Context, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, Styled,
+    div, hsla, point, prelude::FluentBuilder, px,
 };
 
 use super::Root;
@@ -59,7 +60,7 @@ impl Root {
             .id("menu-backdrop")
             .absolute()
             .size_full()
-            .on_click(cx.listener(|this, _, _, cx| {
+            .on_press(cx.listener(|this, _, _, cx| {
                 this.menu = false;
                 cx.notify();
             }))
@@ -107,7 +108,7 @@ impl Root {
                     .items_center()
                     .rounded(px(6.0))
                     .hover(|s| s.bg(theme::color(HOVER)))
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                    .on_press(cx.listener(move |this, _, _, cx| {
                         cx.stop_propagation();
                         this.set_sort(sessions, mode, cx);
                     }))

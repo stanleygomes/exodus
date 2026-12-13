@@ -4,11 +4,11 @@
 //! aba e a casca passa a mostrar aquele terminal (e os outros clients
 //! também veem o foco mudar).
 
+use crate::press::Press;
 use exodus_proto::{BlockId, WindowId};
 use gpui::{
     AppContext, ClickEvent, Context, Div, InteractiveElement, IntoElement, ParentElement, Pixels,
-    Point, SharedString, Stateful, StatefulInteractiveElement, Styled, div, prelude::FluentBuilder,
-    px,
+    Point, SharedString, Stateful, Styled, div, prelude::FluentBuilder, px,
 };
 
 use super::badge::sized_badge;
@@ -86,7 +86,7 @@ impl Root {
                 .id("pane-menu-backdrop")
                 .absolute()
                 .size_full()
-                .on_click(cx.listener(|this, _, _, cx| {
+                .on_press(cx.listener(|this, _, _, cx| {
                     this.pane_menu = None;
                     cx.notify();
                 }))
@@ -118,7 +118,7 @@ impl Root {
                         .gap(px(8.0))
                         .rounded(px(6.0))
                         .hover(|s| s.bg(theme::color(HOVER)))
-                        .on_click(cx.listener(move |this, _, _, cx| {
+                        .on_press(cx.listener(move |this, _, _, cx| {
                             cx.stop_propagation();
                             this.pick_pane(block.clone(), cx);
                         }))
@@ -158,14 +158,14 @@ impl Root {
             .bottom_0()
             .w(px(26.0))
             .cursor_pointer()
-            .on_click(cx.listener(move |this, e: &ClickEvent, _, cx| {
+            .on_press(cx.listener(move |this, e: &ClickEvent, _, cx| {
                 cx.stop_propagation();
                 this.toggle_pane_menu(k1.clone(), e.position(), cx);
             }));
         let more = small_svg_button(format!("tab-panes-more:{window}"), icon::CHEVRON_DOWN)
             .hidden()
             .group_hover(group.clone(), |st| st.flex())
-            .on_click(cx.listener(move |this, e: &ClickEvent, _, cx| {
+            .on_press(cx.listener(move |this, e: &ClickEvent, _, cx| {
                 cx.stop_propagation();
                 this.toggle_pane_menu(k2.clone(), e.position(), cx);
             }));

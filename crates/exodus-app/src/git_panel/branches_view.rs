@@ -2,6 +2,7 @@
 //! renomear e apagar (sem merge pede "apagar mesmo assim"). Remotas sem
 //! local criam a local rastreando.
 
+use crate::press::Press;
 use exodus_core::git::Branch;
 use gpui::{
     AnyElement, Context, Entity, Focusable as _, InteractiveElement, IntoElement, ParentElement,
@@ -111,13 +112,13 @@ impl GitView {
                     .border_b_1()
                     .border_color(c(BORDER))
                     .child(
-                        button("git-br-back", "←").on_click(cx.listener(|v, _, _, cx| {
+                        button("git-br-back", "←").on_press(cx.listener(|v, _, _, cx| {
                             v.screen = Screen::Main;
                             cx.notify();
                         })),
                     )
                     .child(div().flex_1().child(self.branch_field.clone()))
-                    .child(button("git-br-new", "+ Nova").on_click(
+                    .child(button("git-br-new", "+ Nova").on_press(
                         cx.listener(|v, _, w, cx| v.set_branch_mode(BranchMode::Create, w, cx)),
                     )),
             )
@@ -141,7 +142,7 @@ impl GitView {
             let old = b.name.clone();
             actions.push(
                 button(SharedString::from(format!("git-br-ren-{i}")), "Renomear")
-                    .on_click(cx.listener(move |v, _, w, cx| {
+                    .on_press(cx.listener(move |v, _, w, cx| {
                         v.set_branch_mode(BranchMode::Rename(old.clone()), w, cx);
                     }))
                     .into_any_element(),
@@ -151,7 +152,7 @@ impl GitView {
             let name = b.name.clone();
             actions.push(
                 button(SharedString::from(format!("git-br-del-{i}")), "Apagar")
-                    .on_click(cx.listener(move |v, _, _, cx| {
+                    .on_press(cx.listener(move |v, _, _, cx| {
                         let op = Op::DeleteBranch {
                             name: name.clone(),
                             force: false,
@@ -186,7 +187,7 @@ impl GitView {
             .cursor_pointer()
             .hover(|s| s.bg(c(HOVER)))
             .when(!b.is_current, |d| {
-                d.on_click(cx.listener(move |v, _, _, cx| v.run_op(switch.clone(), cx)))
+                d.on_press(cx.listener(move |v, _, _, cx| v.run_op(switch.clone(), cx)))
             })
             .child(div().w(px(12.0)).child(if b.is_current { "✓" } else { "" }))
             .child(ui::label(SharedString::from(b.name.clone())))

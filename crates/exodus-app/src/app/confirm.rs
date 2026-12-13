@@ -6,6 +6,7 @@
 //! clique errado não pode matar uma sessão de dias sem perguntar.
 //! Enter confirma, Esc ou clique fora cancela.
 
+use crate::press::Press;
 use gpui::{
     Context, FocusHandle, FontWeight, InteractiveElement, IntoElement, KeyDownEvent, ParentElement,
     StatefulInteractiveElement, Styled, Window, div, px,
@@ -150,7 +151,7 @@ impl Root {
                     .justify_end()
                     .gap(px(8.0))
                     .children(buttons(&c.ask).iter().map(|&(id, label, a, primary)| {
-                        button(id, label, primary).on_click(cx.listener(
+                        button(id, label, primary).on_press(cx.listener(
                             move |this, _, window, cx| this.answer_confirm(a, window, cx),
                         ))
                     })),
@@ -164,12 +165,14 @@ impl Root {
             .justify_center()
             .rounded(px(self.corner))
             .bg(theme::color(scrim(theme::is_light())))
+            // no-pointer: clicking outside the dialog only cancels it.
             .on_click(
                 cx.listener(|this, _, window, cx| this.answer_confirm(Answer::No, window, cx)),
             )
             .child(
                 div()
                     .id("confirm-panel")
+                    // no-pointer: only keeps the click inside the dialog.
                     .on_click(|_, _, cx| cx.stop_propagation())
                     .child(panel),
             )

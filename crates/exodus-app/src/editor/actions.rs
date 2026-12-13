@@ -2,11 +2,12 @@
 //! checagem de mudança de fora, vigiar o arquivo (recarrega se não há
 //! edição local; senão avisa), marcas do git, cabeçalho e avisos.
 
+use crate::press::Press as _;
 use std::time::Duration;
 
 use gpui::{
     AnyElement, AppContext, Context, IntoElement, KeyDownEvent, ParentElement, SharedString,
-    StatefulInteractiveElement, Styled, Window, div, px,
+    Styled, Window, div, px,
 };
 
 use super::file::{self, FileError, Loaded};
@@ -293,7 +294,7 @@ impl EditorTab {
         if ready {
             row = row
                 .child(
-                    button("ed-wrap", if wrap { "Quebra ✓" } else { "Quebra" }).on_click(
+                    button("ed-wrap", if wrap { "Quebra ✓" } else { "Quebra" }).on_press(
                         cx.listener(|t, _, _, cx| {
                             if let Some(ed) = t.editor() {
                                 ed.update(cx, |e, cx| e.set_wrap(!e.wraps(), cx));
@@ -303,11 +304,11 @@ impl EditorTab {
                 )
                 .child(
                     button("ed-diff", "Ver mudanças")
-                        .on_click(cx.listener(|t, _, w, cx| t.toggle_diff(w, cx))),
+                        .on_press(cx.listener(|t, _, w, cx| t.toggle_diff(w, cx))),
                 )
                 .child(
                     button("ed-save", "Salvar")
-                        .on_click(cx.listener(|t, _, w, cx| t.save(false, w, cx))),
+                        .on_press(cx.listener(|t, _, w, cx| t.save(false, w, cx))),
                 );
         }
         row.into_any_element()
@@ -376,7 +377,7 @@ impl EditorTab {
             .child(div().flex_1())
             .children(buttons.iter().enumerate().map(|(i, &(label, b))| {
                 button(("notice", i), label)
-                    .on_click(cx.listener(move |t, _, w, cx| t.press(b, w, cx)))
+                    .on_press(cx.listener(move |t, _, w, cx| t.press(b, w, cx)))
             }));
         Some(bar.into_any_element())
     }

@@ -1,6 +1,7 @@
 //! Os arquivos de um commit (do histórico) ou de um stash: título, hash
 //! (copiar), autor/data e a lista com +/−; clique abre o diff.
 
+use crate::press::Press;
 use exodus_core::git::{FileDiff, FileState, LineKind};
 use gpui::{
     AnyElement, ClipboardItem, Context, InteractiveElement, IntoElement, ParentElement,
@@ -106,7 +107,7 @@ impl GitView {
                     .items_center()
                     .gap(px(4.0))
                     .child(
-                        button("git-detail-back", "←").on_click(cx.listener(|v, _, _, cx| {
+                        button("git-detail-back", "←").on_press(cx.listener(|v, _, _, cx| {
                             v.screen = Screen::Main;
                             v.detail = None;
                             cx.notify();
@@ -127,7 +128,7 @@ impl GitView {
                     .gap(px(6.0))
                     .child(dim(format!("{short} · {}", detail.meta)))
                     .child(
-                        button("git-copy-hash", "Copiar hash").on_click(move |_, _, cx| {
+                        button("git-copy-hash", "Copiar hash").on_press(move |_, _, cx| {
                             cx.write_to_clipboard(ClipboardItem::new_string(hash.clone()))
                         }),
                     ),
@@ -155,7 +156,7 @@ impl GitView {
             .text_size(px(12.5))
             .cursor_pointer()
             .hover(|s| s.bg(c(HOVER)))
-            .on_click(cx.listener(move |v, _, _, cx| {
+            .on_press(cx.listener(move |v, _, _, cx| {
                 v.show_diff(DiffDoc::new(file.clone(), src.clone(), v.layout));
                 cx.notify();
             }))

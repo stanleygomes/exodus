@@ -3,13 +3,14 @@
 //! Rolagem infinita: a próxima página é lida quando a tela chega perto
 //! do fim. Clique abre os arquivos do commit.
 
+use crate::press::Press;
 use std::ops::Range;
 
 use exodus_core::git::{EdgeKind, GraphCommit, GraphRow};
 use gpui::{
     AnyElement, Bounds, Context, InteractiveElement, IntoElement, ParentElement, PathBuilder,
-    Pixels, SharedString, StatefulInteractiveElement, Styled, Window, canvas, div, fill, point,
-    prelude::FluentBuilder, px, size, uniform_list,
+    Pixels, SharedString, Styled, Window, canvas, div, fill, point, prelude::FluentBuilder, px,
+    size, uniform_list,
 };
 
 use super::diff_model::DiffSource;
@@ -78,7 +79,7 @@ fn log_row(
         .text_size(px(12.5))
         .cursor_pointer()
         .hover(|s| s.bg(c(HOVER)))
-        .on_click(cx.listener(move |v, _, _, cx| {
+        .on_press(cx.listener(move |v, _, _, cx| {
             let source = DiffSource::Commit(hash.clone());
             v.open_detail(title.clone(), meta.clone(), hash.clone(), source, cx);
         }))

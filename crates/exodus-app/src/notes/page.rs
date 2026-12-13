@@ -1,6 +1,7 @@
 //! Tela da nota: cabeçalho (voltar, título, renomear, prévia, apagar), o
 //! aviso de conflito e o editor (ou a prévia).
 
+use crate::press::Press;
 use exodus_core::notes::Resolution;
 use gpui::{
     AnyElement, AppContext, Context, Entity, Focusable as _, InteractiveElement, IntoElement,
@@ -124,18 +125,18 @@ impl NotesView {
             .gap(px(4.0))
             .px(px(6.0))
             .py(px(5.0))
-            .child(button("note-back", "‹").on_click(cx.listener(|v, _, w, cx| v.back(w, cx))))
+            .child(button("note-back", "‹").on_press(cx.listener(|v, _, w, cx| v.back(w, cx))))
             .child(title)
             .child(
                 button("note-mode", mode)
-                    .on_click(cx.listener(|v, _, w, cx| v.toggle_preview(w, cx))),
+                    .on_press(cx.listener(|v, _, w, cx| v.toggle_preview(w, cx))),
             )
             .child(
                 button("note-rename", "Renomear")
-                    .on_click(cx.listener(|v, _, w, cx| v.start_rename(w, cx))),
+                    .on_press(cx.listener(|v, _, w, cx| v.start_rename(w, cx))),
             )
             .child(
-                button("note-delete", "Apagar").on_click(cx.listener(|v, _, _, cx| {
+                button("note-delete", "Apagar").on_press(cx.listener(|v, _, _, cx| {
                     v.confirm_delete = true;
                     cx.notify();
                 })),
@@ -162,10 +163,10 @@ impl NotesView {
     fn note_screen(&self, cx: &mut Context<Self>) -> AnyElement {
         let confirm = self.confirm_delete.then(|| {
             let yes = button("del-yes", "Apagar")
-                .on_click(cx.listener(|v, _, w, cx| v.delete_current(w, cx)))
+                .on_press(cx.listener(|v, _, w, cx| v.delete_current(w, cx)))
                 .into_any_element();
             let no = button("del-no", "cancelar")
-                .on_click(cx.listener(|v, _, _, cx| {
+                .on_press(cx.listener(|v, _, _, cx| {
                     v.confirm_delete = false;
                     cx.notify();
                 }))
@@ -174,10 +175,10 @@ impl NotesView {
         });
         let conflict = self.conflict.then(|| {
             let mine = button("keep-mine", "manter a minha")
-                .on_click(cx.listener(|v, _, _, cx| v.resolve(Resolution::KeepMine, cx)))
+                .on_press(cx.listener(|v, _, _, cx| v.resolve(Resolution::KeepMine, cx)))
                 .into_any_element();
             let disk = button("use-disk", "usar a do disco")
-                .on_click(cx.listener(|v, _, _, cx| v.resolve(Resolution::UseDisk, cx)))
+                .on_press(cx.listener(|v, _, _, cx| v.resolve(Resolution::UseDisk, cx)))
                 .into_any_element();
             self.banner("A nota mudou no disco.", vec![mine, disk])
         });

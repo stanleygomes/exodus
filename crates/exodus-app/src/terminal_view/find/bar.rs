@@ -4,9 +4,10 @@
 //! sombra blur 20 px a 22 %). O campo de texto é 100 % opaco, no fundo do
 //! tema do terminal.
 
+use crate::press::Press;
 use gpui::{
     AnyElement, BoxShadow, Context, Hsla, InteractiveElement, IntoElement, MouseButton,
-    ParentElement, SharedString, StatefulInteractiveElement, Styled, div, point, px,
+    ParentElement, SharedString, Styled, div, point, px,
 };
 
 use super::super::TerminalView;
@@ -170,5 +171,5 @@ fn button(
         .cursor_pointer()
         .hover(|s| s.bg(theme::color(theme::HOVER)))
         .child(label)
-        .on_click(cx.listener(move |v, _, _, cx| action(v, cx)))
+        .on_press(cx.listener(move |v, _, _, cx| action(v, cx)))
 }

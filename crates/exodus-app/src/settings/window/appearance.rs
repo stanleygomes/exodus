@@ -1,10 +1,11 @@
 //! Aparência: modo Automático/Claro/Escuro, tema claro e escuro (galeria
 //! com prévia `Aa ~/ ▮` + paleta) e o Vidro com a intensidade.
 
+use crate::press::Press;
 use exodus_core::config::{GlassMode, ThemeMode};
 use gpui::{
-    AnyElement, Context, ElementId, InteractiveElement, IntoElement, ParentElement,
-    StatefulInteractiveElement, Styled, div, prelude::FluentBuilder, px, rgb,
+    AnyElement, Context, ElementId, InteractiveElement, IntoElement, ParentElement, Styled, div,
+    prelude::FluentBuilder, px, rgb,
 };
 
 use super::SettingsWindow;
@@ -114,7 +115,7 @@ impl SettingsWindow {
                     .flex()
                     .flex_col()
                     .gap(px(4.0))
-                    .on_click(self.on(edit, cx))
+                    .on_press(self.on(edit, cx))
                     .child(preview(t, t.name == chosen))
                     .child(dim(t.name.clone())),
             );

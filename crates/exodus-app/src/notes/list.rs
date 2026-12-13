@@ -1,6 +1,7 @@
 //! Tela da lista: busca + botão de nota nova e as notas (título, prévia e
 //! há quanto tempo mudou), as mais recentes primeiro.
 
+use crate::press::Press;
 use std::time::SystemTime;
 
 use exodus_core::notes::NoteSummary;
@@ -52,7 +53,7 @@ impl NotesView {
                     )
                     .child(
                         button("note-new", "+ Nova")
-                            .on_click(cx.listener(|v, _, window, cx| v.create(window, cx))),
+                            .on_press(cx.listener(|v, _, window, cx| v.create(window, cx))),
                     ),
             )
             .children(self.error_line())
@@ -98,7 +99,7 @@ impl NotesView {
             .border_b_1()
             .border_color(ui_color(BORDER))
             .hover(|s| s.bg(ui_color(HOVER)))
-            .on_click(cx.listener(move |v, _, window, cx| v.open_note(&id, window, cx)))
+            .on_press(cx.listener(move |v, _, window, cx| v.open_note(&id, window, cx)))
             .child(
                 div()
                     .flex()

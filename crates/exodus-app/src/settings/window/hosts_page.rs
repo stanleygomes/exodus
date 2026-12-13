@@ -3,11 +3,11 @@
 //! local): cada edição vira `hosts.put`/`hosts.remove` lá (pela casca,
 //! `app/fleet.rs`). Declarados no config do Rex ficam somente leitura.
 
+use crate::press::Press;
 use exodus_core::hosts::HostEdit;
 use gpui::{
     AnyElement, ClickEvent, Context, Entity, InteractiveElement, IntoElement, KeyDownEvent,
-    ParentElement, SharedString, StatefulInteractiveElement, Styled, div, prelude::FluentBuilder,
-    px,
+    ParentElement, SharedString, Styled, div, prelude::FluentBuilder, px,
 };
 
 use super::{SettingsWindow, WARN};
@@ -223,7 +223,7 @@ impl SettingsWindow {
             .border_1()
             .border_color(theme::color(if focused { ACCENT } else { BORDER }))
             .bg(theme::color(0x0000_0040))
-            .on_click(cx.listener(move |w, _: &ClickEvent, _, cx| {
+            .on_press(cx.listener(move |w, _: &ClickEvent, _, cx| {
                 if let Some(f) = &mut w.form {
                     f.field = which;
                 }

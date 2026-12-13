@@ -4,10 +4,11 @@
 //! clique maximiza, botão direito abre o menu da janela) e bordas de
 //! redimensionar. Com decoração do servidor, nada disso é desenhado.
 
+use crate::press::Press;
 use gpui::{
     AnyElement, App, BoxShadow, Corners, CursorStyle, Decorations, Div, InteractiveElement,
-    IntoElement, MouseButton, ParentElement, ResizeEdge, SharedString, StatefulInteractiveElement,
-    Styled, Window, WindowButton, WindowButtonLayout, div, hsla, point, prelude::FluentBuilder, px,
+    IntoElement, MouseButton, ParentElement, ResizeEdge, SharedString, Styled, Window,
+    WindowButton, WindowButtonLayout, div, hsla, point, prelude::FluentBuilder, px,
 };
 
 use super::theme::{self, HOVER, TEXT};
@@ -75,6 +76,7 @@ pub(crate) fn window_frame(window: &mut Window) -> (Div, Div, f32) {
 
 /// Torna `bar` a área de arrastar a janela.
 pub(crate) fn draggable(bar: Div) -> Div {
+    // no-pointer: the empty title bar moves the window, it is not a button.
     bar.on_mouse_down(MouseButton::Left, |e, window, _| {
         if e.click_count >= 2 {
             window.zoom_window();
@@ -82,6 +84,7 @@ pub(crate) fn draggable(bar: Div) -> Div {
             window.start_window_move();
         }
     })
+    // no-pointer: right click on the bar opens the window menu.
     .on_mouse_down(MouseButton::Right, |e, window, _| {
         window.show_window_menu(e.position)
     })
@@ -142,7 +145,7 @@ fn button(b: WindowButton, maximized: bool) -> impl IntoElement {
         .bg(theme::color(0xffff_ff10))
         .hover(|s| s.bg(theme::color(0xffff_ff24)))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .on_click(move |_, window, cx| {
+        .on_press(move |_, window, cx| {
             cx.stop_propagation();
             match b {
                 WindowButton::Minimize => window.minimize_window(),

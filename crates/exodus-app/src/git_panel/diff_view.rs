@@ -3,13 +3,14 @@
 //! linhas (só as visíveis são montadas). Clique escolhe a linha,
 //! Ctrl+clique soma, arrastar escolhe o intervalo.
 
+use crate::press::Press;
 use std::ops::Range;
 
 use exodus_core::git::PatchAction;
 use gpui::{
     AnyElement, Context, InteractiveElement, IntoElement, MouseButton, MouseDownEvent,
-    MouseMoveEvent, ParentElement, ScrollStrategy, SharedString, StatefulInteractiveElement,
-    Styled, Window, div, px, uniform_list,
+    MouseMoveEvent, ParentElement, ScrollStrategy, SharedString, Styled, Window, div, px,
+    uniform_list,
 };
 
 use super::diff_model::{DiffSource, Layout, Row};
@@ -48,7 +49,7 @@ impl GitView {
             .border_b_1()
             .border_color(c(BORDER))
             .child(
-                button("git-diff-back", "←").on_click(cx.listener(|v, _, _, cx| {
+                button("git-diff-back", "←").on_press(cx.listener(|v, _, _, cx| {
                     v.close_diff();
                     cx.notify();
                 })),
@@ -68,13 +69,13 @@ impl GitView {
             .child(dim(format!("−{removed}")).text_color(c(ui::REMOVED)))
             .child(
                 button("git-diff-prev", "↑")
-                    .on_click(cx.listener(|v, _, _, cx| v.nav_hunk(-1, cx))),
+                    .on_press(cx.listener(|v, _, _, cx| v.nav_hunk(-1, cx))),
             )
             .child(
-                button("git-diff-next", "↓").on_click(cx.listener(|v, _, _, cx| v.nav_hunk(1, cx))),
+                button("git-diff-next", "↓").on_press(cx.listener(|v, _, _, cx| v.nav_hunk(1, cx))),
             )
             .child(
-                button("git-diff-mode", mode).on_click(cx.listener(move |v, _, _, cx| {
+                button("git-diff-mode", mode).on_press(cx.listener(move |v, _, _, cx| {
                     v.layout = if split {
                         Layout::Unified
                     } else {
@@ -119,7 +120,7 @@ impl GitView {
                 bar.child(dim("Arquivo novo: stage do arquivo inteiro."))
                     .child(div().flex_1())
                     .child(
-                        ui::primary("git-stage-file", "Stage arquivo", true).on_click(cx.listener(
+                        ui::primary("git-stage-file", "Stage arquivo", true).on_press(cx.listener(
                             move |v, _, _, cx| {
                                 v.run_op(super::ops::Op::Stage(path.clone()), cx);
                             },
@@ -152,7 +153,7 @@ impl GitView {
             } else {
                 ui::primary(id, label, count > 0)
             };
-            el.on_click(cx.listener(move |v, _, _, cx| v.apply_picks(action, None, cx)))
+            el.on_press(cx.listener(move |v, _, _, cx| v.apply_picks(action, None, cx)))
         });
         Some(
             bar.child(dim(hint))
@@ -291,7 +292,7 @@ impl GitView {
             button(id, action_label(action, true))
                 .h(px(18.0))
                 .font_family(crate::app::theme::UI_FONT)
-                .on_click(cx.listener(move |v, _, _, cx| v.apply_picks(action, Some(hunk), cx)))
+                .on_press(cx.listener(move |v, _, _, cx| v.apply_picks(action, Some(hunk), cx)))
         });
         row.items_center()
             .gap(px(4.0))

@@ -2,6 +2,7 @@
 //! lista com aplicar, pop, apagar (com confirmação) e clique para ver os
 //! arquivos e o diff.
 
+use crate::press::Press;
 use exodus_core::git::StashEntry;
 use gpui::{
     AnyElement, Context, Entity, InteractiveElement, IntoElement, ParentElement, SharedString,
@@ -73,7 +74,7 @@ impl GitView {
                         div()
                             .flex()
                             .items_center()
-                            .child(button("git-stash-untracked", check).on_click(cx.listener(
+                            .child(button("git-stash-untracked", check).on_press(cx.listener(
                                 |v, _, _, cx| {
                                     v.stash_untracked = !v.stash_untracked;
                                     cx.notify();
@@ -82,7 +83,7 @@ impl GitView {
                             .child(div().flex_1())
                             .child(
                                 ui::primary("git-stash-push", "Guardar stash", true)
-                                    .on_click(cx.listener(|v, _, _, cx| v.stash_push(cx))),
+                                    .on_press(cx.listener(|v, _, _, cx| v.stash_push(cx))),
                             ),
                     ),
             )
@@ -116,7 +117,7 @@ impl GitView {
             .text_size(px(12.5))
             .cursor_pointer()
             .hover(|st| st.bg(c(HOVER)))
-            .on_click(cx.listener(move |v, _, _, cx| {
+            .on_press(cx.listener(move |v, _, _, cx| {
                 v.open_detail(
                     title.clone(),
                     meta.clone(),
@@ -147,15 +148,15 @@ impl GitView {
         let message = s.message.clone();
         vec![
             btn("apply", "Aplicar")
-                .on_click(cx.listener(move |v, _, _, cx| {
+                .on_press(cx.listener(move |v, _, _, cx| {
                     v.run_op(Op::StashApply(apply.clone()), cx);
                 }))
                 .into_any_element(),
             btn("pop", "Pop")
-                .on_click(cx.listener(move |v, _, _, cx| v.run_op(Op::StashPop(pop.clone()), cx)))
+                .on_press(cx.listener(move |v, _, _, cx| v.run_op(Op::StashPop(pop.clone()), cx)))
                 .into_any_element(),
             btn("drop", "Apagar")
-                .on_click(cx.listener(move |v, _, _, cx| {
+                .on_press(cx.listener(move |v, _, _, cx| {
                     let q = format!(
                         "Apagar o stash {{{i}}} \u{201c}{message}\u{201d}? Não dá para desfazer."
                     );

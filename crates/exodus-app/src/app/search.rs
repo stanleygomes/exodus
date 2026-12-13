@@ -6,6 +6,7 @@
 //! filtra, ↑/↓ escolhe, Enter abre (foca a aba ou abre a nota no painel),
 //! Esc fecha. Campo simples, sem IME (texto confirmado pelo teclado).
 
+use crate::press::Press;
 use std::collections::HashMap;
 
 use exodus_core::search::{Hit, Index, ItemKind};
@@ -232,10 +233,12 @@ impl Root {
             .flex_col()
             .items_center()
             .pt(px(70.0))
+            // no-pointer: clicking outside the panel only closes it.
             .on_click(cx.listener(|this, _, window, cx| this.close_search(window, cx)))
             .child(
                 div()
                     .id("search-panel")
+                    // no-pointer: only keeps the click inside the panel.
                     .on_click(|_, _, cx| cx.stop_propagation())
                     .child(panel),
             )
@@ -287,7 +290,7 @@ impl Root {
             .rounded(px(6.0))
             .when(selected, |d| d.bg(theme::color(SELECTED)))
             .hover(|s| s.bg(theme::color(HOVER)))
-            .on_click(cx.listener(move |this, _, window, cx| this.open_hit(i, window, cx)))
+            .on_press(cx.listener(move |this, _, window, cx| this.open_hit(i, window, cx)))
             .child(div().flex_1().min_w_0().flex().children(line))
             .children(sub.map(|s| {
                 div()
@@ -357,7 +360,7 @@ fn note_row(
         .rounded(px(6.0))
         .when(selected, |d| d.bg(theme::color(SELECTED)))
         .hover(|s| s.bg(theme::color(HOVER)))
-        .on_click(cx.listener(move |this, _, window, cx| this.open_hit(i, window, cx)))
+        .on_press(cx.listener(move |this, _, window, cx| this.open_hit(i, window, cx)))
         .child(
             div()
                 .flex_none()

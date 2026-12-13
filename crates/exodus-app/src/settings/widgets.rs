@@ -2,9 +2,10 @@
 //! iOS): cartão, linha, controle segmentado, chave liga/desliga e −/+.
 //! Os cliques chegam prontos (`cx.listener`) de quem monta a página.
 
+use crate::press::Press;
 use gpui::{
     AnyElement, App, ClickEvent, Div, ElementId, InteractiveElement, IntoElement, ParentElement,
-    SharedString, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
+    SharedString, Styled, Window, div, prelude::FluentBuilder, px,
 };
 
 use crate::app::theme::{self, ACCENT, BORDER, DIVIDER, GROUP_BG, HOVER, SELECTED, TEXT_DIM};
@@ -98,7 +99,7 @@ pub fn segmented(id: &'static str, options: Vec<(&'static str, bool, OnClick)>) 
                     d.text_color(theme::color(TEXT_DIM))
                         .hover(|s| s.bg(theme::color(HOVER)))
                 })
-                .on_click(click)
+                .on_press(click)
                 .child(label),
         );
     }
@@ -121,7 +122,7 @@ pub fn toggle(id: impl Into<ElementId>, on: bool, click: OnClick) -> AnyElement 
         .flex_row()
         .when(on, |d| d.bg(theme::color(ACCENT)).justify_end())
         .when(!on, |d| d.bg(theme::color(0xffff_ff26)))
-        .on_click(click)
+        .on_press(click)
         .child(knob)
         .into_any_element()
 }
@@ -138,7 +139,7 @@ pub fn stepper(id: &'static str, value: String, minus: OnClick, plus: OnClick) -
             .justify_center()
             .bg(theme::color(0xffff_ff10))
             .hover(|s| s.bg(theme::color(0xffff_ff24)))
-            .on_click(click)
+            .on_press(click)
             .child(glyph)
     };
     div()
@@ -158,7 +159,7 @@ pub fn small_button(id: impl Into<ElementId>, label: &'static str, click: OnClic
         .text_color(theme::color(theme::TEXT))
         .bg(theme::color(0xffff_ff12))
         .hover(|s| s.bg(theme::color(0xffff_ff1f)))
-        .on_click(click)
+        .on_press(click)
         .into_any_element()
 }
 
@@ -169,7 +170,7 @@ pub fn primary_button(id: impl Into<ElementId>, label: &'static str, click: OnCl
         .text_color(gpui::white())
         .bg(theme::color(theme::ACCENT))
         .hover(|s| s.bg(theme::color(0x2563_ebff)))
-        .on_click(click)
+        .on_press(click)
         .into_any_element()
 }
 

@@ -3,6 +3,7 @@
 //! região, "tudo nosso/deles" e "marcar como resolvido" (só sem
 //! marcadores).
 
+use crate::press::Press;
 use exodus_core::git::{ConflictRegion, Resolution, Segment};
 use gpui::{
     AnyElement, Context, InteractiveElement, IntoElement, ParentElement, SharedString,
@@ -87,7 +88,7 @@ impl GitView {
         let resolved = open == 0;
         let all = |how: Resolution, label: &'static str, id: &'static str| {
             let path = path.clone();
-            button(id, label).on_click(cx.listener(move |v, _, _, cx| {
+            button(id, label).on_press(cx.listener(move |v, _, _, cx| {
                 v.run_op(
                     Op::ResolveAll {
                         path: path.clone(),
@@ -105,7 +106,7 @@ impl GitView {
             .child(all(Resolution::Theirs, "Tudo deles", "git-cf-theirs"))
             .child(div().flex_1())
             .child(
-                ui::primary("git-cf-done", "Marcar como resolvido", resolved).on_click(
+                ui::primary("git-cf-done", "Marcar como resolvido", resolved).on_press(
                     cx.listener(move |v, _, _, cx| v.run_op(Op::MarkResolved(p.clone()), cx)),
                 ),
             );
@@ -134,7 +135,7 @@ impl GitView {
             .items_center()
             .gap(px(4.0))
             .child(
-                button("git-cf-back", "←").on_click(cx.listener(|v, _, _, cx| {
+                button("git-cf-back", "←").on_press(cx.listener(|v, _, _, cx| {
                     v.screen = Screen::Main;
                     v.conflict = None;
                     cx.notify();
@@ -162,7 +163,7 @@ impl GitView {
         let pick = |how: Resolution, label: &'static str| {
             let path = path.to_owned();
             let id = SharedString::from(format!("git-cf-{index}-{label}"));
-            button(id, label).on_click(cx.listener(move |v, _, _, cx| {
+            button(id, label).on_press(cx.listener(move |v, _, _, cx| {
                 let op = Op::ResolveRegion {
                     path: path.clone(),
                     index,

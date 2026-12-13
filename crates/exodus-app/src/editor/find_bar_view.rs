@@ -1,9 +1,8 @@
 //! A barra de busca/substituir e "ir para linha" do editor na tela
 //! (o estado e as ações ficam em `find_bar.rs`).
 
-use gpui::{
-    Context, Entity, IntoElement, ParentElement, StatefulInteractiveElement, Styled, div, px,
-};
+use crate::press::Press;
+use gpui::{Context, Entity, IntoElement, ParentElement, Styled, div, px};
 
 use super::find_bar::Bar;
 use super::tab::EditorTab;
@@ -48,14 +47,14 @@ impl EditorTab {
                     .child(dim(count))
                     .child(
                         button("find-prev", "↑")
-                            .on_click(cx.listener(|t, _, w, cx| t.find_step(-1, w, cx))),
+                            .on_press(cx.listener(|t, _, w, cx| t.find_step(-1, w, cx))),
                     )
                     .child(
                         button("find-next", "↓")
-                            .on_click(cx.listener(|t, _, w, cx| t.find_step(1, w, cx))),
+                            .on_press(cx.listener(|t, _, w, cx| t.find_step(1, w, cx))),
                     )
                     .child(
-                        button("find-case", case_label).on_click(cx.listener(|t, _, _, cx| {
+                        button("find-case", case_label).on_press(cx.listener(|t, _, _, cx| {
                             if let Some(Bar::Find { case, .. }) = &mut t.bar {
                                 *case = !*case;
                             }
@@ -64,7 +63,7 @@ impl EditorTab {
                     )
                     .child(
                         button("find-close", "✕")
-                            .on_click(cx.listener(|t, _, w, cx| t.close_bar(w, cx))),
+                            .on_press(cx.listener(|t, _, w, cx| t.close_bar(w, cx))),
                     );
                 match replace {
                     Some(r) => self.replace_row(top, r, cx),
@@ -84,11 +83,11 @@ impl EditorTab {
         top.child(div().w(px(200.0)).child(r.clone()))
             .child(
                 button("find-replace", "Substituir")
-                    .on_click(cx.listener(|t, _, w, cx| t.replace_one(w, cx))),
+                    .on_press(cx.listener(|t, _, w, cx| t.replace_one(w, cx))),
             )
             .child(
                 button("find-replace-all", "Todas")
-                    .on_click(cx.listener(|t, _, w, cx| t.replace_all(w, cx))),
+                    .on_press(cx.listener(|t, _, w, cx| t.replace_all(w, cx))),
             )
     }
 }

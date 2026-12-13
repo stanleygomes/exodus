@@ -2,9 +2,10 @@
 //! fechar, no lugar do cabeçalho do cartão) e o cartão inset do terminal,
 //! sempre opaco.
 
+use crate::press::Press;
 use gpui::{
-    Context, FontWeight, InteractiveElement, IntoElement, ParentElement,
-    StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
+    Context, FontWeight, InteractiveElement, IntoElement, ParentElement, Styled, Window, div,
+    prelude::FluentBuilder, px,
 };
 
 use super::chrome::{self, Side};
@@ -65,7 +66,7 @@ impl Root {
             chrome::small_svg_button("card-close", chrome::icon::CLOSE)
                 .invisible()
                 .group_hover("card-head", |st| st.visible())
-                .on_click(cx.listener(move |this, _, _, cx| this.close_tab(&key, cx)))
+                .on_press(cx.listener(move |this, _, _, cx| this.close_tab(&key, cx)))
         });
         let dim = theme::color(TEXT_DIM);
         div()
@@ -113,7 +114,7 @@ impl Root {
 
     /// Recolhe/mostra a lateral (Ctrl+Shift+B).
     pub(super) fn sidebar_toggle(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        chrome::svg_button("sidebar-toggle", chrome::icon::SIDEBAR).on_click(cx.listener(
+        chrome::svg_button("sidebar-toggle", chrome::icon::SIDEBAR).on_press(cx.listener(
             |this, _, _, cx| {
                 this.sidebar = !this.sidebar;
                 cx.notify();
@@ -128,7 +129,7 @@ impl Root {
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         chrome::svg_button(id, chrome::icon::PLUS)
-            .on_click(cx.listener(|this, _, _, cx| this.new_tab(None, cx)))
+            .on_press(cx.listener(|this, _, _, cx| this.new_tab(None, cx)))
     }
 
     /// O cartão do terminal.

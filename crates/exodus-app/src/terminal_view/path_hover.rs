@@ -96,6 +96,7 @@ impl TerminalView {
                 .py(px(5.0))
                 .rounded(px(6.0))
                 .hover(|s| s.bg(theme::color(HOVER)))
+                .cursor_pointer()
                 .child(label)
                 .on_mouse_down(
                     MouseButton::Left,

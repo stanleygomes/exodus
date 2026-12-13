@@ -23,6 +23,17 @@ Seguir o **espírito** (layout, ritmo, sobriedade), desenhado por nós: nada de 
 - **Vidro (decidido 2026-12-13)**: ver seção "Vidro" abaixo. O cartão do
   terminal é sempre opaco (leitura e desempenho).
 
+## Cursor (dono, 2026-12-13)
+
+Tudo que age com um clique mostra a **mãozinha** (pointer): linhas e
+cabeçalhos da lateral, botões da barra e do rodapé, abas e ações do painel,
+itens das Configurações, links da prévia. Campo de texto e terminal usam o
+**I** (IBeam); a borda de arrastar do painel e as bordas da janela, o de
+redimensionar. Regra única no código: clique de ação é `on_press`
+(`press.rs`, põe o pointer); `.on_click(` solto reprova em
+`tests/pointer.rs`, salvo com `// no-pointer:` e o motivo (fundo de modal
+que só fecha, área vazia da barra que arrasta a janela).
+
 ## Vidro
 
 Charme principal do visual Apple atual; feito sem quebrar onde não há suporte.

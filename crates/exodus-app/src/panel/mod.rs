@@ -11,13 +11,14 @@
 
 pub mod width;
 
+use crate::press::Press;
 use std::path::PathBuf;
 
 use exodus_core::config::PanelTab;
 use gpui::{
     AnyElement, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable,
-    InteractiveElement, IntoElement, MouseButton, ParentElement, Render, SharedString,
-    StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
+    InteractiveElement, IntoElement, MouseButton, ParentElement, Render, SharedString, Styled,
+    Window, div, prelude::FluentBuilder, px,
 };
 
 use crate::app::theme::{self, BORDER, HOVER, SELECTED, TEXT, TEXT_DIM};
@@ -181,7 +182,7 @@ impl PanelView {
             .when(active, |d| d.bg(theme::color(SELECTED)))
             .hover(|s| s.bg(theme::color(HOVER)))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .on_click(cx.listener(move |p, _, window, cx| p.set_tab(tab, window, cx)))
+            .on_press(cx.listener(move |p, _, window, cx| p.set_tab(tab, window, cx)))
             .child(label)
             .into_any_element()
     }

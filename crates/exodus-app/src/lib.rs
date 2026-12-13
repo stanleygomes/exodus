@@ -10,6 +10,7 @@
 //! - [`power`]: impedir suspensão; [`glass`]: vidro Automático.
 //! - [`icons`]: glifos SVG do Simple Icons para os ícones das abas.
 //! - [`blink`]: fase do cursor piscante (terminal e editor).
+//! - [`press`]: clique de ação sempre com a mãozinha.
 //! - [`bench`] e [`probe`]: medições do M4 (`make bench`).
 
 pub mod app;
@@ -27,6 +28,7 @@ pub mod notify;
 pub mod panel;
 pub mod path_text;
 pub mod power;
+pub mod press;
 pub mod probe;
 pub mod settings;
 pub mod terminal_view;

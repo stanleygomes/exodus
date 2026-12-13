@@ -2,10 +2,8 @@
 //! de host e sessão (mesmo recolhidos) e o "N precisam de você" no topo,
 //! que leva à primeira aba em `blocked`.
 
-use gpui::{
-    Context, Div, InteractiveElement, ParentElement, Stateful, StatefulInteractiveElement, Styled,
-    div, px,
-};
+use crate::press::Press;
+use gpui::{Context, Div, InteractiveElement, ParentElement, Stateful, Styled, div, px};
 
 use super::Root;
 use super::rows::{GREEN, ORANGE, RED, pill};
@@ -77,7 +75,7 @@ impl Root {
                 .text_size(px(12.0))
                 .font_weight(gpui::FontWeight::MEDIUM)
                 .hover(|s| s.bg(theme::with_alpha(ORANGE >> 8, 0.26)))
-                .on_click(cx.listener(move |this, _, window, cx| {
+                .on_press(cx.listener(move |this, _, window, cx| {
                     this.activate(&first, window, cx);
                 }))
                 .child(div().size(px(7.0)).rounded_full().bg(theme::color(ORANGE)))

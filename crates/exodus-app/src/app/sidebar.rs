@@ -2,6 +2,7 @@
 //! abas, na ordem escolhida no `≡`; arrastar reordena; translúcida só
 //! com vidro disponível.
 
+use crate::press::Press;
 use gpui::{
     AnyElement, AppContext, Context, ElementId, FontWeight, InteractiveElement, IntoElement,
     ParentElement, SharedString, StatefulInteractiveElement, StyleRefinement, Styled, Window, div,
@@ -100,7 +101,7 @@ impl Root {
             .gap(px(8.0))
             .rounded(px(PILL_RADIUS))
             .hover(|s| s.bg(theme::color(HOVER)))
-            .on_click(cx.listener(move |this, _, _, cx| {
+            .on_press(cx.listener(move |this, _, _, cx| {
                 this.ws.toggle_host(&host_id);
                 this.model_changed(cx);
             }))
@@ -185,7 +186,7 @@ impl Root {
                 chrome::small_svg_button(format!("session-new:{}", s.id), chrome::icon::PLUS)
                     .invisible()
                     .group_hover(group.clone(), |st| st.visible())
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                    .on_press(cx.listener(move |this, _, _, cx| {
                         this.new_tab(Some((h2.clone(), s2.clone())), cx);
                     })),
             )
@@ -194,7 +195,7 @@ impl Root {
                     .when(!s.collapsed, |d| {
                         d.invisible().group_hover(group, |st| st.visible())
                     })
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                    .on_press(cx.listener(move |this, _, _, cx| {
                         this.ws.toggle_session(&h3, &s3);
                         cx.notify();
                     })),
@@ -263,7 +264,7 @@ impl Root {
             .rounded(px(PILL_RADIUS))
             .when(selected, |d| d.bg(theme::color(SELECTED)))
             .hover(|st| st.bg(theme::color(HOVER)))
-            .on_click(cx.listener(move |this, _, window, cx| this.activate(&k1, window, cx)))
+            .on_press(cx.listener(move |this, _, window, cx| this.activate(&k1, window, cx)))
             .on_drag(drag, |d, _, _, cx| cx.new(|_| Ghost(d.label.clone())))
             .drag_over::<Dragged>(highlight(target.clone(), |st| {
                 st.border_t_2().border_color(theme::color(ACCENT))
@@ -280,7 +281,7 @@ impl Root {
                 chrome::small_svg_button(format!("tab-close:{}", tab.window), chrome::icon::CLOSE)
                     .hidden()
                     .group_hover(group.clone(), |st| st.flex())
-                    .on_click(cx.listener(move |this, _, _, cx| this.close_tab(&k2, cx))),
+                    .on_press(cx.listener(move |this, _, _, cx| this.close_tab(&k2, cx))),
             )
             .into_any_element()
     }
@@ -288,7 +289,7 @@ impl Root {
     fn sidebar_footer(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let reopen = (self.closed > 0).then(|| {
             chrome::svg_button("reopen", chrome::icon::REOPEN)
-                .on_click(cx.listener(|this, _, _, cx| this.reopen(cx)))
+                .on_press(cx.listener(|this, _, _, cx| this.reopen(cx)))
         });
         div()
             .h(px(36.0))
@@ -302,14 +303,14 @@ impl Root {
             .child(div().flex_1())
             .children(reopen)
             .child(
-                chrome::svg_button("search", chrome::icon::SEARCH).on_click(cx.listener(
+                chrome::svg_button("search", chrome::icon::SEARCH).on_press(cx.listener(
                     |this, _, window, cx| {
                         this.toggle_search(window, cx);
                     },
                 )),
             )
             .child(
-                chrome::svg_button("sort", chrome::icon::SORT).on_click(cx.listener(
+                chrome::svg_button("sort", chrome::icon::SORT).on_press(cx.listener(
                     |this, _, _, cx| {
                         this.menu = !this.menu;
                         cx.notify();

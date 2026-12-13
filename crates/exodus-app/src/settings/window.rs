@@ -3,6 +3,7 @@
 //! Cada controle vira um [`Edit`] aplicado na [`LiveConfig`], que grava
 //! pelo vigia; a casca recebe o evento e aplica na hora.
 
+use crate::press::Press;
 use gpui::{
     AnyElement, App, AppContext, Bounds, ClickEvent, Context, Entity, FocusHandle,
     InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Render, SharedString,
@@ -209,7 +210,7 @@ impl SettingsWindow {
                     .rounded(px(theme::PILL_RADIUS))
                     .when(on, |d| d.bg(theme::color(SELECTED)))
                     .when(!on, |d| d.hover(|s| s.bg(theme::color(HOVER))))
-                    .on_click(cx.listener(move |this, _, _, cx| this.go(page, cx)))
+                    .on_press(cx.listener(move |this, _, _, cx| this.go(page, cx)))
                     .child(
                         gpui::svg()
                             .data(page.icon())
@@ -236,7 +237,7 @@ impl SettingsWindow {
             .text_size(px(12.0))
             .text_color(theme::color(TEXT_DIM))
             .hover(|s| s.bg(theme::color(HOVER)))
-            .on_click(cx.listener(|this, _, _, cx| {
+            .on_press(cx.listener(|this, _, _, cx| {
                 this.live.update(cx, LiveConfig::open_config_file);
             }))
             .child("Abrir config.toml")
