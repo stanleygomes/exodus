@@ -174,3 +174,14 @@ fn aba_fechada_encerra_a_execucao_e_retira() {
     assert_eq!(out.withdrawn, vec![key("w1")]);
     assert!(matches!(&out.history[0], HistoryEvent::Finished(r) if r.ended_ms.is_some()));
 }
+
+#[test]
+fn bell_e_status_marcam_atencao_ate_ver() {
+    let (mut ws, _) = setup(&[("w1", "b1")]);
+    ws.apply_event(H, &ev("b1", "bell", json!({})));
+    assert!(ws.tab(&key("w1")).unwrap().unseen);
+    ws.mark_seen(&key("w1"));
+    assert!(!ws.tab(&key("w1")).unwrap().unseen);
+    ws.apply_event(H, &status("b1", "blocked", None));
+    assert_eq!(ws.tab(&key("w1")).unwrap().agent, Some(AgentState::Blocked));
+}

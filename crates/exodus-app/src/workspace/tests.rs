@@ -176,26 +176,6 @@ fn icone_da_pasta_atualiza_e_falha_nao_fica_no_cache() {
 }
 
 #[test]
-fn bell_e_status_marcam_atencao_ate_ver() {
-    let mut ws = ws_with(&[("window:1", "block:1")]);
-    ws.apply_event(H, &block_event("block:1", "bell", json!({})));
-    assert!(ws.tab(&key("window:1")).unwrap().unseen);
-    ws.mark_seen(&key("window:1"));
-    assert!(!ws.tab(&key("window:1")).unwrap().unseen);
-    let ev = block_event(
-        "block:1",
-        "program_status_changed",
-        json!({"id": "",
-        "record": {"state": "blocked", "updated_at": "now"}, "reason": "set"}),
-    );
-    ws.apply_event(H, &ev);
-    assert_eq!(
-        ws.tab(&key("window:1")).unwrap().agent,
-        Some(AgentState::Blocked)
-    );
-}
-
-#[test]
 fn ordena_abas_por_nome_natural_e_arrastar_adota_a_vista() {
     let mut ws = ws_with(&[("window:1", "b1"), ("window:2", "b2"), ("window:3", "b3")]);
     for (w, title) in [
