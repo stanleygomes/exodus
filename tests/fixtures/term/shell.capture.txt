@@ -1,0 +1,58 @@
+$ printf '\e[31mred\e[0m \e[1;32mbold green\e[0m \e[4;3munder italic\e[0m\n'
+red bold green under italic
+$ printf '\e[7minverse\e[0m \e[38;5;208m256\e[0m \e[38;2;10;20;30;48;2;200;100;5
+0mrgb\e[0m\n'
+inverse 256 rgb
+$ ls --color=always
+dir  notes.txt  run.sh
+$ printf 'unicode: caf\xc3\xa9 \xe4\xb8\xad\xe6\x96\x87 \xf0\x9f\x9a\x80 ok\n'
+unicode: café 中文 🚀 ok
+$ seq 1 40
+1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+12
+13
+14
+15
+16
+17
+18
+19
+20
+21
+22
+23
+24
+25
+26
+27
+28
+29
+30
+31
+32
+33
+34
+35
+36
+37
+38
+39
+40
+$ printf 'x%.0s' $(seq 1 130); echo
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+$ printf '\e[1;34mafter snapshot\e[0m \xe2\x9c\x93\n'
+after snapshot ✓
+$ printf '\e[?1049h\e[2J\e[Halt screen\e[?1049l'; echo back
+back
+$ 

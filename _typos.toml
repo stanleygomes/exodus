@@ -1,6 +1,6 @@
 # Docs e comentários em português geram falso positivo.
 [files]
-extend-exclude = ["docs/"]
+extend-exclude = ["docs/", "tests/fixtures/term/"]
 
 [default.extend-words]
 independente = "independente"
@@ -12,3 +12,12 @@ tema = "tema"
 nomes = "nomes"
 dependencias = "dependencias"
 caracteres = "caracteres"
+comandos = "comandos"
+cenario = "cenario"
+cliente = "cliente"
+caf = "caf"
+caractere = "caractere"
+atual = "atual"
+responde = "responde"
+limite = "limite"
+vai = "vai"

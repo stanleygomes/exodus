@@ -1,0 +1,14 @@
+{
+ "nonce": 9494028155208213195,
+ "before": [
+  "printf '\\e[31mred\\e[0m \\e[1;32mbold green\\e[0m \\e[4;3munder italic\\e[0m\\n'",
+  "printf '\\e[7minverse\\e[0m \\e[38;5;208m256\\e[0m \\e[38;2;10;20;30;48;2;200;100;50mrgb\\e[0m\\n'",
+  "ls --color=always",
+  "printf 'unicode: caf\\xc3\\xa9 \\xe4\\xb8\\xad\\xe6\\x96\\x87 \\xf0\\x9f\\x9a\\x80 ok\\n'",
+  "seq 1 40"
+ ],
+ "after": [
+  "printf 'still alt \\e[33myellow\\e[0m'"
+ ],
+ "alt": true
+}

@@ -1,0 +1,7 @@
+_rex1;9014150348164252396;{"type":"resize","cols":80,"rows":24,"cell_width_px":8,"cell_height_px":16,"owner":null}\printf 'x%.0s' $(seq 1 130); echo
+[?2004lxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+[?2004h$ printf '\e[1;34mafter snapshot\e[0m \xe2\x9c\x93\n'
+[?2004l[1;34mafter snapshot[0m ✓
+[?2004h$ printf '\e[?1049h\e[2J\e[Halt screen\e[?1049l'; echo back
+[?2004l[?1049h[2J[Halt screen[?1049lback
+[?2004h$ 

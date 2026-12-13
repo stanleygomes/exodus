@@ -1,0 +1,2 @@
+ALT printf 'still alt \e[33myellow\e[0m'
+printf 'still alt \e[33myellow\e[0m'

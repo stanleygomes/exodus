@@ -1,0 +1,16 @@
+{
+ "nonce": 9014150348164252396,
+ "before": [
+  "printf '\\e[31mred\\e[0m \\e[1;32mbold green\\e[0m \\e[4;3munder italic\\e[0m\\n'",
+  "printf '\\e[7minverse\\e[0m \\e[38;5;208m256\\e[0m \\e[38;2;10;20;30;48;2;200;100;50mrgb\\e[0m\\n'",
+  "ls --color=always",
+  "printf 'unicode: caf\\xc3\\xa9 \\xe4\\xb8\\xad\\xe6\\x96\\x87 \\xf0\\x9f\\x9a\\x80 ok\\n'",
+  "seq 1 40"
+ ],
+ "after": [
+  "printf 'x%.0s' $(seq 1 130); echo",
+  "printf '\\e[1;34mafter snapshot\\e[0m \\xe2\\x9c\\x93\\n'",
+  "printf '\\e[?1049h\\e[2J\\e[Halt screen\\e[?1049l'; echo back"
+ ],
+ "alt": false
+}

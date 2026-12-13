@@ -1,0 +1,2 @@
+_rex1;9494028155208213195;{"type":"resize","cols":80,"rows":24,"cell_width_px":8,"cell_height_px":16,"owner":null}\printf 'still alt \e[33myellow\e[0m'
+printf 'still alt \e[33myellow\e[0m'
