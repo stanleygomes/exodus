@@ -270,6 +270,9 @@ impl Root {
             .on_drop(cx.listener(move |this, d: &Dragged, _, cx| this.drop_on(d, &target, pos, cx)))
             .when_some(tip, |d, tip| d.tooltip(tip))
             .child(rows::tab_line(tab, now, group.clone()))
+            .when(!tab.panes.is_empty(), |d| {
+                self.pane_controls(d, &tab.window, &key, &group, cx)
+            })
             .child(
                 // Só com o mouse em cima, no lugar das marcas de estado
                 // (não reserva espaço quando some).

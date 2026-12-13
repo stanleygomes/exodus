@@ -20,6 +20,7 @@ mod hub;
 pub mod keys;
 mod menu;
 mod pane;
+mod pane_menu;
 mod panel;
 mod path_open;
 mod quit;
@@ -92,6 +93,8 @@ pub struct Root {
     /// Confirmação de fechar a sessão aberta.
     confirm: Option<confirm::Confirm>,
     menu: bool,
+    /// Menu dos painéis de uma aba com splits.
+    pane_menu: Option<pane_menu::PaneMenu>,
     font: TermFont,
     glass: bool,
     focus: FocusHandle,
@@ -162,6 +165,7 @@ impl Root {
             search: None,
             confirm: None,
             menu: false,
+            pane_menu: None,
             focus: cx.focus_handle(),
             window_title: SharedString::default(),
             view_error: None,
@@ -289,6 +293,7 @@ impl Render for Root {
             })
             .child(main)
             .when(self.menu, |d| d.child(self.sort_menu(cx)))
+            .children(self.pane_menu_view(cx))
             .when(self.search.is_some(), |d| d.child(self.search_panel(cx)))
             .when(self.confirm.is_some(), |d| d.child(self.confirm_panel(cx)));
         outer.child(content).children(chrome::resize_edges(window))
