@@ -67,7 +67,7 @@ impl<'a> Reader<'a> {
     fn value(&mut self, key: &'static str) -> Option<&'a Value> {
         let item = self.item(key)?;
         if item.as_value().is_none() {
-            self.invalid(key, "expected a plain value");
+            self.invalid(key, "esperava um valor simples");
         }
         item.as_value()
     }
@@ -76,7 +76,7 @@ impl<'a> Reader<'a> {
         match self.value(key) {
             None => default.to_owned(),
             Some(v) => v.as_str().map(str::to_owned).unwrap_or_else(|| {
-                self.invalid(key, "expected a string");
+                self.invalid(key, "esperava um texto");
                 default.to_owned()
             }),
         }
@@ -86,7 +86,7 @@ impl<'a> Reader<'a> {
         match self.value(key) {
             None => default,
             Some(v) => v.as_bool().unwrap_or_else(|| {
-                self.invalid(key, "expected true or false");
+                self.invalid(key, "esperava true ou false");
                 default
             }),
         }
@@ -109,7 +109,7 @@ impl<'a> Reader<'a> {
                 default
             }
             None => {
-                self.invalid(key, "expected a number");
+                self.invalid(key, "esperava um número");
                 default
             }
         }
@@ -131,14 +131,14 @@ impl<'a> Reader<'a> {
                 default
             }
             None => {
-                self.invalid(key, "expected an integer");
+                self.invalid(key, "esperava um número inteiro");
                 default
             }
         }
     }
 
     fn out_of_range(&mut self, key: &str, lo: impl Display, hi: impl Display) {
-        self.invalid(key, &format!("must be between {lo} and {hi}"));
+        self.invalid(key, &format!("precisa estar entre {lo} e {hi}"));
     }
 
     pub(super) fn choice<T: Choice>(&mut self, key: &'static str, default: T) -> T {
@@ -149,7 +149,7 @@ impl<'a> Reader<'a> {
             Some(c) => c,
             None => {
                 let all: Vec<&str> = T::ALL.iter().map(|(_, t)| *t).collect();
-                self.invalid(key, &format!("expected one of {}", all.join(", ")));
+                self.invalid(key, &format!("esperava um destes: {}", all.join(", ")));
                 default
             }
         }

@@ -41,10 +41,10 @@ impl Warning {
 impl fmt::Display for Warning {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.kind {
-            WarningKind::Syntax(e) => write!(f, "invalid TOML: {e}"),
-            WarningKind::UnknownField => write!(f, "{}: unknown field", self.path),
+            WarningKind::Syntax(e) => write!(f, "TOML inválido: {e}"),
+            WarningKind::UnknownField => write!(f, "{}: campo desconhecido", self.path),
             WarningKind::InvalidValue(r) => {
-                write!(f, "{}: {r}; using the default", self.path)
+                write!(f, "{}: {r}; usando o padrão", self.path)
             }
         }
     }

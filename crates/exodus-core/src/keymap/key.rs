@@ -6,19 +6,19 @@ use std::fmt;
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum KeyError {
     /// Empty text or a missing key after the modifiers.
-    #[error("empty key")]
+    #[error("tecla vazia")]
     Empty,
     /// A word before the last `+` that is not a modifier.
-    #[error("unknown modifier `{0}`")]
+    #[error("modificador desconhecido `{0}`")]
     UnknownModifier(String),
     /// The same modifier twice.
-    #[error("modifier `{0}` repeated")]
+    #[error("modificador `{0}` repetido")]
     DuplicateModifier(String),
     /// The last part is not a key.
-    #[error("unknown key `{0}`")]
+    #[error("tecla desconhecida `{0}`")]
     UnknownKey(String),
     /// A printable key alone would steal typing from the terminal.
-    #[error("`{0}` needs ctrl, alt or super")]
+    #[error("`{0}` precisa de ctrl, alt ou super")]
     NeedsModifier(String),
 }
 
@@ -226,14 +226,14 @@ mod tests {
 
     #[test]
     fn explains_errors() {
-        assert_eq!(norm(""), "empty key");
-        assert_eq!(norm("ctrl+"), "empty key");
-        assert_eq!(norm("hyper+t"), "unknown modifier `hyper`");
-        assert_eq!(norm("ctrl+ctrl+t"), "modifier `ctrl` repeated");
-        assert_eq!(norm("ctrl+banana"), "unknown key `banana`");
-        assert_eq!(norm("ctrl+f99"), "unknown key `f99`");
-        assert_eq!(norm("t"), "`t` needs ctrl, alt or super");
-        assert_eq!(norm("shift+t"), "`shift+t` needs ctrl, alt or super");
+        assert_eq!(norm(""), "tecla vazia");
+        assert_eq!(norm("ctrl+"), "tecla vazia");
+        assert_eq!(norm("hyper+t"), "modificador desconhecido `hyper`");
+        assert_eq!(norm("ctrl+ctrl+t"), "modificador `ctrl` repetido");
+        assert_eq!(norm("ctrl+banana"), "tecla desconhecida `banana`");
+        assert_eq!(norm("ctrl+f99"), "tecla desconhecida `f99`");
+        assert_eq!(norm("t"), "`t` precisa de ctrl, alt ou super");
+        assert_eq!(norm("shift+t"), "`shift+t` precisa de ctrl, alt ou super");
     }
 
     #[test]

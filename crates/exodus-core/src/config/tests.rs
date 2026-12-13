@@ -74,7 +74,11 @@ fn invalid_values_become_defaults_with_warnings() {
             "terminal.cursor_blink"
         ]
     );
-    assert!(loaded.warnings[0].to_string().contains("expected one of"));
+    assert!(
+        loaded.warnings[0]
+            .to_string()
+            .contains("esperava um destes")
+    );
 }
 
 #[test]

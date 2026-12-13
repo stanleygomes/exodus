@@ -22,8 +22,8 @@ impl FileSection for HostCache {
         if r.item("primary").is_some() {
             r.invalid(
                 "primary",
-                "not supported: the home server is the one Exodus connects to \
-                 (--endpoint, the local socket by default); ignored",
+                "não existe mais: o Rex principal é aquele em que o Exodus conecta \
+                 (--endpoint; padrão, o socket local); ignorado",
             );
         }
         Self {
@@ -48,7 +48,7 @@ fn read_cached(r: &mut Reader<'_>) -> Vec<Host> {
         let inline = array.iter().filter_map(Value::as_inline_table);
         inline.map(|t| t as &dyn TableLike).collect()
     } else {
-        r.invalid("cached", "expected a list of tables");
+        r.invalid("cached", "esperava uma lista de tabelas");
         return Vec::new();
     };
     let hosts: Vec<Host> = entries
@@ -56,7 +56,7 @@ fn read_cached(r: &mut Reader<'_>) -> Vec<Host> {
         .filter_map(|t| serde_json::from_value(table_to_json(t)).ok())
         .collect();
     if hosts.len() != entries_len(item) {
-        r.invalid("cached", "skipped hosts without label or endpoints");
+        r.invalid("cached", "hosts sem nome ou endereço foram pulados");
     }
     hosts
 }

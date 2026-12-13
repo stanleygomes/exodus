@@ -79,7 +79,7 @@ impl Section {
 #[derive(Debug, thiserror::Error)]
 pub enum ConfigError {
     /// No usable `HOME` and no absolute `XDG_*_HOME`.
-    #[error("cannot locate the home directory")]
+    #[error("pasta pessoal não encontrada")]
     NoHome,
     /// Reading or writing a file failed.
     #[error("{path}: {source}")]
@@ -90,10 +90,10 @@ pub enum ConfigError {
         source: std::io::Error,
     },
     /// The file is not valid TOML (it is never overwritten in that state).
-    #[error("invalid TOML: {0}")]
+    #[error("TOML inválido: {0}")]
     Syntax(String),
     /// The file watcher could not start.
-    #[error("watcher: {0}")]
+    #[error("vigia do arquivo: {0}")]
     Watch(#[from] notify::Error),
 }
 
@@ -187,7 +187,7 @@ impl Config {
 fn read_section<S: FileSection>(doc: &DocumentMut, warnings: &mut Vec<Warning>) -> S {
     let item = doc.get(S::NAME);
     if item.is_some_and(|i| !i.is_table_like()) {
-        warnings.push(Warning::invalid(S::NAME.to_owned(), "expected a table"));
+        warnings.push(Warning::invalid(S::NAME.to_owned(), "esperava uma tabela"));
         return S::default();
     }
     let mut reader = Reader::new(item.and_then(Item::as_table_like), S::NAME, warnings);
@@ -202,7 +202,10 @@ fn read_keybindings(doc: &DocumentMut, warnings: &mut Vec<Warning>) -> BTreeMap<
         return map;
     };
     let Some(table) = item.as_table_like() else {
-        warnings.push(Warning::invalid("keybindings".into(), "expected a table"));
+        warnings.push(Warning::invalid(
+            "keybindings".into(),
+            "esperava uma tabela",
+        ));
         return map;
     };
     for (key, value) in table.iter() {
@@ -212,7 +215,7 @@ fn read_keybindings(doc: &DocumentMut, warnings: &mut Vec<Warning>) -> BTreeMap<
             }
             None => warnings.push(Warning::invalid(
                 format!("keybindings.{key}"),
-                "expected an action name (a string); entry ignored",
+                "esperava o nome de uma ação (texto); linha ignorada",
             )),
         }
     }
