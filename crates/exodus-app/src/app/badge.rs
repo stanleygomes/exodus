@@ -106,7 +106,9 @@ pub(super) fn sized_badge(d: &Detection, dot: bool, side: f32) -> AnyElement {
 /// aparece acima do ícone da frente).
 fn behind(d: &Detection, side: f32) -> Div {
     let g = glyph(d.icon, badge_color(d.icon, d.color, theme::is_light()));
-    tile(g.bg, side)
+    // Um pouco mais escuro que a cor: dois painéis da mesma marca (dois
+    // Claude Code) ainda se leem como pilha.
+    tile(shade(g.bg, -0.22), side)
 }
 
 /// O ícone da linha da aba: um só, ou empilhado quando a janela tem
@@ -122,7 +124,7 @@ pub(super) fn tab_badge(tab: &Tab) -> AnyElement {
         let side = SIDE - 4.0 * depth;
         div()
             .absolute()
-            .top(px(-3.0 * depth))
+            .top(px(-4.0 * depth))
             .left(px(2.0 * depth))
             .child(behind(&tab.panes[i].detection, side))
     });
