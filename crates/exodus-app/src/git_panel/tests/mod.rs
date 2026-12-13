@@ -164,19 +164,30 @@ fn arrasto_no_lado_a_lado_e_unstage_do_trecho() {
     let second = doc.header_row(1).unwrap();
     doc.click(first + 1, Some(true), false);
     doc.drag_to(second - 1);
-    assert_eq!(doc.picks().len(), 1, "o arrasto ficou no primeiro trecho");
+    let picks = doc.picks();
+    assert_eq!(picks.len(), 1, "o arrasto ficou no primeiro trecho");
+    let (hunk, picked) = (picks[0].0, picks[0].1.clone().unwrap());
+    assert_eq!(hunk, 0);
+    let mut texts: Vec<&str> = picked
+        .iter()
+        .filter_map(|&i| doc.line(0, i))
+        .filter(|l| l.kind != exodus_core::git::LineKind::Context)
+        .map(|l| l.text.as_str())
+        .collect();
+    texts.sort_unstable();
+    assert_eq!(texts, ["line 2", "two"], "as linhas trocadas do trecho 1");
     run(
         &sb.repo,
         &Op::Apply {
             file: doc.file.clone(),
-            picks: vec![(1, None)],
+            picks,
             action: PatchAction::Unstage,
         },
     )
     .unwrap();
     let cached = sb.git(&["diff", "--cached"]);
     assert!(
-        cached.contains("+two") && !cached.contains("twenty five"),
+        !cached.contains("+two") && cached.contains("+twenty five"),
         "{cached}"
     );
 }
@@ -385,4 +396,5 @@ fn conflito_resolvido_por_regiao() {
     assert!(status.conflicts.is_empty() && status.has_staged());
 }
 
+mod selection;
 mod sync;
