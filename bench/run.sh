@@ -32,27 +32,47 @@ while [ ! -S "$sock" ]; do
   if [ "$i" -gt 100 ]; then cat "$tmp/server.log" >&2; exit 1; fi
   sleep 0.05
 done
-env -u REX_BLOCK -u REX_SESSION rex -S "unix://$sock" --autostart=false \
-  api call session.create '{"label":"bench","initial_windows":[{"layout":{"block":{"flavor":"com.superlogical.terminal.shell","options":{"shell":"/bin/sh"}}}}]}' \
-  > /dev/null
+created=$(env -u REX_BLOCK -u REX_SESSION rex -S "unix://$sock" --autostart=false \
+  api call session.create '{"label":"bench","initial_windows":[{"layout":{"block":{"flavor":"com.superlogical.terminal.shell","options":{"shell":"/bin/sh"}}}}]}')
+session=$(printf '%s' "$created" | grep -o '"session_id" *: *"[^"]*"' | head -n 1 | sed 's/.*"\([^"]*\)"$/\1/')
+
+# Estado do client sempre no temporário (nunca o do usuário). Um com uma
+# aba de editor salva (M12): a abertura não pode ler o arquivo nem
+# carregar o tree-sitter enquanto a aba não é focada.
+mkdir -p "$tmp/xdg-plain" "$tmp/xdg-editor/exodus"
+printf 'fn main() {}\n' > "$tmp/main.rs"
+printf '{"version":1,"tabs":[{"id":"local:editor:1","host":"local","session":"%s","pos":1,"path":"%s","line":0}]}\n' \
+  "$session" "$tmp/main.rs" > "$tmp/xdg-editor/exodus/editors.json"
 
 echo "bench: bateria completa (a janela abre; ~1 min)..." >&2
-table=$(EXODUS_BENCH=full EXODUS_BENCH_FONT="${EXODUS_BENCH_FONT:-9.5}" EXODUS_BENCH_DIR="$root/bench" EXODUS_BENCH_TMP="$tmp" \
+table=$(XDG_STATE_HOME="$tmp/xdg-plain" EXODUS_BENCH=full EXODUS_BENCH_FONT="${EXODUS_BENCH_FONT:-9.5}" EXODUS_BENCH_DIR="$root/bench" EXODUS_BENCH_TMP="$tmp" \
   ${BENCH_WRAP:-} "$bin" --endpoint "unix://$sock")
 
-echo "bench: abertura ($OPEN_RUNS vezes)..." >&2
-opens=""
-n=0
-while [ "$n" -lt "$OPEN_RUNS" ]; do
-  n=$((n + 1))
-  t0=$(date +%s%N)
-  out=$(EXODUS_BENCH=open "$bin" --endpoint "unix://$sock")
-  t1=${out#OPEN_EPOCH_NS }
-  opens="$opens $(( (t1 - t0) / 1000000 ))"
-done
-median=$(printf '%s\n' $opens | sort -n | sed -n "$(( (OPEN_RUNS + 1) / 2 ))p")
-max=$(printf '%s\n' $opens | sort -n | tail -n 1)
+# open_runs <XDG_STATE_HOME>: tempos (ms) de OPEN_RUNS aberturas.
+open_runs() {
+  runs=""
+  n=0
+  while [ "$n" -lt "$OPEN_RUNS" ]; do
+    n=$((n + 1))
+    t0=$(date +%s%N)
+    out=$(XDG_STATE_HOME="$1" EXODUS_BENCH=open "$bin" --endpoint "unix://$sock")
+    t1=${out#OPEN_EPOCH_NS }
+    runs="$runs $(( (t1 - t0) / 1000000 ))"
+  done
+  echo "$runs"
+}
+median_of() { printf '%s\n' $1 | sort -n | sed -n "$(( (OPEN_RUNS + 1) / 2 ))p"; }
+max_of() { printf '%s\n' $1 | sort -n | tail -n 1; }
+
+echo "bench: abertura ($OPEN_RUNS vezes, sem e com aba de editor)..." >&2
+opens=$(open_runs "$tmp/xdg-plain")
+median=$(median_of "$opens")
+max=$(max_of "$opens")
 if [ "$median" -le 300 ]; then st=ok; else st="acima da meta"; fi
+eopens=$(open_runs "$tmp/xdg-editor")
+emedian=$(median_of "$eopens")
+emax=$(max_of "$eopens")
+if [ "$emedian" -le 300 ]; then est=ok; else est="acima da meta"; fi
 
 cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | sed 's/^ //')
 {
@@ -63,6 +83,7 @@ cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | sed 's/^ //')
   echo
   echo "$table"
   echo "| Abertura até o primeiro quadro com o terminal | mediana ${median} ms (máx ${max} ms; ${OPEN_RUNS} execuções:${opens}) | ≤ 300 ms | $st |"
+  echo "| Idem, com uma aba de editor salva (M12) | mediana ${emedian} ms (máx ${emax} ms; ${OPEN_RUNS} execuções:${eopens}) | ≤ 300 ms | $est |"
   echo
   echo "## Vazão do feed (exodus-term, 300x80, sem rede nem GPU)"
   echo
