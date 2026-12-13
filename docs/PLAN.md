@@ -191,6 +191,14 @@ Na v1, sem editor na interface: seção `[keybindings]` no `config.toml`.
 - Tela Atalhos mostra o mapa efetivo, marca personalizados e avisa conflitos
   (duas ações na mesma tecla) e teclas/ações inválidas.
 - Recarrega ao salvar o arquivo. Tecla que não é atalho vai crua pro terminal.
+- **Descobrir os atalhos** (decidido 2026-12-13): o `config.toml` guarda só o
+  que mudou (escrever todos congelaria os padrões e o usuário não receberia
+  mudanças de versões novas). Para ver tudo:
+  - tela Atalhos com lista completa, busca, marca de personalizado e "copiar
+    como TOML" por linha;
+  - `~/.config/exodus/keybindings.reference.toml`, regravado pelo app a cada
+    versão, com todos os padrões e todas as ações comentados e o aviso "não
+    edite; copie a linha pro config.toml".
 - O keymap do servidor Rex (`client.keymap`, ações dele como split) não é
   mexido pelo Exodus.
 
