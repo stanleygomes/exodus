@@ -28,7 +28,7 @@ for &y in frame.dirty_rows() { /* redesenha frame.rows()[y] */ }
 - `Term`: `new`, `feed`, `restore_snapshot` (devolve bytes usados),
   `encode_snapshot`, `resize`, `set_theme`, `frame`, `take_events`, `title`,
   `size`, `scroll`/`scroll_to_top`/`scroll_to_bottom`, `scrollbar`,
-  `screen_text`, `select`/`select_all`/`clear_selection`/`selection_text`.
+  `screen_text`, `mouse_tracking`, `alt_screen`, `select`/`select_all`/`clear_selection`/`selection_text`.
 - `Frame`: `rows()` (cada `Row` com `cells()`), `dirty_rows()`,
   `is_full_redraw()`, `cursor()`, `foreground()`/`background()`.
 - `Cell`: `ch`, `fg`/`bg` já em RGB (reverso aplicado), `flags`

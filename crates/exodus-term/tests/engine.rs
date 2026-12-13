@@ -160,3 +160,32 @@ fn snapshot_proprio_ida_e_volta() {
     assert_eq!(frame.rows()[0].text(), "negrito");
     assert!(frame.rows()[0].cells()[0].flags.contains(CellFlags::BOLD));
 }
+
+#[test]
+fn modos_de_mouse_e_tela_alternativa() {
+    let mut t = term();
+    assert!(!t.mouse_tracking().unwrap());
+    assert!(!t.alt_screen().unwrap());
+    t.feed(b"\x1b[?1049h\x1b[?1002h");
+    assert!(t.mouse_tracking().unwrap());
+    assert!(t.alt_screen().unwrap());
+    t.feed(b"\x1b[?1002l\x1b[?1049l");
+    assert!(!t.mouse_tracking().unwrap());
+    assert!(!t.alt_screen().unwrap());
+}
+
+#[test]
+fn selecionar_suja_a_linha() {
+    let mut t = term();
+    t.feed(b"abc\r\ndef");
+    t.frame().unwrap();
+    t.select(GridPos::new(0, 1), GridPos::new(1, 1), false)
+        .unwrap();
+    let frame = t.frame().unwrap();
+    assert!(frame.dirty_rows().contains(&1));
+    assert!(
+        frame.rows()[1].cells()[0]
+            .flags
+            .contains(CellFlags::SELECTED)
+    );
+}

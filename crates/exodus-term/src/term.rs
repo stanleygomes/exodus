@@ -212,6 +212,17 @@ impl Term {
         format(&self.terminal, options)
     }
 
+    /// `true` se o programa ligou algum modo de mouse (X10, normal, botão
+    /// ou qualquer movimento): cliques e rolagem vão para o programa.
+    pub fn mouse_tracking(&self) -> Result<bool, TermError> {
+        Ok(self.terminal.is_mouse_tracking()?)
+    }
+
+    /// `true` se a tela alternativa está ativa (vim, less, htop...).
+    pub fn alt_screen(&self) -> Result<bool, TermError> {
+        Ok(self.terminal.active_screen()? == ghostty_vt::screen::Screen::Alternate)
+    }
+
     /// Cor da paleta atual no índice (útil para testes e para o renderer
     /// desenhar elementos próprios na paleta do tema).
     pub fn palette_color(&self, index: u8) -> Result<Rgb, TermError> {
