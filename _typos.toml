@@ -1,0 +1,14 @@
+# Docs e comentários em português geram falso positivo.
+[files]
+extend-exclude = ["docs/"]
+
+[default.extend-words]
+independente = "independente"
+erro = "erro"
+erros = "erros"
+fase = "fase"
+fases = "fases"
+tema = "tema"
+nomes = "nomes"
+dependencias = "dependencias"
+caracteres = "caracteres"

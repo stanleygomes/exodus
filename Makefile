@@ -1,0 +1,31 @@
+# Exodus: alvos do dia a dia. `make check` = o que o CI roda.
+export PATH := $(HOME)/.cargo/bin:$(HOME)/.local/zig:$(PATH)
+
+.DEFAULT_GOAL := help
+.PHONY: help check fmt run test bench structure
+
+help: ## lista os alvos
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
+
+check: ## tudo que o CI roda (formato, lints, testes, deny, machete, typos)
+	cargo fmt --all --check
+	cargo clippy --workspace --all-targets --locked -- -D warnings
+	cargo test --workspace --locked
+	cargo deny check
+	cargo machete
+	typos
+
+fmt: ## formata o código
+	cargo fmt --all
+
+run: ## abre o Exodus
+	cargo run -p exodus-app --bin exodus
+
+test: ## roda os testes
+	cargo test --workspace
+
+structure: ## só o teste de tamanho de arquivo e direção das dependências
+	cargo test -p exodus-app --test structure
+
+bench: ## benchmarks (placeholder até o M3)
+	@echo "bench: sem benchmarks ainda (entra no M3)"
