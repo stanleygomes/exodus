@@ -50,12 +50,6 @@ impl Look {
         }
     }
 
-    /// Aplica o tema no motor (as cores do Rex ficam por baixo: o tema é
-    /// do client).
-    pub fn apply_theme(&self, term: &mut Term) -> Result<(), exodus_term::TermError> {
-        term.set_theme(self.theme.to_term())
-    }
-
     /// O formato a desenhar: o do programa, se ele pediu outro (DECSCUSR);
     /// senão, o do config.
     #[must_use]
@@ -101,6 +95,22 @@ pub fn keep_client_theme(
         }
         _ => Ok(false),
     }
+}
+
+/// O tema do config entra no motor (o que `TerminalView::set_look` faz):
+/// guarda em `current` e aplica por cima do que o stream trouxe. `true` =
+/// mudou (a tela inteira precisa ser refeita).
+pub fn adopt_theme(
+    term: &mut Term,
+    current: &mut Option<Theme>,
+    look: &Look,
+) -> Result<bool, exodus_term::TermError> {
+    let theme = look.theme.to_term();
+    if current.as_ref() == Some(&theme) {
+        return Ok(false);
+    }
+    *current = Some(theme);
+    keep_client_theme(term, Applied::Theme, current.as_ref())
 }
 
 /// O modo pede o tema escuro?

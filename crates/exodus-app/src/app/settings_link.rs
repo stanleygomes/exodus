@@ -14,7 +14,7 @@ use gpui::{
 
 use super::Root;
 use crate::settings::live::{ActiveKeymap, ActiveLook, ConfigEvent, LiveConfig};
-use crate::settings::look::{Look, font_for};
+use crate::settings::look::Look;
 use crate::settings::window::{self as settings_window, WARN};
 use crate::terminal_view::font::TermFont;
 use crate::workspace::AgentState;
@@ -117,11 +117,7 @@ impl Root {
         if self.bench.is_some() {
             return self.font.clone();
         }
-        let (family, size) = font_for(look, &self.auto_family, self.zoom);
-        TermFont {
-            family: family.into(),
-            size,
-        }
+        TermFont::for_look(look, &self.auto_family, self.zoom)
     }
 
     /// Ctrl+Shift+= / - / 0: zoom só nesta execução.

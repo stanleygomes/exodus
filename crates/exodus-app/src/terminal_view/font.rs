@@ -29,6 +29,18 @@ pub struct TermFont {
 }
 
 impl TermFont {
+    /// A fonte que a casca passa a cada terminal (`Root::apply_look` →
+    /// `TerminalView::set_look`): a do config, `monospace` = `auto_family`,
+    /// mais o zoom desta execução.
+    #[must_use]
+    pub fn for_look(look: &crate::settings::look::Look, auto_family: &str, zoom: f32) -> Self {
+        let (family, size) = crate::settings::look::font_for(look, auto_family, zoom);
+        Self {
+            family: family.into(),
+            size,
+        }
+    }
+
     /// Primeira mono preferida instalada; senão `fc-match monospace`.
     #[must_use]
     pub fn detect(size: f32) -> Self {

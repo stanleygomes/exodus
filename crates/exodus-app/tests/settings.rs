@@ -13,10 +13,11 @@ use std::time::{Duration, Instant};
 
 use exodus_app::connection::{self, Applied, Pick, apply};
 use exodus_app::settings::edit::{Edit, apply as apply_edit};
-use exodus_app::settings::look::{Look, font_for, keep_client_theme};
+use exodus_app::settings::look::{Look, adopt_theme, keep_client_theme};
 use exodus_app::settings::shortcuts::{issue_text, rows};
 use exodus_app::settings::store::Store;
 use exodus_app::settings::themes::{Catalog, LIGHT, exodus_light};
+use exodus_app::terminal_view::font::TermFont;
 use exodus_core::config::{Config, CursorStyle, Paths, Section, ThemeMode};
 use exodus_core::keymap::{Action, Key, reference_text};
 use exodus_proto::{OwnMode, ThemeColors};
@@ -248,10 +249,18 @@ fn fonte_e_tema_refletem_no_terminal_aberto() {
     let mut store = Store::in_memory(Config::default(), None);
     store.edit(|c| apply_edit(&Edit::Mode(ThemeMode::Light), c));
     store.edit(|c| apply_edit(&Edit::FontSize(4.0), c));
+    // O caminho do `Root::apply_look` → `TerminalView::set_look`, sem GPUI:
+    // a fonte de cada terminal e o tema adotado no motor.
     let look = Look::resolve(store.config(), true, &Catalog::default());
     assert_eq!(look.theme.name, LIGHT);
-    assert_eq!(font_for(&look, "Mono X", 0.0), ("Mono X".into(), 18.0));
-    look.apply_theme(&mut term).unwrap();
+    let font = TermFont::for_look(&look, "Mono X", 0.0);
+    assert_eq!((font.family.as_ref(), font.size), ("Mono X", 18.0));
+    let mut theme = None;
+    assert!(adopt_theme(&mut term, &mut theme, &look).unwrap());
+    assert!(
+        !adopt_theme(&mut term, &mut theme, &look).unwrap(),
+        "igual: nada"
+    );
     let light = exodus_light();
     let frame = term.frame().unwrap();
     assert_eq!(frame.background(), light.background);
@@ -270,9 +279,8 @@ fn fonte_e_tema_refletem_no_terminal_aberto() {
         ..ThemeColors::default()
     };
     block_on(control.set_theme(&target.session, &target.block, &red)).unwrap();
-    let ours = look.theme.to_term();
     let mut seen = false;
-    pump(&stream, &mut term, Some(&ours), |_, a| {
+    pump(&stream, &mut term, theme.as_ref(), |_, a| {
         seen = a == Applied::Theme;
         seen
     });

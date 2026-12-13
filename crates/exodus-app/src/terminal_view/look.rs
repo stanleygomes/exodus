@@ -8,7 +8,7 @@ use super::TerminalView;
 use super::font::TermFont;
 use crate::connection::Applied;
 use crate::settings::live::ActiveLook;
-use crate::settings::look::{Look, keep_client_theme};
+use crate::settings::look::{Look, adopt_theme, keep_client_theme};
 
 impl TerminalView {
     /// Troca fonte, tema e cursor na hora (redesenha; a grade nova pede
@@ -44,10 +44,10 @@ impl TerminalView {
     fn take_look(&mut self, look: &Look) {
         self.cache
             .set_default_shape(look.cursor_shape(exodus_term::CursorShape::Block));
-        let theme = look.theme.to_term();
-        if self.theme.as_ref() != Some(&theme) {
-            self.theme = Some(theme);
-            self.reapply_theme(Applied::Theme);
+        match adopt_theme(&mut self.term, &mut self.theme, look) {
+            Ok(true) => self.cache.invalidate(),
+            Ok(false) => {}
+            Err(e) => tracing::warn!(error = %e, "tema não aplicado"),
         }
     }
 
