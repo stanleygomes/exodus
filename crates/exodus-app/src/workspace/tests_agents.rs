@@ -141,7 +141,7 @@ fn estado_da_abertura_nao_notifica_nem_grava_done_velho() {
     let out = ws.take_agent_output();
     assert!(out.notifications.is_empty());
     assert_eq!(out.history.len(), 1);
-    assert!(matches!(out.history[0], HistoryEvent::Started(_)));
+    assert!(matches!(out.history[0], HistoryEvent::Resumed(_)));
     assert_eq!(ws.tab(&key("w2")).unwrap().agent, Some(AgentState::Blocked));
 }
 

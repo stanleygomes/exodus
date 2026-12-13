@@ -136,3 +136,54 @@ fn bell_nao_substitui_a_de_blocked() {
     c.withdraw(&key);
     assert_eq!(calls(&c)[2], Call::Close(1));
 }
+
+#[test]
+fn abrir_da_bell_em_blocked_leva_a_aba_e_fechar_nao_esquece_a_blocked() {
+    let mut c = NotifyCenter::new(Mock::default());
+    let key = TabKey::new("local", "s", "a");
+    c.show(&note("a", NotifyKind::Blocked(BlockKind::Question)), "");
+    c.show(&note("a", NotifyKind::Desktop), "");
+    assert_eq!(c.invoked(2, "open"), Some(key.clone()), "Abrir da OSC 9");
+    c.closed(2);
+    assert_eq!(c.invoked(2, "open"), None);
+    assert_eq!(c.invoked(1, "open"), Some(key.clone()));
+    c.withdraw(&key);
+    assert_eq!(calls(&c)[2], Call::Close(1), "blocked ainda é retirada");
+}
+
+#[test]
+fn notificacoes_seguem_o_config() {
+    let mut cfg = Notifications::default();
+    let blocked = NotifyKind::Blocked(BlockKind::Question);
+    assert!(allowed(&cfg, NotifyKind::Done, false));
+    assert!(!allowed(&cfg, NotifyKind::Done, true), "só sem foco");
+    assert!(allowed(&cfg, blocked, true), "esperando avisa sempre");
+    assert!(allowed(&cfg, NotifyKind::Error, true), "erro avisa sempre");
+    cfg.only_unfocused = false;
+    assert!(allowed(&cfg, NotifyKind::Bell, true));
+    cfg.enabled = false;
+    assert!(!allowed(&cfg, blocked, false));
+    assert!(!allowed(&cfg, NotifyKind::Error, false));
+}
+
+#[test]
+fn comandos_retiram_tocam_mostram_e_contam() {
+    let cfg = Notifications::default();
+    let out = AgentOutput {
+        notifications: vec![note("a", NotifyKind::Error), note("b", NotifyKind::Done)],
+        withdrawn: vec![crate::workspace::agents::model_key(&TabKey::new(
+            "local", "s", "c",
+        ))],
+        history: Vec::new(),
+    };
+    let (_, cmds) = commands(out, 3, &cfg, true, |k| format!("aba {}", k.tab));
+    let text: Vec<String> = cmds.iter().map(|c| format!("{c:?}")).collect();
+    assert_eq!(cmds.len(), 4, "{text:?}");
+    assert!(matches!(&cmds[0], Cmd::Withdraw(k) if k.tab == "c"));
+    assert!(matches!(cmds[1], Cmd::Sound(true)));
+    assert!(matches!(&cmds[2], Cmd::Show(n, at) if n.kind == NotifyKind::Error && at == "aba a"));
+    assert!(
+        matches!(cmds[3], Cmd::Count(3)),
+        "done com a janela focada não vai"
+    );
+}

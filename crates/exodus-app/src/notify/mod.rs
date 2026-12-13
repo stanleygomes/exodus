@@ -7,14 +7,20 @@
 //!
 //! [`Notifier`] roda o centro numa thread: a UI só manda comandos e recebe
 //! as abas a focar (ação "Abrir") por um canal. Criado na primeira
-//! notificação, não na abertura do app.
+//! notificação, não na abertura do app. [`commands`] decide, sem GPUI, o
+//! que mandar depois de cada mudança dos agentes (o `Root` e os testes
+//! usam o mesmo caminho).
 
 pub mod center;
 pub mod dbus;
 
 use std::sync::mpsc::{Sender, channel};
 
-use exodus_core::agents::{Notification, TabKey};
+use exodus_core::agents::{HistoryEvent, Notification, NotifyKind, TabKey};
+use exodus_core::config::Notifications;
+
+use crate::workspace::AgentOutput;
+use crate::workspace::agents::core_key;
 
 pub use center::{BusError, BusNote, DesktopBus, NotifyCenter};
 
@@ -101,6 +107,50 @@ pub fn apply<B: DesktopBus>(center: &mut NotifyCenter<B>, cmd: Cmd) -> Option<Ta
         Cmd::Sound(on) => center.set_silent(!on),
     }
     None
+}
+
+/// `[notifications]` deixa mostrar? Desligado = nada; "só sem foco" não
+/// segura quem precisa de você (agente esperando ou com erro: DESIGN.md
+/// § Estados na linha da aba).
+#[must_use]
+pub fn allowed(cfg: &Notifications, kind: NotifyKind, window_active: bool) -> bool {
+    let always = matches!(kind, NotifyKind::Blocked(_) | NotifyKind::Error);
+    cfg.enabled && (always || !(cfg.only_unfocused && window_active))
+}
+
+/// O que fazer com a saída dos agentes: as linhas do histórico e os
+/// comandos ao centro, na ordem (retirar, som, mostrar, contador).
+/// `place` dá o "aba · sessão" de cada notificação; `waiting` é o
+/// "N precisam de você".
+pub fn commands(
+    out: AgentOutput,
+    waiting: usize,
+    cfg: &Notifications,
+    window_active: bool,
+    place: impl Fn(&TabKey) -> String,
+) -> (Vec<HistoryEvent>, Vec<Cmd>) {
+    let AgentOutput {
+        notifications,
+        withdrawn,
+        history,
+    } = out;
+    let mut cmds: Vec<Cmd> = withdrawn
+        .iter()
+        .map(|k| Cmd::Withdraw(core_key(k)))
+        .collect();
+    let shown: Vec<_> = notifications
+        .into_iter()
+        .filter(|n| allowed(cfg, n.kind, window_active))
+        .collect();
+    if !shown.is_empty() {
+        cmds.push(Cmd::Sound(cfg.sound));
+    }
+    cmds.extend(shown.into_iter().map(|n| {
+        let at = place(&n.key);
+        Cmd::Show(n, at)
+    }));
+    cmds.push(Cmd::Count(waiting));
+    (history, cmds)
 }
 
 #[cfg(test)]

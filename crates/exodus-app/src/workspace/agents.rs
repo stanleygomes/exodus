@@ -76,6 +76,9 @@ pub(super) struct Agents {
     clock: AgentClock,
     /// Abas que o rastreador conhece (para esquecer as que fecharam).
     known: HashSet<TabKey>,
+    /// Abas que já tiveram o estado de abertura (`Initial`): só o primeiro
+    /// continua a execução que a sessão anterior do app deixou aberta.
+    opened: HashSet<TabKey>,
     out: AgentOutput,
     window_active: bool,
 }
@@ -135,6 +138,7 @@ impl Agents {
             tracker: AgentTracker::new(clock.clone()),
             clock,
             known: HashSet::new(),
+            opened: HashSet::new(),
             out: AgentOutput::default(),
             window_active: true,
         }
@@ -171,7 +175,10 @@ impl Agents {
                 self.out.notifications.extend(n);
             }
             Signal::Cwd(cwd) => self.tracker.set_cwd(&ck, cwd),
-            Signal::Initial(r) => self.initial(&ck, r.as_ref()),
+            Signal::Initial(r) => {
+                let first = self.opened.insert(key.clone());
+                self.initial(&ck, r.as_ref(), first);
+            }
         }
         if was_blocked && self.phase(&ck) != Phase::Blocked {
             self.out.withdrawn.push(key.clone());
@@ -179,17 +186,24 @@ impl Agents {
         self.sync(&ck, tab);
     }
 
-    fn initial(&mut self, ck: &agents::TabKey, r: Option<&StatusReport>) {
+    fn initial(&mut self, ck: &agents::TabKey, r: Option<&StatusReport>, first: bool) {
         let mut up = match r {
             Some(r) => self.tracker.on_status_changed(ck, r),
             None => self.tracker.on_status_removed(ck, &[String::new()]),
         };
         up.notification = None;
-        // `done`/`error` avulso achado na abertura é notícia velha, não execução.
-        up.history.retain(|e| match e {
-            HistoryEvent::Started(_) => true,
-            HistoryEvent::Finished(run) => run.ended_ms != Some(run.started_ms),
-        });
+        // `done`/`error` avulso achado na abertura é notícia velha, não
+        // execução. Na primeira leitura da aba, quem já estava trabalhando
+        // continua a execução que o histórico deixou aberta (`Resumed`).
+        up.history = up
+            .history
+            .into_iter()
+            .filter_map(|e| match e {
+                HistoryEvent::Started(run) if first => Some(HistoryEvent::Resumed(run)),
+                HistoryEvent::Finished(run) if run.ended_ms == Some(run.started_ms) => None,
+                e => Some(e),
+            })
+            .collect();
         self.take(up);
     }
 
@@ -252,6 +266,7 @@ impl Agents {
             let up = self.tracker.forget(&ck);
             self.out.history.extend(up.history);
             self.known.remove(&key);
+            self.opened.remove(&key);
         }
     }
 

@@ -145,7 +145,11 @@ impl<B: DesktopBus> NotifyCenter<B> {
         let replaces_id = current.filter(|_| !keep_blocked).map_or(0, |(id, _)| id);
         let note = bus_note(n, place, replaces_id, self.silent);
         match self.bus.notify(&note) {
-            Ok(_) if keep_blocked => {}
+            // A do lado não toma o lugar da de `blocked`, mas o "Abrir"
+            // dela também leva à aba.
+            Ok(id) if keep_blocked => {
+                self.by_id.insert(id, n.key.clone());
+            }
             Ok(id) => {
                 self.forget_tab(&n.key);
                 self.by_tab.insert(n.key.clone(), (id, n.kind));
@@ -177,7 +181,11 @@ impl<B: DesktopBus> NotifyCenter<B> {
 
     /// `NotificationClosed`: esquece o ID.
     pub fn closed(&mut self, id: u32) {
-        if let Some(key) = self.by_id.remove(&id) {
+        let Some(key) = self.by_id.remove(&id) else {
+            return;
+        };
+        // Fechou a do lado (bell): a de `blocked` da aba continua.
+        if self.by_tab.get(&key).is_some_and(|(shown, _)| *shown == id) {
             self.by_tab.remove(&key);
         }
     }
