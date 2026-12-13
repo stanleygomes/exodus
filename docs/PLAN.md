@@ -215,6 +215,35 @@ Na v1, sem editor na interface: seção `[keybindings]` no `config.toml`.
 - Recurso opcional (vidro, notificações, trava de suspensão) detectado por API
   oficial; ausente = comportamento simples, nunca erro.
 
+### 7.7 Arquivos (pós-v1, decidido 2026-12-13)
+
+Regra: o Exodus **não vira IDE**; arquivos servem o fluxo terminal + agente + git.
+Sem "abrir pasta": a árvore segue a **aba focada** (raiz = repositório git da
+pasta do terminal, ou a própria pasta).
+
+| # | Recurso | Status |
+| --- | --- | --- |
+| 1 | Ctrl+clique em caminho no terminal (`arq:linha:col`, saída de agente, stack trace) abre o arquivo na linha | aprovado |
+| 3 | Arquivos do projeto da aba focada como grupo na busca global (Ctrl+Shift+K) | aprovado (desempenho abaixo) |
+| 4 | Prévia no painel direito: código com realce, Markdown renderizado, imagem, JSON formatado (só leitura) | aprovado |
+| 5 | Arrastar arquivo para o terminal cola o caminho (com aspas); em agente vira `@caminho` | aprovado |
+| 6 | "Editar" abre `$EDITOR arquivo` numa aba nova (na pasta certa) | aprovado |
+| 7 | Árvore com status do git e menu mínimo (copiar caminho/relativo, nova aba aqui, abrir no gerenciador, renomear, apagar, novo) | aprovado |
+| 8 | Buscar texto nos arquivos (ripgrep), agrupado por arquivo, clique abre na linha | aprovado |
+| 2 | "O que o agente mexeu" | **fora**: o painel Git já mostra; sem git, mudança não importa |
+| — | Abas de editor | **em discussão** |
+
+Fora de propósito: LSP, autocomplete, extensões, minimapa, config de editor.
+
+Desempenho do item 3 (várias pastas abertas):
+- Indexa **só o projeto da aba focada**, sob demanda (primeira busca), não
+  todas as pastas de todas as sessões.
+- Lista via `git ls-files` (usa o índice do git, respeita `.gitignore`; ~100 k
+  arquivos em dezenas de ms) ou caminhada com a crate `ignore` fora de repo.
+- Cache por raiz, invalidado por evento (inotify local; ao voltar o prompt /
+  `process_changed` no remoto); limite de arquivos com aviso.
+- Busca fuzzy é a mesma do `exodus-core::search` (10 k itens < 2 ms).
+
 ## 8. Execução noturna (regras)
 
 - Marcos, ordem e critérios: [EXECUTION.md](EXECUTION.md)
