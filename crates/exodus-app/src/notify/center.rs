@@ -1,0 +1,179 @@
+//! A lógica das notificações, sem D-Bus: uma notificação por aba (a nova
+//! substitui a velha), `blocked` residente e retirada quando sai de
+//! `blocked`, ação "Abrir" que devolve a aba, contador da dock só quando
+//! muda. O transporte fica atrás de [`DesktopBus`] (zbus no app, dublê
+//! nos testes).
+
+use std::collections::HashMap;
+
+use exodus_core::agents::{BlockKind, Notification, NotifyKind, TabKey};
+
+/// Chave da ação "Abrir" (o clique no corpo manda `default`).
+pub const OPEN_ACTION: &str = "open";
+/// Chave da ação do clique no corpo da notificação.
+pub const DEFAULT_ACTION: &str = "default";
+
+/// Falha do transporte.
+#[derive(Debug, thiserror::Error)]
+#[error("{0}")]
+pub struct BusError(pub String);
+
+/// Uma notificação pronta para o `org.freedesktop.Notifications.Notify`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BusNote {
+    /// ID a substituir (0 = nova).
+    pub replaces_id: u32,
+    /// Título.
+    pub summary: String,
+    /// Corpo (texto puro).
+    pub body: String,
+    /// Ações `(chave, rótulo)`.
+    pub actions: Vec<(String, String)>,
+    /// Fica na bandeja depois de clicada (`resident`) e não expira.
+    pub resident: bool,
+    /// 0 baixa, 1 normal, 2 crítica.
+    pub urgency: u8,
+    /// Expiração em ms (-1 = padrão do servidor, 0 = nunca).
+    pub expire_ms: i32,
+}
+
+/// O transporte das notificações e do contador da dock.
+pub trait DesktopBus {
+    /// `Notify`; devolve o ID dado pelo servidor.
+    fn notify(&mut self, note: &BusNote) -> Result<u32, BusError>;
+    /// `CloseNotification`.
+    fn close(&mut self, id: u32) -> Result<(), BusError>;
+    /// `com.canonical.Unity.LauncherEntry.Update` com `count`.
+    fn launcher_count(&mut self, count: usize) -> Result<(), BusError>;
+}
+
+/// Estado das notificações mostradas.
+#[derive(Debug)]
+pub struct NotifyCenter<B: DesktopBus> {
+    bus: B,
+    by_tab: HashMap<TabKey, (u32, NotifyKind)>,
+    by_id: HashMap<u32, TabKey>,
+    count: Option<usize>,
+}
+
+/// Texto do motivo de `blocked`.
+#[must_use]
+pub fn block_reason(kind: BlockKind) -> &'static str {
+    match kind {
+        BlockKind::Question => "pergunta",
+        BlockKind::Permission => "permissão",
+        BlockKind::Auth => "login",
+        BlockKind::Other => "precisa de você",
+    }
+}
+
+/// Título e corpo da notificação; `place` diz onde (aba · sessão).
+#[must_use]
+pub fn note_text(n: &Notification, place: &str) -> (String, String) {
+    let what = match n.kind {
+        NotifyKind::Blocked(k) => format!("Esperando você ({})", block_reason(k)),
+        NotifyKind::Done => "Terminou".to_owned(),
+        NotifyKind::Error => "Deu erro".to_owned(),
+        NotifyKind::Bell => "Campainha".to_owned(),
+        NotifyKind::Desktop => String::new(),
+    };
+    let summary = match (n.title.is_empty(), place.is_empty()) {
+        (false, false) => format!("{} · {place}", n.title),
+        (false, true) => n.title.clone(),
+        (true, _) => place.to_owned(),
+    };
+    let body = [what.as_str(), n.body.as_str()]
+        .into_iter()
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join(": ");
+    (summary, body)
+}
+
+impl<B: DesktopBus> NotifyCenter<B> {
+    /// Centro sem nada mostrado.
+    pub fn new(bus: B) -> Self {
+        Self {
+            bus,
+            by_tab: HashMap::new(),
+            by_id: HashMap::new(),
+            count: None,
+        }
+    }
+
+    /// O transporte (para os testes olharem o dublê).
+    pub fn bus(&self) -> &B {
+        &self.bus
+    }
+
+    /// Mostra (ou troca a da mesma aba).
+    pub fn show(&mut self, n: &Notification, place: &str) {
+        let (summary, body) = note_text(n, place);
+        let blocked = matches!(n.kind, NotifyKind::Blocked(_));
+        let replaces_id = self.by_tab.get(&n.key).map_or(0, |(id, _)| *id);
+        let note = BusNote {
+            replaces_id,
+            summary,
+            body,
+            actions: vec![
+                (DEFAULT_ACTION.to_owned(), "Abrir".to_owned()),
+                (OPEN_ACTION.to_owned(), "Abrir".to_owned()),
+            ],
+            resident: blocked,
+            urgency: if blocked { 2 } else { 1 },
+            expire_ms: if blocked { 0 } else { -1 },
+        };
+        match self.bus.notify(&note) {
+            Ok(id) => {
+                self.forget_tab(&n.key);
+                self.by_tab.insert(n.key.clone(), (id, n.kind));
+                self.by_id.insert(id, n.key.clone());
+            }
+            Err(e) => tracing::debug!(error = %e, "notificação não saiu"),
+        }
+    }
+
+    /// A aba saiu de `blocked` (ou fechou): retira a notificação de
+    /// `blocked` dela, se houver. As outras ficam (o servidor expira).
+    pub fn withdraw(&mut self, key: &TabKey) {
+        let Some((id, NotifyKind::Blocked(_))) = self.by_tab.get(key).copied() else {
+            return;
+        };
+        if let Err(e) = self.bus.close(id) {
+            tracing::debug!(error = %e, "CloseNotification falhou");
+        }
+        self.forget_tab(key);
+    }
+
+    /// `ActionInvoked`: a aba a focar, se a ação é "Abrir".
+    pub fn invoked(&mut self, id: u32, action: &str) -> Option<TabKey> {
+        if action != OPEN_ACTION && action != DEFAULT_ACTION {
+            return None;
+        }
+        self.by_id.get(&id).cloned()
+    }
+
+    /// `NotificationClosed`: esquece o ID.
+    pub fn closed(&mut self, id: u32) {
+        if let Some(key) = self.by_id.remove(&id) {
+            self.by_tab.remove(&key);
+        }
+    }
+
+    /// Contador da dock (abas em `blocked`); só manda se mudou.
+    pub fn set_count(&mut self, count: usize) {
+        if self.count == Some(count) {
+            return;
+        }
+        match self.bus.launcher_count(count) {
+            Ok(()) => self.count = Some(count),
+            Err(e) => tracing::debug!(error = %e, "contador da dock falhou"),
+        }
+    }
+
+    fn forget_tab(&mut self, key: &TabKey) {
+        if let Some((id, _)) = self.by_tab.remove(key) {
+            self.by_id.remove(&id);
+        }
+    }
+}

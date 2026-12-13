@@ -24,8 +24,10 @@ exodus-term = { path = "../exodus-term" }
 gpui.workspace = true
 gpui_platform.workspace = true
 serde_json = "1"
+thiserror.workspace = true
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
+zbus = "5"
 
 [dev-dependencies]
 pollster = "0.4"
