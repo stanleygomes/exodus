@@ -16,7 +16,7 @@ use super::theme::{self, ACCENT, HOVER, PILL_RADIUS, SELECTED, TEXT_DIM, WINDOW_
 use super::{Root, SIDEBAR_W, TITLEBAR_H};
 use crate::workspace::agents::core_key;
 use crate::workspace::order::{display_name, session_order, tab_order};
-use crate::workspace::{Host, HostStatus, Session, Tab, TabKey};
+use crate::workspace::{Host, Session, Tab, TabKey};
 
 fn id(prefix: &str, rest: impl std::fmt::Display) -> ElementId {
     ElementId::Name(SharedString::from(format!("{prefix}:{rest}")))
@@ -114,7 +114,7 @@ impl Root {
                     .child(host.label.clone()),
             )
             .children(self.host_attention(host))
-            .children(status_tag(&host.status))
+            .children(super::host_status::status_tag(&host.status))
             .child(
                 chrome::small_svg_button(format!("host-fold:{}", host.id), chevron(host.collapsed))
                     .when(!host.collapsed, |d| {
@@ -133,7 +133,7 @@ impl Root {
         div()
             .when(index > 0, |d| d.pt(px(12.0)))
             .child(header)
-            .children(status_detail(&host.status))
+            .children(self.host_status_detail(host, cx))
             .children(sessions)
             .into_any_element()
     }
@@ -328,41 +328,3 @@ const fn chevron(collapsed: bool) -> &'static [u8] {
         chrome::icon::CHEVRON_DOWN
     }
 }
-
-/// Etiqueta curta no cabeçalho do host (nada quando conectado).
-fn status_tag(status: &HostStatus) -> Option<gpui::Div> {
-    let (text, color) = match status {
-        HostStatus::Online => return None,
-        HostStatus::Connecting => ("conectando…", TEXT_DIM),
-        HostStatus::Offline(_) => ("offline", TEXT_DIM),
-        HostStatus::Error(_) => ("erro", ERROR_TEXT),
-    };
-    Some(
-        div()
-            .text_size(px(10.5))
-            .text_color(theme::color(color))
-            .child(text),
-    )
-}
-
-/// O porquê (erro ou fora do ar, com a próxima tentativa), embaixo do
-/// cabeçalho.
-fn status_detail(status: &HostStatus) -> Option<gpui::Div> {
-    let (why, color) = match status {
-        HostStatus::Offline(why) => (why, TEXT_DIM),
-        HostStatus::Error(why) => (why, ERROR_TEXT),
-        HostStatus::Online | HostStatus::Connecting => return None,
-    };
-    Some(
-        div()
-            .pl(px(30.0))
-            .pr(px(6.0))
-            .text_size(px(11.0))
-            .text_color(theme::color(color))
-            .truncate()
-            .child(why.clone()),
-    )
-}
-
-/// Vermelho claro do erro do host (contraste bom sobre a lateral).
-const ERROR_TEXT: u32 = 0xf8_7171ff;

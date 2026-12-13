@@ -84,6 +84,18 @@ impl Root {
         cx.notify();
     }
 
+    /// "Tentar de novo" do host fora do ar: larga a espera da próxima
+    /// tentativa e disca agora. Conectado, nada.
+    pub(super) fn retry_host(&mut self, id: &str, cx: &mut Context<Self>) {
+        let Some(i) = self.host_index(id) else { return };
+        if self.hosts[i].control.is_some() {
+            return;
+        }
+        self.hosts[i].connect = None;
+        self.set_host_status(id, HostStatus::Connecting, cx);
+        self.connect_host(id, None, cx);
+    }
+
     /// Conecta um remoto pelo primeiro endereço que responder; falhou,
     /// mostra por quê e tenta de novo com espera crescente.
     pub(super) fn dial_remote(&mut self, id: &str, token: Option<String>, cx: &mut Context<Self>) {

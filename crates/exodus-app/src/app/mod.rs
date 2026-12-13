@@ -16,6 +16,7 @@ mod editors;
 mod fleet;
 mod hidden;
 mod history_tip;
+mod host_status;
 mod hub;
 pub mod keys;
 mod menu;
