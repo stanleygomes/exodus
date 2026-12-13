@@ -1,0 +1,36 @@
+[workspace]
+resolver = "3"
+members = ["crates/exodus-proto", "crates/exodus-term", "crates/exodus-app"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT"
+repository = "https://github.com/stanleygomes/exodus"
+publish = false
+
+[workspace.dependencies]
+thiserror = "2"
+ghostty-vt = { version = "0.9", default-features = false }
+gpui = "0.3"
+gpui_platform = { version = "0.3", features = ["wayland", "x11"] }
+
+[workspace.lints.rust]
+missing_docs = "deny"
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+dbg_macro = "deny"
+undocumented_unsafe_blocks = "deny"
+too_many_lines = "deny"
+cognitive_complexity = "deny"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
