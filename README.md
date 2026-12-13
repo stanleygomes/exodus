@@ -49,7 +49,8 @@ make run       # abre num Rex isolado e descartável
 
 Os atalhos usam Ctrl+Shift: T nova aba, W fecha, K busca, F busca no terminal,
 B lateral, E painel. A lista completa fica em Configurações › Atalhos; para
-redefinir, use `[keybindings]`.
+redefinir, use `[keybindings]` ("Editar atalhos" abre no editor do Exodus;
+"Importar do VS Code" traz os seus).
 
 ## Docs
 

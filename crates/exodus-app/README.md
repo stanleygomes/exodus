@@ -34,7 +34,7 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
 | `src/git_panel/` | aba Git (M11). Sem GPUI: `target.rs` (repositório da aba focada), `groups.rs`, `diff_model.rs` + `words.rs` (linhas, seleção, palavras alteradas), `ops.rs` (cada mudança como dado), `snapshot.rs`, `history.rs`, `branches.rs`, `message.rs` (contador de 72), `human.rs` (erros em português), `watch.rs`; testes em `tests.rs`. GPUI: `view.rs`, `tasks.rs` (git em thread de fundo), `render.rs` e um `*_view.rs` por tela |
 | `src/panel/` | painel direito: `PanelView` (abas Git · Notas) e `width.rs` (limites, arrasto, decisão do resize) |
 | `src/notify/` | notificações nativas e contador da dock: `center.rs` (lógica atrás da trait `DesktopBus`), `dbus.rs` (zbus) |
-| `src/settings/` | Configurações (M7). Sem GPUI: `store.rs` (config ao vivo), `themes.rs` (embutidos + Ghostty), `look.rs` (fonte/tema/cursor dos terminais), `shortcuts.rs` (tela Atalhos), `edit.rs` (cada controle = um `Edit`), `host_form.rs` (linhas e formulário da tela Hosts). Com GPUI: `hosts.rs` (ponte casca ↔ tela Hosts), `live.rs` (entidade + globais), `window.rs` + `window/` (uma página por categoria), `widgets.rs` |
+| `src/settings/` | Configurações (M7). Sem GPUI: `store.rs` (config ao vivo), `themes.rs` (embutidos + Ghostty), `look.rs` (fonte/tema/cursor dos terminais), `shortcuts.rs` (tela Atalhos), `import.rs` (prévia do "Importar do VS Code"), `edit.rs` (cada controle = um `Edit`), `host_form.rs` (linhas e formulário da tela Hosts). Com GPUI: `hosts.rs` (ponte casca ↔ tela Hosts), `live.rs` (entidade + globais), `window.rs` + `window/` (uma página por categoria), `widgets.rs` |
 | `src/power/` | impedir suspensão: `wanted` (Nunca/Agente/Sempre), `Guard` atrás da trait `InhibitBus`, `portal.rs` (zbus: portal `Inhibit` + logind) |
 | `src/glass/` | vidro Automático: `wayland.rs` (globais do compositor), `gnome.rs` (extensões pelo D-Bus do Shell), `translucent` |
 | `src/trace.rs` | p50/p99 do quadro (base do M4) |
@@ -430,6 +430,23 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   Terminal, Abas, Energia, Notificações, Atalhos, Sobre), cartões à
   direita. Atalhos: digite para buscar; "Copiar TOML" por linha; mudar é
   pelo `[keybindings]`. Hosts: ver "Várias máquinas".
+- **Atalhos (M13):** "Importar do VS Code" acha os `keybindings.json` de
+  VS Code, Code - OSS, VSCodium e Cursor no `XDG_CONFIG_HOME` e mostra a
+  prévia do `exodus-core::keymap::import` (JSONC, `when` → contexto,
+  `cmd` → super): vai entrar (marcado), conflita (começa em manter;
+  substituir por item ou todos) e pulados com o motivo (acordes, `when`
+  sem par, comando sem par, remoção sem par, args). "Aplicar" grava só o
+  `[keybindings]` pela `Store`. Global em Ctrl+C/D/K/L/R/Z puro começa
+  desmarcado, "todos" não marca e marcar pede "Confirmo". "Editar
+  atalhos" (e "Abrir config.toml", no rodapé da lista) manda
+  `ConfigEvent::OpenFile` e a casca abre o `config.toml` numa aba do
+  editor (`Root::open_editor`) no `[keybindings]`, criado antes com o
+  comentário do `keybindings.reference.toml` se faltava (TOML quebrado
+  não é tocado). Ctrl+S grava e o `ConfigWatcher` aplica; os problemas do
+  `[keybindings]` (e TOML quebrado) viram aviso na aba
+  (`EditorTab::set_config_notice`) e na tela Atalhos. Precisa de uma aba
+  ativa para saber a sessão (sem nenhuma, não abre). Testes:
+  `tests/keys_import.rs`.
 - **Temas:** "Exodus Dark" e "Exodus Light" embutidos; arquivos do
   Ghostty em `~/.config/exodus/themes/` (nome = arquivo; `background`,
   `foreground`, `cursor-color`, `palette = N=#rrggbb`; o resto é
