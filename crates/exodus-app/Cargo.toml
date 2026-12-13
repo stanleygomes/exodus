@@ -61,6 +61,8 @@ toml_edit = { version = "0.25", default-features = false, features = ["parse"] }
 [dev-dependencies]
 pollster = "0.4"
 tempfile = "3"
+# tests/i18n.rs confere os catálogos direto do arquivo.
+toml_edit = { version = "0.25", default-features = false, features = ["parse"] }
 # Proxy TLS de teste do exodus-proto (tests/hosts.rs), mesmas versões de lá.
 rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "crypto"] }
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
