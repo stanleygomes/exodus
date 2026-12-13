@@ -113,6 +113,9 @@ pub struct Appearance {
     pub glass: GlassMode,
     /// Sidebar transparency in percent, `0..=20`.
     pub glass_intensity: u8,
+    /// UI language: `auto` (follow `LANG`) or a catalog tag such as `en`
+    /// or `pt-BR`. Kept as text so a new catalog needs no change here.
+    pub language: String,
 }
 
 /// `[terminal]`.
@@ -204,6 +207,7 @@ impl Default for Appearance {
             dark_theme: "Exodus Dark".into(),
             glass: GlassMode::Auto,
             glass_intensity: 12,
+            language: "auto".into(),
         }
     }
 }

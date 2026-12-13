@@ -26,6 +26,7 @@ impl FileSection for Appearance {
             dark_theme: r.string("dark_theme", &d.dark_theme),
             glass: r.choice("glass", d.glass),
             glass_intensity: r.int("glass_intensity", 12, 0..=20) as u8,
+            language: r.string("language", &d.language),
         }
     }
 
@@ -40,6 +41,7 @@ impl FileSection for Appearance {
             i64::from(d.glass_intensity),
         );
         w.int("glass_intensity", v, dv);
+        w.string("language", &self.language, &d.language);
     }
 }
 
