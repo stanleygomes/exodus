@@ -123,10 +123,11 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   locais, ID com `local:`, que nunca vão ao Rex e sobrevivem às views) e a
   troca usa `tabs::TabView`; falta só a variante do editor. Abertura leve:
   janela, lateral, conexão e a aba focada; nada pesado no caminho.
-- **Ordem:** abas na ordem do server (`move_window`), sessões no
-  `[sessions] order` do `config.toml`; Nome/Atividade são vista e
-  arrastar com eles ativos vira Manual. O Rex 1.0.1 tem `session.move`
-  (ordem de sessões no server), não usado: o plano manda no config.
+- **Ordem:** abas e sessões na ordem do server (`move_window` e
+  `session.move`, que sincronizam com Mac/iPhone; aplicadas já no modelo
+  e relidas se o pedido falhar). Só o modo (Manual/Nome/Atividade) fica
+  no `[sessions]` do `config.toml` (o `order` antigo é ignorado com
+  aviso). Nome/Atividade são vista; arrastar com eles ativos vira Manual.
 - **Ícones:** `exodus-core::detect` com `list_dir` (cache por host e
   pasta). Desenho: sigla na cor da marca (`workspace::icons::glyph` e
   `app::rows::badge`, o ponto de troca para os SVGs do Simple Icons).

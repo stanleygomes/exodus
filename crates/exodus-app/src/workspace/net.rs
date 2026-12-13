@@ -191,3 +191,15 @@ pub fn undo_close(
             .map(|(s, w)| (SessionId(s), WindowId(w))))
     }
 }
+
+/// `session.move`: põe a sessão antes de `before` (`None` = fim). A ordem
+/// é do server e vale para todos os clients (chega como `session_moved`).
+pub fn move_session(
+    control: &Control,
+    session: &SessionId,
+    before: Option<&SessionId>,
+) -> impl Future<Output = Result<()>> + Send + use<> {
+    let payload = json!({ "session_id": session, "before_session_id": before });
+    let fut = control.request("session.move", payload);
+    async move { fut.await.map(|_| ()) }
+}

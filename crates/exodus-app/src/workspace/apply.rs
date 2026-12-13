@@ -85,7 +85,28 @@ impl Workspace {
                 session: summary.session_id.clone(),
             });
         }
+        // A ordem manual é a do server (`session.move`).
+        h.sessions.sort_by_key(|s| {
+            list.iter()
+                .position(|l| l.session_id == s.id)
+                .unwrap_or(usize::MAX)
+        });
         effects
+    }
+
+    /// Move a sessão para antes de `before` (`None` = fim), como o
+    /// `session_moved` do server. Também serve para aplicar um arraste antes
+    /// da resposta.
+    pub fn move_session(&mut self, host: &str, id: &SessionId, before: Option<&SessionId>) {
+        let Some(h) = self.host_mut(host) else { return };
+        let Some(from) = h.sessions.iter().position(|s| s.id == *id) else {
+            return;
+        };
+        let session = h.sessions.remove(from);
+        let at = before
+            .and_then(|b| h.sessions.iter().position(|s| s.id == *b))
+            .unwrap_or(h.sessions.len());
+        h.sessions.insert(at, session);
     }
 
     /// Aplica uma view (`session.attach`/`session.view`). View mais velha
@@ -138,6 +159,13 @@ impl Workspace {
                 if let Some(h) = self.host_mut(host) {
                     h.sessions.retain(|s| s.id != *session_id);
                 }
+                Vec::new()
+            }
+            Event::SessionMoved {
+                session_id,
+                before_session_id,
+            } => {
+                self.move_session(host, session_id, before_session_id.as_ref());
                 Vec::new()
             }
             Event::Session { session_id, event } => self.session_event(host, session_id, event),

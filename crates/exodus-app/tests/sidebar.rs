@@ -222,3 +222,38 @@ fn undo_close_desfaz_destroy_com_o_processo_vivo() {
         })
     });
 }
+
+/// A ordem manual das sessões mora no Rex: `session.move` de um client
+/// aparece na lateral do outro (`session_moved`) e na lista relida.
+#[test]
+fn mover_sessao_sincroniza_com_o_outro_client() {
+    let server = RexServer::start();
+    let other = block_on(connection::connect(server.endpoint.clone(), None)).unwrap();
+    let ids: Vec<SessionId> = ["a", "b", "c"]
+        .iter()
+        .map(|l| {
+            block_on(other.create_session(l, vec![sh()]))
+                .unwrap()
+                .session_id
+        })
+        .collect();
+    let mut side = Side::new(&server);
+    side.until("três sessões", |ws| {
+        ws.host(H).is_some_and(|h| h.sessions.len() == 3)
+    });
+    block_on(other.attach_all(EventScope::All)).unwrap();
+    block_on(net::move_session(&other, &ids[2], Some(&ids[0]))).unwrap();
+    let want = vec![ids[2].clone(), ids[0].clone(), ids[1].clone()];
+    let order = |ws: &Workspace| -> Vec<SessionId> {
+        ws.host(H)
+            .unwrap()
+            .sessions
+            .iter()
+            .map(|s| s.id.clone())
+            .collect()
+    };
+    side.until("ordem nova pelo evento", |ws| order(ws) == want);
+    let mut fresh = Side::new(&server);
+    fresh.resync();
+    assert_eq!(order(&fresh.ws), want, "lista relida segue o server");
+}

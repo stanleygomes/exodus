@@ -2,14 +2,14 @@
 //! separada para sessões e abas, com `exodus_core::sort`.
 //!
 //! - Abas, Manual = a ordem do server; arrastar vira `session.move_window`.
-//! - Sessões, Manual = a lista do `config.toml` (`[sessions] order`),
-//!   conciliada com as sessões que existem.
+//! - Sessões, Manual = a ordem do server (`session.list`); arrastar vira
+//!   `session.move` e sincroniza com os outros clients.
 //! - Nome e Atividade são só vista; arrastar com eles ativos adota a ordem
 //!   da tela como a nova manual (`sort::adopt_view_order`) e volta a Manual.
 
 use exodus_core::config;
 use exodus_core::sort::{self, ActivityLevel, SortItem, SortMode};
-use exodus_proto::WindowId;
+use exodus_proto::{SessionId, WindowId};
 
 use super::{AgentState, Host, Session, Tab};
 
@@ -20,8 +20,6 @@ pub struct SortPrefs {
     pub sessions: SortMode,
     /// Modo das abas.
     pub tabs: SortMode,
-    /// Ordem manual das sessões (IDs).
-    pub session_order: Vec<String>,
 }
 
 const fn from_config(mode: config::SortMode) -> SortMode {
@@ -47,7 +45,6 @@ impl SortPrefs {
         Self {
             sessions: from_config(s.sort_sessions),
             tabs: from_config(s.sort_tabs),
-            session_order: s.order.clone(),
         }
     }
 
@@ -55,7 +52,6 @@ impl SortPrefs {
     pub fn write_to(&self, s: &mut config::Sessions) {
         s.sort_sessions = to_config(self.sessions);
         s.sort_tabs = to_config(self.tabs);
-        s.order.clone_from(&self.session_order);
     }
 
     /// Grava no `config.toml` só o `[sessions]`, relendo o arquivo: o
@@ -120,27 +116,11 @@ pub fn tab_order(session: &Session, mode: SortMode) -> Vec<usize> {
     sort::order(mode, &items)
 }
 
-/// Índices de `host.sessions` na ordem manual (a do config, novas no fim).
-fn manual_sessions(host: &Host, stored: &[String]) -> Vec<usize> {
-    let ids: Vec<String> = host.sessions.iter().map(|s| s.id.to_string()).collect();
-    sort::reconcile_manual(stored, &ids)
-        .iter()
-        .filter_map(|id| ids.iter().position(|i| i == id))
-        .collect()
-}
-
 /// Índices de `host.sessions` na ordem da tela.
 #[must_use]
 pub fn session_order(host: &Host, prefs: &SortPrefs) -> Vec<usize> {
-    let manual = manual_sessions(host, &prefs.session_order);
-    let items: Vec<SortItem> = manual
-        .iter()
-        .map(|&i| session_item(&host.sessions[i]))
-        .collect();
+    let items: Vec<SortItem> = host.sessions.iter().map(session_item).collect();
     sort::order(prefs.sessions, &items)
-        .into_iter()
-        .map(|i| manual[i])
-        .collect()
 }
 
 /// Resultado de soltar uma aba arrastada.
@@ -196,26 +176,32 @@ pub fn moves_for<T: Clone + PartialEq>(current: &[T], target: &[T]) -> Vec<(T, O
     target.iter().map(|t| (t.clone(), None)).collect()
 }
 
-/// Arrastar a sessão da posição `from` para `to` (na tela): a nova ordem
-/// manual guardada (IDs de outros hosts ficam onde estavam).
+/// Resultado de soltar uma sessão arrastada.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SessionDrop {
+    /// `session.move(sessão, antes_de)` a mandar, na ordem.
+    pub moves: Vec<(SessionId, Option<SessionId>)>,
+}
+
+/// Arrastar a sessão da posição `from` para `to` (na tela): os
+/// `session.move` que levam a ordem do server à da tela com o arraste
+/// (com Nome/Atividade, a vista vira a nova ordem manual). `None` se nada
+/// muda.
 #[must_use]
 pub fn plan_session_drop(
     host: &Host,
     prefs: &SortPrefs,
     from: usize,
     to: usize,
-) -> Option<Vec<String>> {
-    let mut ids: Vec<String> = session_order(host, prefs)
+) -> Option<SessionDrop> {
+    let mut target: Vec<SessionId> = session_order(host, prefs)
         .into_iter()
-        .map(|i| host.sessions[i].id.to_string())
+        .map(|i| host.sessions[i].id.clone())
         .collect();
-    if from == to || !sort::move_item(&mut ids, from, to) {
+    if from == to || !sort::move_item(&mut target, from, to) {
         return None;
     }
-    let others = prefs
-        .session_order
-        .iter()
-        .filter(|id| !host.sessions.iter().any(|s| s.id.as_str() == id.as_str()))
-        .cloned();
-    Some(ids.into_iter().chain(others).collect())
+    let current: Vec<SessionId> = host.sessions.iter().map(|s| s.id.clone()).collect();
+    let moves = moves_for(&current, &target);
+    (!moves.is_empty()).then_some(SessionDrop { moves })
 }

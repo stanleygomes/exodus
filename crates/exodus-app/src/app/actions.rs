@@ -14,7 +14,7 @@ use gpui::{AppContext, Context, KeyDownEvent, Window};
 use super::{Root, keys};
 use crate::connection::NEW_SESSION_LABEL;
 use crate::workspace::TabKey;
-use crate::workspace::net::{close_window, destroy_session, undo_close};
+use crate::workspace::net::{close_window, destroy_session, move_session, undo_close};
 use crate::workspace::order::{plan_session_drop, plan_tab_drop};
 
 /// Onde se pode soltar algo na lateral.
@@ -261,17 +261,49 @@ impl Root {
         if !d.accepts(target) {
             return;
         }
-        let host = target.host.as_str();
         if d.tab {
             self.drop_tab(d, to, cx);
-        } else if let Some(h) = self.ws.host(host)
-            && let Some(order) = plan_session_drop(h, &self.prefs, d.from, to)
-        {
-            self.prefs.session_order = order;
+        } else {
+            self.drop_session(d, to, cx);
+        }
+        cx.notify();
+    }
+
+    /// Sessão solta: `session.move` no server (a ordem sincroniza entre
+    /// clients), aplicado já no modelo; se falhar, relê o host.
+    fn drop_session(&mut self, d: &Dragged, to: usize, cx: &mut Context<Self>) {
+        let Some(h) = self.ws.host(&d.host) else {
+            return;
+        };
+        let Some(plan) = plan_session_drop(h, &self.prefs, d.from, to) else {
+            return;
+        };
+        let Some(control) = self.control(&d.host) else {
+            return;
+        };
+        if self.prefs.sessions != SortMode::Manual {
             self.prefs.sessions = SortMode::Manual;
             self.save_config();
         }
-        cx.notify();
+        let futs: Vec<_> = plan
+            .moves
+            .iter()
+            .map(|(s, before)| {
+                self.ws.move_session(&d.host, s, before.as_ref());
+                move_session(&control, s, before.as_ref())
+            })
+            .collect();
+        let host = d.host.clone();
+        cx.spawn(async move |this, cx| {
+            for fut in futs {
+                if let Err(e) = fut.await {
+                    tracing::warn!(error = %e, "session.move falhou: relendo o host");
+                    let _ = this.update(cx, |r, cx| r.resync_host(&host, cx));
+                    return;
+                }
+            }
+        })
+        .detach();
     }
 
     fn drop_tab(&mut self, d: &Dragged, to: usize, cx: &mut Context<Self>) {
