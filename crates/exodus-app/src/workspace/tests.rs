@@ -239,6 +239,20 @@ fn sigla_e_contraste_do_icone() {
 }
 
 #[test]
+fn marca_preta_ou_branca_vira_neutro_de_contraste() {
+    let dark = icons::badge_color("lang.rust", 0x000000, false);
+    let light = icons::badge_color("lang.rust", 0x000000, true);
+    assert!(icons::luminance(dark) > 0.6, "claro no escuro");
+    assert!(icons::luminance(light) < 0.1, "escuro no claro");
+    assert_eq!(icons::glyph("lang.rust", dark).fg, 0x1A1A1A);
+    assert_eq!(icons::glyph("lang.rust", light).fg, 0xFFFFFF);
+    // Quase branca também; cor de verdade e o `>_` ficam.
+    assert_ne!(icons::badge_color("x", 0xFFFFFF, true), 0xFFFFFF);
+    assert_eq!(icons::badge_color("lang.go", 0x00ADD8, false), 0x00ADD8);
+    assert_eq!(icons::badge_color("terminal", 0x2B2B2B, false), 0x2B2B2B);
+}
+
+#[test]
 fn aba_local_de_editor_sobrevive_a_view_e_nao_vai_ao_server() {
     let mut ws = ws_with(&[("window:1", "b1"), ("window:2", "b2")]);
     let s = ws.session_mut(H, &SessionId("session:a".into())).unwrap();

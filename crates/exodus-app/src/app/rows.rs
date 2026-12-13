@@ -13,7 +13,7 @@ use exodus_core::agents::BlockKind;
 use super::agents::DOTS_STEP_MS;
 use super::theme::{self, ACCENT, TEXT, TEXT_DIM};
 use crate::notify::center::block_reason;
-use crate::workspace::icons::glyph;
+use crate::workspace::icons::{badge_color, glyph};
 use crate::workspace::order::display_name;
 use crate::workspace::{AgentState, Tab, TabKind, elapsed};
 
@@ -25,7 +25,7 @@ pub(super) fn badge(d: &Detection, dot: bool) -> AnyElement {
 
 /// [`badge`] com o lado `side` em px (o glifo acompanha).
 pub(super) fn sized_badge(d: &Detection, dot: bool, side: f32) -> AnyElement {
-    let g = glyph(d.icon, d.color);
+    let g = glyph(d.icon, badge_color(d.icon, d.color, theme::is_light()));
     let mark = match crate::icons::svg(d.icon) {
         Some(bytes) => svg()
             .data(bytes)

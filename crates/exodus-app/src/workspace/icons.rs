@@ -239,6 +239,27 @@ pub fn glyph(icon: &str, color: u32) -> Glyph {
     }
 }
 
+/// Fundo neutro claro (no modo escuro) para marca quase preta ou branca.
+const NEUTRAL_LIGHT: u32 = 0xE4E4E7;
+/// Fundo neutro escuro (no modo claro) para marca quase preta ou branca.
+const NEUTRAL_DARK: u32 = 0x3F3F46;
+
+/// Cor do fundo do ícone no modo atual. Marca quase preta (Rust, Vercel,
+/// GitHub) ou quase branca some no fundo da janela, então vira um tom
+/// neutro de contraste: claro no escuro, escuro no claro. O `>_` do
+/// terminal genérico fica no cinza dele (DESIGN.md).
+#[must_use]
+pub fn badge_color(icon: &str, color: u32, light: bool) -> u32 {
+    let lum = luminance(color);
+    if icon == TERMINAL || (0.012..=0.85).contains(&lum) {
+        color
+    } else if light {
+        NEUTRAL_DARK
+    } else {
+        NEUTRAL_LIGHT
+    }
+}
+
 fn initials(icon: &str) -> String {
     let name = icon.rsplit('.').next().unwrap_or(icon);
     let mut chars = name.chars();
