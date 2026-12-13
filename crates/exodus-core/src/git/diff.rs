@@ -1,7 +1,15 @@
-//! Unified diff model and parser: files, hunks, lines.
+//! Unified diff model: files, hunks, lines (the parser is in
+//! `diff_parse`).
+//!
+//! Diffs are parsed from raw bytes. Text that is not UTF-8 (a Latin-1
+//! file, say) is shown lossily in `text`, and the original bytes are kept
+//! next to it so a partial stage writes back exactly what was there.
 
+use super::diff_parse::parse_diff_bytes;
 use super::error::GitError;
 use super::repo::Repo;
+
+pub use super::diff_parse::parse_diff;
 
 /// How a file differs overall.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,10 +46,20 @@ pub struct DiffLine {
     pub old_no: Option<u32>,
     /// Line number in the new file (not for removed lines).
     pub new_no: Option<u32>,
-    /// Text without the leading marker and the newline.
+    /// Text without the leading marker and the newline (lossy UTF-8).
     pub text: String,
+    /// The original bytes, only when they are not valid UTF-8 (then
+    /// `text` is a lossy copy for display).
+    pub raw: Option<Vec<u8>>,
     /// True when followed by `\ No newline at end of file`.
     pub no_newline: bool,
+}
+
+impl DiffLine {
+    /// The exact bytes of the line, without marker and newline.
+    pub fn bytes(&self) -> &[u8] {
+        self.raw.as_deref().unwrap_or(self.text.as_bytes())
+    }
 }
 
 /// A `@@ -a,b +c,d @@` block.
@@ -78,8 +96,10 @@ pub struct FileDiff {
     pub similarity: Option<u8>,
     /// True for binary files (no hunks).
     pub binary: bool,
-    /// Raw header lines, from `diff --git` up to the first hunk.
+    /// Header lines, from `diff --git` up to the first hunk (lossy UTF-8).
     pub header: Vec<String>,
+    /// The exact header lines, only when some are not valid UTF-8.
+    pub raw_header: Option<Vec<Vec<u8>>>,
     /// The hunks.
     pub hunks: Vec<Hunk>,
 }
@@ -93,208 +113,13 @@ impl FileDiff {
             .unwrap_or("")
     }
 
-    fn blank(header_line: &str) -> Self {
-        let (old, new) = split_git_header(header_line);
-        Self {
-            old_path: Some(old),
-            new_path: Some(new),
-            state: FileState::Modified,
-            old_mode: None,
-            new_mode: None,
-            similarity: None,
-            binary: false,
-            header: vec![header_line.to_string()],
-            hunks: Vec::new(),
+    /// The exact header bytes, lines joined by `\n` (no trailing one).
+    pub fn header_bytes(&self) -> Vec<u8> {
+        match &self.raw_header {
+            Some(raw) => raw.join(&b'\n'),
+            None => self.header.join("\n").into_bytes(),
         }
     }
-}
-
-/// Splits `diff --git a/P b/P'` (paths may hold spaces) into the two paths.
-fn split_git_header(line: &str) -> (String, String) {
-    let rest = line.strip_prefix("diff --git ").unwrap_or(line);
-    let len = rest.len();
-    // Same path on both sides: "a/P b/P" has length 2*|P| + 5.
-    if len >= 5 && (len - 5).is_multiple_of(2) {
-        let half = (len - 5) / 2;
-        let (left, right) = (rest.get(..half + 2), rest.get(half + 3..));
-        if let (Some(l), Some(r)) = (left, right)
-            && l.get(2..) == r.get(2..)
-        {
-            return (
-                l.get(2..).unwrap_or("").to_string(),
-                r.get(2..).unwrap_or("").to_string(),
-            );
-        }
-    }
-    match rest.split_once(" b/") {
-        Some((l, r)) => (l.trim_start_matches("a/").to_string(), r.to_string()),
-        None => (rest.to_string(), rest.to_string()),
-    }
-}
-
-/// Undoes git's C-style quoting of unusual paths.
-fn unquote(raw: &str) -> String {
-    let Some(inner) = raw.strip_prefix('"').and_then(|s| s.strip_suffix('"')) else {
-        return raw.to_string();
-    };
-    let mut bytes = Vec::new();
-    let src = inner.as_bytes();
-    let mut i = 0;
-    while i < src.len() {
-        if src[i] != b'\\' || i + 1 >= src.len() {
-            bytes.push(src[i]);
-            i += 1;
-            continue;
-        }
-        i += 1;
-        match src[i] {
-            b'n' => bytes.push(b'\n'),
-            b't' => bytes.push(b'\t'),
-            b'0'..=b'7' => {
-                let end = (i + 3).min(src.len());
-                let oct = std::str::from_utf8(&src[i..end]).unwrap_or("0");
-                bytes.push(u8::from_str_radix(oct, 8).unwrap_or(b'?'));
-                i = end - 1;
-            }
-            other => bytes.push(other),
-        }
-        i += 1;
-    }
-    String::from_utf8_lossy(&bytes).into_owned()
-}
-
-fn side_path(raw: &str, prefix: &str) -> Option<String> {
-    let raw = raw.trim_end_matches('\t');
-    if raw == "/dev/null" {
-        return None;
-    }
-    let path = unquote(raw);
-    Some(
-        path.strip_prefix(prefix)
-            .map_or(path.clone(), str::to_string),
-    )
-}
-
-fn apply_header_line(file: &mut FileDiff, line: &str) {
-    let rest = |p: &str| line.strip_prefix(p).map(str::to_string);
-    if let Some(v) = rest("old mode ") {
-        file.old_mode = Some(v);
-    } else if let Some(v) = rest("new mode ") {
-        file.new_mode = Some(v);
-    } else if let Some(v) = rest("new file mode ") {
-        (file.state, file.new_mode) = (FileState::Added, Some(v));
-    } else if let Some(v) = rest("deleted file mode ") {
-        (file.state, file.old_mode) = (FileState::Deleted, Some(v));
-    } else if let Some(v) = rest("similarity index ") {
-        file.similarity = v.trim_end_matches('%').parse().ok();
-    } else if let Some(v) = rest("rename from ").or_else(|| rest("copy from ")) {
-        file.old_path = Some(unquote(&v));
-        file.state = if line.starts_with("copy") {
-            FileState::Copied
-        } else {
-            FileState::Renamed
-        };
-    } else if let Some(v) = rest("rename to ").or_else(|| rest("copy to ")) {
-        file.new_path = Some(unquote(&v));
-    } else if line.starts_with("Binary files ") || line.starts_with("GIT binary patch") {
-        file.binary = true;
-    } else if let Some(v) = rest("--- ") {
-        file.old_path = side_path(&v, "a/");
-    } else if let Some(v) = rest("+++ ") {
-        file.new_path = side_path(&v, "b/");
-    }
-}
-
-fn parse_range(spec: &str, sign: char) -> Option<(u32, u32)> {
-    let body = spec.strip_prefix(sign)?;
-    match body.split_once(',') {
-        Some((a, b)) => Some((a.parse().ok()?, b.parse().ok()?)),
-        None => Some((body.parse().ok()?, 1)),
-    }
-}
-
-fn parse_hunk_header(line: &str) -> Option<Hunk> {
-    let rest = line.strip_prefix("@@ ")?;
-    let (ranges, section) = rest.split_once(" @@")?;
-    let (old, new) = ranges.split_once(' ')?;
-    let (old_start, old_len) = parse_range(old, '-')?;
-    let (new_start, new_len) = parse_range(new, '+')?;
-    Some(Hunk {
-        old_start,
-        old_len,
-        new_start,
-        new_len,
-        section: section.trim_start().to_string(),
-        lines: Vec::new(),
-    })
-}
-
-/// Reads hunk body lines starting at `lines[*pos]`.
-fn read_body(hunk: &mut Hunk, lines: &[&str], pos: &mut usize) {
-    let (mut old_left, mut new_left) = (hunk.old_len, hunk.new_len);
-    let (mut old_no, mut new_no) = (hunk.old_start, hunk.new_start);
-    while let Some(line) = lines.get(*pos) {
-        if line.starts_with('\\') {
-            if let Some(last) = hunk.lines.last_mut() {
-                last.no_newline = true;
-            }
-            *pos += 1;
-            continue;
-        }
-        if old_left == 0 && new_left == 0 {
-            break;
-        }
-        let (kind, text) = match line.as_bytes().first() {
-            Some(b'+') => (LineKind::Added, &line[1..]),
-            Some(b'-') => (LineKind::Removed, &line[1..]),
-            Some(b' ') => (LineKind::Context, &line[1..]),
-            None => (LineKind::Context, ""),
-            _ => break,
-        };
-        let has_old = kind != LineKind::Added;
-        let has_new = kind != LineKind::Removed;
-        hunk.lines.push(DiffLine {
-            kind,
-            old_no: has_old.then_some(old_no),
-            new_no: has_new.then_some(new_no),
-            text: text.to_string(),
-            no_newline: false,
-        });
-        if has_old {
-            old_no += 1;
-            old_left = old_left.saturating_sub(1);
-        }
-        if has_new {
-            new_no += 1;
-            new_left = new_left.saturating_sub(1);
-        }
-        *pos += 1;
-    }
-}
-
-/// Parses `git diff` / `git show` output into per-file diffs.
-pub fn parse_diff(text: &str) -> Vec<FileDiff> {
-    let mut lines: Vec<&str> = text.split('\n').collect();
-    if lines.last() == Some(&"") {
-        lines.pop();
-    }
-    let mut files: Vec<FileDiff> = Vec::new();
-    let mut pos = 0;
-    while let Some(line) = lines.get(pos).copied() {
-        pos += 1;
-        if line.starts_with("diff --git ") {
-            files.push(FileDiff::blank(line));
-        } else if let Some(file) = files.last_mut() {
-            if let Some(mut hunk) = parse_hunk_header(line) {
-                read_body(&mut hunk, &lines, &mut pos);
-                file.hunks.push(hunk);
-            } else if file.hunks.is_empty() {
-                file.header.push(line.to_string());
-                apply_header_line(file, line);
-            }
-        }
-    }
-    files
 }
 
 /// Flags that pin the diff format against the user's config: fixed
@@ -330,7 +155,7 @@ impl Repo {
         if out.code > 1 {
             return Err(super::error::classify(&args, &out));
         }
-        Ok(parse_diff(&out.stdout_string()).into_iter().next())
+        Ok(parse_diff_bytes(&out.stdout).into_iter().next())
     }
 
     /// Files and diff of one commit (merges show the first-parent diff).
@@ -338,7 +163,7 @@ impl Repo {
         let mut args = vec!["show"];
         args.extend(PLAIN_DIFF);
         args.extend(["-M", "--format=", rev]);
-        Ok(parse_diff(&self.run(&args)?.stdout_string()))
+        Ok(parse_diff_bytes(&self.run(&args)?.stdout))
     }
 
     fn diff_with(&self, base: &[&str], path: Option<&str>) -> Result<Vec<FileDiff>, GitError> {
@@ -348,6 +173,6 @@ impl Repo {
         if let Some(p) = path {
             args.extend(["--", p]);
         }
-        Ok(parse_diff(&self.run(&args)?.stdout_string()))
+        Ok(parse_diff_bytes(&self.run(&args)?.stdout))
     }
 }

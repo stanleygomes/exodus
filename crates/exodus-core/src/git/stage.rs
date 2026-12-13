@@ -24,7 +24,7 @@ impl Repo {
             PatchAction::Unstage => &["apply", "--cached", "--reverse", "--whitespace=nowarn", "-"],
             PatchAction::Discard => &["apply", "--reverse", "--whitespace=nowarn", "-"],
         };
-        self.run_stdin(args, patch.as_bytes()).map(|_| ())
+        self.run_stdin(args, &patch).map(|_| ())
     }
 
     /// `git add` for the given paths.

@@ -32,6 +32,10 @@ pub enum GitError {
     /// The caller passed something that cannot be turned into a command.
     #[error("invalid input: {0}")]
     InvalidInput(String),
+    /// A part of this file cannot be staged, unstaged or discarded alone
+    /// (binary, renamed, new or deleted): act on the whole file.
+    #[error("only the whole file can be changed: {0}")]
+    WholeFileOnly(String),
     /// Git printed something the parsers did not expect.
     #[error("unexpected git output: {0}")]
     Parse(String),

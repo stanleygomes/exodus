@@ -80,6 +80,12 @@ pub fn explain(err: &GitError) -> Problem {
             d.as_str(),
             Offer::Nothing,
         ),
+        GitError::WholeFileOnly(d) => (
+            "Esse arquivo só vai inteiro (novo, apagado, renomeado ou binário): use \
+             o stage, unstage ou descarte do arquivo todo.",
+            d.as_str(),
+            Offer::Nothing,
+        ),
         other => return generic(other),
     };
     Problem {
