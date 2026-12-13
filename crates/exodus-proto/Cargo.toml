@@ -1,5 +1,6 @@
 [package]
 name = "exodus-proto"
+description = "Rex server protocol (control + data stream) for Exodus"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,6 +9,18 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+async-channel = "2.5"
+base64 = "0.23"
+bytes = "1.12"
+getrandom = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha1_smol = "1"
+thiserror.workspace = true
+tracing = "0.1"
+
+[dev-dependencies]
+pollster = "0.4"
 
 [lints]
 workspace = true

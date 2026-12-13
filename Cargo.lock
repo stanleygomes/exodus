@@ -1385,6 +1385,18 @@ dependencies = [
 [[package]]
 name = "exodus-proto"
 version = "0.0.1"
+dependencies = [
+ "async-channel",
+ "base64",
+ "bytes",
+ "getrandom 0.4.4",
+ "pollster",
+ "serde",
+ "serde_json",
+ "sha1_smol",
+ "thiserror 2.0.21",
+ "tracing",
+]
 
 [[package]]
 name = "exodus-term"

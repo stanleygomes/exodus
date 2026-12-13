@@ -1,0 +1,140 @@
+//! Where a Rex server lives and how to open a byte stream to it.
+//!
+//! Local servers are reached over a Unix socket. Remote servers (Tailscale
+//! HTTPS, milestone M8) plug in as another [`Connector`] without touching the
+//! WebSocket or protocol layers above.
+
+use std::io::{Read, Write};
+use std::net::Shutdown;
+use std::os::unix::net::UnixStream;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use crate::error::{Error, Result};
+
+/// Address of a Rex server.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Endpoint {
+    /// HTTP over a local Unix socket.
+    Unix(PathBuf),
+    /// HTTPS URL, such as `https://rex.<tailnet>.ts.net` (not implemented yet).
+    Https(String),
+}
+
+impl Endpoint {
+    /// The default local socket: `$XDG_RUNTIME_DIR/rex/server.sock`.
+    ///
+    /// Returns `None` when `XDG_RUNTIME_DIR` is unset.
+    pub fn default_local() -> Option<Self> {
+        let dir = std::env::var_os("XDG_RUNTIME_DIR")?;
+        Some(Self::Unix(PathBuf::from(dir).join("rex/server.sock")))
+    }
+
+    /// Builds the connector that opens byte streams to this endpoint.
+    pub fn connector(&self) -> Arc<dyn Connector> {
+        match self {
+            Self::Unix(path) => Arc::new(UnixConnector { path: path.clone() }),
+            Self::Https(url) => Arc::new(HttpsConnector { url: url.clone() }),
+        }
+    }
+}
+
+/// An open byte stream, split so that reading and writing never block each
+/// other (input must not wait behind bulk output).
+pub struct Conn {
+    /// Read half.
+    pub reader: Box<dyn Read + Send>,
+    /// Write half.
+    pub writer: Box<dyn Write + Send>,
+    /// Closes both halves at once; unblocks a thread stuck in `read`.
+    pub closer: Closer,
+}
+
+/// Shuts a connection down from any thread.
+#[derive(Clone)]
+pub struct Closer(Arc<dyn Fn() + Send + Sync>);
+
+impl Closer {
+    /// Wraps a shutdown function.
+    pub fn new(f: impl Fn() + Send + Sync + 'static) -> Self {
+        Self(Arc::new(f))
+    }
+
+    /// Shuts the connection down. Calling it twice is harmless.
+    pub fn close(&self) {
+        (self.0)();
+    }
+}
+
+impl std::fmt::Debug for Closer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Closer")
+    }
+}
+
+/// Opens new byte streams to one server. Used again for every reconnect.
+pub trait Connector: Send + Sync {
+    /// Opens a fresh connection.
+    fn open(&self) -> Result<Conn>;
+    /// Value for the HTTP `Host` header.
+    fn host(&self) -> &str;
+}
+
+struct UnixConnector {
+    path: PathBuf,
+}
+
+impl Connector for UnixConnector {
+    fn open(&self) -> Result<Conn> {
+        let stream = UnixStream::connect(&self.path)?;
+        let writer = stream.try_clone()?;
+        let closer_handle = stream.try_clone()?;
+        Ok(Conn {
+            reader: Box::new(stream),
+            writer: Box::new(writer),
+            closer: Closer::new(move || {
+                // Already-closed sockets return an error; nothing to do then.
+                let _ = closer_handle.shutdown(Shutdown::Both);
+            }),
+        })
+    }
+
+    fn host(&self) -> &str {
+        // Any Host works on the Unix socket.
+        "rex"
+    }
+}
+
+struct HttpsConnector {
+    url: String,
+}
+
+impl Connector for HttpsConnector {
+    fn open(&self) -> Result<Conn> {
+        tracing::warn!(url = %self.url, "HTTPS endpoints are not implemented yet");
+        Err(Error::Unsupported(
+            "HTTPS endpoint (planned for milestone M8)",
+        ))
+    }
+
+    fn host(&self) -> &str {
+        &self.url
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn https_is_a_clear_error() {
+        let c = Endpoint::Https("https://rex.example.ts.net".into()).connector();
+        assert!(matches!(c.open(), Err(Error::Unsupported(_))));
+    }
+
+    #[test]
+    fn missing_socket_is_io_error() {
+        let c = Endpoint::Unix("/nonexistent/exodus/rex.sock".into()).connector();
+        assert!(matches!(c.open(), Err(Error::Io(_))));
+    }
+}
