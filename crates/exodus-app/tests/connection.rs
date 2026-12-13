@@ -70,10 +70,15 @@ fn type_text(control: &Control, target: &Target, text: &str) {
 }
 
 fn has_line(term: &Term, line: &str) -> bool {
+    count_lines(term, line) > 0
+}
+
+fn count_lines(term: &Term, line: &str) -> usize {
     term.screen_text()
         .unwrap()
         .lines()
-        .any(|l| l.trim_end() == line)
+        .filter(|l| l.trim_end() == line)
+        .count()
 }
 
 #[test]
@@ -110,6 +115,10 @@ fn snapshot_echo_resize_e_retomada() {
     stream.interrupt();
     type_text(&control, &target, "echo volta_$((40+2))\r");
     pump(&stream, &mut term, |t, _| has_line(t, "volta_42"));
+    // Um marcador depois: o que viesse duplicado da retomada já chegou.
+    type_text(&control, &target, "echo fim_$((1+1))\r");
+    pump(&stream, &mut term, |t, _| has_line(t, "fim_2"));
+    assert_eq!(count_lines(&term, "volta_42"), 1, "retomada duplicou bytes");
     assert!(stream.resumes() >= 1, "o stream retomou depois da queda");
     assert!(has_line(&term, "oi"), "nada da tela antiga se perdeu");
 }
