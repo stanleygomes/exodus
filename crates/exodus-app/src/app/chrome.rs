@@ -5,15 +5,20 @@
 //! redimensionar. Com decoração do servidor, nada disso é desenhado.
 
 use gpui::{
-    AnyElement, App, CursorStyle, Decorations, Div, InteractiveElement, IntoElement, MouseButton,
-    ParentElement, ResizeEdge, StatefulInteractiveElement, Styled, Window, WindowButton,
-    WindowButtonLayout, div, px,
+    AnyElement, App, BoxShadow, Corners, CursorStyle, Decorations, Div, InteractiveElement,
+    IntoElement, MouseButton, ParentElement, ResizeEdge, StatefulInteractiveElement, Styled,
+    Window, WindowButton, WindowButtonLayout, div, hsla, point, prelude::FluentBuilder, px,
 };
 
 use super::theme::{self, HOVER, TEXT};
 
-/// Largura da borda de redimensionar.
-const EDGE: f32 = 5.0;
+/// Sombra em volta da janela solta (decoração própria): a superfície é
+/// maior que a janela e essa faixa transparente também redimensiona.
+pub(super) const SHADOW: f32 = 12.0;
+/// Raio dos cantos externos da janela solta.
+pub(super) const WINDOW_RADIUS: f32 = 10.0;
+/// Largura da borda de redimensionar (a faixa da sombra).
+const EDGE: f32 = SHADOW;
 
 /// Lado da barra de título.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -30,6 +35,40 @@ fn client_free(window: &Window) -> Option<bool> {
         Decorations::Server => None,
         Decorations::Client { tiling } => {
             Some(!(tiling.top || tiling.bottom || tiling.left || tiling.right))
+        }
+    }
+}
+
+/// Moldura da janela: com decoração própria e janela solta, a faixa de
+/// sombra em volta e os cantos arredondados (o compositor vê a superfície
+/// transparente e a geometria sem a sombra); maximizada, colada num lado
+/// ou com decoração do servidor, nada disso. Devolve a área externa
+/// (onde ficam as bordas de redimensionar), a interna (o conteúdo) e o
+/// raio dos cantos que o conteúdo deve seguir.
+pub(super) fn window_frame(window: &mut Window) -> (Div, Div, f32) {
+    let outer = div().size_full().relative();
+    let inner = div().size_full().relative();
+    match client_free(window) {
+        None => (outer, inner, 0.0),
+        Some(free) => {
+            let free = free && !window.is_maximized();
+            let (inset, radius) = if free {
+                (SHADOW, WINDOW_RADIUS)
+            } else {
+                (0.0, 0.0)
+            };
+            window.set_client_inset(px(inset));
+            window.set_client_corner_radii(Corners::all(px(radius)));
+            let inner = inner.rounded(px(radius)).when(free, |d| {
+                d.shadow(vec![BoxShadow {
+                    color: hsla(0.0, 0.0, 0.0, 0.35),
+                    offset: point(px(0.0), px(2.0)),
+                    blur_radius: px(SHADOW - 2.0),
+                    spread_radius: px(0.0),
+                    inset: false,
+                }])
+            });
+            (outer.p(px(inset)), inner, radius)
         }
     }
 }

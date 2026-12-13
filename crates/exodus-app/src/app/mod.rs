@@ -94,6 +94,8 @@ pub struct Root {
     agent: agents::AgentShell,
     /// A checagem de abas escondidas inundando está ligada (`hidden`).
     hidden_watch: bool,
+    /// Raio dos cantos externos neste quadro (0 = maximizada ou colada).
+    corner: f32,
 }
 
 impl Root {
@@ -143,6 +145,7 @@ impl Root {
             toured: std::env::var("EXODUS_TOUR").map_or(true, |v| v != "1"),
             agent: agents::AgentShell::default(),
             hidden_watch: false,
+            corner: 0.0,
         };
         root.connect_host(LOCAL_HOST, None, cx);
         let weak = cx.entity().downgrade();
@@ -206,6 +209,8 @@ impl Render for Root {
         self.focus_confirm(window, cx);
         self.agents_frame(window, cx);
         self.maybe_tour(window, cx);
+        let (outer, inner, corner) = chrome::window_frame(window);
+        self.corner = corner;
         let main = div()
             .flex_1()
             .min_w_0()
@@ -213,12 +218,12 @@ impl Render for Root {
             .flex()
             .flex_col()
             .bg(rgb(WINDOW_BG))
+            .rounded_r(px(corner))
+            .when(!self.sidebar, |d| d.rounded_l(px(corner)))
             .child(self.main_titlebar(window, cx))
             .child(self.card(cx));
-        div()
+        let content = inner
             .id("root")
-            .size_full()
-            .relative()
             .flex()
             .flex_row()
             .font_family(UI_FONT)
@@ -230,10 +235,10 @@ impl Render for Root {
                 d.child(pane::cached(p))
             })
             .child(main)
-            .children(chrome::resize_edges(window))
             .when(self.menu, |d| d.child(self.sort_menu(cx)))
             .when(self.search.is_some(), |d| d.child(self.search_panel(cx)))
-            .when(self.confirm.is_some(), |d| d.child(self.confirm_panel(cx)))
+            .when(self.confirm.is_some(), |d| d.child(self.confirm_panel(cx)));
+        outer.child(content).children(chrome::resize_edges(window))
     }
 }
 

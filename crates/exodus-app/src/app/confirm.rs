@@ -145,6 +145,7 @@ impl Root {
             .flex()
             .items_center()
             .justify_center()
+            .rounded(px(self.corner))
             .bg(theme::color(0x0000_0055))
             .on_click(
                 cx.listener(|this, _, window, cx| this.answer_confirm(Answer::No, window, cx)),

@@ -69,6 +69,7 @@ impl Root {
             .flex()
             .flex_col()
             .bg(bg)
+            .rounded_l(px(self.corner))
             .text_size(px(12.5))
             .child(top)
             .children(self.waiting_banner(cx))
