@@ -1,6 +1,7 @@
 //! Exodus: client desktop do Rex para Linux (GPUI).
 //!
 //! - [`connection`]: cola proto ↔ term, sem UI (testável sem janela).
+//! - [`fleet`]: várias máquinas (lista de hosts, endereço, estado), sem UI.
 //! - [`terminal_view`]: um terminal na tela (desenho + entrada).
 //! - [`app`]: a janela (o M5 põe a lateral e as abas aqui).
 //! - [`notify`]: notificações nativas e contador da dock (D-Bus).
@@ -12,6 +13,7 @@ pub mod app;
 pub mod bench;
 pub mod cli;
 pub mod connection;
+pub mod fleet;
 pub mod glass;
 pub mod notes;
 pub mod notify;

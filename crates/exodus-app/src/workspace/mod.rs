@@ -155,6 +155,9 @@ pub enum HostStatus {
     Online,
     /// Caiu (o texto diz por quê); tentando de novo.
     Offline(String),
+    /// Recusou de um jeito que não passa sozinho (permissão, certificado,
+    /// versão); tenta de novo bem devagar.
+    Error(String),
 }
 
 /// Uma máquina.
@@ -198,6 +201,19 @@ impl Workspace {
                 sessions: Vec::new(),
                 collapsed: false,
             });
+        }
+    }
+
+    /// Tira o host (e o estado das abas dele). Inexistente = nada.
+    pub fn remove_host(&mut self, id: &str) {
+        self.set_sessions(id, &[]);
+        self.hosts.retain(|h| h.id != id);
+    }
+
+    /// Troca o nome mostrado do host.
+    pub fn rename_host(&mut self, id: &str, label: &str) {
+        if let Some(h) = self.host_mut(id) {
+            label.clone_into(&mut h.label);
         }
     }
 

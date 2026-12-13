@@ -1,0 +1,196 @@
+//! Estado da conexão com um host remoto, sem rede: o erro do proto vira um
+//! [`Problem`] com texto humano, e [`Retry`] diz quando tentar de novo e o
+//! que o cabeçalho do host mostra.
+
+use std::time::Duration;
+
+use exodus_proto::Error;
+
+use crate::workspace::HostStatus;
+
+/// Por que o host não conectou, do jeito que a lateral explica.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Problem {
+    /// 401/403: a identidade do Tailscale não passa nas regras do host.
+    Unauthorized,
+    /// O handshake TLS falhou (certificado não confiável ou de outro nome).
+    Certificate,
+    /// Ninguém atende: recusado, tempo esgotado ou conexão caiu.
+    Down,
+    /// O nome não resolve (Tailscale desligado, MagicDNS fora).
+    Unresolved,
+    /// Client e server sem revisão de API em comum.
+    Incompatible,
+    /// Endereço que não dá para usar (`https://` com caminho, esquema
+    /// desconhecido).
+    BadAddress(String),
+    /// Qualquer outra coisa (texto do erro).
+    Other(String),
+}
+
+impl Problem {
+    /// Classifica um erro de conexão.
+    #[must_use]
+    pub fn from_error(e: &Error) -> Self {
+        match e {
+            Error::Unauthorized { .. } => Self::Unauthorized,
+            Error::Tls(_) => Self::Certificate,
+            Error::Refused(_)
+            | Error::TimedOut(_)
+            | Error::Io(_)
+            | Error::Disconnected
+            | Error::Closed { .. } => Self::Down,
+            Error::Dns { .. } => Self::Unresolved,
+            Error::Incompatible(_) => Self::Incompatible,
+            Error::InvalidUrl(why) => Self::BadAddress(why.clone()),
+            other => Self::Other(other.to_string()),
+        }
+    }
+
+    /// Texto curto para o cabeçalho do host.
+    #[must_use]
+    pub fn human(&self) -> String {
+        match self {
+            Self::Unauthorized => "sem permissão no tailnet".to_owned(),
+            Self::Certificate => "certificado inválido".to_owned(),
+            Self::Down => "host fora do ar".to_owned(),
+            Self::Unresolved => "endereço não encontrado (Tailscale ligado?)".to_owned(),
+            Self::Incompatible => "versão incompatível".to_owned(),
+            Self::BadAddress(why) => format!("endereço inválido: {why}"),
+            Self::Other(why) => why.clone(),
+        }
+    }
+
+    /// Resolver sozinho é improvável (regra do tailnet, certificado,
+    /// versão, endereço): mostra como erro e tenta de novo bem devagar.
+    #[must_use]
+    pub const fn is_lasting(&self) -> bool {
+        matches!(
+            self,
+            Self::Unauthorized | Self::Certificate | Self::Incompatible | Self::BadAddress(_)
+        )
+    }
+
+    /// Entre as falhas dos vários endereços, a que diz mais: um host que
+    /// respondeu (mesmo recusando) explica melhor que um que não atendeu.
+    #[must_use]
+    pub const fn weight(&self) -> u8 {
+        match self {
+            Self::Incompatible => 6,
+            Self::Unauthorized => 5,
+            Self::Certificate => 4,
+            Self::Other(_) => 3,
+            Self::Down => 2,
+            Self::Unresolved => 1,
+            Self::BadAddress(_) => 0,
+        }
+    }
+}
+
+/// Espera entre tentativas para problema que dura.
+pub const LASTING_RETRY: Duration = Duration::from_secs(60);
+
+/// Esperas para host fora do ar: 2, 4, 8, 16, 30 e depois 60 s.
+const DOWN_STEPS: [u64; 6] = [2, 4, 8, 16, 30, 60];
+
+/// Tentativas seguidas que falharam e a espera da próxima.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Retry {
+    failures: u32,
+}
+
+impl Retry {
+    /// Conectou: zera.
+    pub fn succeeded(&mut self) {
+        self.failures = 0;
+    }
+
+    /// Falhas seguidas até agora.
+    #[must_use]
+    pub const fn failures(&self) -> u32 {
+        self.failures
+    }
+
+    /// Mais uma falha: o estado a mostrar e quanto esperar.
+    pub fn failed(&mut self, problem: &Problem) -> (HostStatus, Duration) {
+        let wait = if problem.is_lasting() {
+            LASTING_RETRY
+        } else {
+            let i = (self.failures as usize).min(DOWN_STEPS.len() - 1);
+            Duration::from_secs(DOWN_STEPS[i])
+        };
+        self.failures = self.failures.saturating_add(1);
+        let status = if problem.is_lasting() {
+            HostStatus::Error(problem.human())
+        } else {
+            HostStatus::Offline(format!(
+                "{} · nova tentativa em {} s",
+                problem.human(),
+                wait.as_secs()
+            ))
+        };
+        (status, wait)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn erros_do_proto_viram_texto_humano() {
+        let cases = [
+            (
+                Error::Unauthorized {
+                    status: 403,
+                    message: "x".into(),
+                },
+                "sem permissão no tailnet",
+            ),
+            (Error::Tls("bad cert".into()), "certificado inválido"),
+            (Error::Refused("h".into()), "host fora do ar"),
+            (Error::TimedOut("connect"), "host fora do ar"),
+            (Error::Incompatible("old".into()), "versão incompatível"),
+        ];
+        for (e, text) in cases {
+            assert_eq!(Problem::from_error(&e).human(), text, "{e}");
+        }
+        let dns = Error::Dns {
+            host: "h".into(),
+            source: std::io::Error::other("x"),
+        };
+        assert_eq!(Problem::from_error(&dns), Problem::Unresolved);
+    }
+
+    #[test]
+    fn fora_do_ar_espaca_as_tentativas_e_para_em_60_s() {
+        let mut r = Retry::default();
+        let waits: Vec<u64> = (0..8)
+            .map(|_| r.failed(&Problem::Down).1.as_secs())
+            .collect();
+        assert_eq!(waits, [2, 4, 8, 16, 30, 60, 60, 60]);
+        let (status, _) = Retry::default().failed(&Problem::Down);
+        assert_eq!(
+            status,
+            HostStatus::Offline("host fora do ar · nova tentativa em 2 s".into())
+        );
+        r.succeeded();
+        assert_eq!(r.failed(&Problem::Down).1.as_secs(), 2);
+    }
+
+    #[test]
+    fn problema_que_dura_vira_erro_e_tenta_devagar() {
+        let mut r = Retry::default();
+        let (status, wait) = r.failed(&Problem::Unauthorized);
+        assert_eq!(status, HostStatus::Error("sem permissão no tailnet".into()));
+        assert_eq!(wait, LASTING_RETRY);
+        assert_eq!(r.failures(), 1);
+    }
+
+    #[test]
+    fn o_erro_que_explica_mais_vence() {
+        let mut all = [Problem::Down, Problem::Unauthorized, Problem::Unresolved];
+        all.sort_by_key(Problem::weight);
+        assert_eq!(all.last(), Some(&Problem::Unauthorized));
+    }
+}
