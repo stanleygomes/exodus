@@ -1,113 +1,194 @@
-//! Janela principal: fundo escuro e o terminal como cartão inset
-//! (DESIGN.md "Janela principal"). O M5 põe a lateral à esquerda do
-//! cartão sem mexer no terminal.
+//! A janela (DESIGN.md "Janela principal"): barra de título própria,
+//! lateral host → sessões → abas e o terminal da aba ativa num cartão
+//! inset. O estado mora no modelo sem GPUI (`crate::workspace`); aqui só
+//! a conexão (`hub`), as abas vivas (`tabs`), as ações (`actions`) e o
+//! desenho (`chrome`, `sidebar`, `rows`, `card`, `search`, `menu`).
 
+mod actions;
+mod card;
+mod chrome;
+mod hub;
+pub mod keys;
+mod menu;
+mod rows;
+mod search;
+mod sidebar;
+pub mod tabs;
+pub mod theme;
+
+use exodus_core::config::{Config, Paths};
+use exodus_core::keymap::Keymap;
 use gpui::{
-    App, AppContext, Bounds, Context, Entity, Focusable, IntoElement, ParentElement, Render,
-    SharedString, Styled, TaskExt, TitlebarOptions, Window, WindowBounds, WindowOptions, div, px,
-    rgb, rgba, size,
+    App, AppContext, Bounds, Context, FocusHandle, InteractiveElement, IntoElement, ParentElement,
+    Render, SharedString, Styled, Subscription, TaskExt, TitlebarOptions, Window,
+    WindowBackgroundAppearance, WindowBounds, WindowDecorations, WindowOptions, div,
+    prelude::FluentBuilder, px, rgb, size,
 };
 
 use crate::connection::Pick;
 use crate::terminal_view::font::TermFont;
-use crate::terminal_view::{Status, TerminalView};
+use crate::workspace::order::SortPrefs;
+use crate::workspace::{TabKey, Workspace};
+use theme::{UI_FONT, WINDOW_BG};
 
-/// Fundo da janela (token "fundo janela", escuro).
-const WINDOW_BG: u32 = 0x0016_171b;
-/// Margem do cartão até a borda da janela.
-const CARD_MARGIN: f32 = 8.0;
-/// Raio do cartão.
-const CARD_RADIUS: f32 = 10.0;
-/// Borda sutil do cartão (branco 8%).
-const CARD_BORDER: u32 = 0xffff_ff14;
-/// Texto secundário (branco 45%).
-const TEXT_DIM: u32 = 0xffff_ff73;
-/// Texto do cabeçalho.
-const TEXT: u32 = 0xe6e6_e8ff;
+/// ID do host local no modelo.
+pub const LOCAL_HOST: &str = "local";
+/// Altura da barra de título.
+const TITLEBAR_H: f32 = 38.0;
+/// Largura da lateral.
+const SIDEBAR_W: f32 = 248.0;
 
-/// O que a janela mostra.
+/// O que a janela mostra e o estado da casca.
 pub struct Root {
-    /// O terminal, ou o erro que impediu de criá-lo (fica no cartão).
-    terminal: Result<Entity<TerminalView>, SharedString>,
-    /// Último título posto na janela (evita chamar o compositor à toa).
+    ws: Workspace,
+    prefs: SortPrefs,
+    config: Config,
+    paths: Option<Paths>,
+    keymap: Keymap,
+    hosts: Vec<hub::HostConn>,
+    views: tabs::Lru<gpui::Entity<crate::terminal_view::TerminalView>>,
+    /// Aba na tela.
+    active: Option<TabKey>,
+    /// Aba a mostrar no próximo desenho (de tarefas sem `Window`).
+    want: Option<TabKey>,
+    /// Aba criada/reaberta por nós: foca quando chegar no modelo.
+    pending: Option<TabKey>,
+    /// Para onde ir se a aba ativa sumir.
+    fallback: Option<TabKey>,
+    /// `--session` pedido na linha de comando.
+    initial: Option<String>,
+    /// Já criou a sessão padrão (server vazio).
+    created_default: bool,
+    /// Fechamentos que dá para desfazer nesta execução.
+    closed: usize,
+    active_sub: Option<Subscription>,
+    sidebar: bool,
+    search: Option<search::Search>,
+    menu: bool,
+    font: TermFont,
+    glass: bool,
+    focus: FocusHandle,
     window_title: SharedString,
+    view_error: Option<SharedString>,
+    bench: Option<crate::bench::Config>,
 }
 
 impl Root {
-    fn title(&self, cx: &App) -> SharedString {
-        match &self.terminal {
-            Ok(t) if !t.read(cx).title().is_empty() => t.read(cx).title().clone(),
-            _ => "terminal".into(),
-        }
-    }
-
-    fn status(&self, cx: &App) -> Option<String> {
-        let view = match &self.terminal {
-            Ok(t) => t.read(cx),
-            Err(e) => return Some(format!("terminal não abriu: {e}")),
+    fn new(
+        endpoint: exodus_proto::Endpoint,
+        pick: &Pick,
+        font: TermFont,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let paths = Paths::from_env().ok();
+        let config = match paths.as_ref().map(Config::load) {
+            Some(Ok(loaded)) => loaded.config,
+            Some(Err(e)) => {
+                tracing::warn!(error = %e, "config.toml ilegível: usando o padrão");
+                Config::default()
+            }
+            None => Config::default(),
         };
-        match view.status() {
-            Status::Connecting => Some("conectando…".to_owned()),
-            Status::Reconnecting => Some("reconectando…".to_owned()),
-            Status::Exited(code) => Some(format!("saiu ({code})")),
-            Status::Closed(why) => Some(why.clone()),
-            Status::Live => None,
-        }
+        let mut ws = Workspace::new();
+        ws.add_host(LOCAL_HOST, &local_label());
+        let mut root = Self {
+            ws,
+            prefs: SortPrefs::from_config(&config.sessions),
+            keymap: Keymap::from_overrides(&config.keybindings),
+            glass: theme::glass_available(&config),
+            config,
+            paths,
+            hosts: vec![hub::HostConn::new(LOCAL_HOST, endpoint)],
+            views: tabs::Lru::new(tabs::MAX_LIVE_TERMINALS),
+            active: None,
+            want: None,
+            pending: None,
+            fallback: None,
+            initial: pick.session.clone(),
+            created_default: false,
+            closed: 0,
+            active_sub: None,
+            sidebar: true,
+            search: None,
+            menu: false,
+            font,
+            focus: cx.focus_handle(),
+            window_title: SharedString::default(),
+            view_error: None,
+            bench: crate::bench::Config::from_env(),
+        };
+        root.connect_host(LOCAL_HOST, None, cx);
+        root
     }
 
-    fn header(&self, cx: &App) -> impl IntoElement + use<> {
-        let (title, status) = (self.title(cx), self.status(cx));
-        div()
-            .flex()
-            .flex_row()
-            .items_center()
-            .justify_between()
-            .h(px(30.0))
-            .px(px(12.0))
-            .text_size(px(12.5))
-            .child(div().text_color(rgba(TEXT)).truncate().child(title))
-            .children(status.map(|s| div().text_color(rgba(TEXT_DIM)).child(s)))
+    fn sync_window_title(&mut self, window: &mut Window) {
+        let title: SharedString = match self.active.as_ref().and_then(|k| self.ws.tab(k)) {
+            Some(tab) if !tab.title.is_empty() => tab.title.clone().into(),
+            Some(tab) => crate::workspace::order::display_name(tab).to_owned().into(),
+            None => SharedString::default(),
+        };
+        if title != self.window_title {
+            let text = if title.is_empty() {
+                "Exodus".to_owned()
+            } else {
+                format!("{title} — Exodus")
+            };
+            window.set_window_title(&text);
+            self.window_title = title;
+        }
     }
+}
+
+/// Nome do host local (o da máquina).
+fn local_label() -> String {
+    std::fs::read_to_string("/etc/hostname")
+        .ok()
+        .map(|s| s.trim().to_owned())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "local".to_owned())
 }
 
 impl Render for Root {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let title = match &self.terminal {
-            Ok(t) => t.read(cx).title().clone(),
-            Err(_) => SharedString::default(),
-        };
-        if title != self.window_title && !title.is_empty() {
-            window.set_window_title(&format!("{title} — Exodus"));
-            self.window_title = title;
+        if let Some(key) = self.want.take() {
+            self.activate(&key, window, cx);
         }
-        div()
-            .size_full()
+        self.sync_window_title(window);
+        let main = div()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .flex()
+            .flex_col()
             .bg(rgb(WINDOW_BG))
-            .p(px(CARD_MARGIN))
-            .child(
-                div()
-                    .size_full()
-                    .flex()
-                    .flex_col()
-                    .rounded(px(CARD_RADIUS))
-                    .border_1()
-                    .border_color(rgba(CARD_BORDER))
-                    .overflow_hidden()
-                    .bg(rgb(0x0010_1114))
-                    .child(self.header(cx))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_h_0()
-                            .children(self.terminal.as_ref().ok().cloned()),
-                    ),
-            )
+            .child(self.main_titlebar(window, cx))
+            .child(self.card(cx));
+        div()
+            .id("root")
+            .size_full()
+            .relative()
+            .flex()
+            .flex_row()
+            .font_family(UI_FONT)
+            .text_color(theme::color(theme::TEXT))
+            .track_focus(&self.focus)
+            .key_context("Exodus")
+            .capture_key_down(cx.listener(Self::on_capture_key))
+            .when(self.sidebar, |d| d.child(self.sidebar_column(window, cx)))
+            .child(main)
+            .children(chrome::resize_edges(window))
+            .when(self.menu, |d| d.child(self.sort_menu(cx)))
+            .when(self.search.is_some(), |d| d.child(self.search_panel(cx)))
     }
 }
 
-/// Abre a janela com um terminal. Erro ao abrir fica no log.
+/// Abre a janela. Erro ao abrir fica no log.
 pub fn open_window(endpoint: exodus_proto::Endpoint, pick: Pick, font: TermFont, cx: &mut App) {
     let bounds = Bounds::centered(None, window_size(), cx);
+    let glass = Paths::from_env()
+        .ok()
+        .and_then(|p| Config::load(&p).ok())
+        .is_some_and(|l| theme::glass_available(&l.config));
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         titlebar: Some(TitlebarOptions {
@@ -115,52 +196,28 @@ pub fn open_window(endpoint: exodus_proto::Endpoint, pick: Pick, font: TermFont,
             ..Default::default()
         }),
         app_id: Some("dev.exodus.Exodus".into()),
+        window_decorations: Some(WindowDecorations::Client),
+        window_background: if glass {
+            WindowBackgroundAppearance::Blurred
+        } else {
+            WindowBackgroundAppearance::Opaque
+        },
+        window_min_size: Some(size(px(480.0), px(320.0))),
         ..Default::default()
     };
     let opened = cx.open_window(options, move |window, cx| {
-        let terminal = new_terminal(endpoint, pick, font, window, cx);
-        let root = cx.new(|cx| {
-            if let Ok(t) = &terminal {
-                cx.observe(t, |_, _, cx| cx.notify()).detach();
-            }
-            Root {
-                terminal: terminal.clone(),
-                window_title: SharedString::default(),
-            }
-        });
-        if let Ok(t) = &terminal {
-            window.focus(&t.focus_handle(cx), cx);
-            if let Some(cfg) = crate::bench::Config::from_env() {
-                crate::bench::start(cfg, t, window.window_handle(), cx);
-            }
-        }
+        let root = cx.new(|cx| Root::new(endpoint, &pick, font, cx));
+        let focus = root.read(cx).focus.clone();
+        window.focus(&focus, cx);
         root
     });
     opened.detach_and_log_err(cx);
-}
-
-/// Cria a vista do terminal; erro (o motor não iniciou) vira texto para o
-/// cartão em vez de fechar o app.
-fn new_terminal(
-    endpoint: exodus_proto::Endpoint,
-    pick: Pick,
-    font: TermFont,
-    window: &mut Window,
-    cx: &mut App,
-) -> Result<Entity<TerminalView>, SharedString> {
-    match TerminalView::new_term() {
-        Ok(term) => Ok(cx.new(|cx| TerminalView::new(term, endpoint, pick, font, window, cx))),
-        Err(e) => {
-            tracing::error!(error = %e, "terminal não criou");
-            Err(format!("{e:#}").into())
-        }
-    }
 }
 
 /// Tamanho inicial; no modo benchmark, o da grade alvo (ultrawide).
 fn window_size() -> gpui::Size<gpui::Pixels> {
     match crate::bench::Config::from_env() {
         Some(_) => crate::bench::window_size(),
-        None => size(px(1000.0), px(640.0)),
+        None => size(px(1100.0), px(680.0)),
     }
 }

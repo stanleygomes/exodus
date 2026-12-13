@@ -1,0 +1,152 @@
+//! Coluna principal: a barra de título sobre o terminal e o cartão inset
+//! (ícone + título + fechar no cabeçalho; o terminal sempre opaco).
+
+use gpui::{
+    Context, IntoElement, ParentElement, StatefulInteractiveElement, Styled, Window, div,
+    prelude::FluentBuilder, px, rgb,
+};
+
+use super::chrome::{self, Side};
+use super::theme::{self, BORDER, CARD_BG, CARD_MARGIN, CARD_RADIUS, TEXT_DIM};
+use super::{Root, TITLEBAR_H, rows};
+use crate::terminal_view::Status;
+use crate::workspace::order::display_name;
+
+impl Root {
+    /// Barra de título da coluna principal (arrasta a janela).
+    pub(super) fn main_titlebar(
+        &self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let left = (!self.sidebar).then(|| {
+            div()
+                .flex()
+                .flex_row()
+                .items_center()
+                .children(chrome::window_buttons(Side::Left, window, cx))
+                .child(self.sidebar_toggle(cx))
+                .child(self.plus_button("main-plus", cx))
+        });
+        chrome::draggable(
+            div()
+                .h(px(TITLEBAR_H))
+                .flex_none()
+                .flex()
+                .flex_row()
+                .items_center()
+                .justify_between()
+                .pl(px(4.0))
+                .children(left)
+                .child(div().flex_1())
+                .children(chrome::window_buttons(Side::Right, window, cx)),
+        )
+    }
+
+    /// Recolhe/mostra a lateral (Ctrl+Shift+B).
+    pub(super) fn sidebar_toggle(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        chrome::icon_button("sidebar-toggle", "◧").on_click(cx.listener(|this, _, _, cx| {
+            this.sidebar = !this.sidebar;
+            cx.notify();
+        }))
+    }
+
+    /// `+`: nova aba na sessão atual.
+    pub(super) fn plus_button(
+        &self,
+        id: &'static str,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        chrome::icon_button(id, "+").on_click(cx.listener(|this, _, _, cx| this.new_tab(None, cx)))
+    }
+
+    /// O cartão do terminal.
+    pub(super) fn card(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let body = match self.active_view() {
+            Some(view) => div().size_full().child(view),
+            None => div()
+                .size_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .text_size(px(13.0))
+                .text_color(theme::color(TEXT_DIM))
+                .child(self.empty_text()),
+        };
+        div()
+            .flex_1()
+            .min_h_0()
+            .px(px(CARD_MARGIN))
+            .pb(px(CARD_MARGIN))
+            .child(
+                div()
+                    .size_full()
+                    .flex()
+                    .flex_col()
+                    .rounded(px(CARD_RADIUS))
+                    .border_1()
+                    .border_color(theme::color(BORDER))
+                    .overflow_hidden()
+                    .bg(rgb(CARD_BG))
+                    .child(self.card_header(cx))
+                    .child(div().flex_1().min_h_0().child(body)),
+            )
+    }
+
+    fn empty_text(&self) -> String {
+        if let Some(e) = &self.view_error {
+            return format!("terminal não abriu: {e}");
+        }
+        match self.ws.hosts.first().map(|h| &h.status) {
+            Some(crate::workspace::HostStatus::Offline(why)) => format!("sem conexão: {why}"),
+            Some(crate::workspace::HostStatus::Connecting) => "conectando…".to_owned(),
+            _ if self.ws.all_tabs().is_empty() => "nenhuma aba: Ctrl+Shift+T abre uma".to_owned(),
+            _ => "abrindo…".to_owned(),
+        }
+    }
+
+    fn status_text(&self, cx: &Context<Self>) -> Option<String> {
+        let view = self.active_view()?;
+        match view.read(cx).status() {
+            Status::Connecting => Some("conectando…".to_owned()),
+            Status::Reconnecting => Some("reconectando…".to_owned()),
+            Status::Exited(code) => Some(format!("saiu ({code})")),
+            Status::Closed(why) => Some(why.clone()),
+            Status::Live => None,
+        }
+    }
+
+    fn card_header(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let tab = self.active.as_ref().and_then(|k| self.ws.tab(k));
+        let title = tab.map(|t| {
+            if t.title.is_empty() {
+                display_name(t).to_owned()
+            } else {
+                t.title.clone()
+            }
+        });
+        let key = self.active.clone();
+        div()
+            .h(px(30.0))
+            .flex_none()
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(px(8.0))
+            .px(px(10.0))
+            .text_size(px(12.5))
+            .children(tab.map(|t| rows::badge(&t.detection, false)))
+            .child(div().flex_1().min_w_0().truncate().children(title))
+            .children(
+                self.status_text(cx)
+                    .map(|s| div().text_color(theme::color(TEXT_DIM)).child(s)),
+            )
+            .when_some(key, |d, key| {
+                d.child(chrome::icon_button("card-close", "×").on_click(cx.listener(
+                    move |this, _, _, cx| {
+                        this.close_tab(&key, cx);
+                    },
+                )))
+            })
+    }
+}

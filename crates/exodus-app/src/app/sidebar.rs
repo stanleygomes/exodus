@@ -1,0 +1,303 @@
+//! A lateral (DESIGN.md "Barra lateral"): host → sessões (cartões) →
+//! abas, na ordem escolhida no `≡`; arrastar reordena; translúcida só
+//! com vidro disponível.
+
+use exodus_core::sort::ActivityLevel;
+use gpui::{
+    AnyElement, AppContext, Context, ElementId, FontWeight, InteractiveElement, IntoElement,
+    ParentElement, SharedString, StatefulInteractiveElement, Styled, Window, div,
+    prelude::FluentBuilder, px, rgb,
+};
+
+use super::actions::Dragged;
+use super::chrome::{self, Side};
+use super::rows::{self, Ghost};
+use super::theme::{
+    self, ACCENT, DIVIDER, GROUP_BG, HOVER, PILL_RADIUS, SELECTED, TEXT_DIM, WINDOW_BG,
+};
+use super::{Root, SIDEBAR_W, TITLEBAR_H};
+use crate::workspace::order::{display_name, session_order, tab_level, tab_order};
+use crate::workspace::{Host, HostStatus, Session, Tab, TabKey};
+
+fn id(prefix: &str, rest: impl std::fmt::Display) -> ElementId {
+    ElementId::Name(SharedString::from(format!("{prefix}:{rest}")))
+}
+
+fn attention_dot(on: bool) -> Option<gpui::Div> {
+    on.then(|| {
+        div()
+            .size(px(6.0))
+            .rounded_full()
+            .bg(theme::color(0xf59e_0bff))
+    })
+}
+
+fn needs_you(s: &Session) -> bool {
+    s.tabs
+        .iter()
+        .any(|t| tab_level(t) == ActivityLevel::Attention)
+}
+
+impl Root {
+    /// A coluna da lateral inteira.
+    pub(super) fn sidebar_column(
+        &self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let bg = if self.glass {
+            theme::with_alpha(
+                WINDOW_BG,
+                theme::sidebar_opacity(self.config.appearance.glass_intensity),
+            )
+        } else {
+            rgb(WINDOW_BG)
+        };
+        let top = chrome::draggable(
+            div()
+                .h(px(TITLEBAR_H))
+                .flex_none()
+                .flex()
+                .flex_row()
+                .items_center()
+                .pr(px(6.0))
+                .children(chrome::window_buttons(Side::Left, window, cx))
+                .child(div().flex_1())
+                .child(self.sidebar_toggle(cx))
+                .child(self.plus_button("side-plus", cx)),
+        );
+        let hosts: Vec<AnyElement> = (0..self.ws.hosts.len())
+            .map(|i| self.host_block(i, cx))
+            .collect();
+        div()
+            .w(px(SIDEBAR_W))
+            .flex_none()
+            .h_full()
+            .flex()
+            .flex_col()
+            .bg(bg)
+            .text_size(px(12.5))
+            .child(top)
+            .child(
+                div()
+                    .id("sidebar-list")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .px(px(8.0))
+                    .pb(px(8.0))
+                    .children(hosts),
+            )
+            .child(self.sidebar_footer(cx))
+    }
+
+    fn host_block(&self, index: usize, cx: &mut Context<Self>) -> AnyElement {
+        let host = &self.ws.hosts[index];
+        let host_id = host.id.clone();
+        let offline = matches!(host.status, HostStatus::Offline(_));
+        let header = div()
+            .id(id("host", &host.id))
+            .h(px(28.0))
+            .px(px(6.0))
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(px(8.0))
+            .rounded(px(PILL_RADIUS))
+            .hover(|s| s.bg(theme::color(HOVER)))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.ws.toggle_host(&host_id);
+                cx.notify();
+            }))
+            .child(rows::host_icon())
+            .child(
+                div()
+                    .flex_1()
+                    .truncate()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(host.label.clone()),
+            )
+            .children(attention_dot(
+                host.collapsed && host.sessions.iter().any(needs_you),
+            ))
+            .when(offline, |d| {
+                d.child(
+                    div()
+                        .text_size(px(10.5))
+                        .text_color(theme::color(TEXT_DIM))
+                        .child("offline"),
+                )
+            })
+            .child(
+                div()
+                    .text_color(theme::color(TEXT_DIM))
+                    .child(if host.collapsed { "›" } else { "⌄" }),
+            );
+        let sessions: Vec<AnyElement> = if host.collapsed {
+            Vec::new()
+        } else {
+            session_order(host, &self.prefs)
+                .into_iter()
+                .enumerate()
+                .map(|(pos, i)| self.session_block(host, &host.sessions[i], pos, cx))
+                .collect()
+        };
+        div()
+            .pt(px(4.0))
+            .child(header)
+            .children(sessions)
+            .into_any_element()
+    }
+
+    fn session_block(
+        &self,
+        host: &Host,
+        s: &Session,
+        pos: usize,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let drag = Dragged {
+            host: host.id.clone(),
+            session: s.id.clone(),
+            from: pos,
+            tab: false,
+            label: s.label.clone().into(),
+        };
+        let (h1, h2, h3) = (host.id.clone(), host.id.clone(), host.id.clone());
+        let (s1, s2, s3) = (s.id.clone(), s.id.clone(), s.id.clone());
+        let header = div()
+            .id(id("session", &s.id))
+            .h(px(24.0))
+            .mt(px(6.0))
+            .pl(px(8.0))
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(px(4.0))
+            .text_size(px(11.0))
+            .text_color(theme::color(TEXT_DIM))
+            .on_drag(drag, |d, _, _, cx| cx.new(|_| Ghost(d.label.clone())))
+            .drag_over::<Dragged>(|st, _, _, _| st.bg(theme::color(0x3b82_f633)))
+            .on_drop(
+                cx.listener(move |this, d: &Dragged, _, cx| this.drop_on(d, &h1, &s1, pos, cx)),
+            )
+            .child(div().flex_1().truncate().child(s.label.to_lowercase()))
+            .children(attention_dot(s.collapsed && needs_you(s)))
+            .child(
+                chrome::icon_button(id("session-new", &s.id), "⊕").on_click(cx.listener(
+                    move |this, _, _, cx| {
+                        this.new_tab(Some((h2.clone(), s2.clone())), cx);
+                    },
+                )),
+            )
+            .child(
+                chrome::icon_button(
+                    id("session-fold", &s.id),
+                    if s.collapsed { "›" } else { "⌄" },
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.ws.toggle_session(&h3, &s3);
+                    cx.notify();
+                })),
+            );
+        let tabs = (!s.collapsed && !s.tabs.is_empty()).then(|| {
+            let rows: Vec<AnyElement> = tab_order(s, self.prefs.tabs)
+                .into_iter()
+                .enumerate()
+                .map(|(tpos, i)| self.tab_row(host, s, &s.tabs[i], tpos, cx))
+                .collect();
+            div()
+                .rounded(px(10.0))
+                .bg(theme::color(GROUP_BG))
+                .p(px(3.0))
+                .flex()
+                .flex_col()
+                .children(rows)
+        });
+        div().child(header).children(tabs).into_any_element()
+    }
+
+    fn tab_row(
+        &self,
+        host: &Host,
+        s: &Session,
+        tab: &Tab,
+        pos: usize,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let key = TabKey {
+            host: host.id.clone(),
+            session: s.id.clone(),
+            window: tab.window.clone(),
+        };
+        let selected = self.active.as_ref() == Some(&key);
+        let drag = Dragged {
+            host: host.id.clone(),
+            session: s.id.clone(),
+            from: pos,
+            tab: true,
+            label: display_name(tab).to_owned().into(),
+        };
+        let group = SharedString::from(format!("row:{}", tab.window));
+        let (k1, k2) = (key.clone(), key.clone());
+        let (h, sid) = (host.id.clone(), s.id.clone());
+        div()
+            .id(id("tab", &tab.window))
+            .group(group.clone())
+            .h(px(28.0))
+            .px(px(6.0))
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(px(4.0))
+            .rounded(px(7.0))
+            .when(pos > 0, |d| {
+                d.border_t_1().border_color(theme::color(DIVIDER))
+            })
+            .when(selected, |d| d.bg(theme::color(SELECTED)))
+            .hover(|st| st.bg(theme::color(HOVER)))
+            .on_click(cx.listener(move |this, _, window, cx| this.activate(&k1, window, cx)))
+            .on_drag(drag, |d, _, _, cx| cx.new(|_| Ghost(d.label.clone())))
+            .drag_over::<Dragged>(|st, _, _, _| st.border_t_2().border_color(theme::color(ACCENT)))
+            .on_drop(
+                cx.listener(move |this, d: &Dragged, _, cx| this.drop_on(d, &h, &sid, pos, cx)),
+            )
+            .child(rows::tab_line(tab))
+            .child(
+                chrome::icon_button(id("tab-close", &tab.window), "×")
+                    .invisible()
+                    .group_hover(group, |st| st.visible())
+                    .on_click(cx.listener(move |this, _, _, cx| this.close_tab(&k2, cx))),
+            )
+            .into_any_element()
+    }
+
+    fn sidebar_footer(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let reopen = (self.closed > 0).then(|| {
+            chrome::icon_button("reopen", "↺")
+                .on_click(cx.listener(|this, _, _, cx| this.reopen(cx)))
+        });
+        div()
+            .h(px(36.0))
+            .flex_none()
+            .flex()
+            .flex_row()
+            .items_center()
+            .px(px(8.0))
+            .gap(px(2.0))
+            .child(chrome::icon_button("settings", "⚙"))
+            .child(div().flex_1())
+            .children(reopen)
+            .child(chrome::icon_button("search", "⌕").on_click(cx.listener(
+                |this, _, window, cx| {
+                    this.toggle_search(window, cx);
+                },
+            )))
+            .child(
+                chrome::icon_button("sort", "≡").on_click(cx.listener(|this, _, _, cx| {
+                    this.menu = !this.menu;
+                    cx.notify();
+                })),
+            )
+    }
+}
