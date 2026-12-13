@@ -106,7 +106,9 @@ fn bus_note(n: &Notification, place: &str, replaces_id: u32, silent: bool) -> Bu
             (OPEN_ACTION.to_owned(), "Abrir".to_owned()),
         ],
         resident: blocked,
-        urgency: if blocked { 2 } else { 1 },
+        // Normal mesmo em `blocked`: crítica furaria o "do not disturb" do GNOME,
+        // e o dono quer que ele seja respeitado (residente já basta).
+        urgency: 1,
         expire_ms: if blocked { 0 } else { -1 },
         silent,
     }

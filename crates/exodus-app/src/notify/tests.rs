@@ -62,7 +62,7 @@ fn blocked_fica_residente_e_sai_quando_desbloqueia() {
         panic!("sem Notify")
     };
     assert!(sent.resident);
-    assert_eq!((sent.expire_ms, sent.urgency, sent.replaces_id), (0, 2, 0));
+    assert_eq!((sent.expire_ms, sent.urgency, sent.replaces_id), (0, 1, 0));
     assert_eq!(sent.summary, "claude · zsh · dev");
     assert_eq!(sent.body, "Esperando você (permissão): Posso apagar?");
     assert!(

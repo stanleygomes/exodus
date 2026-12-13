@@ -221,7 +221,8 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   abas em `blocked` em todos os hosts, na ordem da tela, em volta.
 - **Notificações** (`notify/`): thread própria criada na primeira
   notificação. Uma por aba (a nova substitui). `blocked` é residente,
-  urgência crítica, sem expirar, e sai com `CloseNotification` quando o
+  urgência normal (respeita o "do not disturb"), sem expirar, e sai com
+  `CloseNotification` quando o
   agente deixa `blocked` ou a aba fecha. "Abrir" (e o clique) foca a aba e
   chama `activate_window` (no Wayland sem token de ativação o GNOME pode só
   avisar "pronto"). Sem barramento = nada. Contador da dock:
