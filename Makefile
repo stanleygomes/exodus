@@ -30,8 +30,8 @@ test: ## roda os testes
 structure: ## só o teste de tamanho de arquivo e direção das dependências
 	cargo test -p exodus-app --test structure
 
-bench: ## benchmarks (placeholder até o M3)
-	@echo "bench: sem benchmarks ainda (entra no M3)"
+bench: ## números × metas num server isolado (grava bench/RESULTS.md)
+	bench/run.sh
 
 release-preview: ## mostra a próxima versão e o changelog (não publica)
 	bin/release.sh
