@@ -58,11 +58,11 @@ código da libghostty-vt (precisa de rede).
 - Conventional Commits **em português**, imperativo, linha ≤ 72 caracteres
   (tipo e escopo inclusos), sem emoji, sem `Co-Authored-By`.
 - Um commit por mudança lógica. `git add <arquivos>` (nunca `-A`).
-- `main` sempre verde; push direto no `main`, nunca `--force`.
+- `master` sempre verde; push direto no `master`, nunca `--force`.
 
 ## Release
 Só manual: Actions › `release` › Run workflow (versão vazia = automática pelos
 Conventional Commits: feat → minor, fix/perf → patch, `!` → major). Atualiza o
-`CHANGELOG.md` (commit no main), cria a tag
+`CHANGELOG.md` (commit no master), cria a tag
 `vX.Y.Z`, a release com changelog e anexa o `.tar.gz` Linux (`bin/package.sh`).
 `make release-preview` mostra o que sairia. **Não lançar antes da v1 fechada.**

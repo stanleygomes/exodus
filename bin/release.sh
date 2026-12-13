@@ -106,7 +106,7 @@ echo
 cat "$notes"
 
 ((publish)) || exit 0
-# CHANGELOG.md: a release nova entra no topo, commit no main antes da tag
+# CHANGELOG.md: a release nova entra no topo, commit no master antes da tag
 branch=$(git rev-parse --abbrev-ref HEAD)
 {
   echo "# Changelog"

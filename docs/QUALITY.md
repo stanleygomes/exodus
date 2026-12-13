@@ -64,7 +64,7 @@ conhecem e não sabem que existe UI. Checado por teste (`cargo metadata`).
 ## Organização do trabalho
 
 - Commits pequenos, Conventional Commits em português, um por mudança lógica.
-- `main` sempre verde: CI no GitHub Actions roda `make check` em todo push.
+- `master` sempre verde: CI no GitHub Actions roda `make check` em todo push.
 - `AGENTS.md` na raiz (curto, ≤ 80 linhas) com estas regras, pra qualquer agente
   que mexer depois seguir o mesmo padrão.
 - Ao fim de cada fase: revisão por um agente independente (sem o contexto de

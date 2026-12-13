@@ -2,7 +2,7 @@
 
 Regras gerais em [QUALITY.md](QUALITY.md). Resumo:
 
-- `make check` verde antes de todo commit; push no `main` a cada marco (CI roda).
+- `make check` verde antes de todo commit; push no `master` a cada marco (CI roda).
 - Testes de integração só contra um rex server **isolado** (socket e estado
   próprios). O Rex do dono não é tocado, nem para listar sessões.
 - Cada marco tem um tempo máximo. Estourou ou travou: registra no relatório,
