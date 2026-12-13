@@ -76,8 +76,10 @@ impl Element for EditorElement {
         cx: &mut App,
     ) -> Prepared {
         let focused = self.editor.read(cx).focus.is_focused(window);
-        self.editor
-            .update(cx, |ed, _| ed.prepare(bounds, focused, window))
+        self.editor.update(cx, |ed, cx| {
+            let lit = ed.sync_caret_blink(focused, window, cx);
+            ed.prepare(bounds, focused && lit, window)
+        })
     }
 
     fn paint(

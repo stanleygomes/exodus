@@ -9,10 +9,12 @@
 //! - [`settings`]: config ao vivo e a janela de Configurações (M7).
 //! - [`power`]: impedir suspensão; [`glass`]: vidro Automático.
 //! - [`icons`]: glifos SVG do Simple Icons para os ícones das abas.
+//! - [`blink`]: fase do cursor piscante (terminal e editor).
 //! - [`bench`] e [`probe`]: medições do M4 (`make bench`).
 
 pub mod app;
 pub mod bench;
+pub mod blink;
 pub mod cli;
 pub mod connection;
 pub mod editor;

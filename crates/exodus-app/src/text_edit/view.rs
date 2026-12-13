@@ -150,6 +150,8 @@ pub struct TextEditor {
     pub(super) found_current: Option<usize>,
     /// Só leitura (arquivo grande ou binário).
     pub(super) read_only: bool,
+    /// Cursor piscante (timer só com foco).
+    pub(super) blink: super::blink::CaretBlink,
 }
 
 impl EventEmitter<EditorEvent> for TextEditor {}
@@ -183,6 +185,7 @@ impl TextEditor {
             found: Vec::new(),
             found_current: None,
             read_only: false,
+            blink: super::blink::CaretBlink::default(),
         }
     }
 

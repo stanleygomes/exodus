@@ -22,6 +22,7 @@
 //! Uso: `cx.new(|cx| TextEditor::new(texto, estilo, Box::new(realce), cx))`,
 //! assine [`EditorEvent`] para saber quando o texto muda.
 
+mod blink;
 pub mod buffer;
 mod commands;
 mod edit;
