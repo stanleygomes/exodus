@@ -8,7 +8,7 @@
 //!   helpers), events ([`Control::events`]) with `seq` gap detection.
 //! - [`DataStream`]: one per visible terminal. Yields [`DataEvent`]s and
 //!   resumes by itself after a dropped connection.
-//! - [`Endpoint`]: where the server is (Unix socket now, HTTPS later).
+//! - [`Endpoint`]: where the server is (Unix socket, or HTTPS over TLS).
 
 pub mod control;
 pub mod data;

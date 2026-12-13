@@ -7,6 +7,7 @@
 #![allow(dead_code, clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 pub mod fake;
+pub mod tls_proxy;
 
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};

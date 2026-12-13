@@ -1,8 +1,12 @@
 //! Where a Rex server lives and how to open a byte stream to it.
 //!
 //! Local servers are reached over a Unix socket. Remote servers (Tailscale
-//! HTTPS, milestone M8) plug in as another [`Connector`] without touching the
-//! WebSocket or protocol layers above.
+//! HTTPS, such as `https://rex.example.ts.net`) use TLS over TCP through the
+//! same [`Connector`] trait, so the WebSocket and protocol layers above, and
+//! reconnection with byte-exact resume, are shared.
+
+mod tls;
+mod url;
 
 use std::io::{Read, Write};
 use std::net::Shutdown;
@@ -11,7 +15,10 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use crate::error::{Error, Result};
+use crate::error::Result;
+use tls::HttpsConnector;
+
+pub use tls::{HANDSHAKE_TIMEOUT, IDLE_TIMEOUT};
 
 /// Longest a write may block before the connection is considered dead.
 const WRITE_TIMEOUT: Duration = Duration::from_secs(5);
@@ -21,8 +28,17 @@ const WRITE_TIMEOUT: Duration = Duration::from_secs(5);
 pub enum Endpoint {
     /// HTTP over a local Unix socket.
     Unix(PathBuf),
-    /// HTTPS URL, such as `https://rex.<tailnet>.ts.net` (not implemented yet).
+    /// HTTPS URL, such as `https://rex.example.ts.net` or
+    /// `https://host:port`. The certificate must chain to a public root.
     Https(String),
+    /// HTTPS URL whose certificate must chain to this one CA (DER) instead of
+    /// the public roots: a private CA, or a test CA.
+    HttpsWithCa {
+        /// Server URL, as in [`Endpoint::Https`].
+        url: String,
+        /// DER bytes of the trusted CA certificate.
+        ca_der: Vec<u8>,
+    },
 }
 
 impl Endpoint {
@@ -38,7 +54,10 @@ impl Endpoint {
     pub fn connector(&self) -> Arc<dyn Connector> {
         match self {
             Self::Unix(path) => Arc::new(UnixConnector { path: path.clone() }),
-            Self::Https(url) => Arc::new(HttpsConnector { url: url.clone() }),
+            Self::Https(url) => Arc::new(HttpsConnector::new(url, None)),
+            Self::HttpsWithCa { url, ca_der } => {
+                Arc::new(HttpsConnector::new(url, Some(ca_der.clone())))
+            }
         }
     }
 }
@@ -112,31 +131,19 @@ impl Connector for UnixConnector {
     }
 }
 
-struct HttpsConnector {
-    url: String,
-}
-
-impl Connector for HttpsConnector {
-    fn open(&self) -> Result<Conn> {
-        tracing::warn!(url = %self.url, "HTTPS endpoints are not implemented yet");
-        Err(Error::Unsupported(
-            "HTTPS endpoint (planned for milestone M8)",
-        ))
-    }
-
-    fn host(&self) -> &str {
-        &self.url
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::error::Error;
 
     #[test]
-    fn https_is_a_clear_error() {
-        let c = Endpoint::Https("https://rex.example.ts.net".into()).connector();
-        assert!(matches!(c.open(), Err(Error::Unsupported(_))));
+    fn https_host_header_and_bad_url() {
+        let c = Endpoint::Https("https://rex.example.ts.net/".into()).connector();
+        assert_eq!(c.host(), "rex.example.ts.net");
+        let c = Endpoint::Https("https://h:8443".into()).connector();
+        assert_eq!(c.host(), "h:8443");
+        let c = Endpoint::Https("rex.example.ts.net".into()).connector();
+        assert!(matches!(c.open(), Err(Error::InvalidUrl(_))));
     }
 
     #[test]

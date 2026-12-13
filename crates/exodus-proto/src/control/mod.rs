@@ -126,7 +126,7 @@ impl Control {
         frame::write_frame(&mut conn.writer, frame::OP_TEXT, hello.as_bytes())?;
         let welcome = match conn.reader.read_message()? {
             Message::Text(text) => wire::parse_welcome(&text)?,
-            Message::Close(code, reason) => return Err(Error::Closed { code, reason }),
+            Message::Close(code, reason) => return Err(wire::closed_before_welcome(code, reason)),
             other => return Err(Error::Protocol(format!("expected welcome, got {other:?}"))),
         };
         tracing::debug!(api = welcome.api_revision, client = ?welcome.client, "control welcome");

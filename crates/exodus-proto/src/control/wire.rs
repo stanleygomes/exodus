@@ -111,6 +111,16 @@ impl std::fmt::Debug for WelcomeClient {
     }
 }
 
+/// Error for a close frame that came instead of the welcome. Close 1008
+/// with `no common API revision: ...` means the versions can't talk.
+pub fn closed_before_welcome(code: u16, reason: String) -> Error {
+    if code == 1008 && reason.starts_with("no common API revision") {
+        Error::Incompatible(reason)
+    } else {
+        Error::Closed { code, reason }
+    }
+}
+
 /// Parses and checks the welcome.
 pub fn parse_welcome(text: &str) -> Result<Welcome> {
     let value: Value = serde_json::from_str(text)?;
@@ -224,6 +234,14 @@ impl SeqTracker {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn version_mismatch_close_is_typed() {
+        let e = closed_before_welcome(1008, "no common API revision: update the client".into());
+        assert!(matches!(e, Error::Incompatible(r) if r.contains("update the client")));
+        let e = closed_before_welcome(1008, "event backlog exceeded".into());
+        assert!(matches!(e, Error::Closed { code: 1008, .. }));
+    }
 
     #[test]
     fn hello_shape_and_limit() {

@@ -6,7 +6,7 @@
 
 pub mod frame;
 
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -17,6 +17,8 @@ use frame::FrameReader;
 
 const GUID: &str = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 const MAX_HEADER_BYTES: usize = 16 * 1024;
+/// Most of a 401/403 body kept for the error message.
+const MAX_ERROR_BODY: usize = 4096;
 
 /// An upgraded WebSocket connection, split into halves.
 pub struct WsConn {
@@ -50,6 +52,12 @@ pub fn connect(
     writer.write_all(request.as_bytes())?;
     writer.flush()?;
     let head = read_head(&mut reader)?;
+    if let Some(status) = refused_status(&head) {
+        return Err(Error::Unauthorized {
+            status,
+            message: read_error_body(&head, &mut reader),
+        });
+    }
     check_response(&head, &key, subprotocol)?;
     Ok(WsConn {
         reader: FrameReader::new(reader, max_message),
@@ -69,7 +77,12 @@ fn read_head<R: BufRead>(reader: &mut R) -> Result<String> {
     let mut head = Vec::new();
     loop {
         let start = head.len();
-        let n = reader.read_until(b'\n', &mut head)?;
+        let n = reader
+            .read_until(b'\n', &mut head)
+            .map_err(|e| match e.kind() {
+                ErrorKind::TimedOut | ErrorKind::WouldBlock => Error::TimedOut("HTTP upgrade"),
+                _ => Error::Io(e),
+            })?;
         if n == 0 {
             return Err(Error::Handshake("connection closed during upgrade".into()));
         }
@@ -112,6 +125,37 @@ fn check_response(head: &str, key: &str, subprotocol: &str) -> Result<()> {
     Ok(())
 }
 
+/// 401 or 403: the server (or Tailscale) doesn't let this caller in.
+fn refused_status(head: &str) -> Option<u16> {
+    let status = head.split_whitespace().nth(1)?.parse().ok()?;
+    matches!(status, 401 | 403).then_some(status)
+}
+
+fn header<'a>(head: &'a str, name: &str) -> Option<&'a str> {
+    head.lines().skip(1).find_map(|line| {
+        let (n, v) = line.split_once(':')?;
+        n.trim().eq_ignore_ascii_case(name).then(|| v.trim())
+    })
+}
+
+/// Best effort: the `error` text of a `{"error": "..."}` body, else the
+/// body itself (bounded by `Content-Length` and [`MAX_ERROR_BODY`]).
+fn read_error_body<R: Read>(head: &str, reader: &mut R) -> String {
+    let len = header(head, "content-length")
+        .and_then(|v| v.parse::<usize>().ok())
+        .unwrap_or(0)
+        .min(MAX_ERROR_BODY);
+    let mut body = vec![0u8; len];
+    if reader.read_exact(&mut body).is_err() {
+        return String::new();
+    }
+    let text = String::from_utf8_lossy(&body);
+    serde_json::from_str::<serde_json::Value>(&text)
+        .ok()
+        .and_then(|v| v.get("error")?.as_str().map(str::to_owned))
+        .unwrap_or_else(|| text.trim().to_owned())
+}
+
 fn expected_accept(key: &str) -> String {
     let mut sha = sha1_smol::Sha1::new();
     sha.update(key.as_bytes());
@@ -141,6 +185,17 @@ mod tests {
         let mut rest = Vec::new();
         r.read_to_end(&mut rest).unwrap();
         assert_eq!(rest, b"\x81\x00");
+    }
+
+    #[test]
+    fn forbidden_reads_the_error_text() {
+        let head = "HTTP/1.1 403 Forbidden\r\nContent-Length: 27\r\n\r\n";
+        assert_eq!(refused_status(head), Some(403));
+        let mut body = &br#"{"error": "not in tailnet"}"#[..];
+        assert_eq!(read_error_body(head, &mut body), "not in tailnet");
+        let head = "HTTP/1.1 401 Unauthorized\r\ncontent-length: 4\r\n\r\n";
+        assert_eq!(read_error_body(head, &mut &b"nope"[..]), "nope");
+        assert_eq!(refused_status("HTTP/1.1 101 Switching\r\n\r\n"), None);
     }
 
     #[test]

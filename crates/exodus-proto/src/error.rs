@@ -8,9 +8,41 @@ pub enum Error {
     /// Socket or other I/O failure.
     #[error("I/O: {0}")]
     Io(#[from] io::Error),
-    /// The transport for this endpoint is not implemented yet.
-    #[error("transport not supported yet: {0}")]
-    Unsupported(&'static str),
+    /// The server address is not a URL this client can use.
+    #[error("invalid server address: {0}")]
+    InvalidUrl(String),
+    /// The server's host name could not be resolved.
+    #[error("cannot resolve {host}: {source}")]
+    Dns {
+        /// Host name that failed.
+        host: String,
+        /// Resolver error.
+        source: io::Error,
+    },
+    /// Nothing accepts connections at the server's address.
+    #[error("connection refused by {0}")]
+    Refused(String),
+    /// A step took too long: connecting, the TLS handshake, the HTTP upgrade,
+    /// or reading from a server that went silent.
+    #[error("timed out: {0}")]
+    TimedOut(&'static str),
+    /// The TLS handshake failed, such as an untrusted or mismatched
+    /// certificate.
+    #[error("TLS: {0}")]
+    Tls(String),
+    /// The server refused the caller (HTTP 401 or 403), such as a Tailscale
+    /// user that its access rules don't allow.
+    #[error("not allowed by the server ({status}): {message}")]
+    Unauthorized {
+        /// HTTP status, 401 or 403.
+        status: u16,
+        /// The server's `error` text, if it sent one.
+        message: String,
+    },
+    /// Client and server share no API revision (close 1008 before the
+    /// welcome). The reason says which side to update.
+    #[error("incompatible server version: {0}")]
+    Incompatible(String),
     /// The HTTP upgrade to WebSocket failed.
     #[error("WebSocket handshake failed: {0}")]
     Handshake(String),
