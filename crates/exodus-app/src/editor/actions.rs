@@ -29,6 +29,7 @@ impl EditorTab {
             return;
         };
         if e.keystroke.key == "escape" && (self.notice.is_some() || self.diff.is_some()) {
+            self.close_after_save = false;
             self.notice = None;
             cx.notify();
             return;
@@ -64,14 +65,26 @@ impl EditorTab {
 
     /// Ctrl+S. Sem `force`, recusa se o disco mudou (pergunta).
     pub(super) fn save(&mut self, force: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let _ = window;
+        self.write(force, cx);
+    }
+
+    /// Grava sem forçar (Salvar tudo ao fechar a janela). `false` se não
+    /// gravou: o aviso (conflito, erro) fica na aba.
+    pub fn save_now(&mut self, cx: &mut Context<Self>) -> bool {
+        self.close_after_save = false;
+        self.write(false, cx) || !self.modified
+    }
+
+    fn write(&mut self, force: bool, cx: &mut Context<Self>) -> bool {
         let Some(ed) = self.editor().cloned() else {
-            return;
+            return false;
         };
         if self.read_only.is_some() {
-            return;
+            return false;
         }
         let text = ed.read(cx).text();
-        match file::save(&self.path, &text, self.stamp.as_ref(), force) {
+        let ok = match file::save(&self.path, &text, self.stamp.as_ref(), force) {
             Ok(stamp) => {
                 self.stamp = Some(stamp);
                 self.notice = None;
@@ -81,12 +94,19 @@ impl EditorTab {
                 if self.close_after_save {
                     cx.emit(TabEvent::Close);
                 }
+                true
             }
-            Err(FileError::Changed) => self.notice = Some(Notice::SaveConflict),
-            Err(e) => self.notice = Some(Notice::Info(format!("Não salvou: {e}").into())),
-        }
-        let _ = window;
+            Err(FileError::Changed) => {
+                self.notice = Some(Notice::SaveConflict);
+                false
+            }
+            Err(e) => {
+                self.notice = Some(Notice::Info(format!("Não salvou: {e}").into()));
+                false
+            }
+        };
         cx.notify();
+        ok
     }
 
     /// Relê do disco (descarta o que não foi salvo; dá para desfazer).
@@ -224,7 +244,10 @@ impl EditorTab {
 
     fn press(&mut self, b: Press, window: &mut Window, cx: &mut Context<Self>) {
         match b {
-            Press::Reload => self.reload(cx),
+            Press::Reload => {
+                self.close_after_save = false;
+                self.reload(cx);
+            }
             Press::Overwrite => self.save(true, window, cx),
             Press::SaveClose => {
                 self.close_after_save = true;
@@ -232,6 +255,8 @@ impl EditorTab {
             }
             Press::Discard => cx.emit(TabEvent::Close),
             Press::Dismiss => {
+                // Cancelar o conflito desarma o "Salvar e fechar".
+                self.close_after_save = false;
                 self.notice = None;
                 cx.notify();
             }

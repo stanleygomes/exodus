@@ -245,7 +245,11 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   Antes de gravar confere o carimbo (data, tamanho, hash): mudou no disco
   → "Sobrescrever / Recarregar / Cancelar". Vigia (`notify`) a pasta: sem
   edição local recarrega; com edição, avisa. Fechar com ● pergunta
-  (Salvar e fechar / Descartar / Cancelar).
+  (Salvar e fechar / Descartar / Cancelar; cancelar o conflito desarma o
+  fechar). Fechar a janela ou o app (×, Alt+F4, gerenciador de janelas)
+  com alguma aba ● pergunta Salvar tudo / Descartar / Cancelar
+  (`app/quit.rs`, `on_window_should_close`); se uma não grava, a janela
+  fica e mostra a aba com o aviso.
 - **Editar:** números de linha, linha atual, marcas do git na margem;
   várias seleções (Ctrl+D, Alt+clique; digitar, apagar, colar uma linha
   por cursor); comentar (Ctrl+/, pela linguagem: linha ou bloco); mover e

@@ -57,6 +57,33 @@ impl EditorSlot {
     pub(super) fn view(&self, key: &TabKey) -> Option<&Entity<EditorTab>> {
         self.views.get(key)
     }
+
+    /// As abas com mudança não salva (●), em ordem estável.
+    pub(super) fn modified(&self, cx: &gpui::App) -> Vec<TabKey> {
+        let mut keys: Vec<TabKey> = self
+            .views
+            .iter()
+            .filter(|(_, v)| v.read(cx).is_modified())
+            .map(|(k, _)| k.clone())
+            .collect();
+        keys.sort_by(|a, b| a.window.as_str().cmp(b.window.as_str()));
+        keys
+    }
+
+    /// Salva as abas `keys`; a primeira que não gravou (conflito, erro,
+    /// só leitura), se houver.
+    pub(super) fn save_all(&self, keys: &[TabKey], cx: &mut gpui::App) -> Option<TabKey> {
+        let mut failed = None;
+        for key in keys {
+            let Some(view) = self.views.get(key) else {
+                continue;
+            };
+            if !view.update(cx, EditorTab::save_now) && failed.is_none() {
+                failed = Some(key.clone());
+            }
+        }
+        failed
+    }
 }
 
 impl Root {

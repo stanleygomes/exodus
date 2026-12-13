@@ -159,7 +159,11 @@ fn button(b: WindowButton, maximized: bool) -> impl IntoElement {
             match b {
                 WindowButton::Minimize => window.minimize_window(),
                 WindowButton::Maximize => window.zoom_window(),
-                WindowButton::Close => window.remove_window(),
+                // Na janela principal, o Root pergunta se há ● (`quit`).
+                WindowButton::Close => match window.root::<super::Root>().flatten() {
+                    Some(root) => root.update(cx, |r, cx| r.request_close_window(window, cx)),
+                    None => window.remove_window(),
+                },
             }
         })
         .child(glyph)

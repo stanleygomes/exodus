@@ -21,6 +21,7 @@ mod menu;
 mod pane;
 mod panel;
 mod path_open;
+mod quit;
 mod rows;
 mod search;
 mod settings_link;
@@ -320,6 +321,7 @@ pub fn open_window(endpoint: exodus_proto::Endpoint, pick: Pick, font: TermFont,
         root.update(cx, |r, cx| {
             r.watch_activation(window, cx);
             r.link_settings(window, cx);
+            r.guard_close(window, cx);
         });
         let focus = root.read(cx).focus.clone();
         window.focus(&focus, cx);

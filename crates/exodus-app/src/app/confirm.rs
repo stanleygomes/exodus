@@ -1,5 +1,6 @@
 //! Confirmação antes de destruir uma sessão (fechar a última aba com
-//! `[tabs] close_last = "close-session"`). O `session.destroy` vai com
+//! `[tabs] close_last = "close-session"`) ou de fechar a janela com abas
+//! de editor modificadas (Salvar tudo / Descartar / Cancelar, `quit`). O `session.destroy` vai com
 //! `undoable` e o Rex guarda a sessão inteira (com tudo rodando) por cerca
 //! de um minuto para o `client.undo_close`; mesmo assim, um atalho ou um
 //! clique errado não pode matar uma sessão de dias sem perguntar.
@@ -18,10 +19,19 @@ use crate::workspace::TabKey;
 /// Botão de destruir (vermelho; 4,8:1 com texto branco).
 const DANGER: u32 = 0xdc26_26ff;
 
+/// O que se confirma.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Ask {
+    /// Destruir a sessão desta aba (a última dela).
+    Destroy(TabKey),
+    /// Fechar a janela com estas abas de editor modificadas.
+    Quit(Vec<TabKey>),
+}
+
 /// Pedido de confirmação aberto.
 pub(super) struct Confirm {
-    /// A última aba da sessão a destruir.
-    pub key: TabKey,
+    /// O que se confirma.
+    pub ask: Ask,
     label: String,
     focus: FocusHandle,
     focused: bool,
@@ -30,8 +40,10 @@ pub(super) struct Confirm {
 /// Resposta de uma tecla no diálogo.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Answer {
-    /// Destrói a sessão.
+    /// Destrói a sessão (ou salva tudo e fecha).
     Yes,
+    /// Fecha sem salvar (só no `Quit`).
+    Discard,
     /// Cancela.
     No,
 }
@@ -56,9 +68,14 @@ impl Root {
             .session(&key.host, &key.session)
             .map(|s| s.label.clone())
             .unwrap_or_default();
+        self.open_confirm(Ask::Destroy(key), label, cx);
+    }
+
+    /// Abre o diálogo (some com o menu aberto).
+    pub(super) fn open_confirm(&mut self, ask: Ask, label: String, cx: &mut Context<Self>) {
         self.menu = false;
         self.confirm = Some(Confirm {
-            key,
+            ask,
             label,
             focus: cx.focus_handle(),
             focused: false,
@@ -78,8 +95,14 @@ impl Root {
 
     fn answer_confirm(&mut self, a: Answer, window: &mut Window, cx: &mut Context<Self>) {
         let Some(c) = self.confirm.take() else { return };
-        if a == Answer::Yes {
-            self.destroy_now(&c.key, cx);
+        match c.ask {
+            Ask::Destroy(key) if a == Answer::Yes => self.destroy_now(&key, cx),
+            Ask::Destroy(_) => {}
+            Ask::Quit(keys) => {
+                if self.answer_quit(a, &keys, window, cx) {
+                    return;
+                }
+            }
         }
         match self.active_view() {
             Some(view) => window.focus(&view.focus_handle(cx), cx),
@@ -112,12 +135,13 @@ impl Root {
             .child(
                 div()
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child(format!("Fechar a sessão “{}”?", c.label)),
+                    .child(title(&c.ask, &c.label)),
             )
-            .child(div().text_color(theme::color(TEXT_DIM)).child(
-                "É a última aba: tudo o que roda na sessão termina. \
-                 Dá para reabrir por cerca de um minuto.",
-            ))
+            .child(
+                div()
+                    .text_color(theme::color(TEXT_DIM))
+                    .child(detail(&c.ask)),
+            )
             .child(
                 div()
                     .pt(px(6.0))
@@ -125,18 +149,11 @@ impl Root {
                     .flex_row()
                     .justify_end()
                     .gap(px(8.0))
-                    .child(
-                        button("confirm-no", "Cancelar", false).on_click(cx.listener(
-                            |this, _, window, cx| this.answer_confirm(Answer::No, window, cx),
-                        )),
-                    )
-                    .child(
-                        button("confirm-yes", "Fechar sessão", true).on_click(cx.listener(
-                            |this, _, window, cx| {
-                                this.answer_confirm(Answer::Yes, window, cx);
-                            },
-                        )),
-                    ),
+                    .children(buttons(&c.ask).iter().map(|&(id, label, a, primary)| {
+                        button(id, label, primary).on_click(cx.listener(
+                            move |this, _, window, cx| this.answer_confirm(a, window, cx),
+                        ))
+                    })),
             );
         div()
             .id("confirm-backdrop")
@@ -157,6 +174,39 @@ impl Root {
                     .child(panel),
             )
             .into_any_element()
+    }
+}
+
+fn title(ask: &Ask, label: &str) -> String {
+    match ask {
+        Ask::Destroy(_) => format!("Fechar a sessão “{label}”?"),
+        Ask::Quit(keys) if keys.len() == 1 => "Fechar com 1 arquivo não salvo?".to_owned(),
+        Ask::Quit(keys) => format!("Fechar com {} arquivos não salvos?", keys.len()),
+    }
+}
+
+fn detail(ask: &Ask) -> &'static str {
+    match ask {
+        Ask::Destroy(_) => {
+            "É a última aba: tudo o que roda na sessão termina. \
+             Dá para reabrir por cerca de um minuto."
+        }
+        Ask::Quit(_) => "As mudanças das abas com ● se perdem se não salvar.",
+    }
+}
+
+/// Os botões do diálogo: id, texto, resposta e se é o principal.
+fn buttons(ask: &Ask) -> &'static [(&'static str, &'static str, Answer, bool)] {
+    match ask {
+        Ask::Destroy(_) => &[
+            ("confirm-no", "Cancelar", Answer::No, false),
+            ("confirm-yes", "Fechar sessão", Answer::Yes, true),
+        ],
+        Ask::Quit(_) => &[
+            ("confirm-no", "Cancelar", Answer::No, false),
+            ("confirm-discard", "Descartar", Answer::Discard, false),
+            ("confirm-yes", "Salvar tudo", Answer::Yes, true),
+        ],
     }
 }
 
@@ -194,5 +244,14 @@ mod tests {
         assert_eq!(answer(&down("escape", false)), Some(Answer::No));
         assert_eq!(answer(&down("enter", true)), None);
         assert_eq!(answer(&down("a", false)), None);
+    }
+
+    #[test]
+    fn fechar_com_mudanca_oferece_salvar_descartar_e_cancelar() {
+        let ask = Ask::Quit(Vec::new());
+        let answers: Vec<Answer> = buttons(&ask).iter().map(|b| b.2).collect();
+        assert_eq!(answers, [Answer::No, Answer::Discard, Answer::Yes]);
+        let labels: Vec<&str> = buttons(&ask).iter().map(|b| b.1).collect();
+        assert_eq!(labels, ["Cancelar", "Descartar", "Salvar tudo"]);
     }
 }
