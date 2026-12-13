@@ -5,8 +5,8 @@
 //! do VS Code" abre a prévia (`import_page`).
 
 use gpui::{
-    AnyElement, ClickEvent, ClipboardItem, Context, ElementId, IntoElement, ParentElement, Styled,
-    div, prelude::FluentBuilder, px,
+    AnyElement, ClickEvent, ClipboardItem, Context, ElementId, InteractiveElement, IntoElement,
+    ParentElement, SharedString, Styled, div, prelude::FluentBuilder, px,
 };
 
 use super::{SettingsWindow, WARN};
@@ -112,18 +112,27 @@ impl SettingsWindow {
             tags = tags.child(tag("desligado", 0xffff_ff99));
         }
         let hint = r.conflict.clone().or_else(|| Some(r.action.name()));
-        row(
-            r.label.clone(),
-            hint,
-            div()
-                .flex()
-                .flex_row()
-                .gap(px(10.0))
-                .items_center()
-                .child(tags)
-                .child(copy)
-                .into_any_element(),
-        )
+        // "Copiar TOML" em toda linha virava ruído: só com o mouse em cima.
+        let group = SharedString::from(format!("key-row-{}", r.action.name()));
+        let copy = div()
+            .invisible()
+            .group_hover(group.clone(), |s| s.visible())
+            .child(copy);
+        div()
+            .group(group)
+            .child(row(
+                r.label.clone(),
+                hint,
+                div()
+                    .flex()
+                    .flex_row()
+                    .gap(px(10.0))
+                    .items_center()
+                    .child(copy)
+                    .child(tags)
+                    .into_any_element(),
+            ))
+            .into_any_element()
     }
 }
 

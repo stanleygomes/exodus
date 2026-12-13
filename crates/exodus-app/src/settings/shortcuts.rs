@@ -149,11 +149,15 @@ const fn editor_label(action: EditorAction) -> &'static str {
 pub fn pretty(key: &Key) -> String {
     key.to_string()
         .split('+')
-        .map(|part| {
-            let mut c = part.chars();
-            c.next().map_or_else(String::new, |first| {
-                first.to_uppercase().chain(c).collect::<String>()
-            })
+        .map(|part| match part {
+            "pageup" => "PageUp".to_owned(),
+            "pagedown" => "PageDown".to_owned(),
+            _ => {
+                let mut c = part.chars();
+                c.next().map_or_else(String::new, |first| {
+                    first.to_uppercase().chain(c).collect::<String>()
+                })
+            }
         })
         .collect::<Vec<_>>()
         .join("+")

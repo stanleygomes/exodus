@@ -16,7 +16,7 @@ use super::hosts::HostDirectory;
 use super::live::LiveConfig;
 use super::widgets::OnClick;
 use crate::app::chrome::{self, Side};
-use crate::app::theme::{self, HOVER, SELECTED, TEXT_DIM, UI_FONT, WINDOW_BG};
+use crate::app::theme::{self, HOVER, SELECTED, TEXT, TEXT_DIM, UI_FONT, WINDOW_BG};
 
 mod appearance;
 mod general;
@@ -76,16 +76,22 @@ impl Page {
         }
     }
 
-    const fn glyph(self) -> &'static str {
+    /// Ícone da categoria (SVG nosso, mesmo traço dos ícones da casca).
+    const fn icon(self) -> &'static [u8] {
+        macro_rules! ui {
+            ($name:literal) => {
+                include_bytes!(concat!("../../assets/ui/settings-", $name, ".svg"))
+            };
+        }
         match self {
-            Self::Hosts => "▣",
-            Self::Appearance => "◐",
-            Self::Terminal => ">_",
-            Self::Tabs => "▤",
-            Self::Power => "☾",
-            Self::Notifications => "◉",
-            Self::Shortcuts => "⌘",
-            Self::About => "ℹ",
+            Self::Hosts => ui!("hosts"),
+            Self::Appearance => ui!("appearance"),
+            Self::Terminal => ui!("terminal"),
+            Self::Tabs => ui!("tabs"),
+            Self::Power => ui!("power"),
+            Self::Notifications => ui!("notifications"),
+            Self::Shortcuts => ui!("shortcuts"),
+            Self::About => ui!("about"),
         }
     }
 }
@@ -205,10 +211,11 @@ impl SettingsWindow {
                     .when(!on, |d| d.hover(|s| s.bg(theme::color(HOVER))))
                     .on_click(cx.listener(move |this, _, _, cx| this.go(page, cx)))
                     .child(
-                        div()
-                            .w(px(18.0))
-                            .text_color(theme::color(TEXT_DIM))
-                            .child(page.glyph()),
+                        gpui::svg()
+                            .data(page.icon())
+                            .flex_none()
+                            .size(px(16.0))
+                            .text_color(theme::color(if on { TEXT } else { TEXT_DIM })),
                     )
                     .child(div().flex_1().child(page.title())),
             );
@@ -281,6 +288,7 @@ impl Render for SettingsWindow {
                         .absolute()
                         .left(px(24.0))
                         .text_size(px(15.0))
+                        .font_weight(gpui::FontWeight::SEMIBOLD)
                         .child(self.page.title()),
                 ),
             )
