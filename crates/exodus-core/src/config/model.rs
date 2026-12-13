@@ -191,7 +191,7 @@ impl Default for Terminal {
     fn default() -> Self {
         Self {
             font_family: "monospace".into(),
-            font_size: 13.0,
+            font_size: 14.0,
             cursor_style: CursorStyle::Block,
             cursor_blink: true,
         }
