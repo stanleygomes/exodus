@@ -29,6 +29,7 @@ mod sidebar;
 pub mod tabs;
 pub mod theme;
 mod tour;
+mod tour_shots;
 
 use exodus_core::config::{Config, GlassMode, Paths};
 use exodus_core::keymap::Keymap;
@@ -164,7 +165,8 @@ impl Root {
             window_title: SharedString::default(),
             view_error: None,
             bench,
-            toured: std::env::var("EXODUS_TOUR").map_or(true, |v| v != "1" && v != "panel"),
+            toured: std::env::var("EXODUS_TOUR")
+                .map_or(true, |v| !matches!(v.as_str(), "1" | "panel" | "shots")),
             agent: agents::AgentShell::default(),
             hidden_watch: false,
             corner: 0.0,

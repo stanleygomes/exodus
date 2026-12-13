@@ -2,6 +2,8 @@
 //! cada 300 ms, e põe no log a RAM (RSS) e quantas vistas ficaram vivas.
 //! Serve para checar o limite de vistas com muitas abas.
 //!
+//! `EXODUS_TOUR=shots`: roteiro de prints (`tour_shots.rs`).
+//!
 //! `EXODUS_TOUR=panel`: abre e fecha o painel direito [`PANEL_TOGGLES`]
 //! vezes e põe no log a grade do terminal a cada passo (com
 //! `EXODUS_TRACE_FRAMES=1`, o tempo dos quadros sai junto).
@@ -35,6 +37,9 @@ impl Root {
         self.toured = true;
         if std::env::var("EXODUS_TOUR").is_ok_and(|v| v == "panel") {
             return self.panel_tour(window, cx);
+        }
+        if std::env::var("EXODUS_TOUR").is_ok_and(|v| v == "shots") {
+            return self.shots_tour(window, cx);
         }
         cx.spawn_in(window, async move |this, cx| {
             cx.background_executor().timer(Duration::from_secs(2)).await;
@@ -86,7 +91,7 @@ impl Root {
     }
 
     /// Todas as abas na ordem da tela.
-    fn all_display_tabs(&self) -> Vec<crate::workspace::TabKey> {
+    pub(super) fn all_display_tabs(&self) -> Vec<crate::workspace::TabKey> {
         let mut out = Vec::new();
         for host in &self.ws.hosts {
             for i in crate::workspace::order::session_order(host, &self.prefs) {
