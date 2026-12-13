@@ -104,22 +104,36 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   com `event_scope: all`) e anexa cada sessão (fechar/destruir exige estar
   anexado: 409 `conflict`). Eventos → `Workspace::apply_event` → efeitos
   (`session.view`, `terminal.process/pwd/title/program_status`,
-  `list_dir`) → `apply_outcome`. Um `session.view` por sessão de cada vez.
+  `list_dir`) → `apply_outcome`. `session.attach`/`view` passam pela fila
+  do host (`workspace::requests`): um por sessão, o do meio guarda o mais
+  forte (Attach vence View), Attach que falha é refeito 3 vezes e cada
+  conexão é uma geração (resposta do control antigo é ignorada).
   Mudança de outro client aparece pelo evento; nada de polling.
 - **Terminais:** a vista usa o control da casca (`TerminalView::new_shared`,
   `terminal_view/hub.rs`); a casca repassa os eventos da sessão e a
   reconexão. Vista criada na primeira visita; ficam vivas as 8 mais
   recentes (`tabs::MAX_LIVE_TERMINALS`; cada `Term` com histórico custa
   ~11 MB), a que sai solta o `Term` e volta com snapshot. Aba escondida
-  fica fora da árvore: não desenha e o `notify` dela não redesenha a
-  janela (só a ativa é observada). Troca medida no log: `troca de aba us=`.
+  fica fora da árvore e não desenha, mas aplica o stream na thread da UI:
+  a que passa de 150 ms/s (`yes` tomava ~70% da thread) é solta e volta
+  com snapshot (`app/hidden.rs`). A lateral é uma vista em cache
+  (`app/pane.rs`): os lotes do terminal não a refazem. Troca medida no
+  log: `troca de aba us=`.
   `EXODUS_TOUR=1` visita todas as abas e loga RSS e vistas vivas.
 - **Atalhos:** `exodus-core::keymap` (com `[keybindings]` do config) num
   `capture_key_down` da raiz, antes do terminal: nova aba, fechar
   (desfazível: `undoable` + `client.undo_close`), reabrir (sem tecla
   padrão no keymap; botão ↺ no rodapé), nova sessão, próxima/anterior,
-  Alt+1..9, busca (Ctrl+Shift+K), lateral (Ctrl+Shift+B). Copiar/colar,
+  Alt+1..9 (vai ao programa se ele está na tela alternativa), busca
+  (Ctrl+Shift+K), lateral (Ctrl+Shift+B). Repetição de tecla segurada é
+  engolida (segurar Ctrl+Shift+W não fecha em cascata). Copiar/colar,
   buscar e fonte continuam no terminal.
+- **Última aba:** com `close_last = "close-session"`, fechar pede
+  confirmação (`app/confirm.rs`) e manda `session.destroy` com
+  `undoable`; o Rex guarda a sessão inteira (tudo rodando) ~1 min e o
+  `client.undo_close` a devolve com o mesmo ID (testado contra o server
+  isolado). O × do cartão fica do lado oposto ao × da janela e só aparece
+  com o mouse no cabeçalho.
 - **Abas de editor (M12):** o modelo já aceita `TabKind::Editor` (abas
   locais, ID com `local:`, que nunca vão ao Rex e sobrevivem às views) e a
   troca usa `tabs::TabView`; falta só a variante do editor. Abertura leve:
@@ -130,7 +144,8 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   no `[sessions]` do `config.toml` (o `order` antigo é ignorado com
   aviso). Nome/Atividade são vista; arrastar com eles ativos vira Manual.
 - **Ícones:** `exodus-core::detect` com `list_dir` (cache por host e
-  pasta). Desenho: sigla na cor da marca (`workspace::icons::glyph` e
+  pasta; `pwd`/`process_changed` relê a pasta, a velha vale até a nova
+  chegar; listagem que falhou não fica). Desenho: sigla na cor da marca (`workspace::icons::glyph` e
   `app::rows::badge`, o ponto de troca para os SVGs do Simple Icons).
 - **Vidro:** `theme::glass_available` (hoje só `glass = "on"`; Automático
   = sólido até o M7) pede `WindowBackgroundAppearance::Blurred` e pinta a
@@ -138,8 +153,10 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   desenhado a 90%. Contraste ≥ 4,5:1 no pior caso testado em `theme.rs`.
 - **Janela:** `WindowDecorations::Client`; botões pelo `cx.button_layout()`
   (o GPUI lê o `button-layout` do portal), arrastar/duplo clique/menu na
-  área vazia do topo, bordas de redimensionar próprias. Com decoração do
-  servidor, os botões não são desenhados.
+  área vazia do topo, bordas de redimensionar próprias. Solta: faixa de
+  sombra de 12 px (`set_client_inset`, também redimensiona) e cantos de
+  10 px (`chrome::window_frame`); maximizada ou colada, retângulo. Com
+  decoração do servidor, nada disso é desenhado.
 
 ## Agentes (M6)
 
