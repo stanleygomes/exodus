@@ -1,5 +1,6 @@
 //! `[hosts]`: the [`HostCache`] of the `hosts` module, stored as `hash`
-//! and one `[[hosts.cached]]` table per host.
+//! and one `[[hosts.cached]]` table per host, plus `this_machine_label`
+//! (the name shown for this machine; empty = the hostname).
 //!
 //! `primary` (choosing another "home" server) is not supported: the home is
 //! the server the app connects to (`--endpoint`, by default the local
@@ -29,11 +30,13 @@ impl FileSection for HostCache {
         Self {
             hash: Some(r.string("hash", "")).filter(|s| !s.is_empty()),
             hosts: read_cached(r),
+            this_machine_label: r.string("this_machine_label", "").trim().to_owned(),
         }
     }
 
     fn write(&self, w: &mut Writer<'_>) {
         w.string("hash", self.hash.as_deref().unwrap_or(""), "");
+        w.string("this_machine_label", &self.this_machine_label, "");
         write_cached(w, &self.hosts);
     }
 }

@@ -22,6 +22,10 @@ pub struct HostCache {
     /// the next `hosts_changed` triggers a fresh `hosts.list`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hash: Option<String>,
+    /// Name shown for this machine (`this_machine_label`); empty = the
+    /// hostname. Rex has no label for its own server, so it lives here.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub this_machine_label: String,
 }
 
 /// The cached list plus the rules to change it.

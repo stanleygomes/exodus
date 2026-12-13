@@ -248,14 +248,17 @@ fn host_cache_round_trips_with_hash_and_unknown_fields() {
         hosts: HostCache {
             hosts: list.hosts,
             hash: Some(list.hash),
+            this_machine_label: "desktop".into(),
         },
         ..Config::default()
     };
     let text = config.render_sections("", &Section::ALL).unwrap();
     assert!(text.contains("[[hosts.cached]]"), "{text}");
+    assert!(text.contains("this_machine_label = \"desktop\""), "{text}");
     assert!(text.contains("hash = \"9f2c4e1a\""), "{text}");
     let loaded = Config::parse(&text).unwrap();
     assert!(loaded.warnings.is_empty(), "{:?}", loaded.warnings);
+    assert_eq!(loaded.config.hosts.this_machine_label, "desktop");
     let host = &loaded.config.hosts.hosts[0];
     assert_eq!(host.extra["future"]["k"], serde_json::json!([1, 2.5, "x"]));
     assert!(
