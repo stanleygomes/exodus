@@ -118,7 +118,7 @@ impl TerminalView {
     }
 
     /// Trata um evento do control; `false` = parar de escutar.
-    fn on_control_event(
+    pub(super) fn on_control_event(
         &mut self,
         link: &Link,
         event: ControlEvent,
@@ -138,7 +138,11 @@ impl TerminalView {
             }
             ControlEvent::Closed(reason) => {
                 log_control_closed(reason.as_ref());
-                self.reconnect_control(link, cx);
+                if self.shared.is_some() {
+                    self.hub_lost(cx);
+                } else {
+                    self.reconnect_control(link, cx);
+                }
                 false
             }
         }

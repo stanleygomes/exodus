@@ -9,6 +9,7 @@ mod cache;
 mod control;
 mod element;
 pub mod font;
+mod hub;
 mod ime;
 mod input;
 /// Payloads de mouse e roda do `block.event` (públicos para os testes).
@@ -115,6 +116,9 @@ pub struct TerminalView {
     last_motion: Option<exodus_term::GridPos>,
     /// Escala da tela (pixels físicos por lógico).
     scale: f32,
+    /// O control é de outro dono (a casca): eventos chegam por
+    /// [`Self::hub_event`] e a reconexão é dele (`hub.rs`).
+    shared: Option<Target>,
 }
 
 impl TerminalView {
@@ -125,6 +129,20 @@ impl TerminalView {
 
     /// Cria a vista sobre `term` (de [`Self::new_term`]) e começa a conectar.
     pub fn new(
+        term: Term,
+        endpoint: exodus_proto::Endpoint,
+        pick: Pick,
+        font: TermFont,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let mut view = Self::build(term, endpoint, pick, font, window, cx);
+        view.start(cx);
+        view
+    }
+
+    /// A vista sem conexão (quem chama conecta).
+    fn build(
         term: Term,
         endpoint: exodus_proto::Endpoint,
         pick: Pick,
@@ -143,7 +161,7 @@ impl TerminalView {
             this.take_ownership(cx);
         });
         let blur_sub = cx.on_blur(&focus, window, |this, _, _| this.focused = false);
-        let mut view = Self {
+        let view = Self {
             term,
             link: None,
             endpoint,
@@ -173,11 +191,11 @@ impl TerminalView {
             wheel_rest: 0.0,
             last_motion: None,
             scale: 1.0,
+            shared: None,
         };
         activation.detach();
         focus_sub.detach();
         blur_sub.detach();
-        view.start(cx);
         view
     }
 

@@ -54,7 +54,9 @@ impl TerminalView {
         self.link = Some(link.clone());
         self.resize.reset();
         self.backoff.reset();
-        self.listen_control(link, cx);
+        if self.shared.is_none() {
+            self.listen_control(link, cx);
+        }
         self.reopen_stream(Duration::ZERO, cx);
         self.flush_pending_keys(cx);
         self.resync(cx);

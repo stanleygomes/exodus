@@ -104,6 +104,13 @@ const SHIFTED: [(char, char); 21] = [
     ('?', '/'),
 ];
 
+/// O caractere sem Shift no layout US (`!` → `1`), se `c` for um símbolo
+/// com Shift.
+#[must_use]
+pub fn unshifted(c: char) -> Option<char> {
+    SHIFTED.iter().find(|(s, _)| *s == c).map(|&(_, b)| b)
+}
+
 /// (código W3C, codepoint sem Shift, veio de um símbolo com Shift).
 fn physical(key: &str) -> (&'static str, Option<char>, bool) {
     let mut chars = key.chars();
