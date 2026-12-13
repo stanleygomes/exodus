@@ -18,10 +18,10 @@ pub mod input_payloads {
 pub mod keys;
 mod link;
 pub mod metrics;
+mod paint;
 pub mod paste;
 mod resize;
 mod retry;
-mod paint;
 pub mod runs;
 pub mod selection;
 
