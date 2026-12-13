@@ -206,6 +206,23 @@ enquanto o Exodus está aberto (o servidor não guarda passado).
 - Depois (painel direito): visão "Atividade" com todas as execuções, filtro por
   host/agente.
 
+### Agente esperando resposta (`blocked`) — destaque forte (dono, 2026-12-13)
+
+Acontece com frequência; tem de ser impossível não ver e rápido de resolver.
+
+1. **Linha da aba**: selo laranja com o motivo ("pergunta" / "permissão" /
+   "login") e a `msg` do agente esmaecida no lugar do caminho.
+2. **Topo da lateral**: "N precisam de você"; clique vai para a primeira.
+3. **Ctrl+Shift+J** (`agent.next_waiting`): vai para a próxima aba em
+   `blocked`, em qualquer sessão/host; repetir percorre as demais.
+4. **Contador no ícone da dock** (`com.canonical.Unity.LauncherEntry` no D-Bus,
+   suportado pela dock do Ubuntu e Dash to Dock; sem suporte = nada).
+5. **Notificação com ação "Abrir"** que foca a aba; residente até responder e
+   retirada sozinha quando o agente sai de `blocked`.
+6. **Tempo esperando** ("esperando há 4 min") na linha da aba.
+
+Tudo por evento, sem polling.
+
 ### "Precisa de atenção"
 
 Abas em `blocked`, `done` não visto ou `error` sobem um indicador no cabeçalho

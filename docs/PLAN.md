@@ -186,6 +186,7 @@ Na v1, sem editor na interface: seção `[keybindings]` no `config.toml`.
 - Só o que difere do padrão; ação `none` desliga um atalho padrão.
 - Ações com nome estável (`tab.new`, `tab.close`, `tab.reopen`, `tab.next`,
   `tab.prev`, `tab.goto.N`, `session.new`, `session.switch` (busca global),
+  `agent.next_waiting` (Ctrl+Shift+J),
   `terminal.find`, `sidebar.toggle`,
   `panel.toggle`, `copy`, `paste`, `font.bigger/smaller/reset`, `settings`).
 - Tela Atalhos mostra o mapa efetivo, marca personalizados e avisa conflitos
