@@ -9,6 +9,9 @@
 #      bin/release.sh --publish            # CHANGELOG.md + tag vX.Y.Z + release (CI)
 #      bin/release.sh --version v1.2.3     # força a versão (em vez da automática)
 #      bin/release.sh --prerelease         # marca a release como pré-release
+#
+# Entrada "## vX.Y.Z — não lançada" no CHANGELOG.md (preparada à mão) vira o
+# changelog e as notas dessa versão; publicar só põe a data nela.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -78,6 +81,16 @@ version=${forced:-$version}
 
 changes=$(mktemp) notes=$(mktemp)
 trap 'rm -f "$changes" "$notes"' EXIT
+# Entrada preparada à mão no CHANGELOG.md ("## vX.Y.Z — não lançada"):
+# vira o changelog e as notas desta versão no lugar da lista de commits.
+pending="## $version — não lançada"
+prepared=""
+if [[ -f CHANGELOG.md ]] && grep -qxF "$pending" CHANGELOG.md; then
+  prepared=$(awk -v h="$pending" '$0 == h { on = 1; next } on && /^## / { exit } on' CHANGELOG.md)
+fi
+if [[ -n $prepared ]]; then
+  printf '%s\n\n' "$(sed -e '/./,$!d' <<<"$prepared")" >"$changes"
+else
 {
   for key in breaking feat fix perf other; do
     [[ -z ${section[$key]} ]] && continue
@@ -91,6 +104,7 @@ trap 'rm -f "$changes" "$notes"' EXIT
     printf '%s\n' "${section[$key]}"
   done
 } >"$changes"
+fi
 {
   cat "$changes"
   echo "### Download"
@@ -113,14 +127,20 @@ cat "$notes"
 ((publish)) || exit 0
 # CHANGELOG.md: a release nova entra no topo, commit no master antes da tag
 branch=$(git rev-parse --abbrev-ref HEAD)
-{
-  echo "# Changelog"
-  echo
-  echo "## $version — $(date -u +%Y-%m-%d)"
-  echo
-  cat "$changes"
-  if [[ -f CHANGELOG.md ]]; then tail -n +3 CHANGELOG.md; fi
-} >CHANGELOG.md.new
+if [[ -n $prepared ]]; then
+  # a entrada preparada só ganha a data
+  awk -v h="$pending" -v d="## $version — $(date -u +%Y-%m-%d)" \
+    '$0 == h { print d; next } { print }' CHANGELOG.md >CHANGELOG.md.new
+else
+  {
+    echo "# Changelog"
+    echo
+    echo "## $version — $(date -u +%Y-%m-%d)"
+    echo
+    cat "$changes"
+    if [[ -f CHANGELOG.md ]]; then tail -n +3 CHANGELOG.md; fi
+  } >CHANGELOG.md.new
+fi
 mv CHANGELOG.md.new CHANGELOG.md
 git add CHANGELOG.md
 git commit -q -m "docs: atualiza changelog para $version"
