@@ -114,17 +114,36 @@ impl TerminalView {
         if !self.stream_is_current(generation) {
             return;
         }
-        match end {
-            Some(StreamEnd::BlockClosed) => {
-                self.set_status(Status::Closed("terminal fechado".into()), cx);
-            }
-            Some(StreamEnd::Closed) if matches!(self.status, Status::Exited(_)) => {}
-            _ => {
-                let why = format!("stream encerrado ({end:?})");
+        match end_action(end.as_ref(), matches!(self.status, Status::Exited(_))) {
+            EndAction::Close(why) => self.set_status(Status::Closed(why), cx),
+            EndAction::Ignore => {}
+            EndAction::Reopen(why) => {
                 let gone = false;
                 self.stream_failed(generation, Failure { lived, why, gone }, cx);
             }
         }
+    }
+}
+
+/// O que fazer quando o stream termina.
+#[derive(Debug, PartialEq, Eq)]
+enum EndAction {
+    /// Parar e mostrar o motivo.
+    Close(String),
+    /// Nada (o programa já saiu e o server fechou o stream).
+    Ignore,
+    /// Ticket novo (`data.connect`) e reabrir, dentro do recuo.
+    Reopen(String),
+}
+
+/// `ReconnectRequired` e `Failed` (inclusive o RESUME recusado do rex
+/// 1.0.1 depois de uma queda silenciosa, que não adianta repetir) reabrem
+/// com ticket novo: vem snapshot novo, a tela não perde nada.
+fn end_action(end: Option<&StreamEnd>, exited: bool) -> EndAction {
+    match end {
+        Some(StreamEnd::BlockClosed) => EndAction::Close("terminal fechado".into()),
+        Some(StreamEnd::Closed) if exited => EndAction::Ignore,
+        _ => EndAction::Reopen(format!("stream encerrado ({end:?})")),
     }
 }
 
@@ -220,4 +239,36 @@ async fn yield_now() {
         }
     })
     .await;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fim_do_stream_decide_reabrir_ou_fechar() {
+        let resume = StreamEnd::Failed("resume failed: Unavailable".into());
+        assert!(matches!(
+            end_action(Some(&resume), false),
+            EndAction::Reopen(_)
+        ));
+        let again = StreamEnd::ReconnectRequired;
+        assert!(matches!(
+            end_action(Some(&again), false),
+            EndAction::Reopen(_)
+        ));
+        assert!(matches!(end_action(None, false), EndAction::Reopen(_)));
+        assert!(matches!(
+            end_action(Some(&StreamEnd::BlockClosed), false),
+            EndAction::Close(_)
+        ));
+        assert_eq!(
+            end_action(Some(&StreamEnd::Closed), true),
+            EndAction::Ignore
+        );
+        assert!(matches!(
+            end_action(Some(&StreamEnd::Closed), false),
+            EndAction::Reopen(_)
+        ));
+    }
 }
