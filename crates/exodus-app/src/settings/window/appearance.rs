@@ -48,6 +48,8 @@ impl SettingsWindow {
                 Some(t!("settings.appearance.mode_hint", system = system)),
                 mode,
             )]))
+            .child(section(t!("settings.appearance.section_language")))
+            .child(self.language_card(&a.language, cx))
             .child(section(t!("settings.appearance.section_dark_theme")))
             .child(self.gallery(&dark, &a.dark_theme, true, cx))
             .child(section(t!("settings.appearance.section_light_theme")))
@@ -59,8 +61,6 @@ impl SettingsWindow {
             )
             .child(section(t!("settings.appearance.section_glass")))
             .child(self.glass_card(a.glass, a.glass_intensity, support, cx))
-            .child(section(t!("settings.appearance.section_language")))
-            .child(self.language_card(&a.language, cx))
             .into_any_element()
     }
 
