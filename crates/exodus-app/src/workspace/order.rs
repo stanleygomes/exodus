@@ -59,11 +59,24 @@ impl SortPrefs {
 /// da detecção (agente, processo ou shell).
 #[must_use]
 pub fn display_name(tab: &Tab) -> &str {
-    if tab.label.is_empty() {
+    if tab.label.is_empty() || is_auto_label(&tab.label, tab.window.as_str()) {
         &tab.detection.title
     } else {
         &tab.label
     }
+}
+
+/// O rótulo é o que o Rex põe sozinho numa janela nova (`Window` + o fim
+/// do ID, como `Window 698ce153`)? Esse não é nome de ninguém: a linha
+/// mostra o agente, o processo ou o shell.
+#[must_use]
+pub fn is_auto_label(label: &str, window_id: &str) -> bool {
+    let Some(suffix) = label.strip_prefix("Window ") else {
+        return false;
+    };
+    suffix.len() == 8
+        && suffix.bytes().all(|b| b.is_ascii_hexdigit())
+        && (window_id.is_empty() || window_id.replace('-', "").ends_with(suffix))
 }
 
 /// Quanto a aba pede de atenção.
@@ -190,4 +203,19 @@ pub fn plan_session_drop(
     let current: Vec<SessionId> = host.sessions.iter().map(|s| s.id.clone()).collect();
     let moves = moves_for(&current, &target);
     (!moves.is_empty()).then_some(SessionDrop { moves })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_auto_label;
+
+    #[test]
+    fn rotulo_window_id_do_rex_nao_e_nome() {
+        let id = "window:01a27048-b129-7b02-a178-51f5af0f0ac0";
+        assert!(is_auto_label("Window af0f0ac0", id));
+        assert!(!is_auto_label("Window 12345678", id));
+        assert!(!is_auto_label("Window af0f0ac0 2", id));
+        assert!(!is_auto_label("build", id));
+        assert!(is_auto_label("Window 698ce153", ""));
+    }
 }
