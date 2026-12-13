@@ -115,7 +115,7 @@ impl EditorTab {
         let Some((ch, old_spans, new_spans)) = loaded else {
             self.diff = None;
             if open {
-                self.notice = Some(Notice::Info("Sem mudanças no git.".into()));
+                self.notice = Some(Notice::Info(t!("editor.diff.no_changes").into()));
             }
             cx.notify();
             return;
@@ -184,36 +184,42 @@ impl EditorTab {
             .border_b_1()
             .border_color(ui_color(BORDER))
             .child(
-                button("diff-back", "← Editor")
+                button("diff-back", t!("editor.diff.back"))
                     .on_press(cx.listener(|t, _, w, cx| t.toggle_diff(w, cx))),
             )
             .child(dim(format!("+{added} −{removed}")))
             .child(self.side_switch(d, cx))
             .child(
-                button("diff-mode", if split { "Unificado" } else { "Lado a lado" }).on_press(
-                    cx.listener(move |t, _, _, cx| {
-                        if let Some(d) = &mut t.diff {
-                            d.doc.set_layout(if split {
-                                Layout::Unified
-                            } else {
-                                Layout::Split
-                            });
-                        }
-                        cx.notify();
-                    }),
-                ),
+                button(
+                    "diff-mode",
+                    if split {
+                        t!("editor.diff.unified")
+                    } else {
+                        t!("editor.diff.split")
+                    },
+                )
+                .on_press(cx.listener(move |t, _, _, cx| {
+                    if let Some(d) = &mut t.diff {
+                        d.doc.set_layout(if split {
+                            Layout::Unified
+                        } else {
+                            Layout::Split
+                        });
+                    }
+                    cx.notify();
+                })),
             )
             .child(div().flex_1())
             .child(dim(match picked {
                 0 if actions.is_empty() => String::new(),
-                0 => "Clique ou arraste para escolher linhas".to_owned(),
-                n => format!("{n} linhas"),
+                0 => t!("editor.diff.pick_hint").to_owned(),
+                n => tp!("editor.diff.lines", n),
             }));
         for &action in actions {
             let label = match action {
-                PatchAction::Stage => "Stage",
-                PatchAction::Unstage => "Unstage",
-                PatchAction::Discard => "Descartar",
+                PatchAction::Stage => t!("git.stage"),
+                PatchAction::Unstage => t!("git.unstage"),
+                PatchAction::Discard => t!("dialog.discard"),
             };
             bar = bar.child(
                 button(SharedString::from(format!("diff-{action:?}")), label)
@@ -226,14 +232,18 @@ impl EditorTab {
     /// Qual lado está aberto e, com staged e não staged, o botão que troca.
     fn side_switch(&self, d: &DiffPane, cx: &mut Context<Self>) -> AnyElement {
         let staged = d.doc.source == DiffSource::Staged;
-        let side = dim(if staged { "staged" } else { "não staged" });
+        let side = dim(if staged {
+            t!("editor.diff.staged")
+        } else {
+            t!("editor.diff.unstaged")
+        });
         if !d.both {
             return side.into_any_element();
         }
         let other = if staged {
-            "Ver não staged"
+            t!("editor.diff.view_unstaged")
         } else {
-            "Ver staged"
+            t!("editor.diff.view_staged")
         };
         div()
             .flex()

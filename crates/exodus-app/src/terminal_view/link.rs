@@ -40,7 +40,10 @@ impl TerminalView {
                 }
                 Err(e) => {
                     tracing::error!(error = %e, "não conectou ao Rex");
-                    let msg = format!("sem conexão: {}", crate::fleet::link::human_error(&e));
+                    let msg = t!(
+                        "card.no_connection",
+                        reason = crate::fleet::link::human_error(&e)
+                    );
                     let _ = this.update(cx, |v, cx| v.set_status(Status::Closed(msg), cx));
                 }
             }
@@ -99,7 +102,7 @@ impl TerminalView {
             Next::GiveUp => {
                 let n = self.backoff.failures();
                 tracing::error!(why = %f.why, n, "stream desistiu");
-                let msg = format!("{} ({n} falhas seguidas)", f.why);
+                let msg = tp!("terminal.failures", n, reason = f.why);
                 self.set_status(Status::Closed(msg), cx);
             }
         }
@@ -143,9 +146,9 @@ enum EndAction {
 /// com ticket novo: vem snapshot novo, a tela não perde nada.
 fn end_action(end: Option<&StreamEnd>, exited: bool) -> EndAction {
     match end {
-        Some(StreamEnd::BlockClosed) => EndAction::Close("terminal fechado".into()),
+        Some(StreamEnd::BlockClosed) => EndAction::Close(t!("terminal.closed").into()),
         Some(StreamEnd::Closed) if exited => EndAction::Ignore,
-        _ => EndAction::Reopen(format!("stream encerrado ({end:?})")),
+        _ => EndAction::Reopen(t!("terminal.stream_ended", reason = format!("{end:?}"))),
     }
 }
 
@@ -186,7 +189,7 @@ async fn stream_loop(
             Ok(Some(false)) => {
                 let f = Failure {
                     lived: opened.elapsed(),
-                    why: "stream ilegível".into(),
+                    why: t!("terminal.stream_unreadable").into(),
                     gone: false,
                 };
                 let _ = this.update(cx, |v, cx| v.stream_failed(generation, f, cx));
@@ -204,7 +207,10 @@ fn open_failure(e: &anyhow::Error) -> Failure {
     tracing::warn!(error = %e, "stream não abriu");
     Failure {
         lived: Duration::ZERO,
-        why: format!("stream não abriu: {}", crate::fleet::link::human_error(e)),
+        why: t!(
+            "terminal.stream_failed",
+            reason = crate::fleet::link::human_error(e)
+        ),
         gone: is_gone(e),
     }
 }

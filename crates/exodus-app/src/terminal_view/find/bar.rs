@@ -107,7 +107,7 @@ fn shine() -> impl IntoElement {
 
 fn field(state: &FindState, colors: Colors) -> impl IntoElement {
     let text: SharedString = if state.query().is_empty() {
-        "buscar".into()
+        t!("terminal.find.placeholder").into()
     } else {
         state.query().to_owned().into()
     };

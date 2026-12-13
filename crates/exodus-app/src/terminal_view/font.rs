@@ -5,6 +5,7 @@ use std::process::Command;
 use gpui::{Font, FontFeatures, FontStyle, FontWeight, SharedString};
 
 /// Monos preferidas, na ordem; a primeira instalada vence.
+// no-i18n: nomes de fonte.
 const PREFERRED: [&str; 6] = [
     "JetBrains Mono",
     "Ubuntu Sans Mono",

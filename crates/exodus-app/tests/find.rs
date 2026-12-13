@@ -103,7 +103,10 @@ fn acha_todas_e_rola_ate_cada_uma() {
     let first = find.apply_matches(term.search_matches().unwrap());
 
     // 5 no laço + 1 quebrada + 1 depois do caractere largo.
-    assert_eq!(find.counter(), "1 de 7");
+    assert_eq!(
+        find.counter(),
+        exodus_app::t!("find.counter", current = 1, total = 7)
+    );
     let mut seen = vec![first.unwrap()];
     for _ in 1..7 {
         seen.push(find.older().unwrap());

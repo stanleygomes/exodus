@@ -109,9 +109,7 @@ impl EditorTab {
             _subs: Vec::new(),
         };
         if remote {
-            tab.body = Body::Message(
-                "Edição remota: em breve. Use \"Abrir no $EDITOR\" pelo menu do terminal.".into(),
-            );
+            tab.body = Body::Message(t!("editor.remote_soon").into());
         } else {
             tab.load(window, cx);
         }
@@ -197,13 +195,13 @@ impl EditorTab {
                 self.refresh_marks(cx);
             }
             Ok(Loaded::Binary) => {
-                self.body = Body::Message("Arquivo binário: não abre como texto.".into());
+                self.body = Body::Message(t!("editor.binary").into());
             }
             Ok(Loaded::TooLarge(n)) => {
                 let mb = n / (1024 * 1024);
-                self.body = Body::Message(format!("Arquivo grande demais ({mb} MB).").into());
+                self.body = Body::Message(t!("editor.too_big", mb = mb).into());
             }
-            Err(e) => self.body = Body::Message(format!("Não abriu: {e}").into()),
+            Err(e) => self.body = Body::Message(t!("editor.open_failed", error = e).into()),
         }
         cx.notify();
     }
@@ -329,13 +327,17 @@ impl EditorTab {
                 .slice(m.buffer().line_start(line)..m.selection().head)
                 .chars()
                 .count();
-            parts.push(format!("Ln {}, Col {}", line + 1, col + 1));
+            parts.push(t!("editor.cursor_pos", line = line + 1, col = col + 1));
             let n = m.selections().len();
             if n > 1 {
-                parts.push(format!("{n} cursores"));
+                parts.push(tp!("editor.cursors", n));
             }
         }
-        parts.push(self.lang.map_or("texto", Lang::name).to_owned());
+        parts.push(
+            self.lang
+                .map_or(t!("editor.plain_text"), Lang::name)
+                .to_owned(),
+        );
         if let Some(ro) = &self.read_only {
             parts.push(ro.to_string());
         }
@@ -364,7 +366,7 @@ impl Render for EditorTab {
                 .min_h_0()
                 .child(ed.clone())
                 .into_any_element(),
-            (None, Body::Loading) => message("Abrindo…").into_any_element(),
+            (None, Body::Loading) => message(t!("editor.opening")).into_any_element(),
             (None, Body::Message(m)) => message(m.clone()).into_any_element(),
         };
         let status = self.status_text(cx);

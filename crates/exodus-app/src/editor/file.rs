@@ -24,14 +24,14 @@ pub const MAX_BYTES: u64 = 256 * 1024 * 1024;
 /// Quanto do começo procurar o byte zero.
 const SNIFF_BYTES: usize = 8 * 1024;
 
-/// Erro de arquivo, já em português para a tela.
+/// Erro de arquivo, já no idioma da interface (é mostrado na tela).
 #[derive(Debug, thiserror::Error)]
 pub enum FileError {
     /// O arquivo mudou no disco depois da última leitura.
-    #[error("o arquivo mudou no disco")]
+    #[error("{}", t!("editor.error.changed"))]
     Changed,
     /// O arquivo sumiu.
-    #[error("o arquivo não existe mais")]
+    #[error("{}", t!("editor.error.missing"))]
     Missing,
     /// Outro erro de E/S.
     #[error("{0}")]
@@ -96,12 +96,9 @@ pub fn load(path: &Path) -> Result<Loaded, FileError> {
     }
     let stamp = stamp_of(&meta, &bytes);
     let read_only = if meta.len() > READ_ONLY_BYTES {
-        Some(format!(
-            "arquivo grande ({} MB): só leitura",
-            meta.len() / (1024 * 1024)
-        ))
+        Some(t!("editor.big_read_only", mb = meta.len() / (1024 * 1024)))
     } else if meta.permissions().readonly() {
-        Some("sem permissão de escrita: só leitura".to_owned())
+        Some(t!("editor.no_write").to_owned())
     } else {
         None
     };
@@ -189,7 +186,7 @@ fn create_temp(target: &Path, mode: u32) -> std::io::Result<(PathBuf, std::fs::F
             Err(e) => return Err(e),
         }
     }
-    Err(last.unwrap_or_else(|| std::io::Error::other("sem nome livre")))
+    Err(last.unwrap_or_else(|| std::io::Error::other(t!("editor.error.no_free_name"))))
 }
 
 /// Grava num temporário e troca pelo `rename`: modo (sem a máscara do

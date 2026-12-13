@@ -85,7 +85,7 @@ impl TerminalView {
                 match view.map_err(anyhow::Error::from) {
                     Ok(view) => v.apply_view(&link, &view, cx),
                     Err(e) if is_gone(&e) => {
-                        v.set_status(Status::Closed("sessão fechada".into()), cx);
+                        v.set_status(Status::Closed(t!("terminal.session_closed").into()), cx);
                     }
                     Err(e) => tracing::warn!(error = %e, "session.view falhou"),
                 }
@@ -105,7 +105,7 @@ impl TerminalView {
 
     fn apply_view(&mut self, link: &Link, view: &SessionView, cx: &mut Context<Self>) {
         match find_block(view, &link.target.block) {
-            None => self.set_status(Status::Closed("terminal fechado".into()), cx),
+            None => self.set_status(Status::Closed(t!("terminal.closed").into()), cx),
             Some(info) => {
                 let owner = is_me(info.owner.as_ref(), link.control.client_id());
                 self.set_owner(owner, cx);
@@ -160,7 +160,7 @@ impl TerminalView {
                 self.set_owner(is_me(owner.as_ref(), link.control.client_id()), cx);
             }
             SessionEvent::BlockClosed { block_id } if mine(&block_id) => {
-                self.set_status(Status::Closed("terminal fechado".into()), cx);
+                self.set_status(Status::Closed(t!("terminal.closed").into()), cx);
             }
             _ => {}
         }

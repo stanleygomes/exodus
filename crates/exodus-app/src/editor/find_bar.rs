@@ -75,7 +75,7 @@ impl EditorTab {
             .filter(|s| !s.contains('\n'));
         let query = match &self.bar {
             Some(Bar::Find { query, .. }) => query.clone(),
-            _ => self.field("Buscar", window, cx),
+            _ => self.field(t!("editor.find.find"), window, cx),
         };
         let old_replace = match &self.bar {
             Some(Bar::Find { replace: r, .. }) => r.clone(),
@@ -83,7 +83,7 @@ impl EditorTab {
         };
         let replace = match (replace, old_replace) {
             (true, Some(r)) => Some(r),
-            (true, None) => Some(self.field("Substituir por", window, cx)),
+            (true, None) => Some(self.field(t!("editor.find.replace_with"), window, cx)),
             (false, r) => r,
         };
         if let Some(s) = seed {
@@ -105,7 +105,7 @@ impl EditorTab {
 
     /// Abre o ir para linha.
     pub(super) fn open_goto(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let f = self.field("Linha[:coluna]", window, cx);
+        let f = self.field(t!("editor.find.goto"), window, cx);
         f.update(cx, |f, cx| f.focus(window, cx));
         self.bar = Some(Bar::Goto(f));
         cx.notify();

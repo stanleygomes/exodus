@@ -108,7 +108,7 @@ impl EditorTab {
                 false
             }
             Err(e) => {
-                self.notice = Some(Notice::Info(format!("Não salvou: {e}").into()));
+                self.notice = Some(Notice::Info(t!("editor.save_failed", error = e).into()));
                 false
             }
         };
@@ -160,9 +160,7 @@ impl EditorTab {
                 self.refresh_find(cx);
             }
             Ok(_) => {
-                self.notice = Some(Notice::Info(
-                    "O arquivo virou binário ou grande demais.".into(),
-                ));
+                self.notice = Some(Notice::Info(t!("editor.became_binary").into()));
             }
             Err(e) => self.notice = Some(Notice::Info(format!("{e}").into())),
         }
@@ -236,7 +234,7 @@ impl EditorTab {
             Ok(Some(None)) if self.modified => self.notice = Some(Notice::DiskChanged),
             Ok(Some(None)) => self.on_disk(cx),
             Err(FileError::Missing) => {
-                self.notice = Some(Notice::Info("O arquivo foi apagado ou movido.".into()));
+                self.notice = Some(Notice::Info(t!("editor.deleted").into()));
             }
             Err(_) => {}
         }
@@ -294,20 +292,26 @@ impl EditorTab {
         if ready {
             row = row
                 .child(
-                    button("ed-wrap", if wrap { "Quebra ✓" } else { "Quebra" }).on_press(
-                        cx.listener(|t, _, _, cx| {
-                            if let Some(ed) = t.editor() {
-                                ed.update(cx, |e, cx| e.set_wrap(!e.wraps(), cx));
-                            }
-                        }),
-                    ),
+                    button(
+                        "ed-wrap",
+                        if wrap {
+                            t!("editor.wrap_on")
+                        } else {
+                            t!("editor.wrap")
+                        },
+                    )
+                    .on_press(cx.listener(|t, _, _, cx| {
+                        if let Some(ed) = t.editor() {
+                            ed.update(cx, |e, cx| e.set_wrap(!e.wraps(), cx));
+                        }
+                    })),
                 )
                 .child(
-                    button("ed-diff", "Ver mudanças")
+                    button("ed-diff", t!("editor.view_changes"))
                         .on_press(cx.listener(|t, _, w, cx| t.toggle_diff(w, cx))),
                 )
                 .child(
-                    button("ed-save", "Salvar")
+                    button("ed-save", t!("editor.save"))
                         .on_press(cx.listener(|t, _, w, cx| t.save(false, w, cx))),
                 );
         }
@@ -327,7 +331,7 @@ impl EditorTab {
             }
             Press::Discard => cx.emit(TabEvent::Close),
             Press::Dismiss => {
-                // Cancelar o conflito desarma o "Salvar e fechar".
+                // Cancelar o conflito desarma o t!("editor.save_close").
                 self.close_after_save = false;
                 self.notice = None;
                 cx.notify();
@@ -338,31 +342,33 @@ impl EditorTab {
     /// O aviso aberto, com os botões dele.
     pub(super) fn notice_bar(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let notice = self.notice.as_ref()?;
-        let (text, buttons): (SharedString, &[(&str, Press)]) = match notice {
+        let (text, buttons): (SharedString, Vec<(&str, Press)>) = match notice {
             Notice::DiskChanged => (
-                "O arquivo mudou no disco e você tem mudanças não salvas.".into(),
-                &[
-                    ("Recarregar (perde as suas)", Press::Reload),
-                    ("Manter as minhas", Press::Dismiss),
+                t!("editor.disk_changed").into(),
+                vec![
+                    (t!("editor.reload_lose"), Press::Reload),
+                    (t!("editor.keep_mine"), Press::Dismiss),
                 ],
             ),
             Notice::SaveConflict => (
-                "O arquivo mudou no disco depois que foi aberto.".into(),
-                &[
-                    ("Sobrescrever", Press::Overwrite),
-                    ("Recarregar", Press::Reload),
-                    ("Cancelar", Press::Dismiss),
+                t!("editor.save_conflict").into(),
+                vec![
+                    (t!("editor.overwrite"), Press::Overwrite),
+                    (t!("editor.reload"), Press::Reload),
+                    (t!("dialog.cancel"), Press::Dismiss),
                 ],
             ),
             Notice::AskClose => (
-                "Fechar sem salvar?".into(),
-                &[
-                    ("Salvar e fechar", Press::SaveClose),
-                    ("Descartar", Press::Discard),
-                    ("Cancelar", Press::Dismiss),
+                t!("editor.ask_close").into(),
+                vec![
+                    (t!("editor.save_close"), Press::SaveClose),
+                    (t!("dialog.discard"), Press::Discard),
+                    (t!("dialog.cancel"), Press::Dismiss),
                 ],
             ),
-            Notice::Info(t) | Notice::Config(t) => (t.clone(), &[("OK", Press::Dismiss)]),
+            Notice::Info(t) | Notice::Config(t) => {
+                (t.clone(), vec![(t!("dialog.ok"), Press::Dismiss)])
+            }
         };
         let bar = div()
             .flex()

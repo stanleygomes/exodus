@@ -28,7 +28,7 @@ impl EditorTab {
         let el = match self.bar.as_ref()? {
             Bar::Goto(f) => row()
                 .child(div().w(px(220.0)).child(f.clone()))
-                .child(dim("Enter vai · Esc fecha")),
+                .child(dim(t!("editor.find.keys"))),
             Bar::Find {
                 query,
                 replace,
@@ -37,8 +37,8 @@ impl EditorTab {
                 case,
             } => {
                 let count = match (matches.len(), current) {
-                    (0, _) => "nada".to_owned(),
-                    (n, Some(c)) => format!("{} de {n}", c + 1),
+                    (0, _) => t!("editor.find.nothing").to_owned(),
+                    (n, Some(c)) => t!("find.counter", current = c + 1, total = n),
                     (n, None) => format!("{n}"),
                 };
                 let case_label = if *case { "Aa ✓" } else { "Aa" };
@@ -82,11 +82,11 @@ impl EditorTab {
     ) -> gpui::Div {
         top.child(div().w(px(200.0)).child(r.clone()))
             .child(
-                button("find-replace", "Substituir")
+                button("find-replace", t!("editor.find.replace"))
                     .on_press(cx.listener(|t, _, w, cx| t.replace_one(w, cx))),
             )
             .child(
-                button("find-replace-all", "Todas")
+                button("find-replace-all", t!("editor.find.all"))
                     .on_press(cx.listener(|t, _, w, cx| t.replace_all(w, cx))),
             )
     }

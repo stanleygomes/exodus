@@ -130,15 +130,19 @@ impl TerminalView {
             )
             .child(item(
                 "path-open",
-                "Abrir no editor do Exodus",
+                t!("terminal.path.open_editor"),
                 PathEvent::Open(hit.clone()),
             ))
             .child(item(
                 "path-ext",
-                "Abrir no $EDITOR (aba nova)",
+                t!("terminal.path.open_external"),
                 PathEvent::External(hit.clone()),
             ))
-            .child(item("path-dir", "Abrir a pasta", PathEvent::Folder(hit)))
+            .child(item(
+                "path-dir",
+                t!("terminal.path.open_folder"),
+                PathEvent::Folder(hit),
+            ))
             .on_mouse_down_out(cx.listener(|v, _, _, cx| {
                 v.paths.menu = None;
                 cx.notify();
@@ -150,6 +154,7 @@ impl TerminalView {
 /// O `sh` que abre o `$EDITOR`: `$1` = arquivo, `$2` = linha (ou vazio).
 /// `--` antes do arquivo no vi, vim, nvim e nano. Sem `'` nem `\`, que
 /// fish e nushell tratam diferente dentro de aspas simples.
+// no-i18n: script de shell.
 const EDITOR_SCRIPT: &str = "e=${EDITOR:-vi}; case ${e%% *} in \
     *vi|*vim|*nvim|*nano) d=--;; *) d=;; esac; \
     exec $e ${2:+\"+$2\"} $d \"$1\"";

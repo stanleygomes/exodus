@@ -167,9 +167,12 @@ impl FindState {
         let more = if self.running { "…" } else { "" };
         let total = self.matches.len();
         match self.current {
-            Some(i) => format!("{} de {total}{more}", total - i),
+            Some(i) => format!(
+                "{}{more}",
+                t!("find.counter", current = total - i, total = total)
+            ),
             None if self.running => "…".to_owned(),
-            None => "nenhum".to_owned(),
+            None => t!("terminal.find.none").to_owned(),
         }
     }
 
