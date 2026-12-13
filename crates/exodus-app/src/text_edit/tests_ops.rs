@@ -10,7 +10,7 @@ fn at(text: &str, caret: usize) -> TextModel {
 }
 
 #[test]
-fn varios_cursores_digitam_e_desfazem_juntos() {
+fn muitos_cursores_digitam_e_desfazem_juntos() {
     let mut m = at("um\ndois\ntres", 0);
     m.add_selection(Selection::caret(3));
     m.add_selection(Selection::caret(8));
@@ -86,7 +86,7 @@ fn comentar_e_descomentar() {
 }
 
 #[test]
-fn recuo_automatico_tab_e_shift_tab() {
+fn recuo_no_enter_tab_e_shift_tab() {
     let mut m = at("if x {}", 6);
     m.newline("    ", "{([");
     assert_eq!(m.text(), "if x {\n    \n}");

@@ -251,7 +251,7 @@ impl TextModel {
         self.transact(edits, After::Follow);
     }
 
-    /// Enter com recuo automático: repete o recuo da linha; depois de um
+    /// Enter com recuo automático: copia o recuo da linha; depois de um
     /// dos `openers` (`{`, `(`, `:` do Python...) recua um nível a mais e,
     /// se o fechamento vem logo depois, ele desce para a própria linha.
     pub fn newline(&mut self, unit: &str, openers: &str) {

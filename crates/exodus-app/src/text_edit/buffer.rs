@@ -74,7 +74,7 @@ impl Buffer {
         c.start..c.old_end
     }
 
-    /// Como [`Self::replace`], devolvendo a troca com as posições.
+    /// Como [`Self::replace`], mas com a troca e as posições.
     pub fn replace_tracked(&mut self, range: Range<usize>, text: &str) -> Change {
         let start = self.clamp(range.start);
         let end = self.clamp(range.end).max(start);
