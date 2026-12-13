@@ -65,22 +65,52 @@ impl SettingsWindow {
     }
 }
 
-/// Famílias mono instaladas (fontconfig), sem repetição, em ordem.
+/// Famílias mono instaladas (fontconfig), sem repetição, em ordem. Só
+/// fontes de texto: o fontconfig marca como "mono" também emoji colorido
+/// e escritas de símbolos (Noto Color Emoji, SignWriting), que não servem
+/// de fonte de terminal; pede cobertura do latim e nada de cor.
 #[must_use]
 pub fn mono_families() -> Vec<String> {
     let Ok(out) = Command::new("fc-list")
-        .args([":spacing=mono", "family"])
+        .args([":spacing=mono:lang=en:color=False", "family"])
         .output()
     else {
         return Vec::new();
     };
-    let mut names: Vec<String> = String::from_utf8_lossy(&out.stdout)
+    parse_families(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// A saída do `fc-list … family` como lista de famílias de texto.
+fn parse_families(out: &str) -> Vec<String> {
+    let mut names: Vec<String> = out
         .lines()
         .filter_map(|l| l.split(',').next())
         .map(|f| f.trim().to_owned())
-        .filter(|f| !f.is_empty())
+        .filter(|f| !f.is_empty() && !is_symbol_font(f))
         .collect();
     names.sort();
     names.dedup();
     names
+}
+
+/// Nome de fonte de emoji ou símbolos (rede de segurança se o fontconfig
+/// não filtrar).
+fn is_symbol_font(family: &str) -> bool {
+    let f = family.to_lowercase();
+    ["emoji", "symbol", "signwriting", "dingbat", "icons"]
+        .iter()
+        .any(|w| f.contains(w))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_families;
+
+    #[test]
+    fn lista_de_fontes_so_tem_mono_de_texto() {
+        let out = "JetBrains Mono\nJetBrains Mono,JetBrains Mono Thin\n\
+                   Noto Color Emoji\nNoto Sans SignWriting,Noto Sans SignWrit\n\
+                   DejaVu Sans Mono\n";
+        assert_eq!(parse_families(out), ["DejaVu Sans Mono", "JetBrains Mono"]);
+    }
 }

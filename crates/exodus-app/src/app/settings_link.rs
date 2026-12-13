@@ -14,7 +14,7 @@ use gpui::{
 };
 
 use super::Root;
-use crate::settings::live::{ActiveKeymap, ActiveLook, ConfigEvent, LiveConfig};
+use crate::settings::live::{ActiveKeymap, ActiveLook, AutoMono, ConfigEvent, LiveConfig};
 use crate::settings::look::Look;
 use crate::settings::window::{self as settings_window, WARN};
 use crate::terminal_view::font::TermFont;
@@ -111,6 +111,7 @@ impl Root {
         let font = self.term_font(&look);
         self.font = font.clone();
         cx.set_global(ActiveLook(look.clone()));
+        cx.set_global(AutoMono(self.auto_family.clone()));
         let views: Vec<_> = self
             .views
             .iter()

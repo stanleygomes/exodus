@@ -10,18 +10,25 @@ use gpui::{
 use super::SettingsWindow;
 use crate::app::theme::{self, HOVER, SELECTED};
 use crate::settings::edit::Edit;
+use crate::settings::live::AutoMono;
 use crate::settings::look::{AUTO_FAMILY, Look};
 use crate::settings::themes::to_u32;
 use crate::settings::widgets::{card, row, section, segmented, stepper, toggle};
 
-/// Prévia ao vivo: o tema e a fonte em uso.
-fn sample(look: &Look) -> gpui::Div {
+/// Prévia ao vivo: o tema e a fonte em uso (`monospace` = a mono que a
+/// casca detectou, a mesma do terminal).
+fn sample(look: &Look, auto: &str) -> gpui::Div {
+    let family = if look.family == AUTO_FAMILY {
+        auto.to_owned()
+    } else {
+        look.family.clone()
+    };
     div()
         .p(px(12.0))
         .rounded(px(theme::PILL_RADIUS))
         .bg(rgb(to_u32(look.theme.background)))
         .text_color(rgb(to_u32(look.theme.foreground)))
-        .font_family(look.family.clone())
+        .font_family(family)
         .text_size(px(look.size))
         .child("~/projetos $ cargo run ▮")
 }
@@ -53,7 +60,10 @@ impl SettingsWindow {
             t.cursor_blink,
             self.on(Edit::Blink(!t.cursor_blink), cx),
         );
-        let sample = sample(&look);
+        let auto = cx
+            .try_global::<AutoMono>()
+            .map_or_else(|| "DejaVu Sans Mono".into(), |m| m.0.clone());
+        let sample = sample(&look, &auto);
         div()
             .flex()
             .flex_col()

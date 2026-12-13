@@ -50,6 +50,12 @@ pub struct ActiveLook(pub Look);
 
 impl Global for ActiveLook {}
 
+/// A mono que `monospace` (fonte automática) vira nesta máquina (global do
+/// GPUI): a prévia das Configurações desenha nela.
+pub struct AutoMono(pub gpui::SharedString);
+
+impl Global for AutoMono {}
+
 static DEFAULT_KEYMAP: LazyLock<Arc<Keymap>> = LazyLock::new(|| Arc::new(Keymap::defaults()));
 
 /// O mapa em uso; sem casca (testes, benchmark), o padrão.
