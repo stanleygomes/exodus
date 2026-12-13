@@ -146,7 +146,7 @@ editor de tema.
 
 | O quê | Onde | Backup |
 | --- | --- | --- |
-| Configurações (fonte, tema, atalhos, energia, ordem das sessões) | `~/.config/exodus/config.toml` | sim |
+| Configurações (fonte, tema, atalhos, energia, modo de ordenação; a ordem manual das sessões fica no Rex via `session.move`) | `~/.config/exodus/config.toml` | sim |
 | Temas importados (formato Ghostty) | `~/.config/exodus/themes/` | sim |
 | Histórico dos agentes | `~/.local/state/exodus/history.db` (SQLite) | opcional |
 | Notas (globais, Markdown) | `~/.config/exodus/notes/*.md` | sim |
