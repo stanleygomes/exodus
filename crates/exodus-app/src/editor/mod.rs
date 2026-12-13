@@ -5,6 +5,10 @@
 //!
 //! - [`lang`]: linguagem pelo nome (ícone, comentário, recuo).
 //! - [`syntax`]: realce com tree-sitter.
+//! - [`file`]: ler e gravar (binário, grande, mudança de fora).
+//! - [`path_link`]: caminhos `arq:linha:col` nas linhas do terminal.
 
+pub mod file;
 pub mod lang;
+pub mod path_link;
 pub mod syntax;
