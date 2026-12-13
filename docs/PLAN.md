@@ -216,43 +216,40 @@ Na v1, sem editor na interface: seção `[keybindings]` no `config.toml`.
 - Recurso opcional (vidro, notificações, trava de suspensão) detectado por API
   oficial; ausente = comportamento simples, nunca erro.
 
-### 7.7 Arquivos (pós-v1, decidido 2026-12-13)
+### 7.7 Arquivos e editor (revisto 2026-12-13: editor entra na v1)
 
-Regra: o Exodus **não vira IDE**; arquivos servem o fluxo terminal + agente + git.
-Sem "abrir pasta": a árvore segue a **aba focada** (raiz = repositório git da
-pasta do terminal, ou a própria pasta).
+O dono decidiu: **editor de arquivos nativo, em abas, na v1** (substitui a
+decisão anterior de só prévia + `$EDITOR`). Continua sem virar IDE: sem LSP,
+autocomplete, extensões, minimapa.
 
-| # | Recurso | Status |
-| --- | --- | --- |
-| 1 | Ctrl+clique em caminho no terminal (`arq:linha:col`, saída de agente, stack trace) abre o arquivo na linha | aprovado |
-| 3 | Arquivos do projeto da aba focada como grupo na busca global (Ctrl+Shift+K) | aprovado (desempenho abaixo) |
-| 4 | Prévia no painel direito: código com realce, Markdown renderizado, imagem, JSON formatado (só leitura) | aprovado |
-| 5 | Arrastar arquivo para o terminal cola o caminho (com aspas); em agente vira `@caminho` | aprovado |
-| 6 | "Editar" abre `$EDITOR arquivo` numa aba nova (na pasta certa) | aprovado |
-| 7 | Árvore com status do git e menu mínimo (copiar caminho/relativo, nova aba aqui, abrir no gerenciador, renomear, apagar, novo) | aprovado |
-| 8 | Buscar texto nos arquivos (ripgrep), agrupado por arquivo, clique abre na linha | aprovado |
-| 2 | "O que o agente mexeu" | **fora**: o painel Git já mostra; sem git, mudança não importa |
-| — | Abas de editor | **sem abas de editor nativas** (decidido): ver abaixo |
+**Na v1:**
 
-Fora de propósito: LSP, autocomplete, extensões, minimapa, config de editor.
+| Recurso | Como |
+| --- | --- |
+| **Editor em abas** | Aba de editor na lateral, dentro da sessão, junto das de terminal; ícone da linguagem. Abas de editor são **locais** (o Rex só conhece terminais): ficam marcadas como locais, a lista é salva em `~/.local/state/exodus/` e restaurada ao abrir |
+| **Realce de sintaxe** | tree-sitter com as linguagens principais compiladas (Rust, Python, JS/TS/JSX, Go, PHP, Java, C/C++, Bash, JSON, YAML, TOML, Markdown, HTML, CSS, SQL, Dockerfile); realce incremental, só das linhas visíveis |
+| **Editor** | números de linha à esquerda, marcas do git na margem (adicionado/alterado/removido), salvar, desfazer/refazer, buscar/substituir no arquivo, ir para linha, seleção múltipla, comentar linha, mover/duplicar linha, recuo automático, quebra de linha opcional; arquivo grande abre sem travar (limite com aviso) |
+| **Atalhos de navegação estilo VS Code** | valem quando o foco está no editor (sem conflito com o terminal): Ctrl+S, Ctrl+Z/Y, Ctrl+F/H, Ctrl+G, Ctrl+D, Ctrl+/, Alt+↑/↓, Shift+Alt+↑/↓, Ctrl+Home/End, Ctrl+←/→, Home/End, PgUp/PgDn. Os globais continuam em Ctrl+Shift (Ctrl+Shift+K segue sendo a busca global, não "apagar linha"). Todos redefiníveis em `[keybindings]` |
+| **Clique em caminho no terminal** | Ctrl+clique em `arq`, `arq:linha`, `arq:linha:col` (compilador, stack trace, agente) abre no editor do Exodus na linha; menu de contexto: abrir no editor do Exodus, abrir no `$EDITOR` (vim/nano/…) numa aba de terminal, abrir a pasta que contém (gerenciador de arquivos) |
+| **Diff no editor** | clicar num arquivo do painel Git abre o diff numa aba de editor (lado a lado ou unificado, com stage por trecho/linha do motor git); no editor, botão "ver mudanças" do arquivo aberto |
+| **Remoto** | arquivo de host remoto lido/gravado via Rex (chamada direta se existir; senão bloco oculto, como o Git); gravação com checagem de mudança externa |
 
-Abas de editor (decidido: **A + B**):
-- **B — olhar**: uma prévia só no painel direito; clicar troca o arquivo, com
-  voltar/avançar; "fixar" mantém um aberto.
-- **A — editar**: "Editar" cria uma aba de terminal normal com `$EDITOR arquivo`
-  na pasta certa. A aba é do Rex: aparece e continua no Mac e no iPhone.
-- Abas de editor nativas ficam fora: só existiriam nesta máquina (quebram a
-  sincronização do Rex) e exigiriam manter um editor. Se fizer falta editar sem
-  editor de terminal, primeiro um modo "editar" mínimo dentro da prévia.
+**Depois da v1** (aprovados antes, continuam fora desta release): árvore de
+arquivos com status do git; arquivos na busca global; buscar texto nos
+arquivos (ripgrep); arrastar arquivo para o terminal. "O que o agente mexeu":
+fora (o painel Git já mostra).
 
-Desempenho do item 3 (várias pastas abertas):
-- Indexa **só o projeto da aba focada**, sob demanda (primeira busca), não
-  todas as pastas de todas as sessões.
-- Lista via `git ls-files` (usa o índice do git, respeita `.gitignore`; ~100 k
-  arquivos em dezenas de ms) ou caminhada com a crate `ignore` fora de repo.
-- Cache por raiz, invalidado por evento (inotify local; ao voltar o prompt /
-  `process_changed` no remoto); limite de arquivos com aviso.
-- Busca fuzzy é a mesma do `exodus-core::search` (10 k itens < 2 ms).
+**Carregar sob demanda (abrir rápido como terminal):**
+- Na abertura só sobe o essencial do terminal: janela, lateral, conexão com o
+  Rex e a aba focada. Meta continua **≤ 300 ms até o primeiro quadro**
+  (medida no `make bench`).
+- Git, editor, notas, gramáticas do tree-sitter, histórico SQLite e painel
+  direito são criados **no primeiro uso**. Gramática só inicializa quando abre
+  um arquivo daquela linguagem.
+- Depois do primeiro quadro, com o app ocioso, aquecimento em segundo plano de
+  baixa prioridade do que é provável (motor git da aba focada), cancelado se
+  o usuário digitar.
+- O bench mede abertura com e sem os módulos usados, para pegar regressão.
 
 ### 7.8 Ideias do Orca (decidido 2026-12-13)
 
