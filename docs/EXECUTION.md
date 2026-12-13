@@ -16,8 +16,8 @@ Regras gerais em [QUALITY.md](QUALITY.md). Resumo:
 M0 → (M1 ∥ M2) → M3 → M4 → M5 → (M6 ∥ M7) → M8 → M9 → (M10 ∥ M11)
 ```
 
-M1 e M2 são independentes e podem rodar em paralelo (worktrees separadas). O
-resto é sequencial: cada marco usa o anterior.
+M1 e M2 rodaram em paralelo (worktrees separadas). Daqui pra frente tudo é
+sequencial, um agente por vez.
 
 ## Marcos
 
@@ -39,6 +39,15 @@ resto é sequencial: cada marco usa o anterior.
 Provável que M11 (Git completo) passe da noite: segue no dia seguinte.
 Fora da v1: painel de arquivos, pareamento por QR,
 temas extras além de 1 claro + 1 escuro.
+
+## Quem executa (decidido 2026-12-13, para economizar tokens)
+
+- **Opus**: coordena (briefs, conferência, relatório), executa o **M3** e faz a
+  revisão independente do fim do **M5** e do **M11**.
+- **Sonnet**: executa M4, M5, M6, M7, M8, M9, M10 e M11, e as demais revisões.
+- M1 e M2 já começaram no Opus e terminam nele.
+- Um agente por vez (CPU no limite com builds em paralelo), `nice -n 15` e
+  `CARGO_BUILD_JOBS=3`.
 
 ## Riscos conhecidos
 
