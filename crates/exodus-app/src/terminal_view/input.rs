@@ -1,8 +1,6 @@
 //! Entrada: teclado, colar/copiar, mouse (seleção ou repasse ao programa),
 //! rolagem e pedido de resize.
 
-use std::time::Duration;
-
 use exodus_term::GridPos;
 use gpui::{
     AppContext, ClipboardItem, Context, KeyDownEvent, Modifiers, MouseButton, MouseDownEvent,
@@ -12,10 +10,8 @@ use serde_json::{Value, json};
 
 use super::TerminalView;
 use super::keys::{self, Shortcut};
+use super::paste;
 use super::selection::{Drag, Unit};
-
-/// Espera antes de mandar o resize (arrastar a borda gera dezenas).
-const RESIZE_DEBOUNCE: Duration = Duration::from_millis(60);
 
 impl TerminalView {
     pub(super) fn on_key_down(&mut self, e: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
@@ -33,16 +29,7 @@ impl TerminalView {
 
     /// Manda uma tecla; volta ao fim da tela e limpa a seleção.
     pub(super) fn send_key(&mut self, key: &exodus_proto::KeyInput, cx: &mut Context<Self>) {
-        let Some(link) = &self.link else { return };
-        let fut = link
-            .control
-            .key(&link.target.session, Some(&link.target.block), key);
-        cx.background_spawn(async move {
-            if let Err(e) = fut.await {
-                tracing::warn!(error = %e, "client.key falhou");
-            }
-        })
-        .detach();
+        self.dispatch_key(key, cx);
         self.term.scroll_to_bottom();
         if self.drag.take().is_some() || self.has_selection() {
             let _ = self.term.clear_selection();
@@ -68,7 +55,10 @@ impl TerminalView {
         let Some(text) = cx.read_from_clipboard().and_then(|c| c.text()) else {
             return;
         };
-        self.send_event(json!({ "type": "paste", "payload": { "text": text } }), cx);
+        // Pedaços em ordem: os pedidos vão na ordem das chamadas.
+        for part in paste::chunks(&text, paste::CHUNK_JSON_BYTES) {
+            self.send_event(json!({ "type": "paste", "payload": { "text": part } }), cx);
+        }
         self.term.scroll_to_bottom();
         cx.notify();
     }
@@ -115,6 +105,7 @@ impl TerminalView {
             return;
         };
         if self.program_wants_mouse(&e.modifiers) {
+            self.last_motion = Some(at);
             return self.send_mouse("press", e.button, at, &e.modifiers, cx);
         }
         let cols = self.term.size().map_or(0, |s| s.0);
@@ -144,6 +135,7 @@ impl TerminalView {
         if let Some(at) = self.cell_at(e.position)
             && self.program_wants_mouse(&e.modifiers)
         {
+            self.last_motion = Some(at);
             self.send_mouse("press", e.button, at, &e.modifiers, cx);
         }
     }
@@ -182,7 +174,9 @@ impl TerminalView {
             self.drag = Some(drag);
         } else if let Some(button) = e.pressed_button
             && self.program_wants_mouse(&e.modifiers)
+            && self.last_motion.replace(at) != Some(at)
         {
+            // Só quando muda de célula: o programa só vê células.
             self.send_mouse("motion", button, at, &e.modifiers, cx);
         }
     }
@@ -207,10 +201,15 @@ impl TerminalView {
         let to_program =
             self.program_wants_mouse(&e.modifiers) || self.term.alt_screen().unwrap_or(false);
         if to_program {
-            if let Some(at) = self.cell_at(e.position) {
+            // Linhas inteiras (o touchpad manda frações a cada evento).
+            let whole = scroll_lines(&mut self.wheel_rest, lines);
+            if whole != 0
+                && let Some(at) = self.cell_at(e.position)
+            {
                 // GPUI: positivo = conteúdo desce (rolar para cima); o Rex
                 // segue o DOM (positivo = para baixo).
-                let payload = wheel_payload(-lines, at, &e.modifiers);
+                #[allow(clippy::cast_precision_loss)]
+                let payload = wheel_payload(-(whole as f32), at, &e.modifiers);
                 self.send_event(json!({ "type": "wheel", "payload": payload }), cx);
             }
             return;
@@ -220,39 +219,6 @@ impl TerminalView {
             self.term.scroll(-whole);
             cx.notify();
         }
-    }
-
-    /// Pede ao servidor a grade que cabe na janela, com debounce.
-    pub(super) fn request_resize(&mut self, cx: &mut Context<Self>) {
-        let (Some(fit), Some(link)) = (self.fit, self.link.clone()) else {
-            return;
-        };
-        if self.requested == Some(fit) {
-            return;
-        }
-        self.requested = Some(fit);
-        let cell_px = self.cell.map(|c| c.device_px(self.scale));
-        self.resize_task = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(RESIZE_DEBOUNCE).await;
-            let still = this
-                .update(cx, |v, _| v.requested == Some(fit))
-                .unwrap_or(false);
-            if !still {
-                return;
-            }
-            let (cols, rows) = fit;
-            tracing::debug!(cols, rows, "resize");
-            let fut = link.control.resize(
-                &link.target.session,
-                &link.target.block,
-                cols,
-                rows,
-                cell_px,
-            );
-            if let Err(e) = fut.await {
-                tracing::warn!(error = %e, "resize falhou");
-            }
-        }));
     }
 }
 

@@ -5,6 +5,7 @@
 //! terminal mudou (`cx.notify`), então parado não gasta CPU.
 
 mod cache;
+mod control;
 mod element;
 pub mod font;
 mod ime;
@@ -16,10 +17,13 @@ pub mod input_payloads {
 pub mod keys;
 mod link;
 pub mod metrics;
+pub mod paste;
+mod resize;
+mod retry;
 pub mod runs;
 pub mod selection;
 
-use exodus_proto::{Control, DataEvent};
+use exodus_proto::{Control, DataEvent, KeyInput};
 use exodus_term::Term;
 use gpui::{
     App, Context, FocusHandle, Focusable, InteractiveElement, IntoElement, ParentElement, Render,
@@ -31,6 +35,8 @@ use crate::trace::FrameStats;
 use element::{RenderCache, TerminalElement};
 use font::TermFont;
 use metrics::CellSize;
+use resize::ResizeState;
+use retry::{Backoff, Bounded, MAX_PENDING_KEYS};
 use selection::Drag;
 
 /// Scrollback local, em bytes.
@@ -73,41 +79,68 @@ pub struct TerminalView {
     cache: RenderCache,
     /// Grade que cabe na janela (calculada no desenho).
     fit: Option<(u16, u16)>,
-    /// Último tamanho pedido ao servidor.
-    requested: Option<(u16, u16)>,
+    /// Dono do bloco e debounce do `terminal.resize`.
+    resize: ResizeState,
     resize_task: Option<Task<()>>,
     drag: Option<Drag>,
     focus: FocusHandle,
     stats: FrameStats,
     /// Sobe a cada stream novo: tarefa de stream antigo para sozinha.
     generation: u64,
-    tasks: Vec<Task<()>>,
+    /// Falhas seguidas do stream (recuo e desistência).
+    backoff: Backoff,
+    /// Conectar ou reconectar o control.
+    connect_task: Option<Task<()>>,
+    /// Eventos do control atual.
+    control_task: Option<Task<()>>,
+    /// Stream atual (trocar descarta o anterior).
+    stream_task: Option<Task<()>>,
+    /// Teclas digitadas enquanto o control volta.
+    pending_keys: Bounded<KeyInput>,
+    /// A janela está ativa.
+    active: bool,
+    /// O terminal tem o foco do teclado.
+    focused: bool,
     /// Texto em composição no IME.
     preedit: Option<String>,
     /// Fração de linha acumulada da rolagem (touchpad).
     scroll_rest: f32,
+    /// Idem, da roda repassada ao programa.
+    wheel_rest: f32,
+    /// Última célula mandada num `motion` do mouse.
+    last_motion: Option<exodus_term::GridPos>,
     /// Escala da tela (pixels físicos por lógico).
     scale: f32,
 }
 
 impl TerminalView {
-    /// Cria a vista e começa a conectar.
+    /// O motor do terminal (pode falhar ao alocar); crie antes da vista.
+    pub fn new_term() -> anyhow::Result<Term> {
+        Ok(Term::new(80, 24, SCROLLBACK)?)
+    }
+
+    /// Cria a vista sobre `term` (de [`Self::new_term`]) e começa a conectar.
     pub fn new(
+        term: Term,
         endpoint: exodus_proto::Endpoint,
         pick: Pick,
         font: TermFont,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> anyhow::Result<Self> {
+    ) -> Self {
         let focus = cx.focus_handle();
         let activation = cx.observe_window_activation(window, |this, window, cx| {
-            if window.is_window_active() {
-                this.take_ownership(cx);
-            }
+            this.active = window.is_window_active();
+            this.take_ownership(cx);
         });
-        let focus_sub = cx.on_focus(&focus, window, |this, _, cx| this.take_ownership(cx));
+        let focus_sub = cx.on_focus(&focus, window, |this, window, cx| {
+            this.focused = true;
+            this.active = window.is_window_active();
+            this.take_ownership(cx);
+        });
+        let blur_sub = cx.on_blur(&focus, window, |this, _, _| this.focused = false);
         let mut view = Self {
-            term: Term::new(80, 24, SCROLLBACK)?,
+            term,
             link: None,
             endpoint,
             pick,
@@ -117,21 +150,30 @@ impl TerminalView {
             cell: None,
             cache: RenderCache::default(),
             fit: None,
-            requested: None,
+            resize: ResizeState::default(),
             resize_task: None,
             drag: None,
             focus,
             stats: FrameStats::default(),
             generation: 0,
-            tasks: Vec::new(),
+            backoff: Backoff::default(),
+            connect_task: None,
+            control_task: None,
+            stream_task: None,
+            pending_keys: Bounded::new(MAX_PENDING_KEYS),
+            active: window.is_window_active(),
+            focused: false,
             preedit: None,
             scroll_rest: 0.0,
+            wheel_rest: 0.0,
+            last_motion: None,
             scale: 1.0,
         };
         activation.detach();
         focus_sub.detach();
+        blur_sub.detach();
         view.start(cx);
-        Ok(view)
+        view
     }
 
     /// Título do terminal (OSC 0/2 ou `title_changed`).
@@ -152,7 +194,12 @@ impl TerminalView {
         let events = batch.len();
         let mut ok = true;
         for event in batch {
-            ok &= self.apply_one(event, cx);
+            // Depois de um erro o resto do lote é descartado: o stream
+            // será reaberto e o snapshot novo substitui o estado.
+            if !self.apply_one(event, cx) {
+                ok = false;
+                break;
+            }
         }
         self.pull_term_events();
         tracing::trace!(events, us = started.elapsed().as_micros(), "lote aplicado");
@@ -184,13 +231,13 @@ impl TerminalView {
         }
     }
 
-    /// O servidor mudou o tamanho (talvez outro dono): esquece o pedido
-    /// para pedir de novo se a janela for de outro tamanho e formos donos.
-    fn after_server_resize(&mut self, _cx: &mut Context<Self>) {
+    /// O servidor mudou o tamanho (talvez outro dono): se somos donos e a
+    /// janela cabe outro tamanho, pede de novo.
+    fn after_server_resize(&mut self, cx: &mut Context<Self>) {
         if let Ok(size) = self.term.size()
-            && Some(size) != self.requested
+            && self.resize.on_server_size(size, self.fit)
         {
-            self.requested = None;
+            self.request_resize(cx);
         }
     }
 

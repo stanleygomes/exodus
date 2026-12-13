@@ -27,26 +27,36 @@ const TEXT: u32 = 0xe6e6_e8ff;
 
 /// O que a janela mostra.
 pub struct Root {
-    terminal: Entity<TerminalView>,
+    /// O terminal, ou o erro que impediu de criá-lo (fica no cartão).
+    terminal: Result<Entity<TerminalView>, SharedString>,
     /// Último título posto na janela (evita chamar o compositor à toa).
     window_title: SharedString,
 }
 
 impl Root {
-    fn header(&self, cx: &App) -> impl IntoElement + use<> {
-        let view = self.terminal.read(cx);
-        let title: SharedString = if view.title().is_empty() {
-            "terminal".into()
-        } else {
-            view.title().clone()
+    fn title(&self, cx: &App) -> SharedString {
+        match &self.terminal {
+            Ok(t) if !t.read(cx).title().is_empty() => t.read(cx).title().clone(),
+            _ => "terminal".into(),
+        }
+    }
+
+    fn status(&self, cx: &App) -> Option<String> {
+        let view = match &self.terminal {
+            Ok(t) => t.read(cx),
+            Err(e) => return Some(format!("terminal não abriu: {e}")),
         };
-        let status = match view.status() {
+        match view.status() {
             Status::Connecting => Some("conectando…".to_owned()),
             Status::Reconnecting => Some("reconectando…".to_owned()),
             Status::Exited(code) => Some(format!("saiu ({code})")),
             Status::Closed(why) => Some(why.clone()),
             Status::Live => None,
-        };
+        }
+    }
+
+    fn header(&self, cx: &App) -> impl IntoElement + use<> {
+        let (title, status) = (self.title(cx), self.status(cx));
         div()
             .flex()
             .flex_row()
@@ -62,7 +72,10 @@ impl Root {
 
 impl Render for Root {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let title = self.terminal.read(cx).title().clone();
+        let title = match &self.terminal {
+            Ok(t) => t.read(cx).title().clone(),
+            Err(_) => SharedString::default(),
+        };
         if title != self.window_title && !title.is_empty() {
             window.set_window_title(&format!("{title} — Exodus"));
             self.window_title = title;
@@ -82,7 +95,12 @@ impl Render for Root {
                     .overflow_hidden()
                     .bg(rgb(0x0010_1114))
                     .child(self.header(cx))
-                    .child(div().flex_1().min_h_0().child(self.terminal.clone())),
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_h_0()
+                            .children(self.terminal.as_ref().ok().cloned()),
+                    ),
             )
     }
 }
@@ -100,24 +118,38 @@ pub fn open_window(endpoint: exodus_proto::Endpoint, pick: Pick, font: TermFont,
         ..Default::default()
     };
     let opened = cx.open_window(options, move |window, cx| {
-        let terminal = cx.new(
-            |cx| match TerminalView::new(endpoint, pick, font, window, cx) {
-                Ok(view) => view,
-                Err(e) => {
-                    tracing::error!(error = %e, "terminal não criou");
-                    std::process::exit(1)
-                }
-            },
-        );
+        let terminal = new_terminal(endpoint, pick, font, window, cx);
         let root = cx.new(|cx| {
-            cx.observe(&terminal, |_, _, cx| cx.notify()).detach();
+            if let Ok(t) = &terminal {
+                cx.observe(t, |_, _, cx| cx.notify()).detach();
+            }
             Root {
                 terminal: terminal.clone(),
                 window_title: SharedString::default(),
             }
         });
-        window.focus(&terminal.focus_handle(cx), cx);
+        if let Ok(t) = &terminal {
+            window.focus(&t.focus_handle(cx), cx);
+        }
         root
     });
     opened.detach_and_log_err(cx);
+}
+
+/// Cria a vista do terminal; erro (o motor não iniciou) vira texto para o
+/// cartão em vez de fechar o app.
+fn new_terminal(
+    endpoint: exodus_proto::Endpoint,
+    pick: Pick,
+    font: TermFont,
+    window: &mut Window,
+    cx: &mut App,
+) -> Result<Entity<TerminalView>, SharedString> {
+    match TerminalView::new_term() {
+        Ok(term) => Ok(cx.new(|cx| TerminalView::new(term, endpoint, pick, font, window, cx))),
+        Err(e) => {
+            tracing::error!(error = %e, "terminal não criou");
+            Err(format!("{e:#}").into())
+        }
+    }
 }
