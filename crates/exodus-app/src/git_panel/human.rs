@@ -40,58 +40,16 @@ fn short(detail: &str) -> String {
 #[must_use]
 pub fn explain(err: &GitError) -> Problem {
     let (title, detail, offer) = match err {
-        GitError::Auth(d) => (
-            "O remoto pediu login e não havia senha nem chave. Configure uma chave SSH \
-             ou um credential helper e tente de novo.",
-            d.as_str(),
-            Offer::Nothing,
-        ),
-        GitError::Rejected(d) => (
-            "O remoto recusou o envio: ele tem commits que você não tem. Faça pull \
-             e envie de novo.",
-            d.as_str(),
-            Offer::Nothing,
-        ),
-        GitError::Diverged(d) => (
-            "Sua branch e a do remoto divergiram: não dá para só avançar.",
-            d.as_str(),
-            Offer::Rebase,
-        ),
-        GitError::Conflict(d) => (
-            "Parou em conflito. Resolva os arquivos em Conflitos e marque como \
-             resolvido.",
-            d.as_str(),
-            Offer::Nothing,
-        ),
-        GitError::NotMerged(d) => (
-            "Essa branch tem commits que não estão em nenhuma outra. Apagar perde \
-             esses commits.",
-            d.as_str(),
-            Offer::ForceDelete,
-        ),
-        GitError::NothingToDo(d) => ("Nada a fazer.", d.as_str(), Offer::Nothing),
-        GitError::GitMissing => (
-            "O git não está instalado (ou fora do PATH).",
-            "",
-            Offer::Nothing,
-        ),
-        GitError::NotARepository(d) => (
-            "Esta pasta não é um repositório git.",
-            d.as_str(),
-            Offer::Nothing,
-        ),
-        GitError::WholeFileOnly(d) => (
-            "Esse arquivo só vai inteiro (novo, apagado, renomeado ou binário): use \
-             o stage, unstage ou descarte do arquivo todo.",
-            d.as_str(),
-            Offer::Nothing,
-        ),
-        GitError::Stale(d) => (
-            "O repositório mudou enquanto a tela mostrava o estado antigo; nada foi \
-             feito. Confira a lista atualizada e tente de novo.",
-            d.as_str(),
-            Offer::Nothing,
-        ),
+        GitError::Auth(d) => (t!("git.error.auth"), d.as_str(), Offer::Nothing),
+        GitError::Rejected(d) => (t!("git.error.rejected"), d.as_str(), Offer::Nothing),
+        GitError::Diverged(d) => (t!("git.error.diverged"), d.as_str(), Offer::Rebase),
+        GitError::Conflict(d) => (t!("git.error.conflict"), d.as_str(), Offer::Nothing),
+        GitError::NotMerged(d) => (t!("git.error.not_merged"), d.as_str(), Offer::ForceDelete),
+        GitError::NothingToDo(d) => (t!("git.error.nothing"), d.as_str(), Offer::Nothing),
+        GitError::GitMissing => (t!("git.error.missing"), "", Offer::Nothing),
+        GitError::NotARepository(d) => (t!("git.error.not_repo"), d.as_str(), Offer::Nothing),
+        GitError::WholeFileOnly(d) => (t!("git.error.whole_file"), d.as_str(), Offer::Nothing),
+        GitError::Stale(d) => (t!("git.error.stale"), d.as_str(), Offer::Nothing),
         other => return generic(other),
     };
     Problem {
@@ -107,7 +65,7 @@ fn generic(err: &GitError) -> Problem {
         other => other.to_string(),
     };
     Problem {
-        title: "O git falhou.".to_owned(),
+        title: t!("git.error.failed").to_owned(),
         detail: short(&detail),
         offer: Offer::Nothing,
     }

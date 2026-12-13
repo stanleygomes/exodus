@@ -27,9 +27,9 @@ impl NotesView {
             .map(|(i, n)| self.row(i, n, now, cx))
             .collect();
         let empty = if searching {
-            "Nada encontrado"
+            t!("search.nothing")
         } else {
-            "Nenhuma nota. + Nova cria a primeira."
+            t!("notes.empty")
         };
         div()
             .size_full()
@@ -52,7 +52,7 @@ impl NotesView {
                             .child(self.search.clone()),
                     )
                     .child(
-                        button("note-new", "+ Nova")
+                        button("note-new", t!("git.branch.new"))
                             .on_press(cx.listener(|v, _, window, cx| v.create(window, cx))),
                     ),
             )

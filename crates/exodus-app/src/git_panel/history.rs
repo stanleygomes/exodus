@@ -90,21 +90,15 @@ impl History {
 #[must_use]
 pub fn relative(timestamp: i64, now: i64) -> String {
     let secs = (now - timestamp).max(0);
-    let (n, unit) = match secs {
-        0..60 => return "agora".to_owned(),
-        60..3_600 => (secs / 60, "min"),
-        3_600..86_400 => (secs / 3_600, "h"),
-        86_400..2_592_000 => (secs / 86_400, if secs < 172_800 { "dia" } else { "dias" }),
-        2_592_000..31_536_000 => {
-            let m = secs / 2_592_000;
-            (m, if m == 1 { "mês" } else { "meses" })
-        }
-        _ => {
-            let y = secs / 31_536_000;
-            (y, if y == 1 { "ano" } else { "anos" })
-        }
+    let time = match secs {
+        0..60 => return t!("time.now").to_owned(),
+        60..3_600 => tp!("time.minutes", secs / 60),
+        3_600..86_400 => tp!("time.hours_only", secs / 3_600),
+        86_400..2_592_000 => tp!("time.days", secs / 86_400),
+        2_592_000..31_536_000 => tp!("time.months", secs / 2_592_000),
+        _ => tp!("time.years", secs / 31_536_000),
     };
-    format!("há {n} {unit}")
+    t!("time.ago", time = time)
 }
 
 /// Agora em segundos Unix.

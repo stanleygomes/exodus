@@ -32,7 +32,7 @@ fn trim_context(text: &str, first: bool, last: bool) -> String {
     };
     let hidden = lines.len() - head.len() - tail.len();
     let mut out: Vec<String> = head.iter().map(|l| (*l).to_owned()).collect();
-    out.push(format!("⋯ {hidden} linhas"));
+    out.push(tp!("git.conflict.hidden_lines", hidden));
     out.extend(tail.iter().map(|l| (*l).to_owned()));
     out.join("\n")
 }
@@ -102,11 +102,19 @@ impl GitView {
             .flex()
             .items_center()
             .gap(px(4.0))
-            .child(all(Resolution::Ours, "Tudo nosso", "git-cf-ours"))
-            .child(all(Resolution::Theirs, "Tudo deles", "git-cf-theirs"))
+            .child(all(
+                Resolution::Ours,
+                t!("git.conflict.all_ours"),
+                "git-cf-ours",
+            ))
+            .child(all(
+                Resolution::Theirs,
+                t!("git.conflict.all_theirs"),
+                "git-cf-theirs",
+            ))
             .child(div().flex_1())
             .child(
-                ui::primary("git-cf-done", "Marcar como resolvido", resolved).on_press(
+                ui::primary("git-cf-done", t!("git.conflict.mark_resolved"), resolved).on_press(
                     cx.listener(move |v, _, _, cx| v.run_op(Op::MarkResolved(p.clone()), cx)),
                 ),
             );
@@ -125,10 +133,7 @@ impl GitView {
 
     /// Primeira linha do cabeçalho: voltar, o arquivo e quantos faltam.
     fn conflict_title(path: &str, open: usize, cx: &mut Context<Self>) -> gpui::Div {
-        let count = match open {
-            1 => "1 conflito aberto".to_owned(),
-            n => format!("{n} conflitos abertos"),
-        };
+        let count = tp!("git.conflict.open", open);
         // Duas linhas: numa só, os quatro botões não cabem no painel.
         div()
             .flex()
@@ -179,8 +184,8 @@ impl GitView {
                     .child(SharedString::from(text.trim_end_matches('\n').to_owned())),
             )
         };
-        let ours = format!("Nosso ({})", r.ours_label());
-        let theirs = format!("Deles ({})", r.theirs_label());
+        let ours = t!("git.conflict.ours_label", label = r.ours_label());
+        let theirs = t!("git.conflict.theirs_label", label = r.theirs_label());
         div()
             .flex()
             .flex_col()
@@ -195,11 +200,11 @@ impl GitView {
                     .gap(px(4.0))
                     .px(px(6.0))
                     .py(px(2.0))
-                    .child(dim(format!("Conflito {}", index + 1)).text_color(c(ui::CONFLICT)))
+                    .child(dim(t!("git.conflict.title", n = index + 1)).text_color(c(ui::CONFLICT)))
                     .child(div().flex_1())
-                    .child(pick(Resolution::Ours, "Nosso"))
-                    .child(pick(Resolution::Theirs, "Deles"))
-                    .child(pick(Resolution::Both, "Ambos")),
+                    .child(pick(Resolution::Ours, t!("git.conflict.ours")))
+                    .child(pick(Resolution::Theirs, t!("git.conflict.theirs")))
+                    .child(pick(Resolution::Both, t!("git.conflict.both"))),
             )
             .child(side(ours, &r.ours, ui::ADDED_BG))
             .child(side(theirs, &r.theirs, ui::HUNK_BG))

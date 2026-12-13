@@ -45,9 +45,9 @@ impl GitView {
     /// A aba Stash.
     pub(super) fn stash_body(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let check = if self.stash_untracked {
-            "☑ Não rastreados"
+            t!("git.stash.untracked_on")
         } else {
-            "☐ Não rastreados"
+            t!("git.stash.untracked_off")
         };
         let now = now();
         let rows: Vec<AnyElement> = self
@@ -82,7 +82,7 @@ impl GitView {
                             )))
                             .child(div().flex_1())
                             .child(
-                                ui::primary("git-stash-push", "Guardar stash", true)
+                                ui::primary("git-stash-push", t!("git.stash.push"), true)
                                     .on_press(cx.listener(|v, _, _, cx| v.stash_push(cx))),
                             ),
                     ),
@@ -94,7 +94,7 @@ impl GitView {
                     .min_h_0()
                     .overflow_y_scroll()
                     .when(rows.is_empty(), |d| {
-                        d.child(div().p(px(12.0)).child(dim("Nenhum stash.")))
+                        d.child(div().p(px(12.0)).child(dim(t!("git.stash.none"))))
                     })
                     .children(rows),
             )
@@ -147,20 +147,22 @@ impl GitView {
         let (apply, pop, drop) = (at.clone(), at.clone(), at);
         let message = s.message.clone();
         vec![
-            btn("apply", "Aplicar")
+            btn("apply", t!("git.stash.apply"))
                 .on_press(cx.listener(move |v, _, _, cx| {
                     v.run_op(Op::StashApply(apply.clone()), cx);
                 }))
                 .into_any_element(),
-            btn("pop", "Pop")
+            btn("pop", t!("git.stash.pop"))
                 .on_press(cx.listener(move |v, _, _, cx| v.run_op(Op::StashPop(pop.clone()), cx)))
                 .into_any_element(),
-            btn("drop", "Apagar")
+            btn("drop", t!("git.delete"))
                 .on_press(cx.listener(move |v, _, _, cx| {
-                    let q = format!(
-                        "Apagar o stash {{{i}}} \u{201c}{message}\u{201d}? Não dá para desfazer."
+                    let q = t!(
+                        "git.stash.ask_drop",
+                        index = format!("{{{i}}}"),
+                        message = message
                     );
-                    v.ask(&q, "Apagar", Op::StashDrop(drop.clone()), cx);
+                    v.ask(&q, t!("git.delete"), Op::StashDrop(drop.clone()), cx);
                 }))
                 .into_any_element(),
         ]

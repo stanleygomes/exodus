@@ -28,7 +28,7 @@ pub fn render(blocks: &[Block], mono: &SharedString) -> AnyElement {
         col = col.child(
             div()
                 .text_color(ui_color(crate::app::theme::TEXT_DIM))
-                .child("nota vazia"),
+                .child(t!("notes.empty_note")),
         );
     }
     col.into_any_element()

@@ -110,16 +110,16 @@ pub enum Op {
 impl Op {
     /// Texto do indicador enquanto roda.
     #[must_use]
-    pub const fn label(&self) -> &'static str {
+    pub fn label(&self) -> &'static str {
         match self {
-            Self::Fetch => "Buscando…",
-            Self::Pull(_) => "Puxando…",
-            Self::Push => "Enviando…",
-            Self::Commit { .. } => "Commitando…",
-            Self::Switch { .. } | Self::CreateBranch(_) => "Trocando de branch…",
-            Self::StashPush { .. } => "Guardando stash…",
-            Self::StashApply(_) | Self::StashPop(_) => "Aplicando stash…",
-            _ => "Atualizando…",
+            Self::Fetch => t!("git.op.fetch"),
+            Self::Pull(_) => t!("git.op.pull"),
+            Self::Push => t!("git.op.push"),
+            Self::Commit { .. } => t!("git.op.commit"),
+            Self::Switch { .. } | Self::CreateBranch(_) => t!("git.op.switch"),
+            Self::StashPush { .. } => t!("git.op.stash_push"),
+            Self::StashApply(_) | Self::StashPop(_) => t!("git.op.stash_apply"),
+            _ => t!("git.op.refresh"),
         }
     }
 

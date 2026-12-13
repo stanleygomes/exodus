@@ -26,7 +26,7 @@ pub fn editor(mono: &SharedString) -> EditorStyle {
         text: TEXT,
         caret: ACCENT,
         selection: SELECTION,
-        placeholder: Some("Escreva em Markdown…".into()),
+        placeholder: Some(t!("notes.placeholder").into()),
         placeholder_color: TEXT_DIM,
         indent: "  ",
         single_line: false,

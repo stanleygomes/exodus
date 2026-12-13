@@ -35,7 +35,7 @@ impl NotesView {
     /// Campo de renomear com o título atual.
     fn start_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let title = self.title();
-        let field_style = style::field("Nome da nota");
+        let field_style = style::field(t!("notes.name"));
         let field = cx.new(|cx| {
             let mut e = TextEditor::new(&title, field_style, Box::new(Plain), cx);
             e.select_all_text();
@@ -113,9 +113,9 @@ impl NotesView {
                 .into_any_element(),
         };
         let mode = if self.preview.is_some() {
-            "Editar"
+            t!("notes.edit")
         } else {
-            "Prévia"
+            t!("notes.preview")
         };
         div()
             .flex_none()
@@ -132,11 +132,11 @@ impl NotesView {
                     .on_press(cx.listener(|v, _, w, cx| v.toggle_preview(w, cx))),
             )
             .child(
-                button("note-rename", "Renomear")
+                button("note-rename", t!("notes.rename"))
                     .on_press(cx.listener(|v, _, w, cx| v.start_rename(w, cx))),
             )
             .child(
-                button("note-delete", "Apagar").on_press(cx.listener(|v, _, _, cx| {
+                button("note-delete", t!("git.delete")).on_press(cx.listener(|v, _, _, cx| {
                     v.confirm_delete = true;
                     cx.notify();
                 })),
@@ -162,25 +162,25 @@ impl NotesView {
 
     fn note_screen(&self, cx: &mut Context<Self>) -> AnyElement {
         let confirm = self.confirm_delete.then(|| {
-            let yes = button("del-yes", "Apagar")
+            let yes = button("del-yes", t!("git.delete"))
                 .on_press(cx.listener(|v, _, w, cx| v.delete_current(w, cx)))
                 .into_any_element();
-            let no = button("del-no", "cancelar")
+            let no = button("del-no", t!("notes.cancel"))
                 .on_press(cx.listener(|v, _, _, cx| {
                     v.confirm_delete = false;
                     cx.notify();
                 }))
                 .into_any_element();
-            self.banner("Mover para a lixeira?", vec![yes, no])
+            self.banner(t!("notes.ask_trash"), vec![yes, no])
         });
         let conflict = self.conflict.then(|| {
-            let mine = button("keep-mine", "manter a minha")
+            let mine = button("keep-mine", t!("notes.keep_mine"))
                 .on_press(cx.listener(|v, _, _, cx| v.resolve(Resolution::KeepMine, cx)))
                 .into_any_element();
-            let disk = button("use-disk", "usar a do disco")
+            let disk = button("use-disk", t!("notes.use_disk"))
                 .on_press(cx.listener(|v, _, _, cx| v.resolve(Resolution::UseDisk, cx)))
                 .into_any_element();
-            self.banner("A nota mudou no disco.", vec![mine, disk])
+            self.banner(t!("notes.disk_changed"), vec![mine, disk])
         });
         let body = match &self.preview {
             Some(blocks) => div()

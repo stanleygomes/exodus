@@ -69,11 +69,11 @@ impl NotesView {
         let editor_style = style::editor(&mono);
         let editor =
             cx.new(|cx| TextEditor::new("", editor_style, Box::new(Markdown::default()), cx));
-        let search_style = style::field("Buscar notas");
+        let search_style = style::field(t!("notes.search"));
         let search = cx.new(|cx| TextEditor::new("", search_style, Box::new(Plain), cx));
         let (state, error) = match NotesState::open(&dir, SystemClock::new()) {
             Ok(s) => (Some(s), None),
-            Err(e) => (None, Some(format!("notas indisponíveis: {e}").into())),
+            Err(e) => (None, Some(t!("notes.unavailable_error", error = e).into())),
         };
         let subs = vec![
             cx.subscribe(&editor, Self::on_editor),
@@ -174,7 +174,7 @@ impl NotesView {
             }
             Err(e) => {
                 tracing::warn!(error = %e, "notas");
-                self.error = Some(e.to_string().into());
+                self.error = Some(crate::i18n::core_text::note_error(&e).into());
                 None
             }
         }
@@ -204,7 +204,7 @@ impl NotesView {
         let Some(state) = self.state.as_mut() else {
             return;
         };
-        let created = state.create("Nota");
+        let created = state.create(t!("notes.default_title"));
         if let Some(id) = self.report(created) {
             self.open_note(&id, window, cx);
         }

@@ -26,9 +26,9 @@ impl GitView {
 
     fn set_branch_mode(&mut self, mode: BranchMode, window: &mut Window, cx: &mut Context<Self>) {
         let (hint, text) = match &mode {
-            BranchMode::Search => ("Buscar branch", String::new()),
-            BranchMode::Create => ("Nome da branch nova (a partir do HEAD)", String::new()),
-            BranchMode::Rename(old) => ("Nome novo", old.clone()),
+            BranchMode::Search => (t!("git.branch.search"), String::new()),
+            BranchMode::Create => (t!("git.branch.create"), String::new()),
+            BranchMode::Rename(old) => (t!("git.branch.rename"), old.clone()),
         };
         self.branch_field.update(cx, |f, cx| {
             f.set_placeholder(hint);
@@ -68,7 +68,7 @@ impl GitView {
 
     fn submit_name(&mut self, name: &str, mode: BranchMode, cx: &mut Context<Self>) {
         if !valid_name(name) {
-            self.notice = Some(format!("Nome inválido para branch: {name:?}").into());
+            self.notice = Some(t!("git.branch.invalid_name", name = format!("{name:?}")).into());
             return cx.notify();
         }
         let op = match mode {
@@ -118,7 +118,7 @@ impl GitView {
                         })),
                     )
                     .child(div().flex_1().child(self.branch_field.clone()))
-                    .child(button("git-br-new", "+ Nova").on_press(
+                    .child(button("git-br-new", t!("git.branch.new")).on_press(
                         cx.listener(|v, _, w, cx| v.set_branch_mode(BranchMode::Create, w, cx)),
                     )),
             )
@@ -129,7 +129,7 @@ impl GitView {
                     .min_h_0()
                     .overflow_y_scroll()
                     .when(rows.is_empty(), |d| {
-                        d.child(div().p(px(12.0)).child(dim("Nenhuma branch.")))
+                        d.child(div().p(px(12.0)).child(dim(t!("git.branch.none"))))
                     })
                     .children(rows),
             )
@@ -141,25 +141,36 @@ impl GitView {
         if !b.is_remote {
             let old = b.name.clone();
             actions.push(
-                button(SharedString::from(format!("git-br-ren-{i}")), "Renomear")
-                    .on_press(cx.listener(move |v, _, w, cx| {
-                        v.set_branch_mode(BranchMode::Rename(old.clone()), w, cx);
-                    }))
-                    .into_any_element(),
+                button(
+                    SharedString::from(format!("git-br-ren-{i}")),
+                    t!("notes.rename"),
+                )
+                .on_press(cx.listener(move |v, _, w, cx| {
+                    v.set_branch_mode(BranchMode::Rename(old.clone()), w, cx);
+                }))
+                .into_any_element(),
             );
         }
         if !b.is_remote && !b.is_current {
             let name = b.name.clone();
             actions.push(
-                button(SharedString::from(format!("git-br-del-{i}")), "Apagar")
-                    .on_press(cx.listener(move |v, _, _, cx| {
-                        let op = Op::DeleteBranch {
-                            name: name.clone(),
-                            force: false,
-                        };
-                        v.ask(&format!("Apagar a branch {name}?"), "Apagar", op, cx);
-                    }))
-                    .into_any_element(),
+                button(
+                    SharedString::from(format!("git-br-del-{i}")),
+                    t!("git.delete"),
+                )
+                .on_press(cx.listener(move |v, _, _, cx| {
+                    let op = Op::DeleteBranch {
+                        name: name.clone(),
+                        force: false,
+                    };
+                    v.ask(
+                        &t!("git.branch.ask_delete", name = name),
+                        t!("git.delete"),
+                        op,
+                        cx,
+                    );
+                }))
+                .into_any_element(),
             );
         }
         actions
@@ -192,7 +203,7 @@ impl GitView {
             .child(div().w(px(12.0)).child(if b.is_current { "✓" } else { "" }))
             .child(ui::label(SharedString::from(b.name.clone())))
             .child(dim(track))
-            .when(b.is_remote, |d| d.child(dim("remota")))
+            .when(b.is_remote, |d| d.child(dim(t!("git.branch.remote"))))
             .child(ui::hover_actions(id, actions))
             .into_any_element()
     }

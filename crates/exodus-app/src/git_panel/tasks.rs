@@ -175,12 +175,12 @@ impl GitView {
             Op::Commit { .. } => {
                 self.message.update(cx, |m, cx| m.reset("", cx));
                 self.amend = false;
-                self.notice = Some("Commit feito.".into());
+                self.notice = Some(t!("git.done.commit").into());
             }
             Op::StashPush { .. } => self.stash_field.update(cx, |f, cx| f.reset("", cx)),
-            Op::Push => self.notice = Some("Enviado.".into()),
-            Op::Fetch => self.notice = Some("Atualizado do remoto.".into()),
-            Op::Pull(_) => self.notice = Some("Puxado.".into()),
+            Op::Push => self.notice = Some(t!("git.done.push").into()),
+            Op::Fetch => self.notice = Some(t!("git.done.fetch").into()),
+            Op::Pull(_) => self.notice = Some(t!("git.done.pull").into()),
             Op::Switch { .. } | Op::CreateBranch(_) | Op::RenameBranch { .. } => {
                 self.screen = Screen::Main;
             }
@@ -248,7 +248,7 @@ impl GitView {
             move |repo| snapshot::file_diff(repo, &path, &src),
             move |v, result, _| match result {
                 Ok(Some(file)) => v.show_diff(DiffDoc::new(file, source, v.layout)),
-                Ok(None) => v.notice = Some("Sem diferenças para mostrar.".into()),
+                Ok(None) => v.notice = Some(t!("git.no_diff").into()),
                 Err(e) => v.report(&e),
             },
         );
@@ -287,12 +287,7 @@ impl GitView {
             action,
         };
         if action == PatchAction::Discard {
-            return self.ask(
-                "Descartar as linhas escolhidas? Não dá para desfazer.",
-                "Descartar",
-                op,
-                cx,
-            );
+            return self.ask(t!("git.ask_discard_lines"), t!("dialog.discard"), op, cx);
         }
         self.run_op(op, cx);
     }

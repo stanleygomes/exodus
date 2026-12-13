@@ -20,12 +20,12 @@ pub enum GroupKind {
 impl GroupKind {
     /// Título na tela.
     #[must_use]
-    pub const fn title(self) -> &'static str {
+    pub fn title(self) -> &'static str {
         match self {
-            Self::Conflicts => "Conflitos",
-            Self::Staged => "Staged",
-            Self::Changes => "Alterações",
-            Self::Untracked => "Não rastreados",
+            Self::Conflicts => t!("git.group.conflicts"),
+            Self::Staged => t!("git.group.staged"),
+            Self::Changes => t!("git.group.changes"),
+            Self::Untracked => t!("git.group.untracked"),
         }
     }
 }
@@ -82,15 +82,15 @@ pub const fn letter(kind: ChangeKind) -> char {
 
 /// Texto curto do tipo de conflito.
 #[must_use]
-pub const fn conflict_hint(kind: ConflictKind) -> &'static str {
+pub fn conflict_hint(kind: ConflictKind) -> &'static str {
     match kind {
-        ConflictKind::BothModified => "os dois mudaram",
-        ConflictKind::BothAdded => "os dois criaram",
-        ConflictKind::BothDeleted => "os dois apagaram",
-        ConflictKind::AddedByUs => "criado por nós",
-        ConflictKind::AddedByThem => "criado por eles",
-        ConflictKind::DeletedByUs => "apagado por nós",
-        ConflictKind::DeletedByThem => "apagado por eles",
+        ConflictKind::BothModified => t!("git.conflict_kind.both_modified"),
+        ConflictKind::BothAdded => t!("git.conflict_kind.both_added"),
+        ConflictKind::BothDeleted => t!("git.conflict_kind.both_deleted"),
+        ConflictKind::AddedByUs => t!("git.conflict_kind.added_by_us"),
+        ConflictKind::AddedByThem => t!("git.conflict_kind.added_by_them"),
+        ConflictKind::DeletedByUs => t!("git.conflict_kind.deleted_by_us"),
+        ConflictKind::DeletedByThem => t!("git.conflict_kind.deleted_by_them"),
     }
 }
 

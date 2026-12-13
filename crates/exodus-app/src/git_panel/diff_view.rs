@@ -20,14 +20,14 @@ use super::view::GitView;
 use crate::app::theme::{BORDER, TEXT};
 
 /// Texto do botão de cada ação.
-const fn action_label(action: PatchAction, hunk: bool) -> &'static str {
+fn action_label(action: PatchAction, hunk: bool) -> &'static str {
     match (action, hunk) {
-        (PatchAction::Stage, false) => "Stage linhas",
-        (PatchAction::Unstage, false) => "Unstage linhas",
-        (PatchAction::Discard, false) => "Descartar linhas",
-        (PatchAction::Stage, true) => "Stage trecho",
-        (PatchAction::Unstage, true) => "Unstage trecho",
-        (PatchAction::Discard, true) => "Descartar trecho",
+        (PatchAction::Stage, false) => t!("git.diff.stage_lines"),
+        (PatchAction::Unstage, false) => t!("git.diff.unstage_lines"),
+        (PatchAction::Discard, false) => t!("git.diff.discard_lines"),
+        (PatchAction::Stage, true) => t!("git.diff.stage_hunk"),
+        (PatchAction::Unstage, true) => t!("git.diff.unstage_hunk"),
+        (PatchAction::Discard, true) => t!("git.diff.discard_hunk"),
     }
 }
 
@@ -38,7 +38,11 @@ impl GitView {
         };
         let (added, removed) = doc.stats();
         let split = doc.layout == Layout::Split;
-        let mode = if split { "Unificado" } else { "Lado a lado" };
+        let mode = if split {
+            t!("editor.diff.unified")
+        } else {
+            t!("editor.diff.split")
+        };
         div()
             .h(px(30.0))
             .flex_none()
@@ -117,14 +121,14 @@ impl GitView {
         if doc.source == DiffSource::Untracked {
             let path = vec![doc.file.path().to_owned()];
             return Some(
-                bar.child(dim("Arquivo novo: stage do arquivo inteiro."))
+                bar.child(dim(t!("git.diff.new_file")))
                     .child(div().flex_1())
                     .child(
-                        ui::primary("git-stage-file", "Stage arquivo", true).on_press(cx.listener(
-                            move |v, _, _, cx| {
+                        ui::primary("git-stage-file", t!("git.diff.stage_file"), true).on_press(
+                            cx.listener(move |v, _, _, cx| {
                                 v.run_op(super::ops::Op::Stage(path.clone()), cx);
-                            },
-                        )),
+                            }),
+                        ),
                     )
                     .into_any_element(),
             );
@@ -136,15 +140,10 @@ impl GitView {
         let count = doc.selected.len();
         if count == 0 {
             // Sem seleção, só a dica: os botões apagados só ocupavam lugar.
-            let hint = dim("Clique ou arraste nas linhas para escolher")
-                .min_w_0()
-                .truncate();
+            let hint = dim(t!("git.diff.pick_hint")).min_w_0().truncate();
             return Some(bar.child(hint).into_any_element());
         }
-        let hint = match count {
-            1 => "1 linha escolhida".to_owned(),
-            n => format!("{n} linhas escolhidas"),
-        };
+        let hint = tp!("git.diff.picked", count);
         let buttons = actions.iter().map(|&action| {
             let id = SharedString::from(format!("git-sel-{action:?}"));
             let label = action_label(action, false);
@@ -172,7 +171,7 @@ impl GitView {
         let list = if doc.file.binary {
             div()
                 .p(px(16.0))
-                .child(dim("Arquivo binário: sem diff de texto."))
+                .child(dim(t!("git.diff.binary")))
                 .into_any_element()
         } else {
             uniform_list(

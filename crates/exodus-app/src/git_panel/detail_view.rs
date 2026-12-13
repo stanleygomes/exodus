@@ -127,11 +127,11 @@ impl GitView {
                     .items_center()
                     .gap(px(6.0))
                     .child(dim(format!("{short} · {}", detail.meta)))
-                    .child(
-                        button("git-copy-hash", "Copiar hash").on_press(move |_, _, cx| {
+                    .child(button("git-copy-hash", t!("git.copy_hash")).on_press(
+                        move |_, _, cx| {
                             cx.write_to_clipboard(ClipboardItem::new_string(hash.clone()))
-                        }),
-                    ),
+                        },
+                    )),
             )
             .into_any_element()
     }

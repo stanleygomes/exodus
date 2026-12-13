@@ -66,11 +66,17 @@ pub fn counter(message: &str) -> Counter {
         .map(|l| (l + 1).to_string())
         .collect();
     if !others.is_empty() {
-        text.push_str(&format!(" · linha {} longa", others.join(", ")));
+        text.push_str(" · ");
+        text.push_str(&tp!(
+            "git.message.long_lines",
+            others.len(),
+            lines = others.join(", ")
+        ));
     }
     let second_filled = message.lines().nth(1).is_some_and(|l| !l.trim().is_empty());
     if second_filled {
-        text.push_str(" · deixe a linha 2 vazia");
+        text.push_str(" · ");
+        text.push_str(t!("git.message.line2_empty"));
     }
     Counter {
         text,

@@ -228,15 +228,15 @@ impl GitView {
     ) -> (Entity<TextEditor>, Entity<TextEditor>, Entity<TextEditor>) {
         // A mensagem é texto de gente, não código: fonte da interface.
         let mut msg_style = crate::notes::style::editor(&crate::app::theme::UI_FONT.into());
-        msg_style.placeholder = Some("Mensagem (Ctrl+Enter faz o commit)".into());
+        msg_style.placeholder = Some(t!("git.commit.placeholder").into());
         msg_style.padding = 8.0;
         let message = cx.new(|cx| TextEditor::new("", msg_style, Box::new(LimitMarks), cx));
         let field = |hint| {
             let style = field_style(hint);
             move |cx: &mut Context<TextEditor>| TextEditor::new("", style, Box::new(Plain), cx)
         };
-        let branch = cx.new(field("Buscar branch"));
-        let stash = cx.new(field("Mensagem do stash (opcional)"));
+        let branch = cx.new(field(t!("git.branch.search")));
+        let stash = cx.new(field(t!("git.stash.placeholder")));
         (message, branch, stash)
     }
 

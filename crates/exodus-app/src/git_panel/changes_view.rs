@@ -19,10 +19,6 @@ use super::ui::{self, ROW_H, badge, button, c, dim};
 use super::view::GitView;
 use crate::app::theme::{BORDER, HOVER, TEXT, TEXT_DIM};
 
-/// Dica quando o config do usuário esconde os não rastreados.
-const UNTRACKED_HIDDEN: &str =
-    "Arquivos não rastreados ocultos (status.showUntrackedFiles=no no seu git config).";
-
 /// Uma linha da lista: cabeçalho do grupo ou arquivo.
 #[derive(Debug, Clone, Copy)]
 enum ListRow {
@@ -44,12 +40,12 @@ impl GitView {
     pub(super) fn commit(&mut self, cx: &mut Context<Self>) {
         let text = self.message.read(cx).text();
         if text.trim().is_empty() {
-            self.notice = Some("Escreva a mensagem do commit.".into());
+            self.notice = Some(t!("git.commit.need_message").into());
             return cx.notify();
         }
         let staged = self.status.as_ref().is_some_and(|s| s.has_staged());
         if !staged && !self.amend {
-            self.notice = Some("Nada staged: faça stage de algum arquivo antes.".into());
+            self.notice = Some(t!("git.commit.nothing_staged").into());
             return cx.notify();
         }
         self.run_op(
@@ -94,14 +90,18 @@ impl GitView {
         let counter = message::counter(&text);
         let staged = self.status.as_ref().map_or(0, |s| s.staged.len());
         let label = if self.amend {
-            "Amend".to_owned()
+            t!("git.commit.amend").to_owned()
         } else if staged > 0 {
-            format!("Commit ({staged})")
+            t!("git.commit.count", count = staged)
         } else {
-            "Commit".to_owned()
+            t!("git.commit.commit").to_owned()
         };
         let ready = !text.trim().is_empty() && (staged > 0 || self.amend);
-        let check = if self.amend { "☑ Amend" } else { "☐ Amend" };
+        let check = if self.amend {
+            t!("git.commit.amend_on")
+        } else {
+            t!("git.commit.amend_off")
+        };
         div()
             .flex_none()
             .flex()
@@ -146,7 +146,7 @@ impl GitView {
         let list = if count == 0 {
             div()
                 .p(px(16.0))
-                .child(dim("Nada mudou. Árvore limpa."))
+                .child(dim(t!("git.clean")))
                 .into_any_element()
         } else {
             uniform_list(
@@ -170,7 +170,12 @@ impl GitView {
             .child(self.commit_box(cx))
             .child(div().flex_1().min_h_0().child(list))
             .when(hidden, |d| {
-                d.child(div().flex_none().p(px(8.0)).child(dim(UNTRACKED_HIDDEN)))
+                d.child(
+                    div()
+                        .flex_none()
+                        .p(px(8.0))
+                        .child(dim(t!("git.untracked_hidden"))),
+                )
             })
             .into_any_element()
     }
@@ -189,8 +194,10 @@ impl GitView {
         let kind = group.kind;
         let paths: Vec<String> = group.entries.iter().map(|e| e.path.clone()).collect();
         let action = match kind {
-            GroupKind::Staged => Some(("Unstage tudo", Op::Unstage(paths))),
-            GroupKind::Changes | GroupKind::Untracked => Some(("Stage tudo", Op::Stage(paths))),
+            GroupKind::Staged => Some((t!("git.unstage_all"), Op::Unstage(paths))),
+            GroupKind::Changes | GroupKind::Untracked => {
+                Some((t!("git.stage_all"), Op::Stage(paths)))
+            }
             GroupKind::Conflicts => None,
         };
         let id = SharedString::from(format!("git-group-{g}"));
@@ -285,7 +292,12 @@ impl GitView {
             out.push(
                 button(id("discard"), "↶")
                     .on_press(cx.listener(move |v, _, _, cx| {
-                        v.ask(&question, "Descartar", Op::Discard(change.clone()), cx);
+                        v.ask(
+                            &question,
+                            t!("dialog.discard"),
+                            Op::Discard(change.clone()),
+                            cx,
+                        );
                     }))
                     .into_any_element(),
             );
@@ -316,14 +328,8 @@ impl GitView {
 
 fn discard_question(change: &FileChange) -> String {
     if change.kind == ChangeKind::Untracked {
-        format!(
-            "Apagar {}? O arquivo não está no git: não dá para desfazer.",
-            change.path
-        )
+        t!("git.ask_delete_untracked", path = change.path)
     } else {
-        format!(
-            "Descartar as mudanças em {}? Não dá para desfazer.",
-            change.path
-        )
+        t!("git.ask_discard", path = change.path)
     }
 }

@@ -37,10 +37,14 @@ impl GitView {
         let branch = self.status.as_ref().map(|s| &s.branch);
         let name = branch
             .and_then(|b| b.head.clone())
-            .unwrap_or_else(|| "HEAD solta".to_owned());
+            .unwrap_or_else(|| t!("git.detached").to_owned());
         let (ahead, behind) = branch.map_or((0, 0), |b| (b.ahead, b.behind));
         let has_upstream = branch.is_some_and(|b| b.upstream.is_some());
-        let push_label = if has_upstream { "↑ Push" } else { "Publicar" };
+        let push_label = if has_upstream {
+            t!("git.push")
+        } else {
+            t!("git.publish")
+        };
         div()
             .h(px(32.0))
             .flex_none()
@@ -58,11 +62,11 @@ impl GitView {
             .child(div().flex_1())
             .when_some(self.busy, |d, label| d.child(dim(label)))
             .child(
-                button("git-fetch", "⟳ Fetch")
+                button("git-fetch", t!("git.fetch"))
                     .on_press(cx.listener(|v, _, _, cx| v.run_op(Op::Fetch, cx))),
             )
             .when(has_upstream, |d| {
-                d.child(button("git-pull", "↓ Pull").on_press(
+                d.child(button("git-pull", t!("git.pull")).on_press(
                     cx.listener(|v, _, _, cx| v.run_op(Op::Pull(PullMode::FastForwardOnly), cx)),
                 ))
             })
@@ -84,9 +88,9 @@ impl GitView {
     fn tabs(&self, cx: &mut Context<Self>) -> AnyElement {
         let count = self.status.as_ref().map_or(0, groups::total);
         let changes = if count > 0 {
-            format!("Mudanças {count}")
+            t!("git.tab.changes_count", count = count)
         } else {
-            "Mudanças".to_owned()
+            t!("git.tab.changes").to_owned()
         };
         div()
             .h(px(28.0))
@@ -98,8 +102,8 @@ impl GitView {
             .border_b_1()
             .border_color(c(BORDER))
             .child(self.tab_button(Tab::Changes, changes, cx))
-            .child(self.tab_button(Tab::History, "Histórico".to_owned(), cx))
-            .child(self.tab_button(Tab::Stash, "Stash".to_owned(), cx))
+            .child(self.tab_button(Tab::History, t!("git.tab.history").to_owned(), cx))
+            .child(self.tab_button(Tab::Stash, t!("git.tab.stash").to_owned(), cx))
             .into_any_element()
     }
 
@@ -117,7 +121,7 @@ impl GitView {
                                     cx.listener(move |v, _, _, cx| v.run_op(op.clone(), cx)),
                                 ),
                             )
-                            .child(button("git-no", "Cancelar").on_press(cx.listener(
+                            .child(button("git-no", t!("dialog.cancel")).on_press(cx.listener(
                                 |v, _, _, cx| {
                                     v.confirm = None;
                                     cx.notify();
@@ -130,17 +134,18 @@ impl GitView {
         if let Some(p) = &self.problem {
             let offer = self.problem_op.clone().map(|op| {
                 let label = match &op {
-                    Op::Pull(_) => "Pull com rebase",
-                    _ => "Apagar mesmo assim",
+                    Op::Pull(_) => t!("git.offer.rebase"),
+                    _ => t!("git.offer.force_delete"),
                 };
                 ui::primary("git-offer", label, true)
                     .on_press(cx.listener(move |v, _, _, cx| v.run_op(op.clone(), cx)))
             });
-            let close = button("git-problem-x", "Fechar").on_press(cx.listener(|v, _, _, cx| {
-                v.problem = None;
-                v.problem_op = None;
-                cx.notify();
-            }));
+            let close =
+                button("git-problem-x", t!("dialog.close")).on_press(cx.listener(|v, _, _, cx| {
+                    v.problem = None;
+                    v.problem_op = None;
+                    cx.notify();
+                }));
             let actions = div().flex().gap(px(4.0)).children(offer).child(close);
             return Some(
                 banner(ui::PROBLEM_BG, p.title.clone(), Some(p.detail.clone()))
@@ -218,19 +223,16 @@ impl Render for GitView {
             .flex()
             .flex_col();
         let content = match &self.place {
-            Place::Remote => Self::empty(
-                "Git de host remoto: em breve",
-                "Por enquanto o painel lê só repositórios desta máquina.",
-            ),
-            Place::NoRepo(None) => Self::empty("Nenhum terminal", "Abra uma aba de terminal."),
+            Place::Remote => Self::empty(t!("git.remote_soon"), t!("git.remote_soon_detail")),
+            Place::NoRepo(None) => Self::empty(t!("git.no_terminal"), t!("git.no_terminal_detail")),
             Place::NoRepo(Some(dir)) => Self::empty(
-                "Esta pasta não é um repositório git",
-                format!(
-                    "{}\nRode `git init` ou entre num repositório.",
-                    crate::path_text::shorten_local(dir, 2)
+                t!("git.not_repo"),
+                t!(
+                    "git.not_repo_detail",
+                    dir = crate::path_text::shorten_local(dir, 2)
                 ),
             ),
-            Place::Repo(_) if self.repo.is_none() => Self::empty("Abrindo…", ""),
+            Place::Repo(_) if self.repo.is_none() => Self::empty(t!("editor.opening"), ""),
             Place::Repo(_) => {
                 let body = self.body(window, cx);
                 return root

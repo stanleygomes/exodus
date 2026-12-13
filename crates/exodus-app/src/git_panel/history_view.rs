@@ -30,9 +30,9 @@ impl GitView {
         let count = self.history.commits.len();
         if count == 0 {
             let text = if self.history.loading() {
-                "Lendo o histórico…"
+                t!("git.history.loading")
             } else {
-                "Sem commits ainda."
+                t!("git.history.empty")
             };
             return div().p(px(16.0)).child(dim(text)).into_any_element();
         }

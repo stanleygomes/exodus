@@ -225,7 +225,7 @@ impl<C: Clock + Clone> NotesState<C> {
 
     /// Guarda a edição local de uma nota em conflito numa nota nova.
     fn rescue(&self, session: &NoteSession<C>) {
-        let title = format!("{} (conflito)", session.id());
+        let title = t!("notes.conflict_title", name = session.id());
         let rescued = self
             .store
             .create(&title)
@@ -238,7 +238,7 @@ impl<C: Clock + Clone> NotesState<C> {
     /// Cria uma nota e a abre; devolve o ID.
     pub fn create(&mut self, title: &str) -> Result<String, NoteError> {
         let title = if title.trim().is_empty() {
-            "Nota"
+            t!("notes.default_title")
         } else {
             title
         };
