@@ -1,5 +1,9 @@
-//! `[hosts]`: the [`HostCache`] of the `hosts` module, stored as
-//! `primary`, `hash` and one `[[hosts.cached]]` table per host.
+//! `[hosts]`: the [`HostCache`] of the `hosts` module, stored as `hash`
+//! and one `[[hosts.cached]]` table per host.
+//!
+//! `primary` (choosing another "home" server) is not supported: the home is
+//! the server the app connects to (`--endpoint`, by default the local
+//! socket). The key is reported as invalid and left in the file as is.
 //!
 //! Hosts go through JSON (their wire shape), so unknown fields survive the
 //! round trip. TOML has no `null`: null values are left out.
@@ -15,16 +19,20 @@ impl FileSection for HostCache {
     const NAME: &'static str = "hosts";
 
     fn read(r: &mut Reader<'_>) -> Self {
-        let text = |r: &mut Reader<'_>, key| Some(r.string(key, "")).filter(|s| !s.is_empty());
+        if r.item("primary").is_some() {
+            r.invalid(
+                "primary",
+                "not supported: the home server is the one Exodus connects to \
+                 (--endpoint, the local socket by default); ignored",
+            );
+        }
         Self {
-            primary: text(r, "primary"),
-            hash: text(r, "hash"),
+            hash: Some(r.string("hash", "")).filter(|s| !s.is_empty()),
             hosts: read_cached(r),
         }
     }
 
     fn write(&self, w: &mut Writer<'_>) {
-        w.string("primary", self.primary.as_deref().unwrap_or(""), "");
         w.string("hash", self.hash.as_deref().unwrap_or(""), "");
         write_cached(w, &self.hosts);
     }
@@ -61,6 +69,9 @@ fn entries_len(item: &Item) -> usize {
 }
 
 fn write_cached(w: &mut Writer<'_>, hosts: &[Host]) {
+    if w.keeps("cached") {
+        return;
+    }
     let table = w.table();
     let current = table.get("cached").is_some().then(|| {
         let mut sink = Vec::new();

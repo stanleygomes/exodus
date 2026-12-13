@@ -87,14 +87,14 @@ fn broken_syntax_loads_defaults_with_a_warning() {
     assert_eq!(loaded.config, Config::default());
     assert!(matches!(loaded.warnings[0].kind, WarningKind::Syntax(_)));
     // A broken file is never overwritten by a save.
-    assert!(Config::default().save(&p).is_err());
+    assert!(Config::default().save_sections(&p, &Section::ALL).is_err());
 }
 
 #[test]
 fn saving_defaults_writes_nothing() {
     let dir = tempfile::tempdir().unwrap();
     let p = paths(dir.path());
-    let text = Config::default().save(&p).unwrap();
+    let text = Config::default().save_sections(&p, &Section::ALL).unwrap();
     assert_eq!(text, "");
     assert!(!p.config_file().exists());
 }
@@ -113,7 +113,7 @@ fn round_trip_writes_only_the_difference() {
         ..Host::default()
     }];
     config.keybindings.insert("alt+1".into(), "none".into());
-    let text = config.save(&p).unwrap();
+    let text = config.save_sections(&p, &Section::ALL).unwrap();
     assert!(!text.contains("mode"), "{text}");
     assert!(!text.contains("[tabs]"), "{text}");
     assert!(text.contains("glass = \"off\""));
@@ -121,7 +121,7 @@ fn round_trip_writes_only_the_difference() {
     assert_eq!(loaded.config, config);
     assert!(loaded.warnings.is_empty());
     // Back to defaults: the keys disappear again.
-    let back = Config::default().save(&p).unwrap();
+    let back = Config::default().save_sections(&p, &Section::ALL).unwrap();
     assert!(!back.contains("glass"), "{back}");
     assert!(!back.contains("vps"), "{back}");
 }
@@ -135,7 +135,7 @@ fn save_preserves_comments_order_and_unknown_fields() {
     let mut config = Config::load(&p).unwrap().config;
     config.appearance.glass_intensity = 3;
     config.appearance.mode = ThemeMode::Auto;
-    config.save(&p).unwrap();
+    config.save_sections(&p, &Section::ALL).unwrap();
     let text = std::fs::read_to_string(p.config_file()).unwrap();
     assert!(text.starts_with("# my settings\n[appearance]\n"), "{text}");
     assert!(text.contains("glass_intensity = 3"));
@@ -152,7 +152,7 @@ fn editing_a_value_keeps_its_trailing_comment() {
         .config;
     config.appearance.glass_intensity = 9;
     let text = config
-        .render("[appearance]\nglass_intensity = 7 # mine\n")
+        .render_sections("[appearance]\nglass_intensity = 7 # mine\n", &Section::ALL)
         .unwrap();
     assert_eq!(text, "[appearance]\nglass_intensity = 9 # mine\n");
 }
@@ -200,7 +200,7 @@ fn watcher_reports_external_edits_and_ignores_its_own_saves() {
 
     let mut mine = Config::default();
     mine.terminal.font_size = 20.0;
-    watcher.save(&mine).unwrap();
+    watcher.save(&mine, &[Section::Terminal]).unwrap();
 
     std::fs::write(p.config_file(), "[power]\ninhibit_lid = true\nwat = 1\n").unwrap();
     let change = wait(&rx);
@@ -242,13 +242,12 @@ fn host_cache_round_trips_with_hash_and_unknown_fields() {
     let list: HostList = serde_json::from_str(HOSTS).unwrap();
     let config = Config {
         hosts: HostCache {
-            primary: Some("home.example.ts.net".into()),
             hosts: list.hosts,
             hash: Some(list.hash),
         },
         ..Config::default()
     };
-    let text = config.render("").unwrap();
+    let text = config.render_sections("", &Section::ALL).unwrap();
     assert!(text.contains("[[hosts.cached]]"), "{text}");
     assert!(text.contains("hash = \"9f2c4e1a\""), "{text}");
     let loaded = Config::parse(&text).unwrap();
@@ -262,7 +261,11 @@ fn host_cache_round_trips_with_hash_and_unknown_fields() {
     let mut expected = config.clone();
     expected.hosts.hosts[0].extra = host.extra.clone();
     assert_eq!(loaded.config, expected);
-    assert_eq!(expected.render(&text).unwrap(), text, "stable rewrite");
+    assert_eq!(
+        expected.render_sections(&text, &Section::ALL).unwrap(),
+        text,
+        "stable rewrite"
+    );
 }
 
 #[test]
@@ -287,7 +290,7 @@ fn save_section_keeps_hand_edits_made_after_load() {
     std::fs::write(p.config_file(), hand).unwrap();
     // ...and only the session sort changed in the app.
     config.sessions.sort_sessions = SortMode::Name;
-    let text = config.save_section(&p, Section::Sessions).unwrap();
+    let text = config.save_sections(&p, &[Section::Sessions]).unwrap();
     let loaded = Config::load(&p).unwrap().config;
     assert!((loaded.terminal.font_size - 17.0).abs() < 1e-9, "{text}");
     assert!(text.contains("# bigger"), "{text}");
@@ -309,7 +312,7 @@ fn old_sessions_order_is_ignored_with_a_warning() {
     // Saving keeps the line as the user left it.
     let saved = loaded
         .config
-        .render_section(text, Section::Sessions)
+        .render_sections(text, &[Section::Sessions])
         .unwrap();
     assert!(saved.contains("order = [\"b\", \"a\"]"), "{saved}");
 }
@@ -319,7 +322,7 @@ fn panel_section_round_trips_and_clamps_width() {
     let mut config = Config::default();
     config.panel.width = 480;
     config.panel.tab = super::PanelTab::Git;
-    let text = config.render_section("", Section::Panel).unwrap();
+    let text = config.render_sections("", &[Section::Panel]).unwrap();
     assert!(
         text.contains("[panel]") && text.contains("width = 480"),
         "{text}"

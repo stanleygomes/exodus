@@ -53,20 +53,6 @@ impl SortPrefs {
         s.sort_sessions = to_config(self.sessions);
         s.sort_tabs = to_config(self.tabs);
     }
-
-    /// Grava no `config.toml` só o `[sessions]`, relendo o arquivo: o
-    /// resto (fonte, atalhos, comentários) fica como está no disco, mesmo
-    /// se foi editado à mão depois que o app abriu.
-    pub fn save(
-        &self,
-        config: &mut config::Config,
-        paths: &config::Paths,
-    ) -> Result<(), config::ConfigError> {
-        self.write_to(&mut config.sessions);
-        config
-            .save_section(paths, config::Section::Sessions)
-            .map(|_| ())
-    }
 }
 
 /// Nome mostrado na linha: o rótulo da janela, se houver; senão o nome

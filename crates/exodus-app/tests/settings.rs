@@ -100,6 +100,72 @@ fn ida_e_volta_pela_janela_grava_so_o_diferente() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// Valores inválidos escritos à mão: fora da faixa e com erro de digitação.
+const INVALID: &str = "[terminal]\nfont_size = 80\ncursor_style = \"Bloc\"\n";
+
+#[test]
+fn gravacoes_do_app_nao_apagam_edicoes_a_mao() {
+    use exodus_app::workspace::order::SortPrefs;
+    use exodus_core::hosts::{Host, HostCache};
+    use exodus_core::sort::SortMode;
+
+    let dir = temp_dir("invalid");
+    let paths = Paths::under(&dir);
+    std::fs::create_dir_all(paths.config_dir()).unwrap();
+    std::fs::write(paths.config_file(), INVALID).unwrap();
+    let (mut store, rx) = Store::open(Some(paths.clone()));
+    let rx = rx.expect("vigia de pé");
+    assert_eq!(store.warnings().len(), 2);
+    let survived = |what: &str| {
+        let text = std::fs::read_to_string(paths.config_file()).unwrap();
+        assert!(text.starts_with(INVALID), "{what} apagou: {text}");
+        text
+    };
+    // Painel (largura), lateral (ordenação) e hosts_changed (lista).
+    store.edit(|c| c.panel.width = 480);
+    survived("painel");
+    let prefs = SortPrefs {
+        tabs: SortMode::Name,
+        ..SortPrefs::default()
+    };
+    store.edit(|c| prefs.write_to(&mut c.sessions));
+    survived("lateral");
+    let cache = HostCache {
+        hosts: vec![Host {
+            id: "host:1".into(),
+            label: "vps".into(),
+            endpoints: vec!["vps.example.ts.net".into()],
+            ..Host::default()
+        }],
+        hash: Some("h1".into()),
+    };
+    store.edit(|c| c.hosts = cache);
+    let text = survived("hosts_changed");
+    assert!(text.contains("width = 480") && text.contains("sort_tabs = \"name\""));
+    assert!(text.contains("label = \"vps\""), "{text}");
+
+    // Edição à mão em outra seção logo antes de uma gravação do app.
+    std::fs::write(
+        paths.config_file(),
+        format!("{text}\n[power]\ninhibit_lid = true\n"),
+    )
+    .unwrap();
+    store.edit(|c| c.panel.width = 500);
+    let text = survived("gravação logo depois da edição à mão");
+    assert!(text.contains("inhibit_lid = true") && text.contains("width = 500"));
+    let change = loop {
+        let c = rx.recv_timeout(TIMEOUT).expect("edição à mão avisada");
+        if c.config.power.inhibit_lid {
+            break c;
+        }
+    };
+    store.external(change);
+    assert!(store.config().power.inhibit_lid);
+    assert_eq!(store.config().panel.width, 500);
+    drop(store);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 #[test]
 fn keybindings_sobrescreve_none_desliga_e_conflito_aparece() {
     let text = "[keybindings]\n\

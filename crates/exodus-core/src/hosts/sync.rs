@@ -9,12 +9,11 @@ use super::{
     diff,
 };
 
-/// What `config.toml` stores: the main server, the last list and its hash.
+/// What `config.toml` stores: the last list and its hash. The main server
+/// ("home") is the one the app connects to (`--endpoint`, by default the
+/// local socket); it is not configurable in the file.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct HostCache {
-    /// Endpoint of the main server ("home"); `None` = the local socket.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub primary: Option<String>,
     /// Last known list, for when the main server is offline.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hosts: Vec<Host>,

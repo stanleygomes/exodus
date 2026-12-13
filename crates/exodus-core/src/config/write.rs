@@ -1,44 +1,46 @@
 //! Writing the config: only what differs from the default, editing the
 //! existing document so comments, order and unknown fields survive.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use toml_edit::{DocumentMut, Item, Table, Value};
+use toml_edit::{DocumentMut, Item, Table, TableLike, Value};
 
-use super::fields::Writer;
+use super::fields::{Reader, Writer};
 use super::sections::FileSection;
-use super::{Config, ConfigError, Paths, Section};
+use super::{Config, ConfigError, Paths, Section, WarningKind};
 
 impl Config {
     /// Produce the new file text from the current one (`existing` may be
-    /// empty). Fails on invalid TOML so a hand-broken file is never clobbered.
-    pub fn render(&self, existing: &str) -> Result<String, ConfigError> {
+    /// empty), writing only `sections` from `self`: the rest of `existing`
+    /// stays as it is, including hand edits made after this config was
+    /// loaded. In the sections written, a key whose value in `existing` is
+    /// invalid (a warning on load) keeps its raw text unless `self` changed
+    /// that field. Fails on invalid TOML so a hand-broken file is never
+    /// clobbered.
+    pub fn render_sections(
+        &self,
+        existing: &str,
+        sections: &[Section],
+    ) -> Result<String, ConfigError> {
         let mut doc: DocumentMut = existing
             .parse()
             .map_err(|e: toml_edit::TomlError| ConfigError::Syntax(e.to_string()))?;
-        for section in Section::ALL {
-            self.write_one(&mut doc, section);
+        for section in sections {
+            self.write_one(&mut doc, *section);
         }
         Ok(doc.to_string())
     }
 
-    /// Like [`Config::render`], but only `section` comes from `self`: the
-    /// rest of `existing` stays as it is, including hand edits made after
-    /// this config was loaded.
-    pub fn render_section(&self, existing: &str, section: Section) -> Result<String, ConfigError> {
-        let mut doc: DocumentMut = existing
-            .parse()
-            .map_err(|e: toml_edit::TomlError| ConfigError::Syntax(e.to_string()))?;
-        self.write_one(&mut doc, section);
-        Ok(doc.to_string())
-    }
-
-    /// Save only `section`, re-reading the file first (atomic, like
-    /// [`Config::save`]).
-    pub fn save_section(&self, paths: &Paths, section: Section) -> Result<String, ConfigError> {
+    /// Save only `sections` to `config.toml`, re-reading the file from
+    /// disk first; atomic (temp file + rename). Returns the new text.
+    pub fn save_sections(
+        &self,
+        paths: &Paths,
+        sections: &[Section],
+    ) -> Result<String, ConfigError> {
         let path = paths.config_file();
         let existing = read_or_empty(&path)?;
-        let text = self.render_section(&existing, section)?;
+        let text = self.render_sections(&existing, sections)?;
         if text != existing {
             write_atomic(&path, &text)?;
         }
@@ -58,17 +60,6 @@ impl Config {
             Section::Keybindings => write_keybindings(doc, self),
         }
     }
-
-    /// Save to `config.toml`, atomically (temp file + rename).
-    pub fn save(&self, paths: &Paths) -> Result<String, ConfigError> {
-        let path = paths.config_file();
-        let existing = read_or_empty(&path)?;
-        let text = self.render(&existing)?;
-        if text != existing {
-            write_atomic(&path, &text)?;
-        }
-        Ok(text)
-    }
 }
 
 pub(super) fn read_or_empty(path: &Path) -> Result<String, ConfigError> {
@@ -82,19 +73,48 @@ pub(super) fn read_or_empty(path: &Path) -> Result<String, ConfigError> {
     }
 }
 
-/// Write `text` to `path` through a sibling temp file and a rename.
+/// Write `text` to `path` through a temp file and a rename. A symlink is
+/// kept: the text goes to the file it points to (temp file and rename in
+/// the target's folder).
 pub(crate) fn write_atomic(path: &Path, text: &str) -> Result<(), ConfigError> {
     let io = |source| ConfigError::Io {
         path: path.to_owned(),
         source,
     };
-    if let Some(dir) = path.parent() {
+    let target = resolve_link(path).map_err(io)?;
+    if let Some(dir) = target.parent() {
         std::fs::create_dir_all(dir).map_err(io)?;
     }
-    let tmp = path.with_extension("toml.tmp");
+    let mut name = target.file_name().unwrap_or_default().to_owned();
+    name.push(".tmp");
+    let tmp = target.with_file_name(name);
     std::fs::write(&tmp, text).map_err(io)?;
-    std::fs::rename(&tmp, path).map_err(io)
+    std::fs::rename(&tmp, &target).map_err(io)
 }
+
+/// The file `path` ends up at, following symlinks (also dangling ones and
+/// chains, up to a limit); `path` itself when it is not a link.
+pub(super) fn resolve_link(path: &Path) -> std::io::Result<PathBuf> {
+    let mut current = path.to_owned();
+    for _ in 0..MAX_LINKS {
+        match std::fs::symlink_metadata(&current) {
+            Ok(meta) if meta.file_type().is_symlink() => {
+                let next = std::fs::read_link(&current)?;
+                current = match current.parent() {
+                    Some(dir) if next.is_relative() => dir.join(next),
+                    _ => next,
+                };
+            }
+            Ok(_) => return Ok(current),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(current),
+            Err(e) => return Err(e),
+        }
+    }
+    Err(std::io::Error::other("too many levels of symbolic links"))
+}
+
+/// Symlinks followed before giving up (a loop).
+const MAX_LINKS: usize = 40;
 
 /// Get the table `name`, creating it when absent or not a table. The flag
 /// tells whether it was created now.
@@ -112,10 +132,39 @@ fn write_section<S: FileSection>(doc: &mut DocumentMut, section: &S) {
     let Some(table) = item.as_table_like_mut() else {
         return;
     };
-    section.write(&mut Writer::new(table));
+    let keep = invalid_kept(&*table, section);
+    section.write(&mut Writer::keeping(table, keep));
     if created && table.is_empty() {
         doc.as_table_mut().remove(S::NAME);
     }
+}
+
+/// Keys of `table` whose value is invalid (a warning on load) and that
+/// `section` leaves as loaded: writing them would turn what the user wrote
+/// by hand into the default.
+fn invalid_kept<S: FileSection>(table: &dyn TableLike, section: &S) -> Vec<String> {
+    let mut warnings = Vec::new();
+    let loaded = {
+        let mut reader = Reader::new(Some(table), S::NAME, &mut warnings);
+        S::read(&mut reader)
+    };
+    let prefix = format!("{}.", S::NAME);
+    let (as_loaded, as_now) = (rendered(&loaded), rendered(section));
+    let text = |t: &Table, key: &str| t.get(key).map(Item::to_string);
+    warnings
+        .iter()
+        .filter(|w| matches!(w.kind, WarningKind::InvalidValue(_)))
+        .filter_map(|w| w.path.strip_prefix(&prefix))
+        .filter(|key| text(&as_loaded, key) == text(&as_now, key))
+        .map(str::to_owned)
+        .collect()
+}
+
+/// What `section` writes on an empty table.
+fn rendered<S: FileSection>(section: &S) -> Table {
+    let mut table = Table::new();
+    section.write(&mut Writer::new(&mut table));
+    table
 }
 
 fn write_keybindings(doc: &mut DocumentMut, config: &Config) {
@@ -123,8 +172,11 @@ fn write_keybindings(doc: &mut DocumentMut, config: &Config) {
     let Some(table) = item.as_table_like_mut() else {
         return;
     };
+    // Entries that are not a string were ignored on load (with a warning):
+    // they stay as the user wrote them.
     let stale: Vec<String> = table
         .iter()
+        .filter(|(_, v)| v.as_str().is_some())
         .map(|(k, _)| k.to_owned())
         .filter(|k| !config.keybindings.contains_key(k))
         .collect();

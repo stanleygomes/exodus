@@ -221,3 +221,5 @@ fn read_keybindings(doc: &DocumentMut, warnings: &mut Vec<Warning>) -> BTreeMap<
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_write;

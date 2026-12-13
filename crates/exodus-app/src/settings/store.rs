@@ -1,7 +1,9 @@
 //! O config ao vivo, sem GPUI: lido uma vez na abertura, atualizado pelas
 //! edições externas (`ConfigWatcher`) e pelas da janela de Configurações.
-//! Toda gravação passa por `ConfigWatcher::save` (só o que difere do
-//! padrão, comentários e campos desconhecidos preservados, sem eco).
+//! Toda gravação passa por `ConfigWatcher::save`: só as seções que
+//! mudaram, sobre o arquivo relido do disco (edição à mão em outra seção
+//! sobrevive), só o que difere do padrão, comentários, campos
+//! desconhecidos e valores inválidos escritos à mão preservados, sem eco.
 
 use std::sync::mpsc::Receiver;
 
@@ -101,15 +103,15 @@ impl Store {
         if changed.is_empty() {
             return changed;
         }
-        self.save_error = self.save(&next).err();
+        self.save_error = self.save(&next, &changed).err();
         self.set(next);
         changed
     }
 
-    fn save(&self, config: &Config) -> Result<(), String> {
+    fn save(&self, config: &Config, sections: &[Section]) -> Result<(), String> {
         let result = match (&self.watcher, &self.paths) {
-            (Some(w), _) => w.save(config),
-            (None, Some(p)) => config.save(p).map(|_| ()),
+            (Some(w), _) => w.save(config, sections),
+            (None, Some(p)) => config.save_sections(p, sections).map(|_| ()),
             (None, None) => Ok(()),
         };
         result.map_err(|e| {

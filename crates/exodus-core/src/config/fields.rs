@@ -170,15 +170,30 @@ impl<'a> Reader<'a> {
 /// Writes fields of one table; a field equal to its default is removed.
 pub(super) struct Writer<'a> {
     table: &'a mut dyn TableLike,
+    /// Keys left as they are (invalid values written by hand).
+    keep: Vec<String>,
 }
 
 impl<'a> Writer<'a> {
     pub(super) fn new(table: &'a mut dyn TableLike) -> Self {
-        Self { table }
+        Self::keeping(table, Vec::new())
+    }
+
+    /// Like [`Writer::new`], but the `keep` keys are never touched.
+    pub(super) fn keeping(table: &'a mut dyn TableLike, keep: Vec<String>) -> Self {
+        Self { table, keep }
+    }
+
+    /// Is `key` left as it is?
+    pub(super) fn keeps(&self, key: &str) -> bool {
+        self.keep.iter().any(|k| k == key)
     }
 
     /// Set `key` to `value`, or drop it when `is_default`.
     pub(super) fn put(&mut self, key: &str, value: Value, is_default: bool) {
+        if self.keeps(key) {
+            return;
+        }
         if is_default {
             self.table.remove(key);
             return;

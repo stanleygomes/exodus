@@ -1,4 +1,10 @@
 //! Live reload: reacts to filesystem events (inotify), never polls.
+//!
+//! Saves of the app write only the sections that changed, over the text
+//! re-read from disk, so a hand edit of another section saved just before
+//! survives. If that hand edit had not been reported yet, it still is
+//! (the save does not swallow it). When `config.toml` is a symlink, the
+//! folder of its target is watched too.
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -7,7 +13,7 @@ use std::time::Duration;
 
 use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 
-use super::write::{read_or_empty, write_atomic};
+use super::write::{read_or_empty, resolve_link, write_atomic};
 use super::{Config, ConfigError, Paths, Section, Warning, WarningKind};
 
 /// The result of an external edit of `config.toml`.
@@ -61,13 +67,17 @@ impl ConfigWatcher {
         let (wake, woken) = mpsc::channel();
         let (worker_state, worker_path) = (Arc::clone(&state), path.clone());
         std::thread::spawn(move || debounced_reload(&woken, &worker_state, &worker_path, &tx));
+        let target = resolve_link(&path).unwrap_or_else(|_| path.clone());
         let handler = {
-            let path = path.clone();
-            move |event: notify::Result<notify::Event>| on_event(&path, &wake, event)
+            let (path, target) = (path.clone(), target.clone());
+            move |event: notify::Result<notify::Event>| on_event(&[&path, &target], &wake, event)
         };
         let mut watcher = notify::recommended_watcher(handler)?;
         // The parent directory: editors replace the file by renaming.
         watcher.watch(paths.config_dir(), RecursiveMode::NonRecursive)?;
+        if let Some(dir) = target.parent().filter(|d| *d != paths.config_dir()) {
+            watcher.watch(dir, RecursiveMode::NonRecursive)?;
+        }
         Ok((
             Self {
                 _watcher: watcher,
@@ -78,27 +88,33 @@ impl ConfigWatcher {
         ))
     }
 
-    /// Save `config` and remember it as the current text, so the resulting
-    /// filesystem event is ignored.
-    pub fn save(&self, config: &Config) -> Result<(), ConfigError> {
+    /// Save the `sections` of `config` that changed, over the file as it
+    /// is on disk now, and remember the result so the filesystem event of
+    /// this write is ignored. A hand edit not reported yet still is.
+    pub fn save(&self, config: &Config, sections: &[Section]) -> Result<(), ConfigError> {
         let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
-        let text = config.render(&read_or_empty(&self.path)?)?;
-        if text != state.text {
+        let disk = read_or_empty(&self.path)?;
+        let text = config.render_sections(&disk, sections)?;
+        if text != disk {
             write_atomic(&self.path, &text)?;
         }
-        state.text = text;
+        // The disk had an edit not seen yet: leave the old text so the
+        // reload after this write reports it (diffed against `config`).
+        if disk == state.text {
+            state.text = text;
+        }
         state.config = config.clone();
         Ok(())
     }
 }
 
-fn on_event(path: &Path, wake: &Sender<()>, event: notify::Result<notify::Event>) {
+fn on_event(paths: &[&PathBuf], wake: &Sender<()>, event: notify::Result<notify::Event>) {
     let Ok(event) = event else { return };
     let relevant = matches!(
         event.kind,
         EventKind::Create(_) | EventKind::Modify(_) | EventKind::Remove(_)
     );
-    if relevant && event.paths.iter().any(|p| p == path) {
+    if relevant && event.paths.iter().any(|p| paths.contains(&p)) {
         // A closed channel just means the watcher is shutting down.
         let _ = wake.send(());
     }
