@@ -69,7 +69,7 @@ impl NotesView {
         let editor_style = style::editor(&mono);
         let editor =
             cx.new(|cx| TextEditor::new("", editor_style, Box::new(Markdown::default()), cx));
-        let search_style = style::field(&mono, "Buscar notas");
+        let search_style = style::field("Buscar notas");
         let search = cx.new(|cx| TextEditor::new("", search_style, Box::new(Plain), cx));
         let (state, error) = match NotesState::open(&dir, SystemClock::new()) {
             Ok(s) => (Some(s), None),

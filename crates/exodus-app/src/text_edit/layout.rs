@@ -9,14 +9,17 @@
 //! editor de código), uma linha lógica = uma linha da tela e nada é
 //! guardado nem medido.
 //!
-//! A largura de cada caractere vem de fora (a vista mede com a fonte; os
-//! testes usam larguras fixas) e fica num cache. Fonte mono e linha ASCII:
-//! nem o cache é consultado.
+//! A largura vem de fora ([`Measure`]: a vista mede com a fonte; os
+//! testes usam larguras fixas). Fonte mono: caractere a caractere, num
+//! cache, e linha ASCII nem consulta o cache. Fonte proporcional (campos
+//! da UI): cada linha lógica é moldada inteira pela fonte real (kerning) e
+//! o x de cada caractere fica em [`LineXs`], incremental como a quebra.
 
 use std::collections::HashMap;
 use std::ops::Range;
 
 use super::buffer::{Buffer, Change};
+use super::measure::{LineXs, Measure, splice};
 
 /// Uma linha na tela.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,13 +40,13 @@ struct CharWidths {
 }
 
 impl CharWidths {
-    fn width(&mut self, c: char, measure: &mut dyn FnMut(char) -> f32) -> f32 {
+    fn width(&mut self, c: char, measure: &mut dyn Measure) -> f32 {
         if c.is_ascii()
             && let Some(w) = self.ascii
         {
             return w;
         }
-        *self.map.entry(c).or_insert_with(|| measure(c))
+        *self.map.entry(c).or_insert_with(|| measure.char_width(c))
     }
 
     fn known(&self, c: char) -> f32 {
@@ -63,6 +66,8 @@ pub struct Layout {
     /// Primeira linha da tela de cada linha lógica (+ o total no fim).
     first_row: Vec<usize>,
     widths: CharWidths,
+    /// X por caractere de cada linha (só fonte proporcional).
+    xs: LineXs,
     /// Largura da quebra; `None` = sem quebra.
     width: Option<f32>,
     /// Linhas lógicas (sem quebra, é tudo que se guarda).
@@ -80,7 +85,7 @@ impl Layout {
         version: u64,
         changes: &[Change],
         width: Option<f32>,
-        measure: &mut dyn FnMut(char) -> f32,
+        measure: &mut dyn Measure,
     ) -> bool {
         let same_width = match (self.width, width) {
             (None, None) => true,
@@ -92,14 +97,20 @@ impl Layout {
         }
         let full = !same_width || self.version.is_none() || changes.is_empty();
         if full {
-            self.widths.fallback = measure('0');
-            let (i, m) = (measure('i'), measure('M'));
+            self.widths.fallback = measure.char_width('0');
+            let (i, m) = (measure.char_width('i'), measure.char_width('M'));
             self.widths.ascii = ((i - m).abs() < 0.01).then_some(i);
         }
         self.width = width;
         self.version = Some(version);
         self.lines = buffer.line_count();
         self.rewrapped = 0;
+        if self.widths.ascii.is_none() {
+            let line = |i: usize| buffer.line(i);
+            self.xs.update(self.lines, changes, full, &line, measure);
+        } else {
+            self.xs.clear();
+        }
         let Some(width) = width else {
             self.breaks.clear();
             self.first_row.clear();
@@ -129,21 +140,25 @@ impl Layout {
         self.width.is_some()
     }
 
-    fn splice(&mut self, changes: &[Change]) {
-        for c in changes {
-            let last = self.breaks.len().saturating_sub(1);
-            let (s, old_end) = (c.start_pos.0.min(last), c.old_end_pos.0.min(last));
-            let fresh = c.new_end_pos.0.saturating_sub(c.start_pos.0) + 1;
-            self.breaks
-                .splice(s..=old_end.max(s), std::iter::repeat_n(None, fresh));
-        }
+    /// Linhas que a última atualização moldou (fonte proporcional).
+    #[must_use]
+    pub const fn shaped(&self) -> usize {
+        self.xs.shaped()
     }
 
-    fn rewrap(&mut self, buffer: &Buffer, width: f32, measure: &mut dyn FnMut(char) -> f32) {
+    fn splice(&mut self, changes: &[Change]) {
+        splice(&mut self.breaks, changes);
+    }
+
+    fn rewrap(&mut self, buffer: &Buffer, width: f32, measure: &mut dyn Measure) {
         for line in 0..self.breaks.len() {
             if self.breaks[line].is_none() {
                 let text = buffer.line(line);
-                self.breaks[line] = Some(wrap_line(&mut self.widths, &text, width, measure));
+                let mut w = |k: usize, c: char| match self.xs.width(line, k) {
+                    Some(w) => w,
+                    None => self.widths.width(c, measure),
+                };
+                self.breaks[line] = Some(wrap_line(&text, width, &mut w));
                 self.rewrapped += 1;
             }
         }
@@ -233,11 +248,30 @@ impl Layout {
             return 0.0;
         };
         let end = offset.clamp(row.range.start, row.range.end);
+        let base = self.char_base(buffer, &row);
         buffer
             .slice(row.range.start..end)
             .chars()
-            .map(|c| self.widths.known(c))
+            .enumerate()
+            .map(|(j, c)| self.known(row.line, base + j, c))
             .sum()
+    }
+
+    /// Largura do caractere `c`, o `k`-ésimo da linha lógica `line`.
+    fn known(&self, line: usize, k: usize, c: char) -> f32 {
+        self.xs
+            .width(line, k)
+            .unwrap_or_else(|| self.widths.known(c))
+    }
+
+    /// Quantos caracteres da linha lógica vêm antes da linha da tela `row`
+    /// (só conta com fonte proporcional; na mono não é usado).
+    fn char_base(&self, buffer: &Buffer, row: &Row) -> usize {
+        if !self.xs.has(row.line) {
+            return 0;
+        }
+        let start = buffer.line_start(row.line);
+        buffer.slice(start..row.range.start).chars().count()
     }
 
     /// Posição mais próxima de `x` na linha da tela `row`.
@@ -248,9 +282,10 @@ impl Layout {
             return 0;
         };
         let text = buffer.slice(r.range.clone());
+        let base = self.char_base(buffer, &r);
         let mut acc = 0.0;
-        for (i, c) in text.char_indices() {
-            let w = self.widths.known(c);
+        for (j, (i, c)) in text.char_indices().enumerate() {
+            let w = self.known(r.line, base + j, c);
             if x < acc + w / 2.0 {
                 return r.range.start + i;
             }
@@ -294,20 +329,16 @@ impl Layout {
     }
 }
 
-/// Onde a linha `text` quebra (bytes relativos), na largura `width`.
-fn wrap_line(
-    widths: &mut CharWidths,
-    text: &str,
-    width: f32,
-    measure: &mut dyn FnMut(char) -> f32,
-) -> Vec<u32> {
+/// Onde a linha `text` quebra (bytes relativos), na largura `width`;
+/// `char_width(k, c)` = largura do `k`-ésimo caractere.
+fn wrap_line(text: &str, width: f32, char_width: &mut dyn FnMut(usize, char) -> f32) -> Vec<u32> {
     let mut out = Vec::new();
     let mut start = 0;
     let mut x = 0.0;
     // Depois do último espaço da linha da tela atual (onde quebrar).
     let mut brk: Option<(usize, f32)> = None;
-    for (i, c) in text.char_indices() {
-        let w = widths.width(c, measure);
+    for (k, (i, c)) in text.char_indices().enumerate() {
+        let w = char_width(k, c);
         // Espaço que estoura fica pendurado no fim (não abre linha).
         if x + w > width && i > start && !c.is_whitespace() {
             let (at, consumed) = match brk {

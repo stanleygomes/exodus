@@ -260,6 +260,12 @@ impl TextEditor {
 
     /// Troca o estilo (o tema do terminal mudou com a aba aberta).
     pub fn set_style(&mut self, style: EditorStyle, cx: &mut Context<Self>) {
+        let font_changed = style.font_family != self.style.font_family
+            || (style.font_size - self.style.font_size).abs() > f32::EPSILON;
+        if font_changed {
+            // Larguras e quebras eram da fonte antiga.
+            self.layout = Layout::default();
+        }
         self.style = style;
         cx.notify();
     }

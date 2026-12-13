@@ -57,7 +57,7 @@ impl EditorTab {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Entity<TextEditor> {
-        let st = field(&self.mono, hint);
+        let st = field(hint);
         let ed =
             cx.new(|cx| TextEditor::new("", st, Box::new(crate::text_edit::highlight::Plain), cx));
         let sub = cx.subscribe_in(&ed, window, |t, which, e: &EditorEvent, window, cx| {

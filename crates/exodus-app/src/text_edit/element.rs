@@ -13,6 +13,7 @@ use gpui::{
 };
 
 use super::highlight::{Span, SpanStyle};
+use super::measure::{Measure, xs_from_glyphs};
 use super::view::TextEditor;
 
 /// O elemento; o estado fica na vista.
@@ -131,6 +132,41 @@ fn paint_lines(
     }
 }
 
+/// Mede com a fonte do editor: caractere a caractere (mono) ou a linha
+/// inteira moldada pelo GPUI (proporcional, com kerning).
+struct FontMeasure {
+    ts: std::rc::Rc<gpui::WindowTextSystem>,
+    font_id: gpui::FontId,
+    size: Pixels,
+    run: TextRun,
+}
+
+impl Measure for FontMeasure {
+    fn char_width(&mut self, c: char) -> f32 {
+        let fallback = f32::from(self.size) * 0.6;
+        self.ts
+            .advance(self.font_id, self.size, c)
+            .map_or(fallback, |s| f32::from(s.width))
+    }
+
+    fn line_xs(&mut self, line: &str) -> Vec<f32> {
+        let run = TextRun {
+            len: line.len(),
+            ..self.run.clone()
+        };
+        let layout = self
+            .ts
+            .layout_line(line, self.size, std::slice::from_ref(&run), None);
+        let mut glyphs: Vec<(usize, f32)> = layout
+            .runs
+            .iter()
+            .flat_map(|r| &r.glyphs)
+            .map(|g| (g.index, f32::from(g.position.x)))
+            .collect();
+        xs_from_glyphs(line, &mut glyphs, f32::from(layout.width))
+    }
+}
+
 impl TextEditor {
     /// Quebra, realça, rola até o cursor e molda as linhas visíveis.
     fn prepare(&mut self, bounds: Bounds<Pixels>, focused: bool, window: &mut Window) -> Prepared {
@@ -181,12 +217,11 @@ impl TextEditor {
 
     fn relayout(&mut self, width: f32, window: &mut Window) {
         let ts = window.text_system().clone();
-        let font_id = ts.resolve_font(&self.font(SpanStyle::default()));
-        let size = px(self.style.font_size);
-        let fallback = self.style.font_size * 0.6;
-        let mut measure = |c: char| {
-            ts.advance(font_id, size, c)
-                .map_or(fallback, |s| f32::from(s.width))
+        let mut measure = FontMeasure {
+            font_id: ts.resolve_font(&self.font(SpanStyle::default())),
+            ts,
+            size: px(self.style.font_size),
+            run: self.text_run(0, SpanStyle::default(), false),
         };
         let changes = self.model.take_changes();
         let version = self.model.version();
@@ -253,7 +288,7 @@ impl TextEditor {
     fn font(&self, style: SpanStyle) -> Font {
         let mut font = gpui::font(self.style.font_family.clone());
         // Ligadura junta `->` num glifo só e desalinha a grade de colunas
-        // (cursor e seleção medem caractere a caractere).
+        // (na mono, cursor e seleção medem caractere a caractere).
         font.features = gpui::FontFeatures::disable_ligatures();
         if style.bold {
             font.weight = FontWeight::BOLD;

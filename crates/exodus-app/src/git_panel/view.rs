@@ -141,9 +141,9 @@ pub struct GitView {
     _subs: Vec<Subscription>,
 }
 
-/// Campo de uma linha na fonte mono.
-pub(super) fn field_style(mono: &SharedString, hint: &'static str) -> EditorStyle {
-    crate::notes::style::field(mono, hint)
+/// Campo de uma linha na fonte da interface.
+pub(super) fn field_style(hint: &'static str) -> EditorStyle {
+    crate::notes::style::field(hint)
 }
 
 impl GitView {
@@ -165,7 +165,7 @@ impl GitView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let (message, branch_field, stash_field) = Self::fields(&mono, cx);
+        let (message, branch_field, stash_field) = Self::fields(cx);
         let subs = vec![
             cx.observe_window_activation(window, |v: &mut Self, window, cx| {
                 if window.is_window_active() {
@@ -224,15 +224,15 @@ impl GitView {
 
     /// A caixa do commit e os campos de branch e de stash.
     fn fields(
-        mono: &SharedString,
         cx: &mut Context<Self>,
     ) -> (Entity<TextEditor>, Entity<TextEditor>, Entity<TextEditor>) {
-        let mut msg_style = crate::notes::style::editor(mono);
+        // A mensagem é texto de gente, não código: fonte da interface.
+        let mut msg_style = crate::notes::style::editor(&crate::app::theme::UI_FONT.into());
         msg_style.placeholder = Some("Mensagem (Ctrl+Enter faz o commit)".into());
         msg_style.padding = 8.0;
         let message = cx.new(|cx| TextEditor::new("", msg_style, Box::new(LimitMarks), cx));
         let field = |hint| {
-            let style = field_style(mono, hint);
+            let style = field_style(hint);
             move |cx: &mut Context<TextEditor>| TextEditor::new("", style, Box::new(Plain), cx)
         };
         let branch = cx.new(field("Buscar branch"));

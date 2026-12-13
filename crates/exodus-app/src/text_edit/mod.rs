@@ -9,8 +9,9 @@
 //!   linha). Sem GPUI.
 //! - [`search`]: buscar no texto. Sem GPUI.
 //! - [`layout`]: quebra de linha visual **incremental por linha** e
-//!   posições x/linha, com as larguras dos caracteres vindas de fora. Sem
-//!   GPUI.
+//!   posições x/linha, com as larguras vindas de fora ([`measure`]: mono
+//!   caractere a caractere; proporcional moldada por linha, com cache).
+//!   Sem GPUI.
 //! - [`highlight`]: a trait do realce (quem usa diz as cores).
 //! - [`keys`]: tecla → comando. Sem estado.
 //! - `view`, `commands`, `input`, `ime`, `element`, `gutter`: a parte GPUI
@@ -34,6 +35,7 @@ mod ime;
 mod input;
 pub mod keys;
 pub mod layout;
+pub mod measure;
 pub mod model;
 pub mod ops;
 pub mod search;

@@ -34,7 +34,7 @@ impl NotesView {
     /// Campo de renomear com o título atual.
     fn start_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let title = self.title();
-        let field_style = style::field(&self.mono, "Nome da nota");
+        let field_style = style::field("Nome da nota");
         let field = cx.new(|cx| {
             let mut e = TextEditor::new(&title, field_style, Box::new(Plain), cx);
             e.select_all_text();

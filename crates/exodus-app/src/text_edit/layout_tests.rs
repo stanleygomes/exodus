@@ -1,4 +1,5 @@
 use super::*;
+use crate::text_edit::measure::Measure;
 use crate::text_edit::model::TextModel;
 
 /// Cada caractere 1, os largos (CJK) 2.
@@ -114,4 +115,77 @@ fn editar_uma_linha_so_refaz_ela() {
     let mut fresh = Layout::default();
     fresh.update(m.buffer(), 100, &[], Some(8.0), &mut mono);
     assert_eq!(texts(m.buffer(), &l), texts(m.buffer(), &fresh));
+}
+
+/// Fonte proporcional com kerning: "V" depois de "A" encosta 0,5.
+struct Kern {
+    lines: usize,
+}
+
+impl Measure for Kern {
+    fn char_width(&mut self, c: char) -> f32 {
+        if c == 'i' { 1.0 } else { 2.0 }
+    }
+
+    fn line_xs(&mut self, line: &str) -> Vec<f32> {
+        self.lines += 1;
+        let mut out = vec![0.0];
+        let mut prev = None;
+        for c in line.chars() {
+            let kern = if prev == Some('A') && c == 'V' {
+                -0.5
+            } else {
+                0.0
+            };
+            let x = out.last().copied().unwrap_or(0.0);
+            // O kerning puxa o próprio "V" para trás.
+            if let Some(last) = out.last_mut() {
+                *last = x + kern;
+            }
+            out.push(x + kern + self.char_width(c));
+            prev = Some(c);
+        }
+        out
+    }
+}
+
+#[test]
+fn proporcional_usa_a_linha_moldada() {
+    let b = Buffer::new("AVi\nxx");
+    let mut l = Layout::default();
+    let mut k = Kern { lines: 0 };
+    l.update(&b, 0, &[], None, &mut k);
+    assert_eq!(k.lines, 2);
+    // A=2, V encosta (1,5), i=1: o cursor depois do "V" fica em 3,5.
+    assert!((l.x_of(&b, 2) - 3.5).abs() < 1e-6, "{}", l.x_of(&b, 2));
+    assert!((l.x_of(&b, 3) - 4.5).abs() < 1e-6);
+    assert_eq!(l.offset_at(&b, 0, 3.4), 2);
+    assert_eq!(l.offset_at(&b, 0, 100.0), 3);
+}
+
+#[test]
+fn proporcional_so_molda_a_linha_editada() {
+    let text: String = (0..1000).map(|i| format!("linha {i}\n")).collect();
+    let mut m = TextModel::new(&text);
+    let mut l = Layout::default();
+    let mut k = Kern { lines: 0 };
+    let changes = m.take_changes();
+    l.update(m.buffer(), m.version(), &changes, Some(12.0), &mut k);
+    assert_eq!(l.shaped(), 1001);
+    m.goto_line(500, 3);
+    m.insert("AV");
+    let changes = m.take_changes();
+    l.update(m.buffer(), m.version(), &changes, Some(12.0), &mut k);
+    assert_eq!((l.shaped(), l.rewrapped()), (1, 1), "só a linha editada");
+    let mut fresh = Layout::default();
+    fresh.update(m.buffer(), 99, &[], Some(12.0), &mut Kern { lines: 0 });
+    assert_eq!(texts(m.buffer(), &l), texts(m.buffer(), &fresh));
+}
+
+#[test]
+fn mono_nao_molda_nada() {
+    let b = Buffer::new("abc\ndef");
+    let mut l = Layout::default();
+    l.update(&b, 0, &[], Some(10.0), &mut mono);
+    assert_eq!(l.shaped(), 0);
 }
