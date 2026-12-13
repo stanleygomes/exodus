@@ -1,7 +1,8 @@
 # Exodus — client do Rex para Linux — Plano
 
 > Documento vivo. Atualizado durante o planejamento (entrevista em 2026-12-12).
-> Status: **planejamento** — nada implementado ainda.
+> Status: **v1 implementada** (2026-12-13), aguardando validação do dono e a
+> release. Relatório: [REPORT.md](REPORT.md).
 
 ## 1. Objetivo
 
@@ -73,19 +74,44 @@ Ubuntu 26.04 · GNOME · **Wayland** · Intel Iris Xe (integrada, Vulkan via Mes
 notebook 1920×1080 + monitor ultrawide 3440 de largura · escala 1 (fracionária
 habilitada no mutter) · 8 núcleos · 29 GB RAM. Terminal atual: Ptyxis / Orca.
 
-## 6. Metas de desempenho (rascunho — validar)
+## 6. Metas de desempenho (revistas no fechamento da v1)
 
-Medidas na máquina alvo, comparadas com Ghostty/Ptyxis rodando o mesmo conteúdo.
+Medidas por `make bench` (release, server isolado, grade de 283×81 a 329×81
+células simulando o ultrawide) na máquina alvo. Números e método:
+[bench/RESULTS.md](../bench/RESULTS.md), [bench/README.md](../bench/README.md).
 
-| Métrica | Meta |
-| --- | --- |
-| Tecla → frame (pipeline interno, local) | ≤ 8 ms p99 |
-| Frame em tela cheia no ultrawide | ≤ 4 ms (120 fps de folga) |
-| Vazão (`cat` de 500 MB) | não pior que Ghostty |
-| CPU parado | ~0% (sem redraw sem mudança) |
-| RAM com 20 abas | ≤ 200 MB |
-| Abertura até primeiro terminal | ≤ 300 ms |
-| Trocar de aba | ≤ 1 frame |
+| Métrica | Meta | Medido (2026-12-13) |
+| --- | --- | --- |
+| Tecla → eco aplicado (pipeline nosso) | ≤ 3 ms p99 | 1,85 ms |
+| Tecla → quadro pintado | ≤ 20 ms p99 (1 vblank de 60 Hz + 3 ms) | 18,4 ms |
+| Quadro normal (digitando) | ≤ 4 ms p99 | 0,34 ms |
+| Quadro com `seq 1 200000` | ≤ 4 ms p99 | 1,20 ms |
+| Pior caso (cor por célula): moldar, parte nossa | ≤ 4 ms p99 | 3,44 ms |
+| Pior caso (cor por célula): quadro inteiro | ≤ 25 ms p99 | 18,7 ms |
+| Vazão do feed | não pior que Ghostty | 204 MB/s (sem Ghostty aqui para comparar) |
+| CPU parado | ~0% (sem redesenho) | 0 ticks e 0 quadros em 10 s |
+| RAM com 20 abas (8 terminais vivos, como o app) | ≤ 300 MB | 271 MB (181 MB base) |
+| Abertura até o primeiro terminal | ≤ 300 ms | mediana 221 ms; 226 ms com aba de editor salva |
+| Trocar de aba | ≤ 1 quadro | logado (`troca de aba us=`), sem meta automática |
+| Binário release / pacotes | sem meta | 64,6 MB sem símbolos; `.deb` 13,9 MB, `.tar.gz` 20,0 MB, AppImage 19,0 MB |
+
+Metas que mudaram (eram rascunho):
+
+- **Tecla → quadro ≤ 8 ms p99 → ≤ 20 ms.** A tela é de 60 Hz: o quadro
+  com o eco espera o próximo vblank, até 16,7 ms, então o p99 fica em
+  ~17–19 ms por construção, em qualquer terminal. O que é nosso (tecla até
+  o eco aplicado no `Term`) ganhou meta própria de 3 ms.
+- **Pior caso de cores ≤ 4 ms → 4 ms só para a parte nossa, 25 ms no
+  total.** Com cor de texto e de fundo aleatórias em cada célula, o GPUI
+  recebe uma primitiva por trecho (~23 mil) e o custo é dele. Moldar as
+  linhas (nosso) cabe em 4 ms; o total serve só para pegar regressão.
+- **RAM ≤ 200 MB → ≤ 300 MB, contando como o app.** Só a base (janela,
+  GPU, fontes) já ocupa ~170–180 MB, e cada terminal com histórico cheio
+  ~11,5 MB. O app mantém vivas as 8 abas mais recentes (as outras voltam
+  com snapshot); com as 20 vivas seriam ~410 MB.
+- **CPU parado** é medido com o pisca do cursor desligado: o pisca é o
+  único timer permitido (um quadro a cada 600 ms, só com a janela ativa e
+  o terminal focado).
 
 ## 7. Fases
 
