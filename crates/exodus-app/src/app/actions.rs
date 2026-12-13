@@ -151,9 +151,13 @@ impl Root {
         .detach();
     }
 
-    /// Reabre o último fechado por este client (`client.undo_close`).
+    /// Reabre o último fechado por este client (`client.undo_close`) no
+    /// host da aba ativa (cada host guarda os seus).
     pub(super) fn reopen(&mut self, cx: &mut Context<Self>) {
-        let host = super::LOCAL_HOST.to_owned();
+        let host = self
+            .active
+            .as_ref()
+            .map_or(super::LOCAL_HOST.to_owned(), |k| k.host.clone());
         let Some(control) = self.control(&host) else {
             return;
         };
@@ -215,7 +219,8 @@ impl Root {
     /// A lista de sessões chegou; server vazio = cria a sessão padrão
     /// (como o M3 fazia).
     pub(super) fn sessions_loaded(&mut self, host: &str, empty: bool, cx: &mut Context<Self>) {
-        if empty && !self.created_default && self.initial.is_none() {
+        // Sessão padrão só no host local: remoto vazio fica vazio.
+        if empty && host == super::LOCAL_HOST && !self.created_default && self.initial.is_none() {
             self.created_default = true;
             self.create_session(host, NEW_SESSION_LABEL, cx);
         }

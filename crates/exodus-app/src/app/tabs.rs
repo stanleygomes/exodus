@@ -271,8 +271,13 @@ impl Root {
     /// Depois de mudar o modelo: solta vistas de abas que sumiram, escolhe
     /// outra aba se a ativa sumiu, foca a aba esperada quando ela chega.
     pub(super) fn model_changed(&mut self, cx: &mut Context<Self>) {
-        let ws = &self.ws;
-        self.views.retain(|k, _| ws.tab(k).is_some());
+        let (ws, active) = (&self.ws, self.active.as_ref());
+        // Host recolhido segue conectado, mas sem streams de terminal: só
+        // a aba na tela fica viva.
+        self.views.retain(|k, _| {
+            ws.tab(k).is_some()
+                && (active == Some(k) || !ws.host(&k.host).is_some_and(|h| h.collapsed))
+        });
         if let Some(active) = self.active.clone()
             && self.ws.tab(&active).is_none()
         {

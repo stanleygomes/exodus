@@ -11,6 +11,7 @@ mod card;
 pub(crate) mod chrome;
 mod confirm;
 mod drag;
+mod fleet;
 mod hidden;
 mod history_tip;
 mod hub;
@@ -57,6 +58,8 @@ pub struct Root {
     config: Config,
     keymap: Keymap,
     hosts: Vec<hub::HostConn>,
+    /// Lista de hosts do Rex principal e a tela Hosts (M8).
+    fleet: fleet::Fleet,
     views: tabs::Lru<tabs::TabView>,
     /// Aba na tela.
     active: Option<TabKey>,
@@ -126,8 +129,10 @@ impl Root {
         let config = live.read(cx).config().clone();
         let mut ws = Workspace::new();
         ws.add_host(LOCAL_HOST, &local_label());
+        let fleet = fleet::Fleet::new(config.hosts.clone(), cx);
         let mut root = Self {
             ws,
+            fleet,
             prefs: SortPrefs::from_config(&config.sessions),
             keymap: Keymap::from_overrides(&config.keybindings),
             panel: panel::PanelSlot::new(config.panel.width),
@@ -167,6 +172,7 @@ impl Root {
             zoom: 0.0,
         };
         root.connect_host(LOCAL_HOST, None, cx);
+        root.fleet_init(cx);
         let weak = cx.entity().downgrade();
         let pane = cx.new(|_| pane::SidebarPane::new(weak));
         root._self_sub = Some(cx.observe_self(|r: &mut Self, cx| {
@@ -228,6 +234,7 @@ impl Render for Root {
         self.focus_confirm(window, cx);
         self.agents_frame(window, cx);
         self.maybe_tour(window, cx);
+        self.fleet_frame(window, cx);
         let (outer, inner, corner) = chrome::window_frame(window);
         self.corner = corner;
         let main = div()

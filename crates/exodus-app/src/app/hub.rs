@@ -4,41 +4,97 @@
 //! sessão (que usam este mesmo control). Os pedidos que o modelo devolve
 //! ([`Effect`]) rodam aqui e as respostas voltam ao modelo.
 //!
-//! Por enquanto só o host local (socket unix); o modelo aceita vários e o
-//! remoto entra no M8.
+//! O host local vai pelo socket unix; os remotos (lista do Rex principal,
+//! `app/fleet.rs`) pelo primeiro endereço HTTPS que responder.
 
 use std::time::Duration;
 
 use exodus_proto::{Control, ControlEvent, Endpoint, Event, EventMsg, EventScope, SessionId};
 use gpui::{AsyncApp, Context, Task, WeakEntity};
 
-use super::Root;
+use super::{LOCAL_HOST, Root};
 use crate::connection;
+use crate::fleet::Remote;
 use crate::workspace::net::{self, Outcome};
 use crate::workspace::requests::{Kind, Next, Requests, Ticket};
 use crate::workspace::{Effect, HostStatus, TabKey};
 
+/// Como chegar na máquina.
+pub(super) enum Dial {
+    /// Endereço fixo (o socket local).
+    Fixed(Endpoint),
+    /// Host da lista: tenta os endereços, o que funcionou vai primeiro.
+    Remote {
+        remote: Remote,
+        last_good: Option<String>,
+    },
+}
+
 /// Uma máquina e sua conexão.
 pub(super) struct HostConn {
     pub id: String,
-    pub endpoint: Endpoint,
+    pub dial: Dial,
     pub control: Option<Control>,
-    connect: Option<Task<()>>,
-    events: Option<Task<()>>,
+    pub(super) connect: Option<Task<()>>,
+    pub(super) events: Option<Task<()>>,
     /// `session.attach`/`session.view` em andamento e na espera.
     requests: Requests,
 }
 
 impl HostConn {
     pub fn new(id: &str, endpoint: Endpoint) -> Self {
+        Self::with_dial(id, Dial::Fixed(endpoint))
+    }
+
+    pub fn remote(remote: Remote) -> Self {
+        let id = remote.id.clone();
+        Self::with_dial(
+            &id,
+            Dial::Remote {
+                remote,
+                last_good: None,
+            },
+        )
+    }
+
+    fn with_dial(id: &str, dial: Dial) -> Self {
         Self {
             id: id.to_owned(),
-            endpoint,
+            dial,
             control: None,
             connect: None,
             events: None,
             requests: Requests::default(),
         }
+    }
+
+    /// O host remoto da lista, se for um.
+    pub fn as_remote(&self) -> Option<&Remote> {
+        match &self.dial {
+            Dial::Remote { remote, .. } => Some(remote),
+            Dial::Fixed(_) => None,
+        }
+    }
+
+    /// Endereço para a tela Hosts.
+    pub fn address(&self) -> String {
+        match &self.dial {
+            Dial::Fixed(Endpoint::Unix(p)) => format!("unix://{}", p.display()),
+            Dial::Fixed(Endpoint::Https(u) | Endpoint::HttpsWithCa { url: u, .. }) => u.clone(),
+            Dial::Remote {
+                last_good: Some(url),
+                ..
+            } => url.clone(),
+            Dial::Remote { remote, .. } => remote.endpoints.join(", "),
+        }
+    }
+
+    /// Esquece a conexão (tarefas e control); as vistas ficam esperando.
+    pub fn drop_link(&mut self) {
+        self.control = None;
+        self.connect = None;
+        self.events = None;
+        self.requests.reset();
     }
 }
 
@@ -53,7 +109,7 @@ impl Root {
     }
 
     /// As vistas de terminal vivas do host.
-    fn terminals(
+    pub(super) fn terminals(
         &self,
         host: &str,
     ) -> Vec<(TabKey, gpui::Entity<crate::terminal_view::TerminalView>)> {
@@ -71,7 +127,10 @@ impl Root {
     /// Conecta (ou reconecta com o token) o host, tentando até conseguir.
     pub(super) fn connect_host(&mut self, id: &str, token: Option<String>, cx: &mut Context<Self>) {
         let Some(i) = self.host_index(id) else { return };
-        let endpoint = self.hosts[i].endpoint.clone();
+        let endpoint = match &self.hosts[i].dial {
+            Dial::Fixed(e) => e.clone(),
+            Dial::Remote { .. } => return self.dial_remote(id, token, cx),
+        };
         let id = id.to_owned();
         self.hosts[i].connect = Some(cx.spawn(async move |this, cx| {
             let mut attempt = 0;
@@ -85,8 +144,7 @@ impl Root {
                         tracing::warn!(error = %e, attempt, host = %id, "host sem conexão");
                         let why = format!("{e:#}");
                         let alive = this.update(cx, |r, cx| {
-                            r.ws.set_status(&id, HostStatus::Offline(why));
-                            cx.notify();
+                            r.set_host_status(&id, HostStatus::Offline(why), cx);
                         });
                         if alive.is_err() {
                             return;
@@ -99,12 +157,15 @@ impl Root {
         }));
     }
 
-    fn host_connected(&mut self, id: &str, control: Control, cx: &mut Context<Self>) {
+    pub(super) fn host_connected(&mut self, id: &str, control: Control, cx: &mut Context<Self>) {
         let Some(i) = self.host_index(id) else { return };
         tracing::info!(host = %id, "host conectado");
         self.hosts[i].control = Some(control.clone());
         self.hosts[i].requests.reset();
-        self.ws.set_status(id, HostStatus::Online);
+        self.set_host_status(id, HostStatus::Online, cx);
+        if id == LOCAL_HOST {
+            self.refresh_hosts(cx);
+        }
         let rx = control.events();
         let host = id.to_owned();
         self.hosts[i].events = Some(cx.spawn(async move |this, cx| {
@@ -161,6 +222,9 @@ impl Root {
             let event = ControlEvent::Event(msg.clone());
             self.forward(host, Some(session_id), &event, cx);
         }
+        if host == LOCAL_HOST {
+            self.maybe_hosts_changed(&msg.event, cx);
+        }
         let fx = self.ws.apply_event(host, &msg.event);
         self.run_effects(fx, cx);
         self.model_changed(cx);
@@ -179,8 +243,7 @@ impl Root {
             .control
             .take()
             .and_then(|c| c.reconnect_token().map(str::to_owned));
-        self.ws
-            .set_status(id, HostStatus::Offline("reconectando…".into()));
+        self.set_host_status(id, HostStatus::Offline("reconectando…".into()), cx);
         for (_, view) in self.terminals(id) {
             view.update(cx, |v, cx| v.hub_lost(cx));
         }

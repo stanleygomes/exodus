@@ -89,7 +89,6 @@ impl Root {
     fn host_block(&self, index: usize, cx: &mut Context<Self>) -> AnyElement {
         let host = &self.ws.hosts[index];
         let host_id = host.id.clone();
-        let offline = matches!(host.status, HostStatus::Offline(_));
         let header = div()
             .id(id("host", &host.id))
             .h(px(28.0))
@@ -102,7 +101,7 @@ impl Root {
             .hover(|s| s.bg(theme::color(HOVER)))
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.ws.toggle_host(&host_id);
-                cx.notify();
+                this.model_changed(cx);
             }))
             .child(rows::host_icon())
             .child(
@@ -113,14 +112,7 @@ impl Root {
                     .child(host.label.clone()),
             )
             .children(self.host_attention(host))
-            .when(offline, |d| {
-                d.child(
-                    div()
-                        .text_size(px(10.5))
-                        .text_color(theme::color(TEXT_DIM))
-                        .child("offline"),
-                )
-            })
+            .children(status_tag(&host.status))
             .child(
                 div()
                     .text_color(theme::color(TEXT_DIM))
@@ -138,6 +130,7 @@ impl Root {
         div()
             .pt(px(4.0))
             .child(header)
+            .children(status_detail(&host.status))
             .children(sessions)
             .into_any_element()
     }
@@ -314,3 +307,41 @@ impl Root {
             )
     }
 }
+
+/// Etiqueta curta no cabeçalho do host (nada quando conectado).
+fn status_tag(status: &HostStatus) -> Option<gpui::Div> {
+    let (text, color) = match status {
+        HostStatus::Online => return None,
+        HostStatus::Connecting => ("conectando…", TEXT_DIM),
+        HostStatus::Offline(_) => ("offline", TEXT_DIM),
+        HostStatus::Error(_) => ("erro", ERROR_TEXT),
+    };
+    Some(
+        div()
+            .text_size(px(10.5))
+            .text_color(theme::color(color))
+            .child(text),
+    )
+}
+
+/// O porquê (erro ou fora do ar, com a próxima tentativa), embaixo do
+/// cabeçalho.
+fn status_detail(status: &HostStatus) -> Option<gpui::Div> {
+    let (why, color) = match status {
+        HostStatus::Offline(why) => (why, TEXT_DIM),
+        HostStatus::Error(why) => (why, ERROR_TEXT),
+        HostStatus::Online | HostStatus::Connecting => return None,
+    };
+    Some(
+        div()
+            .pl(px(30.0))
+            .pr(px(6.0))
+            .text_size(px(11.0))
+            .text_color(theme::color(color))
+            .truncate()
+            .child(why.clone()),
+    )
+}
+
+/// Vermelho claro do erro do host (contraste bom sobre a lateral).
+const ERROR_TEXT: u32 = 0xf8_7171ff;
