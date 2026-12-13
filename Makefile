@@ -38,3 +38,13 @@ release-preview: ## mostra a próxima versão e o changelog (não publica)
 
 package: ## gera o .tar.gz local: make package TAG=v0.1.0
 	bin/package.sh $(TAG)
+
+.PHONY: install uninstall
+PREFIX ?= $(HOME)/.local
+
+install: ## compila e instala em ~/.local (sudo make install PREFIX=/usr/local)
+	@if [ "$$(id -u)" != 0 ]; then cargo build --release --locked -p exodus-app; fi
+	bin/install.sh --prefix "$(PREFIX)"
+
+uninstall: ## remove só o que o make install pôs (mesmo PREFIX)
+	bin/install.sh --uninstall --prefix "$(PREFIX)"
