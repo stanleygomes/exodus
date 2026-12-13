@@ -124,11 +124,12 @@ impl Term {
         self.set_theme(theme)?;
         self.renderer = Renderer::new()?;
         self.renderer.invalidate();
-        // A busca é presa ao terminal antigo: recomeça no novo.
-        self.search = match self.search.take() {
-            Some(active) => Some(active.rebind(&self.terminal)?),
-            None => None,
-        };
+        // A busca é presa ao terminal antigo: recomeça no novo. Falhar
+        // aqui só fecha a busca; o snapshot vale.
+        self.search = self
+            .search
+            .take()
+            .and_then(|active| active.rebind(&self.terminal).ok());
         Ok(used)
     }
 
