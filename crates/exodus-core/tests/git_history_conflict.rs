@@ -100,6 +100,23 @@ fn graph_rows_connect_and_merge_opens_a_second_lane() {
 }
 
 #[test]
+fn log_of_all_branches_leaves_the_stash_out() {
+    require_git!();
+    let sb = merged_history();
+    std::fs::write(sb.dir.path().join("a.txt"), "draft\n").expect("write");
+    sb.git(&["stash", "push", "-q", "-m", "draft"]);
+    let rows = all_pages(&sb, 100);
+    assert_eq!(rows.len(), 5, "only the real commits");
+    assert!(
+        rows.iter()
+            .all(|r| !r.commit.subject.starts_with("index on")
+                && !r.commit.subject.contains("draft")),
+        "{:?}",
+        rows.iter().map(|r| &r.commit.subject).collect::<Vec<_>>()
+    );
+}
+
+#[test]
 fn log_of_empty_repo_is_empty() {
     require_git!();
     let sb = common::init();

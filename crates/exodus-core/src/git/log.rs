@@ -74,7 +74,8 @@ fn parse_commit(record: &str) -> Option<Commit> {
 
 impl Repo {
     /// Next `limit` commits (newest first, topological order) with graph
-    /// rows. `all` follows every branch instead of only HEAD.
+    /// rows. `all` follows every branch instead of only HEAD; the stash is
+    /// left out (its internal "index on …" commits are not history).
     pub fn log_page(
         &self,
         cursor: &mut LogCursor,
@@ -97,7 +98,7 @@ impl Repo {
             &max,
         ];
         if all {
-            args.push("--all");
+            args.extend(["--exclude=refs/stash", "--all"]);
         }
         let out = self.run(&args)?.stdout_string();
         let mut page = Vec::new();
