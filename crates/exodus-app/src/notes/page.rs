@@ -112,9 +112,9 @@ impl NotesView {
                 .into_any_element(),
         };
         let mode = if self.preview.is_some() {
-            "editar"
+            "Editar"
         } else {
-            "prévia"
+            "Prévia"
         };
         div()
             .flex_none()
@@ -131,11 +131,11 @@ impl NotesView {
                     .on_click(cx.listener(|v, _, w, cx| v.toggle_preview(w, cx))),
             )
             .child(
-                button("note-rename", "renomear")
+                button("note-rename", "Renomear")
                     .on_click(cx.listener(|v, _, w, cx| v.start_rename(w, cx))),
             )
             .child(
-                button("note-delete", "apagar").on_click(cx.listener(|v, _, _, cx| {
+                button("note-delete", "Apagar").on_click(cx.listener(|v, _, _, cx| {
                     v.confirm_delete = true;
                     cx.notify();
                 })),
@@ -161,7 +161,7 @@ impl NotesView {
 
     fn note_screen(&self, cx: &mut Context<Self>) -> AnyElement {
         let confirm = self.confirm_delete.then(|| {
-            let yes = button("del-yes", "apagar")
+            let yes = button("del-yes", "Apagar")
                 .on_click(cx.listener(|v, _, w, cx| v.delete_current(w, cx)))
                 .into_any_element();
             let no = button("del-no", "cancelar")

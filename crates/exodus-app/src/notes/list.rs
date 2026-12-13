@@ -13,7 +13,6 @@ use super::style::button;
 use super::view::NotesView;
 use crate::app::theme::color as ui_color;
 use crate::app::theme::{BORDER, HOVER, TEXT_DIM};
-use crate::workspace::elapsed;
 
 impl NotesView {
     /// A lista com a busca no topo.
@@ -52,7 +51,7 @@ impl NotesView {
                             .child(self.search.clone()),
                     )
                     .child(
-                        button("note-new", "+ nova")
+                        button("note-new", "+ Nova")
                             .on_click(cx.listener(|v, _, window, cx| v.create(window, cx))),
                     ),
             )
@@ -118,7 +117,7 @@ impl NotesView {
                             .flex_none()
                             .text_size(px(11.0))
                             .text_color(ui_color(TEXT_DIM))
-                            .child(elapsed::ago(age)),
+                            .child(crate::git_panel::history::relative(0, age / 1000)),
                     ),
             )
             .when(!n.preview.is_empty(), |d| {
@@ -127,7 +126,7 @@ impl NotesView {
                         .truncate()
                         .text_size(px(11.5))
                         .text_color(ui_color(TEXT_DIM))
-                        .child(n.preview.clone()),
+                        .child(plain(&n.preview)),
                 )
             })
             .into_any_element()
@@ -145,5 +144,32 @@ impl NotesView {
                 .child(e)
                 .into_any_element(),
         )
+    }
+}
+
+/// A prévia sem as marcas do Markdown (`- [x] **a**` → `a`): na lista,
+/// asteriscos e crases soltos só atrapalham a leitura.
+fn plain(line: &str) -> String {
+    let mut text = line.trim_start();
+    for prefix in ["#", "- ", "* ", "+ ", "> ", "[ ] ", "[x] ", "[X] "] {
+        while let Some(rest) = text.strip_prefix(prefix) {
+            text = rest.trim_start();
+        }
+    }
+    text.replace("**", "").replace(['`', '*'], "")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::plain;
+
+    #[test]
+    fn previa_sai_sem_markdown() {
+        assert_eq!(plain("- [x] `make check` verde"), "make check verde");
+        assert_eq!(
+            plain("Decidido: **Git** e **Notas**."),
+            "Decidido: Git e Notas."
+        );
+        assert_eq!(plain("## Título"), "Título");
     }
 }
