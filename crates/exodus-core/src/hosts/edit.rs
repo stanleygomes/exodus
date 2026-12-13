@@ -14,7 +14,7 @@ pub const MAX_LABEL_CHARS: usize = 64;
 #[derive(Debug, Clone, PartialEq)]
 pub enum HostEdit {
     /// Add a host, or replace the one with the same `id`.
-    Put(Host),
+    Put(Box<Host>),
     /// Change the `label` of a host; every other field is kept.
     Rename {
         /// Host to rename.
@@ -30,7 +30,7 @@ pub enum HostEdit {
 #[derive(Debug, Clone, PartialEq)]
 pub enum HostOp {
     /// `hosts.put` with the full host, unknown fields included.
-    Put(Host),
+    Put(Box<Host>),
     /// `hosts.remove` for this host ID.
     Remove(String),
 }

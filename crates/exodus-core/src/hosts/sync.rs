@@ -98,7 +98,7 @@ impl HostSync {
     /// taken fails here with [`HostError::LabelTaken`] instead of looping.
     pub fn resolve(&self, edit: &HostEdit) -> Result<HostOp, HostError> {
         match edit {
-            HostEdit::Put(host) => self.put(host.clone()),
+            HostEdit::Put(host) => self.put((**host).clone()),
             HostEdit::Rename { id, label } => self.rename(id, label),
             HostEdit::Remove(id) => self.remove(id),
         }
@@ -115,7 +115,7 @@ impl HostSync {
         for host in changes.added.into_iter().chain(changes.changed) {
             self.ensure_editable(&host.id)?;
             check_fields(&host)?;
-            ops.push(HostOp::Put(host));
+            ops.push(HostOp::Put(Box::new(host)));
         }
         for host in changes.removed {
             self.ensure_editable(&host.id)?;
@@ -128,7 +128,7 @@ impl HostSync {
     pub fn put(&self, host: Host) -> Result<HostOp, HostError> {
         self.ensure_editable(&host.id)?;
         validate(&host, &self.cache.hosts)?;
-        Ok(HostOp::Put(host))
+        Ok(HostOp::Put(Box::new(host)))
     }
 
     /// `hosts.remove` for a cached host.

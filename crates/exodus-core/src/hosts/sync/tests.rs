@@ -63,7 +63,9 @@ fn put_payload_keeps_unknown_fields_and_drops_server_ones() {
     assert_eq!(sent["future"], json!({"k": [1, 2]}));
     assert_eq!(sent["icon"], "server");
     assert!(sent.get("updated_at").is_none());
-    let new = HostOp::Put(host(json!({"label": "n", "endpoints": ["n:7297"]})));
+    let new = HostOp::Put(Box::new(host(
+        json!({"label": "n", "endpoints": ["n:7297"]}),
+    )));
     assert!(new.payload().expect("p")["host"].get("id").is_none());
     let rm = HostOp::Remove(STUDIO.into());
     assert_eq!(rm.method(), "hosts.remove");
