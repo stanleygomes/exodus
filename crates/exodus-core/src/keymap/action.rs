@@ -26,6 +26,8 @@ pub enum Action {
     TerminalFind,
     /// `sidebar.toggle`
     SidebarToggle,
+    /// `agent.next_waiting`: the next tab whose agent waits for you.
+    AgentNextWaiting,
     /// `panel.toggle`
     PanelToggle,
     /// `copy`
@@ -44,7 +46,7 @@ pub enum Action {
     None,
 }
 
-const SIMPLE: [(Action, &str, &str); 16] = [
+const SIMPLE: [(Action, &str, &str); 17] = [
     (Action::TabNew, "tab.new", "Open a new tab"),
     (Action::TabClose, "tab.close", "Close the current tab"),
     (
@@ -69,6 +71,11 @@ const SIMPLE: [(Action, &str, &str); 16] = [
         Action::SidebarToggle,
         "sidebar.toggle",
         "Show or hide the sidebar",
+    ),
+    (
+        Action::AgentNextWaiting,
+        "agent.next_waiting",
+        "Go to the next tab whose agent waits for you",
     ),
     (
         Action::PanelToggle,
@@ -164,7 +171,7 @@ mod tests {
         for action in Action::all() {
             assert_eq!(Action::parse(&action.name()), Some(action), "{action}");
         }
-        assert_eq!(Action::all().len(), 26);
+        assert_eq!(Action::all().len(), 27);
     }
 
     #[test]
