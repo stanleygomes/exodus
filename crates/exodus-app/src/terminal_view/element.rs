@@ -98,13 +98,14 @@ impl Element for TerminalElement {
         let focused = focus.is_focused(window);
         let cell = prepared.cell;
         // O cache sai da vista durante a pintura (a pintura precisa de `cx`).
-        let (painter, font) = self
-            .view
-            .update(cx, |v, _| (std::mem::take(&mut v.cache), v.font.clone()));
+        let (painter, font, spans) = self.view.update(cx, |v, _| {
+            (std::mem::take(&mut v.cache), v.font.clone(), v.find_spans())
+        });
         let grid = Grid {
             cache: &painter,
             font: &font,
             cell,
+            spans: &spans,
         };
         window.with_content_mask(Some(gpui::ContentMask { bounds }), |window| {
             grid.paint(focused, window, cx);
@@ -170,6 +171,8 @@ struct Grid<'a> {
     cache: &'a RenderCache,
     font: &'a TermFont,
     cell: CellSize,
+    /// Ocorrências da busca na viewport.
+    spans: &'a [super::find::state::Span],
 }
 
 impl Grid<'_> {
@@ -178,7 +181,14 @@ impl Grid<'_> {
         let Some(origin) = self.cache.origin() else {
             return;
         };
-        super::paint::paint_rows(self.cache, self.font, cell, origin, window, cx);
+        super::paint::paint_rows(
+            self.cache,
+            self.font,
+            (cell, self.spans),
+            origin,
+            window,
+            cx,
+        );
         self.paint_cursor(origin, focused, window, cx);
     }
 

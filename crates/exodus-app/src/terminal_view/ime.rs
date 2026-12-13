@@ -47,7 +47,7 @@ impl EntityInputHandler for TerminalView {
         cx: &mut Context<Self>,
     ) {
         self.preedit = None;
-        if !text.is_empty() {
+        if !text.is_empty() && !self.find_text(text, cx) {
             self.send_key(&keys::text_input(text), cx);
         }
     }

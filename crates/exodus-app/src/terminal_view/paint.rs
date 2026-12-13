@@ -6,6 +6,7 @@ use gpui::{
 };
 
 use super::cache::{CachedRow, RenderCache, hsla};
+use super::find::state::Span;
 use super::font::TermFont;
 use super::metrics::CellSize;
 
@@ -13,7 +14,7 @@ use super::metrics::CellSize;
 pub fn paint_rows(
     cache: &RenderCache,
     font: &TermFont,
-    cell: CellSize,
+    (cell, spans): (CellSize, &[Span]),
     origin: gpui::Point<gpui::Pixels>,
     window: &mut Window,
     cx: &mut App,
@@ -24,6 +25,7 @@ pub fn paint_rows(
         #[allow(clippy::cast_precision_loss)]
         let top = origin.y + line_h * (y as f32);
         paint_backgrounds(row, origin.x, top, cell, window);
+        paint_matches(spans, y, (origin.x, top), cell, window);
         for p in &row.glyphs {
             let at = point(
                 origin.x + px(cell.width * f32::from(p.col)) + p.glyph.at.x,
@@ -52,6 +54,30 @@ fn paint_backgrounds(
         window.paint_quad(fill(
             Bounds::new(point(x, top), size(w, px(cell.height))),
             *color,
+        ));
+    }
+}
+
+/// Destaque das ocorrências da busca na linha `y`, por cima do fundo e
+/// por baixo do texto: todas em amarelo translúcido, a atual em laranja.
+fn paint_matches(
+    spans: &[Span],
+    y: usize,
+    (left, top): (gpui::Pixels, gpui::Pixels),
+    cell: CellSize,
+    window: &mut Window,
+) {
+    for s in spans.iter().filter(|s| usize::from(s.row) == y) {
+        let color = if s.current {
+            gpui::hsla(28.0 / 360.0, 0.95, 0.55, 0.70)
+        } else {
+            gpui::hsla(50.0 / 360.0, 0.90, 0.55, 0.35)
+        };
+        let x = left + px(cell.width * f32::from(s.col));
+        let w = px(cell.width * f32::from(s.len));
+        window.paint_quad(fill(
+            Bounds::new(point(x, top), size(w, px(cell.height))),
+            color,
         ));
     }
 }

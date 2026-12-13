@@ -22,7 +22,7 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
 | Pasta | O quê |
 | --- | --- |
 | `src/connection/` | cola proto ↔ term sem UI: escolher sessão/bloco, aplicar o stream no `Term`, tema (texto → `Rgb`) |
-| `src/terminal_view/` | a vista: `link.rs` (stream), `control.rs` (eventos, dono, reconexão), `retry.rs`/`resize.rs` (políticas sem UI, testadas), `element.rs` + `cache.rs` (pintura), `runs.rs`, `input.rs`/`keys.rs`/`ime.rs`/`paste.rs` (entrada), `selection.rs`, `metrics.rs`, `font.rs` |
+| `src/terminal_view/` | a vista: `link.rs` (stream), `control.rs` (eventos, dono, reconexão), `retry.rs`/`resize.rs` (políticas sem UI, testadas), `element.rs` + `cache.rs` (pintura), `runs.rs`, `input.rs`/`keys.rs`/`ime.rs`/`paste.rs` (entrada), `selection.rs`, `metrics.rs`, `font.rs`, `find/` (busca, Ctrl+Shift+F) |
 | `src/workspace/` | modelo da lateral **sem GPUI** (testado sem janela): `apply.rs` (eventos, views, dados da aba), `icons.rs` (`exodus-core::detect` + `list_dir`), `order.rs` (Manual/Nome/Atividade, arrastar), `find.rs` (busca global), `net.rs` (pedidos de cada efeito e ações com desfazer) |
 | `src/app/` | a janela: `hub.rs` (um control por host), `tabs.rs` (vistas vivas), `actions.rs` (atalhos e cliques), `chrome.rs` (decoração própria), `sidebar.rs`/`rows.rs`, `card.rs`, `search.rs`, `menu.rs`, `theme.rs` (tokens e regras do vidro), `keys.rs`, `tour.rs` |
 | `src/trace.rs` | p50/p99 do quadro (base do M4) |
@@ -64,6 +64,26 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   dono: desenha no tamanho do server (sobra = fundo; falta = corta).
 - Mouse para o programa: `motion` só ao mudar de célula; roda/touchpad
   acumula frações e manda linhas inteiras.
+
+## Buscar no terminal (Ctrl+Shift+F)
+
+- Ação `terminal.find` do mapa de atalhos do `exodus-core` (padrão
+  Ctrl+Shift+F; a casca deixa essa ação com o terminal). Barra flutuante
+  no topo do cartão com o vidro desenhado dos flutuantes (tokens de
+  `app/theme.rs`); o campo é opaco.
+- Com a barra aberta o teclado vai para ela: Enter/F3 = próxima (mais
+  antiga, para cima), Shift+Enter/Shift+F3 = anterior, Esc fecha, Alt+C
+  liga maiúsculas exatas, Ctrl+Shift+V cola no campo. Seleção de uma linha
+  vira o texto ao abrir. Contagem "1 de 17" (1 = a mais nova).
+- Destaque: todas em amarelo translúcido, a atual em laranja, por baixo do
+  texto; ir para uma ocorrência rola até ela (centraliza se fora da tela).
+- Busca incremental numa tarefa (4 passos da libghostty-vt por rodada,
+  ~3 ms no pior caso com 16 mil linhas, 4 ms de pausa): histórico grande
+  não trava o quadro. As ocorrências são lidas no fim da busca. Saída nova com a
+  barra aberta atualiza com debounce de 120 ms, sem mudar a atual nem o
+  scroll. Lógica sem GPUI em `find/state.rs` e `find/keys.rs` (testada).
+- Campo simples: o texto entra no fim e Backspace apaga o último (sem
+  mover cursor, sem selecionar no campo). Sem regex.
 
 ## Reconexão
 

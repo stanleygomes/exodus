@@ -8,6 +8,7 @@ mod bench_hooks;
 mod cache;
 mod control;
 mod element;
+pub mod find;
 pub mod font;
 mod hub;
 mod ime;
@@ -119,6 +120,8 @@ pub struct TerminalView {
     /// O control é de outro dono (a casca): eventos chegam por
     /// [`Self::hub_event`] e a reconexão é dele (`hub.rs`).
     shared: Option<Target>,
+    /// Barra de busca (Ctrl+Shift+F).
+    find: find::Find,
 }
 
 impl TerminalView {
@@ -192,6 +195,7 @@ impl TerminalView {
             last_motion: None,
             scale: 1.0,
             shared: None,
+            find: find::Find::default(),
         };
         activation.detach();
         focus_sub.detach();
@@ -225,6 +229,7 @@ impl TerminalView {
             }
         }
         self.pull_term_events();
+        self.find_on_output(cx);
         self.probe.batch_applied();
         tracing::trace!(events, us = started.elapsed().as_micros(), "lote aplicado");
         cx.notify();
@@ -286,6 +291,7 @@ impl Render for TerminalView {
             .id("terminal")
             .key_context("Terminal")
             .track_focus(&self.focus)
+            .relative()
             .size_full()
             .bg(bg)
             .cursor(gpui::CursorStyle::IBeam)
@@ -300,5 +306,6 @@ impl Render for TerminalView {
             .on_mouse_move(cx.listener(Self::on_mouse_move))
             .on_scroll(cx.listener(Self::on_scroll))
             .child(TerminalElement::new(cx.entity()))
+            .children(self.find_bar(cx))
     }
 }

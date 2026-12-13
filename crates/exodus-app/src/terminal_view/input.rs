@@ -16,6 +16,9 @@ use super::selection::{Drag, Unit};
 impl TerminalView {
     pub(super) fn on_key_down(&mut self, e: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
         cx.stop_propagation();
+        if self.find_key(e, cx) {
+            return;
+        }
         match keys::shortcut(&e.keystroke) {
             Some(Shortcut::Copy) => return self.copy(cx),
             Some(Shortcut::Paste) => return self.paste(cx),
