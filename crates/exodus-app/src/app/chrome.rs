@@ -184,6 +184,8 @@ pub(crate) mod icon {
     pub(crate) const REOPEN: &[u8] = ui!("reopen");
     /// Configurações.
     pub(crate) const GEAR: &[u8] = ui!("gear");
+    /// Nota.
+    pub(crate) const NOTE: &[u8] = ui!("note");
 }
 
 /// Botão quadrado com um ícone SVG (`size` px, ícone de `glyph` px); a

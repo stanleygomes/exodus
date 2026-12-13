@@ -180,6 +180,9 @@ impl Root {
     /// Linhas dos resultados: abas e sessões, depois o grupo "Notas".
     fn result_rows(&self, search: &Search, cx: &mut Context<Self>) -> Vec<gpui::AnyElement> {
         let mut rows = Vec::new();
+        if !search.hits.is_empty() && !search.notes.is_empty() {
+            rows.push(group_title("Abas"));
+        }
         for (i, hit) in search.hits.iter().enumerate() {
             let row = self.hit_row(i, hit, i == search.selected, cx);
             rows.push(row.into_any_element());
@@ -200,36 +203,25 @@ impl Root {
         let Some(search) = &self.search else {
             return div().into_any_element();
         };
-        let query = if search.query.is_empty() {
-            div()
-                .text_color(theme::color(TEXT_DIM))
-                .child("Buscar abas, sessões e notas")
-        } else {
-            div().child(format!("{}▏", search.query))
-        };
         let rows = self.result_rows(search, cx);
         let panel = float_panel()
-            .w(px(520.0))
-            .p(px(6.0))
+            .w(px(560.0))
+            .pb(px(6.0))
             .text_size(px(13.0))
             .track_focus(&search.focus)
             .on_key_down(cx.listener(Self::on_search_key))
-            .child(
-                div()
-                    .h(px(36.0))
-                    .px(px(10.0))
-                    .flex()
-                    .items_center()
-                    .child(query),
-            )
+            .child(query_row(&search.query))
             .child(div().h(px(1.0)).bg(theme::color(theme::FLOAT_BORDER)))
+            .child(div().h(px(6.0)))
             .children(rows)
             .when(search.total() == 0, |d| {
                 d.child(
                     div()
-                        .p(px(10.0))
+                        .py(px(14.0))
+                        .flex()
+                        .justify_center()
                         .text_color(theme::color(TEXT_DIM))
-                        .child("nada encontrado"),
+                        .child("Nada encontrado"),
                 )
             });
         div()
@@ -285,7 +277,8 @@ impl Root {
         };
         div()
             .id(("hit", i))
-            .h(px(32.0))
+            .mx(px(6.0))
+            .h(px(34.0))
             .px(px(8.0))
             .flex()
             .flex_row()
@@ -306,12 +299,39 @@ impl Root {
     }
 }
 
+/// O campo: lupa e o texto digitado (ou a dica).
+fn query_row(query: &str) -> gpui::Div {
+    let text = if query.is_empty() {
+        div()
+            .text_color(theme::color(TEXT_DIM))
+            .child("Buscar abas, sessões e notas")
+    } else {
+        div().child(format!("{query}▏"))
+    };
+    div()
+        .h(px(46.0))
+        .px(px(14.0))
+        .flex()
+        .items_center()
+        .gap(px(10.0))
+        .text_size(px(15.0))
+        .child(
+            gpui::svg()
+                .data(super::chrome::icon::SEARCH)
+                .flex_none()
+                .size(px(16.0))
+                .text_color(theme::color(TEXT_DIM)),
+        )
+        .child(text)
+}
+
 fn group_title(text: &'static str) -> gpui::AnyElement {
     div()
-        .px(px(8.0))
+        .px(px(14.0))
         .pt(px(8.0))
-        .pb(px(2.0))
+        .pb(px(4.0))
         .text_size(px(11.0))
+        .font_weight(gpui::FontWeight::SEMIBOLD)
         .text_color(theme::color(TEXT_DIM))
         .child(text)
         .into_any_element()
@@ -327,7 +347,8 @@ fn note_row(
     let preview = info.map(|n| n.preview.clone()).unwrap_or_default();
     div()
         .id(("hit", i))
-        .h(px(32.0))
+        .mx(px(6.0))
+        .h(px(34.0))
         .px(px(8.0))
         .flex()
         .flex_row()
@@ -340,8 +361,16 @@ fn note_row(
         .child(
             div()
                 .flex_none()
-                .text_color(theme::color(TEXT_DIM))
-                .child("¶"),
+                .size(px(18.0))
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(
+                    gpui::svg()
+                        .data(super::chrome::icon::NOTE)
+                        .size(px(15.0))
+                        .text_color(theme::color(TEXT_DIM)),
+                ),
         )
         .child(div().flex_none().max_w(px(220.0)).truncate().child(title))
         .child(
