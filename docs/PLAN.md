@@ -125,7 +125,7 @@ está focada).
 | **Terminal** | fonte, tamanho (−/+ com prévia ao vivo), estilo do cursor, piscar sim/não | "Improve Text Contrast" fixo ligado; "Force Theme Palette" e "Force Style" cortados |
 | **Abas** | fechar a última aba: fecha a sessão / mantém a sessão vazia | — |
 | **Energia** | não deixar o computador dormir: **Nunca** / **Enquanto um agente estiver trabalhando** / **Sempre com o app aberto**; opção separada para ignorar fechar a tampa | — |
-| **Atalhos** | só lista (leitura) na v1 | edição de atalhos (depois, se fizer falta) |
+| **Atalhos** | lista de todos os atalhos (agrupados, marca os personalizados, avisa conflito); **redefinir pelo `config.toml`** na v1 (§7.5) | editor de atalhos na interface (depois) |
 | **Sobre** | versão, commit, versão do Rex de cada host | What's New, Developer, Tailscale (página própria), App Icon |
 
 Temas: poucos embutidos, criados por nós (não copiar nomes/paletas do Rex), e
@@ -171,6 +171,27 @@ editor de tema.
   cópia da última lista conhecida, usada se a casa estiver fora do ar.
 - Ícone do host: campo `icon` da API (notebook/servidor), compatível com o que
   os outros clients gravam.
+
+### 7.5 Atalhos redefiníveis (decidido 2026-12-13)
+
+Na v1, sem editor na interface: seção `[keybindings]` no `config.toml`.
+
+```toml
+[keybindings]
+"ctrl+shift+t" = "tab.new"
+"ctrl+shift+k" = "session.switch"
+"alt+1" = "none"   # libera a tecla para o terminal
+```
+
+- Só o que difere do padrão; ação `none` desliga um atalho padrão.
+- Ações com nome estável (`tab.new`, `tab.close`, `tab.reopen`, `tab.next`,
+  `tab.prev`, `tab.goto.N`, `session.new`, `session.switch`, `sidebar.toggle`,
+  `panel.toggle`, `copy`, `paste`, `font.bigger/smaller/reset`, `settings`).
+- Tela Atalhos mostra o mapa efetivo, marca personalizados e avisa conflitos
+  (duas ações na mesma tecla) e teclas/ações inválidas.
+- Recarrega ao salvar o arquivo. Tecla que não é atalho vai crua pro terminal.
+- O keymap do servidor Rex (`client.keymap`, ações dele como split) não é
+  mexido pelo Exodus.
 
 ## 8. Execução noturna (regras)
 
