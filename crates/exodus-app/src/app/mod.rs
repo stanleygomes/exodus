@@ -96,7 +96,7 @@ pub fn open_window(endpoint: exodus_proto::Endpoint, pick: Pick, font: TermFont,
             title: Some("Exodus".into()),
             ..Default::default()
         }),
-        app_id: Some("exodus".into()),
+        app_id: Some("dev.exodus.Exodus".into()),
         ..Default::default()
     };
     let opened = cx.open_window(options, move |window, cx| {
