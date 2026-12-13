@@ -1,48 +1,38 @@
 //! Motor de terminal do Exodus: API segura sobre a libghostty-vt.
 //!
-//! Sem UI e sem GPU. Por enquanto só prova que a libghostty-vt compila
-//! (Zig) e roda; a API de verdade entra no marco M1.
+//! Sem UI e sem GPU. Fluxo com o Rex:
+//!
+//! 1. [`Term::new`] com o tamanho da aba.
+//! 2. [`Term::restore_snapshot`] com os bytes `GHOSTSNP` do início do data
+//!    stream.
+//! 3. [`Term::feed`] com cada pedaço de VT cru que chegar; [`Term::resize`]
+//!    e [`Term::set_theme`] quando o Rex mandar `resize`/`theme`.
+//! 4. A cada quadro, [`Term::frame`]: a viewport com as linhas sujas
+//!    marcadas.
+//!
+//! `Term` é `!Send`: vive na thread da UI.
 
-use ghostty_vt::fmt::{Format, Formatter, FormatterOptions};
-use ghostty_vt::{Terminal, TerminalOptions};
+mod color;
+mod grid;
+mod render;
+mod selection;
+mod term;
+
+pub use color::{Rgb, Theme};
+pub use grid::{Cell, CellFlags, Cursor, CursorShape, Frame, Row};
+pub use selection::GridPos;
+pub use term::{Scrollbar, Term, TermEvent};
 
 /// Erros do motor de terminal.
 #[derive(Debug, thiserror::Error)]
 pub enum TermError {
-    /// A libghostty-vt recusou a operação.
+    /// A libghostty-vt recusou a operação (inclui snapshot inválido).
     #[error("libghostty-vt: {0}")]
     Ghostty(#[from] ghostty_vt::error::Error),
+    /// O snapshot terminou sem produzir um terminal.
+    #[error("snapshot não produziu terminal")]
+    Snapshot,
     /// O texto da tela não é UTF-8 válido.
     #[error("texto da tela não é UTF-8: {0}")]
     Utf8(#[from] std::string::FromUtf8Error),
-}
-
-/// Cria um terminal 80x24, escreve `hello` e devolve o texto da tela.
-///
-/// Fumaça do M0: garante que a libghostty-vt está linkada e funcionando.
-pub fn hello_screen() -> Result<String, TermError> {
-    let mut terminal = Terminal::new(TerminalOptions {
-        cols: 80,
-        rows: 24,
-        ..Default::default()
-    })?;
-    terminal.vt_write(b"hello");
-    let options = FormatterOptions::new()
-        .with_format(Format::Plain)
-        .with_trim(true);
-    let mut formatter = Formatter::new(&terminal, options)?;
-    let mut out = Vec::new();
-    formatter.format_to(&mut out)?;
-    Ok(String::from_utf8(out)?)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn hello_aparece_na_tela() {
-        let text = hello_screen().unwrap();
-        assert_eq!(text.trim(), "hello");
-    }
 }
