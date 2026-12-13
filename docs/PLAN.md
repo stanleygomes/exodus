@@ -221,6 +221,18 @@ Configurações › Atalhos ganha **"Importar do VS Code"**:
 - Nenhum atalho global pode tomar tecla do terminal sem aviso (ex.: Ctrl+C,
   Ctrl+D, Ctrl+K puros no foco do terminal).
 
+### 7.5.2 Editar atalhos no próprio Exodus (decidido 2026-12-13, v1)
+
+- Botão **"Editar atalhos"** em Configurações › Atalhos abre o
+  `config.toml` numa **aba do editor do Exodus** (M12), com o cursor na seção
+  `[keybindings]` (criada vazia, com um comentário apontando para o
+  `keybindings.reference.toml`, se não existir).
+- Salvar (Ctrl+S) grava o arquivo e o `ConfigWatcher` aplica na hora: o mapa
+  de atalhos muda sem reiniciar. Erros (tecla inválida, ação desconhecida,
+  conflito) aparecem na tela Atalhos e como aviso na aba do editor.
+- Mesmo padrão para um botão geral "Abrir config.toml" no rodapé das
+  Configurações.
+
 ### 7.6 Compatibilidade (decidido 2026-12-13)
 
 - Alvo mínimo: **Ubuntu 22.04** (GNOME 42, glibc 2.35), Wayland e X11.
