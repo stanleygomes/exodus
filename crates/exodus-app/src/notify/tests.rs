@@ -122,3 +122,17 @@ fn thread_aplica_comandos_e_devolve_a_aba_do_abrir() {
         std::thread::sleep(Duration::from_millis(5));
     }
 }
+
+#[test]
+fn bell_nao_substitui_a_de_blocked() {
+    let mut c = NotifyCenter::new(Mock::default());
+    let key = TabKey::new("local", "s", "a");
+    c.show(&note("a", NotifyKind::Blocked(BlockKind::Question)), "");
+    c.show(&note("a", NotifyKind::Bell), "");
+    let Call::Notify(bell) = &calls(&c)[1] else {
+        panic!("sem Notify")
+    };
+    assert_eq!(bell.replaces_id, 0);
+    c.withdraw(&key);
+    assert_eq!(calls(&c)[2], Call::Close(1));
+}

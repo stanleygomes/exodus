@@ -90,6 +90,24 @@ pub fn note_text(n: &Notification, place: &str) -> (String, String) {
     (summary, body)
 }
 
+/// A notificação de `n`; `blocked` é residente, crítica e não expira.
+fn bus_note(n: &Notification, place: &str, replaces_id: u32) -> BusNote {
+    let (summary, body) = note_text(n, place);
+    let blocked = matches!(n.kind, NotifyKind::Blocked(_));
+    BusNote {
+        replaces_id,
+        summary,
+        body,
+        actions: vec![
+            (DEFAULT_ACTION.to_owned(), "Abrir".to_owned()),
+            (OPEN_ACTION.to_owned(), "Abrir".to_owned()),
+        ],
+        resident: blocked,
+        urgency: if blocked { 2 } else { 1 },
+        expire_ms: if blocked { 0 } else { -1 },
+    }
+}
+
 impl<B: DesktopBus> NotifyCenter<B> {
     /// Centro sem nada mostrado.
     pub fn new(bus: B) -> Self {
@@ -108,22 +126,14 @@ impl<B: DesktopBus> NotifyCenter<B> {
 
     /// Mostra (ou troca a da mesma aba).
     pub fn show(&mut self, n: &Notification, place: &str) {
-        let (summary, body) = note_text(n, place);
-        let blocked = matches!(n.kind, NotifyKind::Blocked(_));
-        let replaces_id = self.by_tab.get(&n.key).map_or(0, |(id, _)| *id);
-        let note = BusNote {
-            replaces_id,
-            summary,
-            body,
-            actions: vec![
-                (DEFAULT_ACTION.to_owned(), "Abrir".to_owned()),
-                (OPEN_ACTION.to_owned(), "Abrir".to_owned()),
-            ],
-            resident: blocked,
-            urgency: if blocked { 2 } else { 1 },
-            expire_ms: if blocked { 0 } else { -1 },
-        };
+        let current = self.by_tab.get(&n.key).copied();
+        // Bell/OSC 9 não toma o lugar da notificação de quem espera.
+        let side = matches!(n.kind, NotifyKind::Bell | NotifyKind::Desktop);
+        let keep_blocked = side && matches!(current, Some((_, NotifyKind::Blocked(_))));
+        let replaces_id = current.filter(|_| !keep_blocked).map_or(0, |(id, _)| id);
+        let note = bus_note(n, place, replaces_id);
         match self.bus.notify(&note) {
+            Ok(_) if keep_blocked => {}
             Ok(id) => {
                 self.forget_tab(&n.key);
                 self.by_tab.insert(n.key.clone(), (id, n.kind));
