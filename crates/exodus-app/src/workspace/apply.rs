@@ -62,6 +62,10 @@ pub(super) fn find_tab_mut<'a>(hosts: &'a mut [Host], key: &TabKey) -> Option<&'
 impl Workspace {
     /// A lista completa de sessões do host (`session.list`/`attach_all`):
     /// novas entram (e pedem `Attach`), sumidas saem, as outras ficam.
+    /// É a releitura depois de reconectar ou de eventos perdidos (`Gap`,
+    /// `Overflow`): as abas que já tinham bloco relêem os dados dele
+    /// (`FetchInfo`), porque o estado do agente, o processo e a pasta podem
+    /// ter mudado sem evento e a view reaproveita a aba com o mesmo bloco.
     pub fn set_sessions(&mut self, host: &str, list: &[SessionSummary]) -> Vec<Effect> {
         let Some(h) = self.host_mut(host) else {
             return Vec::new();
@@ -78,6 +82,15 @@ impl Workspace {
                 host: host.to_owned(),
                 session: summary.session_id.clone(),
             });
+        }
+        for s in &h.sessions {
+            effects.extend(s.tabs.iter().filter_map(|t| {
+                Some(Effect::FetchInfo {
+                    host: host.to_owned(),
+                    session: s.id.clone(),
+                    block: t.block.clone()?,
+                })
+            }));
         }
         // A ordem manual é a do server (`session.move`).
         h.sessions.sort_by_key(|s| {

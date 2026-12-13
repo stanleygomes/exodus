@@ -1,7 +1,8 @@
 //! Agentes contra um rex server isolado (nunca o do dono): OSC 7501 e
 //! OSC 9 escritos num terminal viram estado na lateral, linha no
 //! histórico (SQLite numa pasta temporária) e chamada D-Bus (dublê; nada
-//! de notificação de verdade). Ctrl+Shift+J percorre as bloqueadas.
+//! de notificação de verdade). Ctrl+Shift+J percorre as bloqueadas. Uma
+//! queda do control no meio não deixa o agente preso em `blocked`.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, missing_docs)]
 
@@ -11,12 +12,13 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use exodus_app::connection;
-use exodus_app::notify::{self, BusError, BusNote, Cmd, DesktopBus, NotifyCenter};
-use exodus_app::workspace::agents::core_key;
+use exodus_app::notify::{self, BusError, BusNote, DesktopBus, NotifyCenter};
+use exodus_app::workspace::agents::{core_key, model_key};
 use exodus_app::workspace::net;
 use exodus_app::workspace::order::SortPrefs;
-use exodus_app::workspace::{AgentOutput, AgentState, Effect, TabKey, Workspace};
+use exodus_app::workspace::{AgentState, Effect, TabKey, Workspace};
 use exodus_core::agents::{BlockKind, HistoryStore, HistoryWriter, Phase};
+use exodus_core::config::Notifications;
 use exodus_proto::{BlockId, Control, ControlEvent, EventScope, SessionId, shell_layout};
 use serde_json::json;
 use support::{RexServer, TIMEOUT, block_on};
@@ -61,24 +63,32 @@ struct Side {
     ws: Workspace,
     center: NotifyCenter<Mock>,
     history: HistoryWriter,
+    /// `[notifications]` e a janela ativa, como no `Root`.
+    cfg: Notifications,
+    window_active: bool,
 }
 
 impl Side {
     fn new(server: &RexServer, db: &std::path::Path) -> Self {
         let control = block_on(connection::connect(server.endpoint.clone(), None)).unwrap();
-        let store = HistoryStore::open(db).unwrap();
-        store.close_stale(0).unwrap();
         let mut side = Self {
             control,
             ws: Workspace::new(),
             center: NotifyCenter::new(Mock::default()),
-            history: HistoryWriter::spawn(store).unwrap(),
+            history: HistoryWriter::open(db.to_owned(), 0).unwrap(),
+            cfg: Notifications::default(),
+            window_active: false,
         };
         side.ws.add_host(H, "local");
-        let list = block_on(side.control.attach_all(EventScope::All)).unwrap();
-        let fx = side.ws.set_sessions(H, &list);
-        side.run(fx);
+        side.resync();
         side
+    }
+
+    /// O `Root::resync_host`: relê a lista (reconectou ou perdeu eventos).
+    fn resync(&mut self) {
+        let list = block_on(self.control.attach_all(EventScope::All)).unwrap();
+        let fx = self.ws.set_sessions(H, &list);
+        self.run(fx);
     }
 
     fn run(&mut self, mut queue: Vec<Effect>) {
@@ -89,22 +99,22 @@ impl Side {
         self.dispatch();
     }
 
-    /// O que `Root::agents_changed` faz, com o dublê no lugar do zbus.
+    /// O caminho do `Root::agents_changed` (`notify::commands`, com o
+    /// filtro do `[notifications]`), com o dublê no lugar do zbus.
     fn dispatch(&mut self) {
-        let AgentOutput {
-            notifications,
-            withdrawn,
-            history,
-        } = self.ws.take_agent_output();
-        self.history.send(history).unwrap();
-        for key in withdrawn {
-            notify::apply(&mut self.center, Cmd::Withdraw(core_key(&key)));
-        }
-        for n in notifications {
-            notify::apply(&mut self.center, Cmd::Show(n, "sh · dev".into()));
-        }
+        let out = self.ws.take_agent_output();
         let waiting = self.ws.waiting(&SortPrefs::default()).len();
-        notify::apply(&mut self.center, Cmd::Count(waiting));
+        let ws = &self.ws;
+        let place = |k: &exodus_core::agents::TabKey| {
+            let key = model_key(k);
+            let session = ws.session(&key.host, &key.session).unwrap();
+            format!("sh · {}", session.label)
+        };
+        let (history, cmds) = notify::commands(out, waiting, &self.cfg, self.window_active, place);
+        self.history.send(history).unwrap();
+        for cmd in cmds {
+            notify::apply(&mut self.center, cmd);
+        }
     }
 
     fn until(&mut self, what: &str, cond: impl Fn(&Workspace) -> bool) {
@@ -117,8 +127,9 @@ impl Side {
                     let fx = self.ws.apply_event(H, &msg.event);
                     self.run(fx);
                 }
+                // Como o `Root::events_lost`: relê o host.
+                Ok(ControlEvent::Gap(_) | ControlEvent::Overflow { .. }) => self.resync(),
                 Ok(ControlEvent::Closed(why)) => panic!("control caiu: {why:?}"),
-                Ok(_) => {}
                 Err(_) => std::thread::sleep(Duration::from_millis(10)),
             }
         }
@@ -174,7 +185,8 @@ fn osc_7501_e_9_viram_estado_historico_e_dbus() {
     let dir = std::env::temp_dir().join(format!("exodus-agents-{}", std::process::id()));
     let db = dir.join("history.db");
     let mut side = Side::new(&server, &db);
-    side.ws.set_focus(None, true);
+    // Janela inativa: done e OSC 9 também notificam (`only_unfocused`).
+    side.ws.set_focus(None, false);
     let (id, tabs) = session(&mut side, 1);
     let (key, block) = tabs[0].clone();
     let write = |side: &Side, text: &str| block_on(side.control.write(&id, &block, text)).unwrap();
@@ -254,5 +266,57 @@ fn ctrl_shift_j_percorre_as_bloqueadas_do_server() {
     let blocked: Vec<_> = [first, second].into_iter().collect();
     assert!(blocked.contains(&tabs[0].0) && blocked.contains(&tabs[2].0));
     assert!(side.calls().contains(&Call::Count(2)));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// `program_status` do bloco lido por um control à parte, até `state`.
+fn wait_status(control: &Control, id: &SessionId, block: &BlockId, state: &str) {
+    let deadline = Instant::now() + TIMEOUT;
+    loop {
+        let records = block_on(control.program_status(id, block)).unwrap();
+        if records.iter().any(|r| r.state == state) {
+            return;
+        }
+        assert!(Instant::now() < deadline, "server não chegou em {state}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+#[test]
+fn queda_no_meio_nao_deixa_o_agente_preso_em_blocked() {
+    let server = RexServer::start();
+    let dir = std::env::temp_dir().join(format!("exodus-agents-q-{}", std::process::id()));
+    let mut side = Side::new(&server, &dir.join("history.db"));
+    let (id, tabs) = session(&mut side, 1);
+    let (key, block) = tabs[0].clone();
+    let blocked = osc7501("state=blocked:kind=question:app=claude");
+    block_on(side.control.write(&id, &block, &blocked)).unwrap();
+    side.until("blocked", |ws| {
+        ws.tab(&key).and_then(|t| t.agent) == Some(AgentState::Blocked)
+    });
+    assert!(side.calls().contains(&Call::Count(1)));
+
+    // O control cai; durante a queda o agente responde e termina.
+    let fresh = block_on(connection::connect(server.endpoint.clone(), None)).unwrap();
+    side.control = fresh;
+    block_on(side.control.attach(&id)).unwrap();
+    block_on(
+        side.control
+            .write(&id, &block, &osc7501("state=done:app=claude")),
+    )
+    .unwrap();
+    wait_status(&side.control, &id, &block, "done");
+    assert_eq!(side.agent(&key), Some(AgentState::Blocked), "nada chegou");
+
+    // Reconectou: a releitura do host corrige estado e notificações.
+    side.resync();
+    assert_eq!(side.agent(&key), Some(AgentState::Done));
+    assert!(side.ws.waiting(&SortPrefs::default()).is_empty());
+    let calls = side.calls();
+    assert!(
+        calls.contains(&Call::Close(1)),
+        "blocked retirada: {calls:?}"
+    );
+    assert_eq!(calls.last(), Some(&Call::Count(0)), "{calls:?}");
     let _ = std::fs::remove_dir_all(&dir);
 }
