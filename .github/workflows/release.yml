@@ -52,7 +52,8 @@ jobs:
   linux:
     needs: release
     if: ${{ needs.release.outputs.tag != '' }}
-    runs-on: ubuntu-latest
+    # glibc mais antiga suportada (Ubuntu 22.04): binário do 24.04 não roda nela
+    runs-on: ubuntu-22.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4

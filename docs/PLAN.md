@@ -121,7 +121,7 @@ está focada).
 | Seção | Fica | Corta (e por quê) |
 | --- | --- | --- |
 | **Hosts** | lista sincronizada com o Rex (§7.4) com status (Conectado/erro), adicionar por endereço ou pareamento, remover, renomear | SSH Key / hosts SSH (fora do escopo v1) |
-| **Aparência** | Auto/Claro/Escuro; tema claro e tema escuro (galeria com prévia `Aa ~/ ▮` + paleta) | "Tint with Theme" e "Match Program Backgrounds" viram comportamento fixo (sempre ligados), sem toggle |
+| **Aparência** | Auto/Claro/Escuro; tema claro e tema escuro (galeria com prévia `Aa ~/ ▮` + paleta); **Vidro** Automático/Ligado/Desligado + intensidade (DESIGN.md § Vidro) | "Tint with Theme" e "Match Program Backgrounds" viram comportamento fixo (sempre ligados), sem toggle |
 | **Terminal** | fonte, tamanho (−/+ com prévia ao vivo), estilo do cursor, piscar sim/não | "Improve Text Contrast" fixo ligado; "Force Theme Palette" e "Force Style" cortados |
 | **Abas** | fechar a última aba: fecha a sessão / mantém a sessão vazia | — |
 | **Energia** | não deixar o computador dormir: **Nunca** / **Enquanto um agente estiver trabalhando** / **Sempre com o app aberto**; opção separada para ignorar fechar a tampa | — |
@@ -201,6 +201,14 @@ Na v1, sem editor na interface: seção `[keybindings]` no `config.toml`.
     edite; copie a linha pro config.toml".
 - O keymap do servidor Rex (`client.keymap`, ações dele como split) não é
   mexido pelo Exodus.
+
+### 7.6 Compatibilidade (decidido 2026-12-13)
+
+- Alvo mínimo: **Ubuntu 22.04** (GNOME 42, glibc 2.35), Wayland e X11.
+- O binário da release é compilado no runner **ubuntu-22.04** para a glibc
+  mais antiga suportada (binário feito no 24.04 não roda no 22.04).
+- Recurso opcional (vidro, notificações, trava de suspensão) detectado por API
+  oficial; ausente = comportamento simples, nunca erro.
 
 ## 8. Execução noturna (regras)
 

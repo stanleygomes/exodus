@@ -17,8 +17,40 @@ Seguir o **espírito** (layout, ritmo, sobriedade), desenhado por nós: nada de 
   Ctrl+Shift (PLAN.md §9).
 - Terminal com respiro interno generoso (~12 px), fonte mono, sem barra de rolagem
   visível até rolar.
-- **Sem transparência/blur na v1**: GNOME Wayland não faz blur atrás da janela;
-  translucidez sem blur fica feia e custa GPU. Fundo sólido.
+- **Vidro (decidido 2026-12-13)**: ver seção "Vidro" abaixo. O cartão do
+  terminal é sempre opaco (leitura e desempenho).
+
+## Vidro
+
+Charme principal do visual Apple atual; feito sem quebrar onde não há suporte.
+
+**Onde:**
+- **Lateral translúcida** (como as barras laterais do macOS): o desfoque do
+  compositor aparece atrás de hosts/sessões/abas.
+- **Cartão do terminal sempre opaco.**
+- **Elementos flutuantes** (busca global, menus, popovers, avisos): "vidro
+  desenhado" — camada translúcida tingida, brilho fino na borda de cima, borda
+  interna clara, sombra suave. O GPUI não desfoca o conteúdo do próprio app, então
+  aqui não há desfoque real; funciona igual em qualquer sistema.
+
+**Quem desfoca o fundo** (o app só pede, nunca simula):
+1. **Protocolo do compositor**: `ext-background-effect-v1` ou
+   `org_kde_kwin_blur` — o GPUI pede sozinho com
+   `WindowBackgroundAppearance::Blurred` (KDE e compositores novos).
+2. **Extensão do GNOME** que desfoca janelas de apps (Liquid Glass, Blur my
+   Shell): detectada pela API oficial do GNOME Shell no D-Bus
+   (`org.gnome.Shell.Extensions` → `GetExtensionInfo(uuid)`, estado "ativa"), e
+   acompanhada pelo sinal `ExtensionStateChanged` (ligou/desligou a extensão →
+   o app muda na hora).
+
+**Configuração** (Aparência › Vidro): **Automático** (padrão) / Ligado /
+Desligado, e intensidade da transparência.
+- Automático = translúcido **só** se (1) ou (2) estiver disponível; senão, fundo
+  sólido idêntico ao design sem vidro. Ubuntu 22 sem extensão, X11, sessão sem
+  compositor de blur → sólido, sem nada quebrado.
+- Ligado força translúcido (o usuário sabe o que tem); Desligado força sólido.
+- Os tokens de cor têm as duas versões (sólida e translúcida) pensadas juntas:
+  contraste de texto validado nas duas.
 
 ## Barra lateral (ref: `mac/IMG_8016`, `IMG_8018`)
 
