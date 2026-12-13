@@ -303,7 +303,11 @@ Desempenho do item 3 (várias pastas abertas):
 - [x] Configurações do Rex iPhone/Mac recebidas → §7.1
 - [x] Fonte da UI: **Inter** (o genesis já instala e usa no GNOME)
 - [x] Fonte/tema do terminal: do client (tema enviado via `set_theme`).
-- [ ] Remoto: tailnet ou pareamento? (investigar pareamento na Fase 6)
+- [x] Remoto (decidido 2026-12-13, M8): **tailnet na v1** (HTTPS do Rex via
+      `--tailscale`, auth pela identidade Tailscale; implementado no proto).
+      Pareamento só depois da v1 e só se a Superlogical documentar: o
+      transporte é um túnel WireGuard próprio por relays deles, sem spec
+      pública. Detalhes em `crates/exodus-proto/README.md`.
 - [x] Cortes da tela de configurações (seção 7.1): aprovados
 
 ## 10. Nome — colisões conhecidas (verificado 2026-12-13)
