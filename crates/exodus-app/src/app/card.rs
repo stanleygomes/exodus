@@ -75,8 +75,8 @@ impl Root {
             .flex_row()
             .items_center()
             .gap(px(8.0))
-            .text_size(px(13.0))
-            .children(tab.map(|t| rows::badge(&t.detection, false)))
+            .text_size(px(14.0))
+            .children(tab.map(|t| rows::sized_badge(&t.detection, false, 18.0)))
             .child(
                 div()
                     .min_w_0()

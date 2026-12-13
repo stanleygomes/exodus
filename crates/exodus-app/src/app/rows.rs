@@ -20,11 +20,16 @@ use crate::workspace::{AgentState, Tab, TabKind, elapsed};
 /// O ícone da aba: o glifo do Simple Icons (ou a sigla, sem SVG) na cor
 /// da marca.
 pub(super) fn badge(d: &Detection, dot: bool) -> AnyElement {
+    sized_badge(d, dot, 22.0)
+}
+
+/// [`badge`] com o lado `side` em px (o glifo acompanha).
+pub(super) fn sized_badge(d: &Detection, dot: bool, side: f32) -> AnyElement {
     let g = glyph(d.icon, d.color);
     let mark = match crate::icons::svg(d.icon) {
         Some(bytes) => svg()
             .data(bytes)
-            .size(px(11.0))
+            .size(px((side * 0.6).round()))
             .text_color(rgb(g.fg))
             .into_any_element(),
         None => div().child(g.text).into_any_element(),
@@ -32,15 +37,15 @@ pub(super) fn badge(d: &Detection, dot: bool) -> AnyElement {
     div()
         .relative()
         .flex_none()
-        .size(px(18.0))
-        .rounded(px(5.0))
+        .size(px(side))
+        .rounded(px((side * 0.27).round()))
         .bg(rgb(g.bg))
         .border_1()
         .border_color(theme::color(0xffff_ff1a))
         .flex()
         .items_center()
         .justify_center()
-        .text_size(px(9.0))
+        .text_size(px((side * 0.45).round()))
         .font_weight(FontWeight::BOLD)
         .text_color(rgb(g.fg))
         .child(mark)
@@ -169,7 +174,7 @@ fn waiting_line(tab: &Tab, now_ms: i64) -> Option<Div> {
         div()
             .min_w_0()
             .truncate()
-            .text_size(px(11.5))
+            .text_size(px(12.0))
             .text_color(theme::color(ORANGE_TEXT))
             .child(text),
     )
@@ -214,7 +219,7 @@ pub(super) fn tab_line(tab: &Tab, now_ms: i64, hover_group: SharedString) -> Div
                 .flex_1()
                 .min_w_0()
                 .truncate()
-                .text_size(px(12.0))
+                .text_size(px(12.5))
                 .text_color(theme::color(TEXT_DIM))
                 .when(waiting.is_none(), |d| d.child(secondary(tab))),
         )
@@ -223,7 +228,7 @@ pub(super) fn tab_line(tab: &Tab, now_ms: i64, hover_group: SharedString) -> Div
         .flex()
         .flex_row()
         .items_center()
-        .gap(px(8.0))
+        .gap(px(10.0))
         .min_w_0()
         .flex_1()
         .child(badge(&tab.detection, tab.unseen))

@@ -9,8 +9,11 @@ Seguir o **espírito** (layout, ritmo, sobriedade), desenhado por nós: nada de 
 - **Fundo único escuro**; barra lateral sem separador duro, mesma família de cor.
 - **Área do terminal = cartão inset**: margem ~8 px da borda da janela, cantos
   arredondados (~10 px), borda de 1 px sutil. É o que dá a cara "Apple".
-- **Cabeçalho do cartão**: ícone do processo + título do terminal; à direita só
-  "fechar" (sem botões de split — fora do escopo).
+- **Barra de título faz o papel do cabeçalho do cartão** (QA visual,
+  2026-12-13): ícone + `sessão › nome — título` + "fechar" no hover, e os
+  botões da janela. Um cabeçalho dentro do cartão repetia a mesma linha e
+  roubava 30 px do terminal; o `mockup-v1.html` já fazia assim. No Rex o
+  cabeçalho fica dentro do cartão porque os botões do macOS estão na lateral.
 - **Barra de título própria** (client-side decorations): botões de janela na
   posição do `button-layout` do GNOME (hoje à direita), desenhados no estilo do
   app; ícones: recolher lateral, `+` nova aba. Sem tecla Command: atalhos em
@@ -82,8 +85,12 @@ Desligado, e intensidade da transparência.
 
 - Agrupada por **host** (ícone de notebook/servidor + nome: "desktop",
   "vps").
-- Embaixo, **sessões** como rótulo pequeno, cor apagada, minúsculo.
+- Embaixo, **sessões** como rótulo pequeno (12,5 px seminegrito), cor apagada,
+  minúsculo.
 - Embaixo de cada sessão, **abas** como linhas: ícone do processo + título.
+  **Lista plana**, como no Rex (`mac/IMG_8017`): sem cartão em volta da sessão;
+  só a aba ativa tem o fundo arredondado. Linha de 34 px, ícone de 22 px,
+  nome em 14 px.
 - Selecionada = pílula arredondada com fundo levemente mais claro; `•••` aparece
   no hover (menu: renomear, fechar).
 - **Ponto azul no ícone** = aba com atividade/notificação não vista (bell). Some ao
@@ -107,11 +114,15 @@ Desligado, e intensidade da transparência.
 
 ## Linha da aba: ícone + rótulo (ref: `ios/IMG_8022`, `mac/IMG_8018`)
 
-Formato da linha: **ícone · nome · caminho apagado** (`Antigravity ~/projects/solomon`,
-`zsh ~/projects/gmb`), cortado com `…` no fim. Abas de uma sessão ficam num
-cartão arredondado único, separadas por linha fina. Cabeçalho da sessão: nome
-apagado + `⊕` (nova aba) + `⌄` (recolher). Cabeçalho do host: ícone
-(notebook/servidor) + nome em destaque + `•••`.
+Formato da linha: **ícone · nome · caminho apagado** (`Antigravity ~/…/solomon`,
+`zsh ~/…/gmb`). Caminho sempre com `~` no lugar do home e cortado **no meio**,
+guardando o fim (`~/…/exodus-demo`): a mesma regra vale no editor, no Git e na
+busca (`path_text.rs`). Num agente com título, o título no lugar do caminho.
+O rótulo automático do Rex (`Window 698ce153`) nunca aparece: vale o nome do
+agente, do processo ou do shell. Cabeçalho da sessão: nome apagado + `+` (nova
+aba) + `⌄` (recolher), os dois **só no hover** (recolhida, o `›` fica). Cabeçalho
+do host: ícone (notebook/servidor) + nome em destaque. Ícones da casca são SVG
+nossos (traço de 1,5 px, grade de 16), nunca glifo de fonte.
 
 ### Qual ícone (prioridade, o primeiro que casar vence)
 
@@ -211,7 +222,9 @@ enquanto o Exodus está aberto (o servidor não guarda passado).
 Acontece com frequência; tem de ser impossível não ver e rápido de resolver.
 
 1. **Linha da aba**: selo laranja com o motivo ("pergunta" / "permissão" /
-   "login") e a `msg` do agente esmaecida no lugar do caminho.
+   "login") e, numa segunda linha em laranja, a `msg` do agente e a espera
+   ("Posso rodar cargo test? · há 4 min"), como no `mockup-v1.html`: numa linha
+   só, a pergunta não cabia ao lado do nome e do selo.
 2. **Topo da lateral**: "N precisam de você"; clique vai para a primeira.
 3. **Ctrl+Shift+J** (`agent.next_waiting`): vai para a próxima aba em
    `blocked`, em qualquer sessão/host; repetir percorre as demais.
@@ -304,4 +317,5 @@ Aparência, Terminal, Notificações, Atalhos, Sobre. Detalhe em PLAN.md §7.1.
 | texto secundário | branco 45% | preto 45% |
 | destaque | `#3b82f6` | `#2563eb` |
 | raio cartão / pílula | 10 px / 8 px | — |
-| fonte UI | Inter 13 px | — |
+| fonte UI | Inter 13 px (lateral 14 px) | — |
+| largura da lateral | 264 px | — |

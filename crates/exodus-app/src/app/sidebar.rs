@@ -11,9 +11,7 @@ use gpui::{
 use super::chrome::{self, Side};
 use super::drag::{Dragged, DropTarget};
 use super::rows::{self, Ghost};
-use super::theme::{
-    self, ACCENT, DIVIDER, GROUP_BG, HOVER, PILL_RADIUS, SELECTED, TEXT_DIM, WINDOW_BG,
-};
+use super::theme::{self, ACCENT, HOVER, PILL_RADIUS, SELECTED, TEXT_DIM, WINDOW_BG};
 use super::{Root, SIDEBAR_W, TITLEBAR_H};
 use crate::workspace::agents::core_key;
 use crate::workspace::order::{display_name, session_order, tab_order};
@@ -70,7 +68,7 @@ impl Root {
             .flex_col()
             .bg(bg)
             .rounded_l(px(self.corner))
-            .text_size(px(13.0))
+            .text_size(px(14.0))
             .child(top)
             .children(self.waiting_banner(cx))
             .child(
@@ -93,9 +91,9 @@ impl Root {
         let header = div()
             .id(id("host", &host.id))
             .group(group.clone())
-            .min_h(px(28.0))
-            .py(px(4.0))
-            .px(px(6.0))
+            .min_h(px(34.0))
+            .py(px(5.0))
+            .px(px(8.0))
             .flex()
             .flex_row()
             .items_center()
@@ -165,14 +163,15 @@ impl Root {
             .id(id("session", &s.id))
             .group(group.clone())
             .h(px(26.0))
-            .mt(px(6.0))
-            .pl(px(8.0))
-            .pr(px(2.0))
+            .mt(px(10.0))
+            .mb(px(2.0))
+            .pl(px(10.0))
+            .pr(px(4.0))
             .flex()
             .flex_row()
             .items_center()
             .gap(px(2.0))
-            .text_size(px(12.0))
+            .text_size(px(12.5))
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(theme::color(TEXT_DIM))
             .on_drag(drag, |d, _, _, cx| cx.new(|_| Ghost(d.label.clone())))
@@ -212,13 +211,8 @@ impl Root {
                 .enumerate()
                 .map(|(row_pos, i)| self.tab_row(host, s, &s.tabs[i], row_pos, cx))
                 .collect();
-            div()
-                .rounded(px(10.0))
-                .bg(theme::color(GROUP_BG))
-                .p(px(3.0))
-                .flex()
-                .flex_col()
-                .children(rows)
+            // Lista plana como no Rex: só a aba ativa tem fundo.
+            div().flex().flex_col().gap(px(2.0)).children(rows)
         })
     }
 
@@ -258,17 +252,14 @@ impl Root {
         div()
             .id(id("tab", &tab.window))
             .group(group.clone())
-            .min_h(px(28.0))
-            .py(px(4.0))
-            .px(px(6.0))
+            .min_h(px(34.0))
+            .py(px(5.0))
+            .px(px(8.0))
             .flex()
             .flex_row()
             .items_center()
             .gap(px(4.0))
-            .rounded(px(7.0))
-            .when(pos > 0, |d| {
-                d.border_t_1().border_color(theme::color(DIVIDER))
-            })
+            .rounded(px(PILL_RADIUS))
             .when(selected, |d| d.bg(theme::color(SELECTED)))
             .hover(|st| st.bg(theme::color(HOVER)))
             .on_click(cx.listener(move |this, _, window, cx| this.activate(&k1, window, cx)))

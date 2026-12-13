@@ -53,7 +53,7 @@ pub const LOCAL_HOST: &str = "local";
 /// Altura da barra de título.
 const TITLEBAR_H: f32 = 38.0;
 /// Largura da lateral.
-const SIDEBAR_W: f32 = 248.0;
+const SIDEBAR_W: f32 = 264.0;
 
 /// O que a janela mostra e o estado da casca.
 pub struct Root {
