@@ -105,7 +105,8 @@ Desligado, e intensidade da transparência.
 - Selecionada = pílula arredondada com fundo levemente mais claro; `•••` aparece
   no hover (menu: renomear, fechar).
 - **Ponto azul no ícone** = aba com atividade/notificação não vista (bell). Some ao
-  focar. É a ponte com as notificações nativas.
+  focar. É a ponte com as notificações nativas. Fica **no canto de cima à
+  direita** do ícone, com anel na cor da lateral (separa do ícone e da pilha).
 - **Ordenação** (decidido 2026-12-13), escolhida separado para **sessões** e
   para **abas**, no botão de filtro do rodapé da lateral (`≡`):
   - **Manual** (padrão): arrastar para reordenar. Abas: a ordem vai pro
@@ -121,7 +122,14 @@ Desligado, e intensidade da transparência.
     Arrastar enquanto um deles está ativo troca para Manual a partir da ordem
     que está na tela.
 - Hosts: sempre na ordem manual (arrastar).
-- Rodapé discreto: configurações e adicionar host.
+- Clicar no cabeçalho do host ou da sessão recolhe/abre.
+- **Host fora do ar** (dono, 2026-12-13): etiqueta "offline"/"erro" no
+  cabeçalho; embaixo, o porquê em **até 2 linhas** (o texto inteiro na dica)
+  e **"Tentar de novo"**, que disca na hora em vez de esperar a próxima
+  tentativa.
+- Dicas (hover) com ~500 ms de atraso, **logo abaixo do ponteiro** (não em
+  cima do texto da linha); somem ao sair da linha. Sem conteúdo, sem dica.
+- Rodapé discreto: configurações e ordenação.
 
 ## Linha da aba: ícone + rótulo (ref: `ios/IMG_8022`, `mac/IMG_8018`)
 
@@ -180,13 +188,22 @@ nossos (traço de 1,5 px, grade de 16), nunca glifo de fonte.
 
 - `•••` animado = **agente trabalhando** (`program_status` = `working`; ver seção Agentes).
 - Ícone empilhado (cartões atrás) = a aba tem mais de um painel (splits feitos
-  em outro client); o Linux mostra só o focado.
+  em outro client); o Linux mostra só o focado. Cartões do mesmo tamanho,
+  mais escuros, deslocados 3 px para cima e para a direita (a borda só de
+  cima, de 4 px, lia como um risco solto acima do ícone).
 - Ponto azul no ícone = bell/aviso não visto.
 
-### Rodapé da lateral
+### Topo e rodapé da lateral
 
-Configurações à esquerda; à direita busca (= busca global Ctrl+Shift+K) e `≡`
-(ordenação de sessões e abas). O "olho" do Rex fica fora da v1.
+**Topo** (dono, 2026-12-13): abaixo da barra (recolher lateral, `+`) e acima
+dos hosts, o **campo de busca** no estilo do macOS: fundo sutil, cantos
+arredondados, 28 px de altura, lupa, "Buscar" e o atalho (Ctrl+Shift+K)
+discreto à direita. Clicar abre a busca global (o modal); o campo não guarda
+texto. Depois dele, o "N precisam de você".
+
+**Rodapé:** configurações à esquerda; à direita reabrir aba fechada (quando
+há) e `≡` (ordenação de sessões e abas). A lupa saiu daqui (o campo do topo
+faz o papel). O "olho" do Rex fica fora da v1.
 
 ## Agentes: estado, atenção e histórico (ref: `ios/IMG_8023`)
 

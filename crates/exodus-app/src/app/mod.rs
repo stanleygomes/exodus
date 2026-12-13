@@ -28,6 +28,7 @@ mod quit;
 mod rows;
 mod search;
 mod settings_link;
+mod side_search;
 mod sidebar;
 pub mod tabs;
 pub mod theme;

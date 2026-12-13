@@ -71,6 +71,7 @@ impl Root {
             .rounded_l(px(self.corner))
             .text_size(px(14.0))
             .child(top)
+            .child(self.sidebar_search(cx))
             .children(self.waiting_banner(cx))
             .child(
                 div()
@@ -312,13 +313,6 @@ impl Root {
             .child(self.settings_button(cx))
             .child(div().flex_1())
             .children(reopen)
-            .child(
-                chrome::svg_button("search", chrome::icon::SEARCH).on_press(cx.listener(
-                    |this, _, window, cx| {
-                        this.toggle_search(window, cx);
-                    },
-                )),
-            )
             .child(
                 chrome::svg_button("sort", chrome::icon::SORT).on_press(cx.listener(
                     |this, _, _, cx| {
