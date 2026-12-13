@@ -5,7 +5,7 @@
 use exodus_core::detect::Detection;
 use gpui::{
     AnyElement, Div, FontWeight, IntoElement, ParentElement, Render, SharedString, Styled, div,
-    prelude::FluentBuilder, px, rgb,
+    prelude::FluentBuilder, px, rgb, svg,
 };
 
 use exodus_core::agents::BlockKind;
@@ -17,9 +17,18 @@ use crate::workspace::icons::glyph;
 use crate::workspace::order::display_name;
 use crate::workspace::{AgentState, Tab, TabKind, elapsed};
 
-/// O ícone da aba. Ponto de troca: os SVGs do Simple Icons entram aqui.
+/// O ícone da aba: o glifo do Simple Icons (ou a sigla, sem SVG) na cor
+/// da marca.
 pub(super) fn badge(d: &Detection, dot: bool) -> AnyElement {
     let g = glyph(d.icon, d.color);
+    let mark = match crate::icons::svg(d.icon) {
+        Some(bytes) => svg()
+            .data(bytes)
+            .size(px(11.0))
+            .text_color(rgb(g.fg))
+            .into_any_element(),
+        None => div().child(g.text).into_any_element(),
+    };
     div()
         .relative()
         .flex_none()
@@ -34,7 +43,7 @@ pub(super) fn badge(d: &Detection, dot: bool) -> AnyElement {
         .text_size(px(9.0))
         .font_weight(FontWeight::BOLD)
         .text_color(rgb(g.fg))
-        .child(g.text)
+        .child(mark)
         .when(dot, |d| {
             d.child(
                 div()

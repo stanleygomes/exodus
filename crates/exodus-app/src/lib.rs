@@ -8,6 +8,7 @@
 //! - [`panel`]: painel direito; [`notes`] e [`git_panel`] são as abas.
 //! - [`settings`]: config ao vivo e a janela de Configurações (M7).
 //! - [`power`]: impedir suspensão; [`glass`]: vidro Automático.
+//! - [`icons`]: glifos SVG do Simple Icons para os ícones das abas.
 //! - [`bench`] e [`probe`]: medições do M4 (`make bench`).
 
 pub mod app;
@@ -18,6 +19,7 @@ pub mod editor;
 pub mod fleet;
 pub mod git_panel;
 pub mod glass;
+pub mod icons;
 pub mod notes;
 pub mod notify;
 pub mod panel;
