@@ -23,10 +23,10 @@ struct HistoryTip {
 
 /// Distância do balão abaixo do ponteiro: o GPUI põe a dica colada no
 /// mouse, em cima do texto da própria linha; descer a deixa logo abaixo.
-const BELOW_POINTER: f32 = 18.0;
+pub(super) const BELOW_POINTER: f32 = 18.0;
 
 /// O balão das dicas da lateral (vidro flutuante, texto pequeno).
-fn bubble() -> Div {
+pub(super) fn bubble() -> Div {
     div()
         .px(px(10.0))
         .py(px(6.0))

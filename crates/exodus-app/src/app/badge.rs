@@ -42,13 +42,22 @@ pub fn shade(rgb: u32, amount: f32) -> u32 {
     mix(16) | mix(8) | mix(0)
 }
 
+/// Raio dos cantos em fração do lado (squircle do iOS, ~22%).
+const CORNER: f32 = 0.22;
+
 /// O quadrado de fundo: gradiente de cima (mais claro) para baixo e borda
-/// de 1 px mais clara que a cor.
+/// de 1 px mais clara que a cor. Lado travado (mínimo e máximo iguais):
+/// nunca estica nem encolhe num flex.
 fn tile(bg: u32, side: f32) -> Div {
+    let side = side.round();
     div()
         .flex_none()
         .size(px(side))
-        .rounded(px((side * 0.27).round()))
+        .min_w(px(side))
+        .max_w(px(side))
+        .min_h(px(side))
+        .max_h(px(side))
+        .rounded(px((side * CORNER).round()))
         .bg(linear_gradient(
             180.0,
             linear_color_stop(rgb(shade(bg, 0.10)), 0.0),
@@ -61,13 +70,13 @@ fn tile(bg: u32, side: f32) -> Div {
         .justify_center()
 }
 
-fn mark(icon: &str, g: &Glyph, side: f32) -> AnyElement {
+fn mark(icon: &str, g: &Glyph, side: f32, mono: bool) -> AnyElement {
     let bytes = if icon == "terminal" {
         Some(PROMPT)
     } else {
         crate::icons::svg(icon)
     };
-    let color = if icon == "terminal" {
+    let color = if icon == "terminal" && !mono {
         PROMPT_GREEN
     } else {
         g.fg
@@ -87,12 +96,35 @@ fn mark(icon: &str, g: &Glyph, side: f32) -> AnyElement {
     }
 }
 
+/// Cinza do ícone apagado (aba inativa na barra): fundo e marca.
+fn mono_colors() -> (u32, u32) {
+    if theme::is_light() {
+        (0xC9CCD1, 0x6B7280)
+    } else {
+        (0x3F434A, 0xA1A6AE)
+    }
+}
+
+/// O desenho do ícone: as cores da marca ou, `mono`, o cinza.
+fn look(d: &Detection, mono: bool) -> Glyph {
+    let mut g = glyph(d.icon, badge_color(d.icon, d.color, theme::is_light()));
+    if mono {
+        (g.bg, g.fg) = mono_colors();
+    }
+    g
+}
+
 /// [`tab_badge`] de um ícone só, com o lado `side` em px.
 pub(super) fn sized_badge(d: &Detection, dot: bool, side: f32) -> AnyElement {
-    let g = glyph(d.icon, badge_color(d.icon, d.color, theme::is_light()));
+    badge(d, dot, side, false)
+}
+
+/// Um ícone só: lado `side`, ponto de aviso (`dot`) e, `mono`, cinza.
+fn badge(d: &Detection, dot: bool, side: f32, mono: bool) -> AnyElement {
+    let g = look(d, mono);
     tile(g.bg, side)
         .relative()
-        .child(mark(d.icon, &g, side))
+        .child(mark(d.icon, &g, side, mono))
         .when(dot, |d| {
             d.child(
                 // No canto de cima à direita, com um anel na cor da lateral
@@ -113,8 +145,8 @@ pub(super) fn sized_badge(d: &Detection, dot: bool, side: f32) -> AnyElement {
 
 /// Um cartão de trás: só o quadrado na cor do painel (a borda de cima
 /// aparece acima do ícone da frente).
-fn behind(d: &Detection, side: f32) -> Div {
-    let g = glyph(d.icon, badge_color(d.icon, d.color, theme::is_light()));
+fn behind(d: &Detection, side: f32, mono: bool) -> Div {
+    let g = look(d, mono);
     // Um pouco mais escuro que a cor: dois painéis da mesma marca (dois
     // Claude Code) ainda se leem como pilha.
     tile(shade(g.bg, -0.22), side)
@@ -123,31 +155,37 @@ fn behind(d: &Detection, side: f32) -> Div {
 /// O ícone da linha da aba: um só, ou empilhado quando a janela tem
 /// splits (o focado na frente, até dois cartões atrás).
 pub(super) fn tab_badge(tab: &Tab) -> AnyElement {
+    tab_badge_with(tab, SIDE, false)
+}
+
+/// [`tab_badge`] com o lado `side` e, `mono`, cinza (aba inativa na
+/// barra de abas).
+pub(super) fn tab_badge_with(tab: &Tab, side: f32, mono: bool) -> AnyElement {
     if tab.panes.is_empty() {
-        return sized_badge(&tab.detection, tab.unseen, SIDE);
+        return badge(&tab.detection, tab.unseen, side, mono);
     }
     let n = tab.panes.len().min(MAX_BEHIND);
-    // De trás para a frente: o mais fundo é o menor e o mais alto.
     // De trás para a frente: cada cartão do mesmo tamanho, deslocado para
     // cima e para a direita. Só para cima, a borda de 4 px que sobrava
     // era mais fina que o canto arredondado e virava um risco solto.
     let cards = (0..n).rev().map(|i| {
         let step = STACK_STEP * (i + 1) as f32;
-        div()
-            .absolute()
-            .top(px(-step))
-            .left(px(step))
-            .child(behind(&tab.panes[i].detection, SIDE))
+        div().absolute().top(px(-step)).left(px(step)).child(behind(
+            &tab.panes[i].detection,
+            side,
+            mono,
+        ))
     });
     div()
         .relative()
         .flex_none()
-        .size(px(SIDE))
+        .size(px(side.round()))
         .children(cards)
-        .child(div().absolute().top_0().left_0().child(sized_badge(
+        .child(div().absolute().top_0().left_0().child(badge(
             &tab.detection,
             tab.unseen,
-            SIDE,
+            side,
+            mono,
         )))
         .into_any_element()
 }

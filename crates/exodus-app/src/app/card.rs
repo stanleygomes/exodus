@@ -4,52 +4,54 @@
 
 use crate::press::Press;
 use gpui::{
-    Context, FontWeight, InteractiveElement, IntoElement, ParentElement, Styled, Window, div,
-    prelude::FluentBuilder, px,
+    Context, FontWeight, IntoElement, ParentElement, StatefulInteractiveElement, Styled, Window,
+    div, prelude::FluentBuilder, px,
 };
 
 use super::chrome::{self, Side};
-use super::theme::{self, BORDER, CARD_BG, CARD_MARGIN, CARD_RADIUS, TEXT_DIM};
+use super::theme::{self, BORDER, CARD_BG, CARD_MARGIN, CARD_RADIUS, SELECTED, TEXT_DIM};
 use super::{Root, TITLEBAR_H};
 use crate::terminal_view::Status;
 use crate::workspace::order::display_name;
 
 impl Root {
-    /// Barra de título da coluna principal (arrasta a janela): o que a
-    /// aba ativa é (ícone, sessão › nome, título) e os botões da janela.
-    /// Ela faz o papel do cabeçalho do cartão (que saiu).
+    /// Barra de título da coluna principal (arrasta a janela). Com a
+    /// lateral aberta, o que a aba ativa é (ícone, sessão › nome, título);
+    /// recolhida, as abas da sessão como pílulas e o `+`. Nos dois casos o
+    /// botão do painel e os da janela. Ela faz o papel do cabeçalho do
+    /// cartão (que saiu).
     pub(super) fn main_titlebar(
         &self,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
-        let left = (!self.sidebar).then(|| {
-            div()
-                .flex()
-                .flex_row()
-                .items_center()
+        let bar = div()
+            .h(px(TITLEBAR_H))
+            .flex_none()
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(px(8.0));
+        let bar = if self.sidebar {
+            bar.pl(px(CARD_MARGIN + 4.0))
+                .child(self.tab_heading(cx))
+                .child(self.panel_button(cx))
+        } else {
+            // Lateral recolhida: as abas da sessão na barra (`tabstrip`).
+            bar.pl(px(4.0))
+                .gap(px(4.0))
                 .children(chrome::window_buttons(Side::Left, window, cx))
                 .child(self.sidebar_toggle(cx))
+                .child(self.tab_strip(cx))
                 .child(self.plus_button("main-plus", cx))
-        });
-        chrome::draggable(
-            div()
-                .group("card-head")
-                .h(px(TITLEBAR_H))
-                .flex_none()
-                .flex()
-                .flex_row()
-                .items_center()
-                .gap(px(8.0))
-                .pl(px(if self.sidebar { CARD_MARGIN + 4.0 } else { 4.0 }))
-                .children(left)
-                .child(self.tab_heading(cx))
-                .children(chrome::window_buttons(Side::Right, window, cx)),
-        )
+                .child(self.panel_button(cx))
+        };
+        chrome::draggable(bar.children(chrome::window_buttons(Side::Right, window, cx)))
     }
 
-    /// Ícone, `sessão › nome — título` e o estado da conexão da aba ativa;
-    /// o × de fechar a aba aparece com o mouse em cima.
+    /// Ícone, `sessão › nome — título` e o estado da conexão da aba
+    /// ativa. Sem ×: fechar fica na lateral e no atalho (um × ao lado do
+    /// título parecia solto).
     fn tab_heading(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let tab = self.active.as_ref().and_then(|k| self.ws.tab(k));
         let session = self.active.as_ref().and_then(|k| {
@@ -61,13 +63,6 @@ impl Root {
         let title = tab
             .map(|t| t.title.clone())
             .filter(|t| !t.is_empty() && Some(t) != name.as_ref());
-        let key = self.active.clone();
-        let close = key.map(|key| {
-            chrome::small_svg_button("card-close", chrome::icon::CLOSE)
-                .invisible()
-                .group_hover("card-head", |st| st.visible())
-                .on_press(cx.listener(move |this, _, _, cx| this.close_tab(&key, cx)))
-        });
         let dim = theme::color(TEXT_DIM);
         div()
             .flex_1()
@@ -108,7 +103,6 @@ impl Root {
                 self.status_text(cx)
                     .map(|s| div().flex_none().text_color(dim).child(s)),
             )
-            .children(close)
             .child(div().flex_1())
     }
 
@@ -120,6 +114,15 @@ impl Root {
                 cx.notify();
             },
         ))
+    }
+
+    /// Abre/fecha o painel direito (Git · Notas), aceso quando aberto.
+    pub(super) fn panel_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let open = self.panel.open;
+        chrome::svg_button("panel-toggle", chrome::icon::PANEL)
+            .when(open, |d| d.bg(theme::color(SELECTED)))
+            .tooltip(super::history_tip::text("Painel (Ctrl+Shift+E)"))
+            .on_press(cx.listener(|this, _, window, cx| this.toggle_panel(window, cx)))
     }
 
     /// `+`: nova aba na sessão atual.

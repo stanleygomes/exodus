@@ -30,7 +30,9 @@ mod search;
 mod settings_link;
 mod side_search;
 mod sidebar;
+mod strip_tip;
 pub mod tabs;
+mod tabstrip;
 pub mod theme;
 mod tour;
 mod tour_shots;
@@ -126,6 +128,8 @@ pub struct Root {
     panel: panel::PanelSlot,
     /// Abas de editor (vistas e a lista salva).
     editors: editors::EditorSlot,
+    /// A barra de abas (lateral recolhida).
+    strip: tabstrip::Strip,
 }
 
 impl Root {
@@ -185,18 +189,24 @@ impl Root {
             power: crate::power::Power::default(),
             zoom: 0.0,
             editors: editors::EditorSlot::load(),
+            strip: tabstrip::Strip::default(),
         };
         root.connect_host(LOCAL_HOST, None, cx);
         root.fleet_init(cx);
+        root.attach_side_pane(cx);
+        root
+    }
+
+    /// A lateral em cache, refeita quando a raiz muda.
+    fn attach_side_pane(&mut self, cx: &mut Context<Self>) {
         let weak = cx.entity().downgrade();
         let pane = cx.new(|_| pane::SidebarPane::new(weak));
-        root._self_sub = Some(cx.observe_self(|r: &mut Self, cx| {
+        self._self_sub = Some(cx.observe_self(|r: &mut Self, cx| {
             if let Some(pane) = &r.side_pane {
                 pane.update(cx, |_, cx| cx.notify());
             }
         }));
-        root.side_pane = Some(pane);
-        root
+        self.side_pane = Some(pane);
     }
 
     /// Acompanha o foco da janela: "não visto" só some com ela ativa.
@@ -257,6 +267,7 @@ impl Render for Root {
         self.sync_git(window, cx);
         self.maybe_tour(window, cx);
         self.fleet_frame(window, cx);
+        self.follow_strip();
         let (outer, inner, corner) = chrome::window_frame(window);
         self.corner = corner;
         let main = div()

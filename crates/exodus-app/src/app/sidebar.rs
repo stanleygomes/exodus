@@ -23,7 +23,7 @@ fn id(prefix: &str, rest: impl std::fmt::Display) -> ElementId {
 }
 
 /// Destaque de soltar só quando o alvo aceita o que está sendo arrastado.
-fn highlight(
+pub(super) fn highlight(
     target: DropTarget,
     style: fn(StyleRefinement) -> StyleRefinement,
 ) -> impl Fn(StyleRefinement, &Dragged, &mut Window, &mut gpui::App) -> StyleRefinement + 'static {
