@@ -1,0 +1,261 @@
+//! Modelo da lateral, sem GPUI: host → sessões → abas, montado com o que o
+//! control do Rex conta (`session.list`, `session.attach`/`view`, eventos)
+//! e testável sem janela.
+//!
+//! O modelo não faz rede: cada mudança devolve [`Effect`]s (pedidos que a
+//! casca precisa fazer, como reler a view de uma sessão ou listar uma
+//! pasta) e a resposta volta por `apply_*`. Assim o mesmo código serve ao
+//! app e aos testes contra um server isolado.
+//!
+//! - [`apply`](self): eventos, views e dados de cada aba.
+//! - [`icons`]: ícone da aba pela `exodus_core::detect`.
+//! - [`order`]: ordenação (Manual/Nome/Atividade) e arrastar.
+//! - [`find`]: índice da busca global (`exodus_core::search`).
+//! - [`net`]: pedidos ao control para cada efeito e as ações da lateral.
+
+mod apply;
+pub mod find;
+pub mod icons;
+pub mod net;
+pub mod order;
+
+use exodus_core::detect::{Detection, ForegroundProcess};
+use exodus_proto::{BlockId, SessionId, WindowId};
+
+pub use apply::Effect;
+
+/// Identifica uma aba em qualquer host.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct TabKey {
+    /// Host (`id` do modelo; `local` para o socket local).
+    pub host: String,
+    /// Sessão.
+    pub session: SessionId,
+    /// Janela (aba) do Rex.
+    pub window: WindowId,
+}
+
+/// Estado do agente na aba (`program_status`, OSC 7501).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AgentState {
+    /// Trabalhando.
+    Working,
+    /// Esperando o usuário.
+    Blocked,
+    /// Terminou.
+    Done,
+    /// Deu erro.
+    Error,
+}
+
+impl AgentState {
+    /// Do texto do `state`; `idle`/desconhecido = nenhum.
+    #[must_use]
+    pub fn parse(state: &str) -> Option<Self> {
+        match state {
+            "working" => Some(Self::Working),
+            "blocked" => Some(Self::Blocked),
+            "done" => Some(Self::Done),
+            "error" => Some(Self::Error),
+            _ => None,
+        }
+    }
+}
+
+/// Uma aba (janela do Rex) e o que a lateral mostra dela.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Tab {
+    /// Janela do Rex.
+    pub window: WindowId,
+    /// Rótulo da janela.
+    pub label: String,
+    /// Bloco que recebe digitação (o Linux mostra só o focado).
+    pub block: Option<BlockId>,
+    /// Título do terminal (OSC 0/2).
+    pub title: String,
+    /// Pasta do shell (`pwd_changed`), já sem `file://`.
+    pub cwd: Option<String>,
+    /// Home do programa (para o `~`).
+    pub home: Option<String>,
+    /// Processo em primeiro plano.
+    pub process: Option<ForegroundProcess>,
+    /// `app` do último `program_status`.
+    pub app: Option<String>,
+    /// Estado do agente.
+    pub agent: Option<AgentState>,
+    /// Bell ou fim não visto (ponto azul).
+    pub unseen: bool,
+    /// Momento (ms) da última mudança de estado relevante.
+    pub last_activity_ms: Option<i64>,
+    /// Ícone, nome e caminho da linha.
+    pub detection: Detection,
+}
+
+/// Uma sessão.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Session {
+    /// ID no Rex.
+    pub id: SessionId,
+    /// Rótulo.
+    pub label: String,
+    /// Revisão da última view aplicada.
+    pub revision: u64,
+    /// Aba ativa no server.
+    pub active_window: Option<WindowId>,
+    /// Abas na ordem do server (a ordem manual).
+    pub tabs: Vec<Tab>,
+    /// Recolhida na lateral.
+    pub collapsed: bool,
+}
+
+/// Estado da conexão com o host.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HostStatus {
+    /// Conectando.
+    Connecting,
+    /// Conectado.
+    Online,
+    /// Caiu (o texto diz por quê); tentando de novo.
+    Offline(String),
+}
+
+/// Uma máquina.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Host {
+    /// ID estável no modelo.
+    pub id: String,
+    /// Nome mostrado.
+    pub label: String,
+    /// Estado da conexão.
+    pub status: HostStatus,
+    /// Sessões na ordem do server.
+    pub sessions: Vec<Session>,
+    /// Recolhido na lateral.
+    pub collapsed: bool,
+}
+
+/// Todas as máquinas e o cache de pastas da detecção.
+#[derive(Debug, Default)]
+pub struct Workspace {
+    /// Hosts na ordem manual.
+    pub hosts: Vec<Host>,
+    icons: icons::IconState,
+}
+
+impl Workspace {
+    /// Modelo vazio.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Acrescenta um host (sem sessões, conectando). Repetido = ignora.
+    pub fn add_host(&mut self, id: &str, label: &str) {
+        if self.host(id).is_none() {
+            self.hosts.push(Host {
+                id: id.to_owned(),
+                label: label.to_owned(),
+                status: HostStatus::Connecting,
+                sessions: Vec::new(),
+                collapsed: false,
+            });
+        }
+    }
+
+    /// O host `id`.
+    #[must_use]
+    pub fn host(&self, id: &str) -> Option<&Host> {
+        self.hosts.iter().find(|h| h.id == id)
+    }
+
+    fn host_mut(&mut self, id: &str) -> Option<&mut Host> {
+        self.hosts.iter_mut().find(|h| h.id == id)
+    }
+
+    /// Muda o estado da conexão do host.
+    pub fn set_status(&mut self, host: &str, status: HostStatus) {
+        if let Some(h) = self.host_mut(host) {
+            h.status = status;
+        }
+    }
+
+    /// A sessão `id` do host.
+    #[must_use]
+    pub fn session(&self, host: &str, id: &SessionId) -> Option<&Session> {
+        self.host(host)?.sessions.iter().find(|s| s.id == *id)
+    }
+
+    fn session_mut(&mut self, host: &str, id: &SessionId) -> Option<&mut Session> {
+        self.host_mut(host)?
+            .sessions
+            .iter_mut()
+            .find(|s| s.id == *id)
+    }
+
+    /// A aba `key`.
+    #[must_use]
+    pub fn tab(&self, key: &TabKey) -> Option<&Tab> {
+        let s = self.session(&key.host, &key.session)?;
+        s.tabs.iter().find(|t| t.window == key.window)
+    }
+
+    fn tab_mut(&mut self, key: &TabKey) -> Option<&mut Tab> {
+        let s = self.session_mut(&key.host, &key.session)?;
+        s.tabs.iter_mut().find(|t| t.window == key.window)
+    }
+
+    /// A aba que mostra o bloco `block`.
+    #[must_use]
+    pub fn tab_of_block(&self, host: &str, session: &SessionId, block: &BlockId) -> Option<TabKey> {
+        let s = self.session(host, session)?;
+        let tab = s.tabs.iter().find(|t| t.block.as_ref() == Some(block))?;
+        Some(TabKey {
+            host: host.to_owned(),
+            session: session.clone(),
+            window: tab.window.clone(),
+        })
+    }
+
+    /// Todas as abas, na ordem do modelo.
+    #[must_use]
+    pub fn all_tabs(&self) -> Vec<TabKey> {
+        let mut out = Vec::new();
+        for h in &self.hosts {
+            for s in &h.sessions {
+                out.extend(s.tabs.iter().map(|t| TabKey {
+                    host: h.id.clone(),
+                    session: s.id.clone(),
+                    window: t.window.clone(),
+                }));
+            }
+        }
+        out
+    }
+
+    /// A aba foi vista (focada): apaga o ponto azul e o "terminou".
+    pub fn mark_seen(&mut self, key: &TabKey) {
+        if let Some(tab) = self.tab_mut(key) {
+            tab.unseen = false;
+            if tab.agent == Some(AgentState::Done) {
+                tab.agent = None;
+            }
+        }
+    }
+
+    /// Recolhe ou abre um host.
+    pub fn toggle_host(&mut self, host: &str) {
+        if let Some(h) = self.host_mut(host) {
+            h.collapsed = !h.collapsed;
+        }
+    }
+
+    /// Recolhe ou abre uma sessão.
+    pub fn toggle_session(&mut self, host: &str, id: &SessionId) {
+        if let Some(s) = self.session_mut(host, id) {
+            s.collapsed = !s.collapsed;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

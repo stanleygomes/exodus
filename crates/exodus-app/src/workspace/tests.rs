@@ -1,0 +1,254 @@
+use exodus_core::sort::SortMode;
+use exodus_proto::{Event, SessionId, SessionSummary, SessionView, WindowId};
+use serde_json::json;
+
+use super::order::{
+    SortPrefs, moves_for, plan_session_drop, plan_tab_drop, session_order, tab_order,
+};
+use super::*;
+
+const H: &str = "local";
+
+fn view(session: &str, rev: u64, windows: &[(&str, &str)]) -> SessionView {
+    let windows: Vec<_> = windows
+        .iter()
+        .map(|(w, b)| json!({ "window_id": w, "label": "", "focused_block_id": b, "layers": [] }))
+        .collect();
+    serde_json::from_value(json!({
+        "revision": rev, "session_id": session, "label": session,
+        "active_window_id": null, "windows": windows,
+    }))
+    .unwrap()
+}
+
+fn ws_with(windows: &[(&str, &str)]) -> Workspace {
+    let mut ws = Workspace::new();
+    ws.add_host(H, "desktop");
+    ws.apply_view(H, &view("session:a", 1, windows));
+    ws
+}
+
+fn key(window: &str) -> TabKey {
+    TabKey {
+        host: H.into(),
+        session: SessionId("session:a".into()),
+        window: WindowId(window.into()),
+    }
+}
+
+fn session(ws: &Workspace) -> &Session {
+    ws.session(H, &SessionId("session:a".into())).unwrap()
+}
+
+#[test]
+fn view_cria_abas_e_pede_dados_dos_blocos() {
+    let mut ws = Workspace::new();
+    ws.add_host(H, "desktop");
+    let fx = ws.apply_view(
+        H,
+        &view(
+            "session:a",
+            1,
+            &[("window:1", "block:1"), ("window:2", "block:2")],
+        ),
+    );
+    assert_eq!(fx.len(), 2);
+    assert!(matches!(&fx[0], Effect::FetchInfo { block, .. } if block.as_str() == "block:1"));
+    assert_eq!(session(&ws).tabs.len(), 2);
+    // A mesma view de novo não pede nada; view velha é ignorada.
+    assert!(
+        ws.apply_view(
+            H,
+            &view(
+                "session:a",
+                1,
+                &[("window:1", "block:1"), ("window:2", "block:2")]
+            )
+        )
+        .is_empty()
+    );
+    ws.apply_view(H, &view("session:a", 0, &[]));
+    assert_eq!(session(&ws).tabs.len(), 2);
+}
+
+#[test]
+fn eventos_de_janela_e_sessao() {
+    let mut ws = ws_with(&[("window:1", "block:1"), ("window:2", "block:2")]);
+    let closed: Event = Event::parse(&json!({"type": "session_event", "payload": {
+        "session_id": "session:a", "event": {"type": "window_closed", "payload": {"window_id": "window:1"}}}}));
+    let fx = ws.apply_event(H, &closed);
+    assert_eq!(session(&ws).tabs.len(), 1);
+    assert!(matches!(fx[0], Effect::FetchView { .. }));
+    let created = Event::SessionCreated {
+        session: SessionSummary {
+            session_id: SessionId("session:b".into()),
+            label: "b".into(),
+        },
+    };
+    assert!(matches!(
+        ws.apply_event(H, &created)[0],
+        Effect::Attach { .. }
+    ));
+    assert_eq!(ws.host(H).unwrap().sessions.len(), 2);
+    let gone = Event::SessionDestroyed {
+        session_id: SessionId("session:b".into()),
+    };
+    ws.apply_event(H, &gone);
+    assert_eq!(ws.host(H).unwrap().sessions.len(), 1);
+}
+
+fn block_event(block: &str, name: &str, payload: serde_json::Value) -> Event {
+    Event::parse(
+        &json!({"type": "session_event", "payload": {"session_id": "session:a",
+        "event": {"type": "block_event", "payload": {"block_id": block,
+        "creator_name": "com.superlogical.terminal", "name": name, "payload": payload}}}}),
+    )
+}
+
+#[test]
+fn processo_e_pasta_mudam_o_icone() {
+    let mut ws = ws_with(&[("window:1", "block:1")]);
+    let ev = block_event(
+        "block:1",
+        "process_changed",
+        json!({"generation": 1,
+        "foreground": {"pid": 9, "name": "claude", "cwd": "/srv/app"}}),
+    );
+    ws.apply_event(H, &ev);
+    let tab = ws.tab(&key("window:1")).unwrap();
+    assert_eq!(tab.detection.icon, "agent.claude");
+    assert_eq!(tab.detection.title, "Claude Code");
+    // Shell numa pasta Rust: pede a listagem e, quando chega, vira Rust.
+    let ev = block_event(
+        "block:1",
+        "process_changed",
+        json!({"generation": 2,
+        "foreground": {"pid": 8, "name": "zsh"}}),
+    );
+    ws.apply_event(H, &ev);
+    let ev = block_event(
+        "block:1",
+        "pwd_changed",
+        json!({"pwd": "file://box/srv/my%20crate"}),
+    );
+    let fx = ws.apply_event(H, &ev);
+    assert!(matches!(&fx[..], [Effect::ListDir { path, .. }] if path == "/srv/my crate"));
+    assert_eq!(ws.tab(&key("window:1")).unwrap().detection.icon, "terminal");
+    let items = vec![exodus_core::detect::DirItem::file("Cargo.toml")];
+    ws.apply_listing(H, "/srv/my crate", items);
+    let tab = ws.tab(&key("window:1")).unwrap();
+    assert_eq!(
+        (tab.detection.icon, tab.detection.title.as_str()),
+        ("lang.rust", "zsh")
+    );
+}
+
+#[test]
+fn bell_e_status_marcam_atencao_ate_ver() {
+    let mut ws = ws_with(&[("window:1", "block:1")]);
+    ws.apply_event(H, &block_event("block:1", "bell", json!({})));
+    assert!(ws.tab(&key("window:1")).unwrap().unseen);
+    ws.mark_seen(&key("window:1"));
+    assert!(!ws.tab(&key("window:1")).unwrap().unseen);
+    let ev = block_event(
+        "block:1",
+        "program_status_changed",
+        json!({"id": "x",
+        "record": {"state": "blocked", "updated_at": "now"}, "reason": "set"}),
+    );
+    ws.apply_event(H, &ev);
+    assert_eq!(
+        ws.tab(&key("window:1")).unwrap().agent,
+        Some(AgentState::Blocked)
+    );
+}
+
+#[test]
+fn ordena_abas_por_nome_natural_e_arrastar_adota_a_vista() {
+    let mut ws = ws_with(&[("window:1", "b1"), ("window:2", "b2"), ("window:3", "b3")]);
+    for (w, title) in [
+        ("window:1", "api-10"),
+        ("window:2", "Api-2"),
+        ("window:3", "web"),
+    ] {
+        let s = ws.session_mut(H, &SessionId("session:a".into())).unwrap();
+        s.tabs
+            .iter_mut()
+            .find(|t| t.window.as_str() == w)
+            .unwrap()
+            .label = title.into();
+    }
+    let s = session(&ws);
+    assert_eq!(tab_order(s, SortMode::Name), vec![1, 0, 2]);
+    // Em Nome, arrastar "web" (posição 2) para o topo: a ordem da tela vira
+    // a manual, com "web" na frente.
+    let drop = plan_tab_drop(s, SortMode::Name, 2, 0).unwrap();
+    let names: Vec<&str> = drop.order.iter().map(WindowId::as_str).collect();
+    assert_eq!(names, ["window:3", "window:2", "window:1"]);
+    assert!(!drop.moves.is_empty());
+    // Manual, um item só: um move_window.
+    let drop = plan_tab_drop(s, SortMode::Manual, 0, 2).unwrap();
+    assert_eq!(drop.moves, vec![(WindowId("window:1".into()), None)]);
+    assert!(plan_tab_drop(s, SortMode::Manual, 1, 1).is_none());
+}
+
+#[test]
+fn moves_minimos() {
+    assert!(moves_for(&[1, 2, 3], &[1, 2, 3]).is_empty());
+    assert_eq!(moves_for(&[1, 2, 3], &[2, 1, 3]), vec![(2, Some(1))]);
+    assert_eq!(
+        moves_for(&[1, 2, 3], &[3, 2, 1]),
+        vec![(3, None), (2, None), (1, None)]
+    );
+}
+
+#[test]
+fn sessoes_seguem_a_ordem_do_config_e_arrastar_grava_ids() {
+    let mut ws = Workspace::new();
+    ws.add_host(H, "desktop");
+    for (id, label) in [
+        ("session:a", "zeta"),
+        ("session:b", "alpha"),
+        ("session:c", "beta"),
+    ] {
+        let list = SessionSummary {
+            session_id: SessionId(id.into()),
+            label: label.into(),
+        };
+        ws.apply_event(H, &Event::SessionCreated { session: list });
+    }
+    let host = ws.host(H).unwrap();
+    let mut prefs = SortPrefs {
+        session_order: vec!["session:c".into(), "gone".into()],
+        ..SortPrefs::default()
+    };
+    assert_eq!(session_order(host, &prefs), vec![2, 0, 1]);
+    prefs.sessions = SortMode::Name;
+    assert_eq!(session_order(host, &prefs), vec![1, 2, 0]);
+    let order = plan_session_drop(host, &prefs, 2, 0).unwrap();
+    assert_eq!(order, ["session:a", "session:b", "session:c", "gone"]);
+}
+
+#[test]
+fn busca_acha_aba_e_sessao_e_volta_a_chave() {
+    let mut ws = ws_with(&[("window:1", "block:1")]);
+    ws.apply_title(&key("window:1"), "deploy da api");
+    let hits = find::index(&ws).search("deploy", 10).tabs_and_sessions;
+    assert_eq!(
+        find::Target::decode(&hits[0].id),
+        Some(find::Target::Tab(key("window:1")))
+    );
+    let hits = find::index(&ws).search("session:a", 10).tabs_and_sessions;
+    assert!(hits.iter().any(|h| matches!(
+        find::Target::decode(&h.id),
+        Some(find::Target::Session { .. })
+    )));
+}
+
+#[test]
+fn sigla_e_contraste_do_icone() {
+    let g = icons::glyph("terminal", 0x2B2B2B);
+    assert_eq!(g.text, ">_");
+    assert_eq!(icons::glyph("lang.bun", 0xFBF0DF).fg, 0x1A1A1A);
+    assert_eq!(icons::glyph("lang.elixir", 0x4B275F).text, "El");
+}

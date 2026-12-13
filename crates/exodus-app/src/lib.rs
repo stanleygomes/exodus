@@ -12,3 +12,4 @@ pub mod connection;
 pub mod probe;
 pub mod terminal_view;
 pub mod trace;
+pub mod workspace;
