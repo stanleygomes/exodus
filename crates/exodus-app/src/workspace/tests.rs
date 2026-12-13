@@ -284,3 +284,26 @@ fn aba_local_de_editor_sobrevive_a_view_e_nao_vai_ao_server() {
             .all(|(w, _)| !w.as_str().starts_with(LOCAL_PREFIX))
     }));
 }
+
+#[test]
+fn salvar_a_ordenacao_preserva_edicoes_a_mao_no_config() {
+    use exodus_core::config::{Config, Paths};
+    let dir = std::env::temp_dir().join(format!("exodus-sort-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let paths = Paths::under(&dir);
+    let mut config = Config::load(&paths).unwrap().config;
+    std::fs::create_dir_all(paths.config_dir()).unwrap();
+    let hand = "[terminal]\nfont_size = 18.0\n\n[keybindings]\n\"ctrl+alt+t\" = \"tab.new\"\n";
+    std::fs::write(paths.config_file(), hand).unwrap();
+    let prefs = SortPrefs {
+        tabs: SortMode::Name,
+        ..SortPrefs::default()
+    };
+    prefs.save(&mut config, &paths).unwrap();
+    let text = std::fs::read_to_string(paths.config_file()).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(text.contains("font_size = 18.0"), "{text}");
+    assert!(text.contains("\"ctrl+alt+t\" = \"tab.new\""), "{text}");
+    let loaded = Config::parse(&text).unwrap().config;
+    assert_eq!(SortPrefs::from_config(&loaded.sessions), prefs);
+}

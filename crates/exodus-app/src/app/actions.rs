@@ -295,11 +295,10 @@ impl Root {
         cx.notify();
     }
 
-    /// Grava a ordenação no `config.toml` (só o que difere do padrão).
+    /// Grava a ordenação no `config.toml` (só o `[sessions]`).
     fn save_config(&mut self) {
-        self.prefs.write_to(&mut self.config.sessions);
         let Some(paths) = &self.paths else { return };
-        if let Err(e) = self.config.save(paths) {
+        if let Err(e) = self.prefs.save(&mut self.config, paths) {
             tracing::warn!(error = %e, "não gravou o config.toml");
         }
     }
