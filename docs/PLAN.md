@@ -203,6 +203,24 @@ Na v1, sem editor na interface: seção `[keybindings]` no `config.toml`.
 - O keymap do servidor Rex (`client.keymap`, ações dele como split) não é
   mexido pelo Exodus.
 
+### 7.5.1 Importar atalhos do VS Code (decidido 2026-12-13, v1)
+
+Configurações › Atalhos ganha **"Importar do VS Code"**:
+- Lê `~/.config/Code/User/keybindings.json` (e as variantes `Code - OSS`,
+  `VSCodium`, `Cursor`), em JSONC (comentários e vírgula sobrando).
+- Só o **compatível**: tabela de comandos do VS Code → ações do Exodus
+  (editor do M12: comentar, mover/duplicar linha, ir para linha, buscar/
+  substituir, seleção múltipla, salvar…; globais: abrir arquivo rápido →
+  busca global, alternar painel/lateral, próxima/anterior aba, nova aba de
+  terminal…). O `when` vira o contexto (foco no editor vs. global); `when`
+  sem equivalente, acordes (`ctrl+k ctrl+c`), comandos sem par e remoções
+  (`-comando`) sem par são **pulados e listados** no relatório da importação.
+- Prévia antes de gravar: o que entra, o que conflita com atalho existente
+  (escolha manter/substituir) e o que foi pulado. Grava só em `[keybindings]`
+  pelo caminho normal do config (preserva o resto do arquivo).
+- Nenhum atalho global pode tomar tecla do terminal sem aviso (ex.: Ctrl+C,
+  Ctrl+D, Ctrl+K puros no foco do terminal).
+
 ### 7.6 Compatibilidade (decidido 2026-12-13)
 
 - Alvo mínimo: **Ubuntu 22.04** (GNOME 42, glibc 2.35), Wayland e X11.
