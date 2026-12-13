@@ -11,7 +11,10 @@
 //! Blur my Shell ativa não basta: ela só desfoca janelas de apps com o
 //! desfoque de aplicativos ligado nas configurações dela (chave `blur` do
 //! schema `org.gnome.shell.extensions.blur-my-shell.applications`, que
-//! vem na pasta `schemas/` da extensão). Lido com `gsettings` na hora em
+//! vem na pasta `schemas/` da extensão). Liquid Glass idem: só com
+//! `enable-application-glass` ligado e o Exodus coberto (todas as janelas
+//! ou na lista de permitidos, e fora da de bloqueados), schema
+//! `org.gnome.shell.extensions.<uuid>`. Lido com `gsettings` na hora em
 //! que ela fica ativa; sem conseguir ler, não conta como suporte.
 
 use std::collections::{BTreeMap, HashMap};
@@ -25,6 +28,8 @@ pub const KNOWN: [&str; 2] = ["liquid-glass@", "blur-my-shell@"];
 pub const ACTIVE: f64 = 1.0;
 /// Extensão que só conta com o desfoque de apps ligado.
 pub const BLUR_MY_SHELL: &str = "blur-my-shell@";
+/// Extensão que só conta com o vidro de janelas ligado.
+pub const LIQUID_GLASS: &str = "liquid-glass@";
 /// Schema das configurações de apps da Blur my Shell.
 pub const BMS_APPS_SCHEMA: &str = "org.gnome.shell.extensions.blur-my-shell.applications";
 
@@ -40,7 +45,7 @@ pub trait ExtensionsBus {
     fn list(&mut self) -> Result<Vec<(String, f64)>, String>;
     /// Espera o próximo `ExtensionStateChanged`; `None` = acabou.
     fn next_change(&mut self) -> Option<(String, f64)>;
-    /// A extensão `uuid` (Blur my Shell) desfoca apps? `None` = não deu
+    /// A extensão `uuid` desfoca a janela do Exodus? `None` = não deu
     /// para saber.
     fn blurs_apps(&mut self, uuid: &str) -> Option<bool>;
 }
@@ -49,7 +54,7 @@ pub trait ExtensionsBus {
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Extensions {
     states: BTreeMap<String, f64>,
-    /// Blur my Shell: desfoca apps (lido quando fica ativa).
+    /// Desfoca a janela do Exodus (lido quando fica ativa).
     blurs: BTreeMap<String, bool>,
 }
 
@@ -73,7 +78,7 @@ impl Extensions {
     /// Lê, pelo `bus`, se a Blur my Shell que ficou ativa desfoca apps.
     fn check<B: ExtensionsBus>(&mut self, bus: &mut B, uuid: &str) {
         let active = self.states.get(uuid).is_some_and(|s| is_active(*s));
-        if active && uuid.starts_with(BLUR_MY_SHELL) {
+        if active && KNOWN.iter().any(|k| uuid.starts_with(k)) {
             let blurs = bus.blurs_apps(uuid) == Some(true);
             self.blurs.insert(uuid.to_owned(), blurs);
         }
@@ -158,17 +163,46 @@ impl ExtensionsBus for ZbusExtensions {
         let reply = self.proxy.call_method("GetExtensionInfo", &(uuid,)).ok()?;
         let info: HashMap<String, OwnedValue> = reply.body().deserialize().ok()?;
         let path = info.get("path").and_then(|v| <&str>::try_from(&**v).ok())?;
-        read_app_blur(path)
+        if uuid.starts_with(LIQUID_GLASS) {
+            let schema = format!("org.gnome.shell.extensions.{uuid}");
+            let get = |key: &str| gsettings_get(path, &schema, key);
+            return liquid_glass_covers(
+                &get("enable-application-glass")?,
+                &get("application-glass-all-windows")?,
+                &get("application-window-whitelist")?,
+                &get("application-window-blacklist")?,
+            );
+        }
+        match gsettings_get(path, BMS_APPS_SCHEMA, "blur")?.as_str() {
+            "true" => Some(true),
+            "false" => Some(false),
+            _ => None,
+        }
     }
 }
 
-/// `gsettings get` da chave `blur` do desfoque de apps, com os schemas da
-/// pasta da extensão (só leitura). `None` = não deu para ler.
-fn read_app_blur(extension_dir: &str) -> Option<bool> {
+/// Liquid Glass cobre a janela do Exodus? Valores como o `gsettings`
+/// imprime (`true`, `['exodus']`, `@as []`).
+fn liquid_glass_covers(enabled: &str, all: &str, allow: &str, deny: &str) -> Option<bool> {
+    let flag = |v: &str| match v {
+        "true" => Some(true),
+        "false" => Some(false),
+        _ => None,
+    };
+    let names = |v: &str| v.to_ascii_lowercase().contains("exodus");
+    if !flag(enabled)? || names(deny) {
+        return Some(false);
+    }
+    Some(flag(all)? || names(allow))
+}
+
+/// `gsettings get` de uma chave, com os schemas da pasta da extensão (só
+/// leitura). `None` = não deu para ler.
+fn gsettings_get(extension_dir: &str, schema: &str, key: &str) -> Option<String> {
     let out = std::process::Command::new("gsettings")
         .arg("--schemadir")
         .arg(std::path::Path::new(extension_dir).join("schemas"))
-        .args(["get", BMS_APPS_SCHEMA, "blur"])
+        .args(["get", schema, key])
         .stdin(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .output()
@@ -176,11 +210,7 @@ fn read_app_blur(extension_dir: &str) -> Option<bool> {
     if !out.status.success() {
         return None;
     }
-    match String::from_utf8_lossy(&out.stdout).trim() {
-        "true" => Some(true),
-        "false" => Some(false),
-        _ => None,
-    }
+    Some(String::from_utf8_lossy(&out.stdout).trim().to_owned())
 }
 
 #[cfg(test)]
@@ -218,7 +248,10 @@ mod tests {
         }
 
         fn blurs_apps(&mut self, uuid: &str) -> Option<bool> {
-            assert!(uuid.starts_with(BLUR_MY_SHELL), "só a Blur my Shell");
+            assert!(
+                KNOWN.iter().any(|k| uuid.starts_with(k)),
+                "só as conhecidas"
+            );
             self.app_blur.pop_front().flatten()
         }
     }
@@ -251,7 +284,7 @@ mod tests {
         let active = FakeShell {
             list: Ok(vec![(LG.into(), 1.0), ("outra@x".into(), 1.0)]),
             signals: VecDeque::new(),
-            app_blur: VecDeque::new(),
+            app_blur: VecDeque::from([Some(true)]),
         };
         assert_eq!(run(active), [true], "ativa → translúcido");
         let inactive = FakeShell {
@@ -301,7 +334,37 @@ mod tests {
         let unknown = shell(vec![(BMS.into(), 1.0)]);
         assert_eq!(run(unknown), [false], "sem saber: não conta");
         let mut both = shell(vec![(BMS.into(), 1.0), (LG.into(), 1.0)]);
-        both.app_blur = VecDeque::from([Some(false)]);
+        both.app_blur = VecDeque::from([Some(false), Some(true)]);
         assert_eq!(run(both), [true], "Liquid Glass ainda conta");
+    }
+
+    #[test]
+    fn liquid_glass_so_conta_com_o_vidro_de_janelas_cobrindo_o_exodus() {
+        let mut off = shell(vec![(LG.into(), 1.0)]);
+        off.app_blur = VecDeque::from([Some(false)]);
+        assert_eq!(run(off), [false], "vidro de janelas desligado: sólido");
+        let unknown = shell(vec![(LG.into(), 1.0)]);
+        assert_eq!(run(unknown), [false], "sem saber: não conta");
+        let none = "@as []";
+        assert_eq!(
+            liquid_glass_covers("false", "true", none, none),
+            Some(false)
+        );
+        assert_eq!(liquid_glass_covers("true", "true", none, none), Some(true));
+        assert_eq!(
+            liquid_glass_covers("true", "true", none, "['dev.exodus.Exodus']"),
+            Some(false),
+            "bloqueado"
+        );
+        assert_eq!(
+            liquid_glass_covers("true", "false", none, none),
+            Some(false)
+        );
+        assert_eq!(
+            liquid_glass_covers("true", "false", "['exodus']", none),
+            Some(true),
+            "na lista de permitidos"
+        );
+        assert_eq!(liquid_glass_covers("x", "true", none, none), None);
     }
 }
