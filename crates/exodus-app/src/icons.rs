@@ -3,12 +3,21 @@
 //!
 //! Os bytes vão no binário (`include_bytes!`); o GPUI só rasteriza um
 //! glifo quando ele aparece na tela (e guarda no atlas), então ícone que
-//! nunca aparece não custa nada. Id sem SVG (marca fora do Simple Icons ou
-//! com licença share-alike) fica com a sigla de `workspace::icons::glyph`.
+//! nunca aparece não custa nada. Marca share-alike ou fora do Simple Icons
+//! vem do Devicon (MIT, `assets/devicon/`); sem nenhum dos dois, fica a
+//! sigla de `workspace::icons::glyph`.
 
 macro_rules! svg {
     ($slug:literal) => {
         include_bytes!(concat!("../assets/simple-icons/", $slug, ".svg"))
+    };
+}
+
+/// Glifo do Devicon (MIT, `assets/devicon/`): marcas cujo Simple Icons é
+/// share-alike ou não existe.
+macro_rules! devicon {
+    ($slug:literal) => {
+        include_bytes!(concat!("../assets/devicon/", $slug, ".svg"))
     };
 }
 
@@ -77,9 +86,17 @@ const SVGS: &[(&str, u32, &[u8])] = &[
     ("fw.svelte", 0xFF3E00, svg!("svelte")),
     ("fw.laravel", 0xFF2D20, svg!("laravel")),
     ("fw.flutter", 0x02569B, svg!("flutter")),
+    ("lang.rust", 0x000000, devicon!("rust")),
+    ("lang.php", 0x777BB4, devicon!("php")),
+    ("lang.ruby", 0xCC342D, devicon!("ruby")),
+    ("lang.r", 0x276DC3, devicon!("r")),
+    ("lang.zig", 0xF7A41D, devicon!("zig")),
+    ("tool.neovim", 0x57A143, devicon!("neovim")),
+    ("agent.codex", 0x412991, devicon!("codex")),
+    ("agent.antigravity", 0x4285F4, devicon!("antigravity")),
 ];
 
-/// O SVG (24×24, um `path`, sem cor) do ícone `id`, se houver.
+/// O SVG (um desenho só, sem cor) do ícone `id`, se houver.
 #[must_use]
 pub fn svg(id: &str) -> Option<&'static [u8]> {
     SVGS.iter().find(|(i, _, _)| *i == id).map(|(_, _, s)| *s)
@@ -94,9 +111,7 @@ mod tests {
         // Genérico e texto puro: desenho nosso.
         "terminal",
         "file.text",
-        // Fora do Simple Icons 16.41.
-        "agent.codex",
-        "agent.antigravity",
+        // Fora do Simple Icons 16.41 e do Devicon 2.18.
         "agent.grok",
         "agent.aider",
         "agent.amp",
@@ -105,13 +120,6 @@ mod tests {
         "agent.droid",
         "agent.kiro",
         "tool.ssh",
-        // Licença share-alike (CC-BY-SA).
-        "lang.rust",
-        "lang.php",
-        "lang.ruby",
-        "lang.r",
-        "lang.zig",
-        "tool.neovim",
     ];
 
     #[test]
@@ -138,13 +146,15 @@ mod tests {
     }
 
     #[test]
-    fn svgs_sao_24_por_24_com_um_path() {
+    fn svgs_sao_quadrados_com_um_path() {
         for (id, _, bytes) in SVGS {
             let text = std::str::from_utf8(bytes).unwrap_or_default();
+            let square = ["viewBox=\"0 0 24 24\"", "viewBox=\"0 0 128 128\""];
             assert!(
-                text.starts_with("<svg") && text.contains("viewBox=\"0 0 24 24\""),
+                text.starts_with("<svg") && square.iter().any(|v| text.contains(v)),
                 "{id}"
             );
+            assert!(!text.contains("fill="), "{id}");
             assert_eq!(text.matches("<path").count(), 1, "{id}");
         }
     }
