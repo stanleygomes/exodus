@@ -6,22 +6,22 @@ CPU: 11th Gen Intel(R) Core(TM) i7-1185G7 @ 3.00GHz (8 núcleos). Build release.
 | Métrica | Medido | Meta | Situação |
 | --- | --- | --- | --- |
 | Grade medida | 329x81 células | ~300x80 (ultrawide) | sem meta |
-| Tecla → eco aplicado (sem pintar) | p50 0.64 / p99 1.60 / max 1.77 ms (100 quadros) | sem meta | sem meta |
-| Tecla → quadro com o eco pintado | p50 9.09 / p99 17.44 / max 17.87 ms (100 quadros) | ≤ 8 ms p99 | acima da meta |
-| Quadro normal (digitando) | p50 0.08 / p99 0.20 / max 0.28 ms (152 quadros) | ≤ 4 ms p99 | ok |
-| Quadro com `seq 1 200000` | p50 1.11 / p99 1.32 / max 1.57 ms (11 quadros) | ≤ 4 ms p99 | ok |
-|   └ só moldar as linhas (prepaint) | p50 0.71 / p99 0.96 / max 0.97 ms (11 quadros) | sem meta | sem meta |
-| Quadro pior caso (cor por célula) | p50 14.41 / p99 19.97 / max 24.45 ms (13 quadros) | ≤ 4 ms p99 | acima da meta |
-|   └ só moldar as linhas (prepaint) | p50 3.00 / p99 3.71 / max 3.76 ms (13 quadros) | sem meta | sem meta |
+| Tecla → eco aplicado (sem pintar) | p50 0.61 / p99 1.71 / max 1.78 ms (100 quadros) | sem meta | sem meta |
+| Tecla → quadro com o eco pintado | p50 9.66 / p99 17.53 / max 18.12 ms (99 quadros) | ≤ 8 ms p99 | acima da meta |
+| Quadro normal (digitando) | p50 0.07 / p99 0.19 / max 0.28 ms (150 quadros) | ≤ 4 ms p99 | ok |
+| Quadro com `seq 1 200000` | p50 0.92 / p99 1.39 / max 1.45 ms (9 quadros) | ≤ 4 ms p99 | ok |
+|   └ só moldar as linhas (prepaint) | p50 0.72 / p99 0.88 / max 1.05 ms (9 quadros) | sem meta | sem meta |
+| Quadro pior caso (cor por célula) | p50 13.09 / p99 23.62 / max 28.22 ms (12 quadros) | ≤ 4 ms p99 | acima da meta |
+|   └ só moldar as linhas (prepaint) | p50 2.78 / p99 3.65 / max 5.29 ms (12 quadros) | sem meta | sem meta |
 | CPU parado | 1 ticks (10 ms) em 10 s; 0 quadros | ~0 (sem redesenho) | ok |
-| RAM com 20 terminais (RSS do app) | 393 MB total (162 MB base + 231 MB dos terminais, 11.5 MB cada) | ≤ 200 MB | acima da meta |
-| Abertura até o primeiro quadro com o terminal | mediana 229 ms (máx 306 ms; 5 execuções: 306 219 247 210 229) | ≤ 300 ms | ok |
+| RAM com 20 terminais (RSS do app) | 395 MB total (164 MB base + 231 MB dos terminais, 11.5 MB cada) | ≤ 200 MB | acima da meta |
+| Abertura até o primeiro quadro com o terminal | mediana 198 ms (máx 210 ms; 5 execuções: 198 182 210 184 206) | ≤ 300 ms | ok |
 
 ## Vazão do feed (exodus-term, 300x80, sem rede nem GPU)
 
 ```
-grade 300x80: leitura cheia 1.130 ms/quadro, sem mudança 0.0007 ms/quadro
-feed: 50 MB em 0.238 s = 210 MB/s
+grade 300x80: leitura cheia 1.126 ms/quadro, sem mudança 0.0007 ms/quadro
+feed: 50 MB em 0.266 s = 188 MB/s
 ```
 Meta: "não pior que Ghostty" (sem referência instalada aqui: sem meta).
 
