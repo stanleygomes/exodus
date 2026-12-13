@@ -6,4 +6,7 @@
 
 pub mod agents;
 pub mod detect;
+pub mod hosts;
+pub mod notes;
+pub mod search;
 pub mod sort;
