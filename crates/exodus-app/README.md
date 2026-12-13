@@ -309,7 +309,7 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
 
 - Notas: sem renomear/apagar pela lista (só na nota aberta); prévia sem
   tabelas nem imagens (viram texto). Arquivo renomeado fora do app com
-  edição pendente volta a ser gravado com o nome antigo. A busca global lê
+  edição pendente é regravado com o nome antigo. A busca global lê
   as notas na thread da UI ao abrir (até 2000, 64 KB cada).
 - Notas com conflito sem resolver: trocar de nota ou voltar à lista é
   recusado; ao fechar o app, a edição local vira a nota "<id> (conflito)".

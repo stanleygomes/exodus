@@ -52,7 +52,7 @@ pub struct TextModel {
     sel: Selection,
     history: History,
     marked: Option<Range<usize>>,
-    /// Composição do IME em curso (o que havia antes dela).
+    /// Composição do IME aberta (o que havia antes dela).
     compose: Option<Compose>,
     version: u64,
 }
