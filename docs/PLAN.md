@@ -1,0 +1,184 @@
+# Exodus — client do Rex para Linux — Plano
+
+> Documento vivo. Atualizado durante o planejamento (entrevista em 2026-12-12).
+> Status: **planejamento** — nada implementado ainda.
+
+## 1. Objetivo
+
+App desktop Linux, client do **Rex Personal Server**, para **substituir o Orca e o
+terminal do dia a dia**. Um controlador de terminais: máquinas → sessões → abas na
+esquerda, um terminal por aba no centro. Sincronizado com os clients oficiais (Mac,
+iPhone): abrir/fechar/digitar aparece em todos.
+
+## 2. Diretrizes (valem para todo o plano)
+
+1. **Performance absoluta.** Se for mais lento que o terminal atual, não serve.
+   Desempenho é critério de aceite, medido por benchmark automático (seção 6).
+2. **Design estilo Apple**, seguindo o Rex Client do Mac. Interface desenhada pelo
+   próprio app (não GTK): igual em qualquer distro, sem depender do tema nativo.
+3. **Minimalismo.** Sessões → abas → 1 terminal por aba. Sem multiplexing (splits)
+   por enquanto, sem config gigante, sem bloat.
+4. **Compatível com o Rex Server.** O servidor é dono dos terminais; o client é uma
+   vista. Logo, **depende do rex server** (decidido: sincronia exige isso).
+
+## 3. Decisões tomadas
+
+| Tema | Decisão | Por quê |
+| --- | --- | --- |
+| Linguagem | **Rust** | ecossistema de GPU/UI/terminal maduro |
+| UI | **GPUI** (framework do Zed), commit fixado | render na GPU, Wayland nativo, visual próprio |
+| Motor de terminal | **libghostty-vt** via FFI (C ABI, Zig) | o server já usa Ghostty e manda snapshot no formato dele (`GHOSTSNP`) |
+| Render do terminal | nosso, no GPUI (grade → glifos na GPU) | API de embedding completo do Ghostty é só macOS |
+| Plano B (motor) | `alacritty_terminal` + `com.superlogical.terminal.format` (vt) | se o snapshot não casar com a libghostty-vt |
+| Dependência do rex | obrigatória, sem modo local | sincronia entre clients |
+| Shell / config | nada a portar: o shell roda no servidor, o `.zshrc` continua valendo | — |
+| Dono do tamanho | **ao focar a janela/aba** o client chama `session.own_block` e redimensiona | resposta do dono (redimensiona os outros clients, aceito) |
+| Máquinas | **várias** na barra lateral (local por unix socket + remotas via Tailscale) | dono tem outras máquinas |
+| Ordem das sessões | guardada localmente (API não reordena sessões); abas via `session.move_window` | — |
+| Notificações | bell (`com.superlogical.terminal.bell`) → notificação nativa (D-Bus); clicar foca a aba | único evento de notificação exposto pela API |
+| Nome | **Exodus** | a saída: deixar o Orca e a dependência do Mac; é no livro de Êxodo que o tabernáculo (a morada portátil) é construído |
+| Licença | MIT | deps compatíveis (GPUI Apache-2.0, Ghostty MIT) |
+| Repo | `~/projects/exodus` | separado dos outros projetos; "Rex" fora do nome (marca da Superlogical) |
+
+## 4. O que já sabemos do protocolo (Fase 0 — concluída)
+
+Detalhe em [phase0/SPEC.md](phase0/SPEC.md); guia oficial: o server publica em `GET /llms.txt`
+("para você escrever seu próprio client"); `make rex-docs` baixa do server local
+(não versionado: o texto é da Superlogical).
+
+- HTTP/1.1 no socket; WebSockets `/api/control` (`rex.control.v1`, JSON) e
+  `/api/data` (`rex.data.terminal.v1`, binário).
+- Auth: local = credenciais do socket; remoto = identidade Tailscale.
+- Modelo: session → window (= aba) → layers/layout → block (= terminal).
+- Stream: handshake com ticket (`data.connect`) → snapshot Ghostty → VT cru +
+  mensagens de tamanho/tema/saída. Reconexão retoma do byte exato.
+- Input: teclas estruturadas (`client.key`), paste (`block.event`).
+- Tamanho: um por terminal, manda o dono (`session.own_block`).
+- Revisão de API negociada (0–31), campos desconhecidos devem ser ignorados.
+
+### Descobertas a partir dos prints do iPhone (2026-12-12)
+
+- Hosts atuais do dono: `desktop` = esta máquina (`rex.<tailnet>.ts.net`) e
+  `vps` (`rex-1.<tailnet>.ts.net`), ambos Rex 1.0.1.
+- **Tema é do client:** o client empurra as cores com
+  `com.superlogical.terminal.set_theme` (vale quando é dono do bloco). Ou seja,
+  temas são responsabilidade nossa, não vêm do servidor.
+- **Pareamento:** o server tem `server.pairing.*` (QR/código, identidade
+  `paired_device`). Pode dispensar a máquina Linux de estar na tailnet —
+  investigar o transporte do pareamento (marco da Fase 6).
+
+## 5. Máquina alvo
+
+Ubuntu 26.04 · GNOME · **Wayland** · Intel Iris Xe (integrada, Vulkan via Mesa) ·
+notebook 1920×1080 + monitor ultrawide 3440 de largura · escala 1 (fracionária
+habilitada no mutter) · 8 núcleos · 29 GB RAM. Terminal atual: Ptyxis / Orca.
+
+## 6. Metas de desempenho (rascunho — validar)
+
+Medidas na máquina alvo, comparadas com Ghostty/Ptyxis rodando o mesmo conteúdo.
+
+| Métrica | Meta |
+| --- | --- |
+| Tecla → frame (pipeline interno, local) | ≤ 8 ms p99 |
+| Frame em tela cheia no ultrawide | ≤ 4 ms (120 fps de folga) |
+| Vazão (`cat` de 500 MB) | não pior que Ghostty |
+| CPU parado | ~0% (sem redraw sem mudança) |
+| RAM com 20 abas | ≤ 200 MB |
+| Abertura até primeiro terminal | ≤ 300 ms |
+| Trocar de aba | ≤ 1 frame |
+
+## 7. Fases
+
+0. **Descoberta do protocolo** — ✅ concluída.
+1. **Spikes de risco** (decidem o resto):
+   a. libghostty-vt compilando e chamada do Rust; carregar um snapshot real do Rex.
+   b. Janela GPUI desenhando uma grade de terminal; medir frame no ultrawide/Iris Xe.
+   c. Harness de benchmark (seção 6) rodando contra Ghostty/Ptyxis de referência.
+2. **`rex-proto`**: crate do protocolo (control + data, unix socket e HTTPS remoto,
+   hello/welcome, requests, eventos com `seq`, reconexão). Testes contra sessões
+   descartáveis.
+3. **Vista de terminal**: render, input, paste, mouse, seleção/clipboard, scrollback,
+   resize + `own_block` no foco, tema vindo do server.
+4. **Casca da UI**: barra lateral máquinas → sessões → abas; arrastar p/ reordenar,
+   nova, fechar, reabrir (`client.undo_close`); navegação por teclado; visual Apple.
+5. **Notificações**: bell → D-Bus; investigar se OSC 9/777 sai por algum lugar.
+6. **Várias máquinas**: lista de servidores, status de conexão, reconexão.
+7. **Tela de configurações**: base nos prints do Rex iOS, cortada ao mínimo
+   (seção 7.1 — aprovada).
+8. **Acabamento**: .desktop, ícone, empacotamento, atalhos.
+9. **Painel direito recolhível** (por último): git completo da pasta da aba, árvore
+   de arquivos (criar, apagar, renomear, buscar). Painéis fixos no binário, sem
+   sistema de plugins na v1. Pasta da aba via OSC 7.
+
+### 7.1 Configurações — proposta (base: Rex iOS, sem bloat)
+
+Layout do Rex macOS (ver [DESIGN.md](DESIGN.md)): janela própria, categorias à
+esquerda, conteúdo em cartões à direita. Sem busca (poucas opções). Categoria
+extra vinda do Mac: **Notificações** (ligar/desligar, som, só quando a janela não
+está focada).
+
+| Seção | Fica | Corta (e por quê) |
+| --- | --- | --- |
+| **Hosts** | lista com status (Conectado/erro), adicionar por endereço ou pareamento, remover, renomear | SSH Key / hosts SSH (fora do escopo v1) |
+| **Aparência** | Auto/Claro/Escuro; tema claro e tema escuro (galeria com prévia `Aa ~/ ▮` + paleta) | "Tint with Theme" e "Match Program Backgrounds" viram comportamento fixo (sempre ligados), sem toggle |
+| **Terminal** | fonte, tamanho (−/+ com prévia ao vivo), estilo do cursor, piscar sim/não | "Improve Text Contrast" fixo ligado; "Force Theme Palette" e "Force Style" cortados |
+| **Abas** | fechar a última aba: fecha a sessão / mantém a sessão vazia | — |
+| **Atalhos** | só lista (leitura) na v1 | edição de atalhos (depois, se fizer falta) |
+| **Sobre** | versão, commit, versão do Rex de cada host | What's New, Developer, Tailscale (página própria), App Icon |
+
+Temas: poucos embutidos, criados por nós (não copiar nomes/paletas do Rex), e
+**importar tema no formato do Ghostty** (arquivo de texto) para não inventar
+editor de tema.
+
+## 8. Execução noturna (regras)
+
+- Padrões de código e organização: [QUALITY.md](QUALITY.md) — `make check` verde
+  é condição de todo commit.
+- Testes de integração sobem um rex server **próprio** (outro socket e estado,
+  `--restore=false --exit-empty`); nunca usam o servidor do dono.
+
+- Trabalho só em `~/projects/exodus`. Commits locais por marco.
+- Testes só em sessões descartáveis (`exodus-test-*`); **nunca** tocar em sessões do
+  dono (attach, input, resize, destroy).
+- Cada marco tem critério verificável; falhou → registra e segue para o próximo
+  que não depende dele.
+- De manhã: `docs/REPORT.md` com o que passou, o que falhou, números dos benchmarks
+  e como rodar.
+
+### Pré-requisitos antes da noite (dono)
+
+- [ ] Rodar o genesis com os roles `rust` (`b4ac8ab`) e `zig` (`3edbd38`): rustup + clang,
+      `libxkbcommon-x11-dev` e demais libs nativas — precisa de sudo (dono)
+- [x] Zig: só para compilar a libghostty-vt (Ghostty é escrito em Zig; não há lib
+      pronta no apt). Instalado pelo role `zig` do genesis (`3edbd38`, Zig 0.17.1,
+      mínimo exigido pelo Ghostty: 0.17.0).
+- [x] Repo: **público** no GitHub, MIT
+
+## 9. Perguntas em aberto
+
+- [x] Splits criados no Mac/iPhone: o Linux mostra **só o terminal focado** da aba.
+- [x] Atalhos: Linux não tem Command. Super é do GNOME (abre o overview, Super+H
+      etc.) → **atalhos do app em Ctrl+Shift** (padrão de terminal Linux; Ctrl
+      sozinho é do programa no terminal). Proposta v1:
+      Ctrl+Shift+T nova aba · Ctrl+Shift+W fecha aba · Ctrl+Shift+N nova sessão ·
+      Ctrl+Shift+K troca rápida de sessão · Ctrl+PgUp/PgDn aba anterior/próxima ·
+      Alt+1..9 ir para aba · Ctrl+Shift+C/V copiar/colar · Ctrl+Shift+B recolhe
+      lateral · Ctrl+, configurações · Ctrl+Shift+=/−/0 zoom da fonte.
+      Tudo que não for atalho do app vai cru para o terminal (`client.key`).
+- [x] Botões da janela: seguir o GNOME (`button-layout` do sistema; hoje
+      `:minimize,maximize,close` = à direita), desenhados no estilo do app.
+- [x] Prints do Rex Client Mac → [DESIGN.md](DESIGN.md), imagens em `design/ref/`
+- [x] Troca rápida de sessão (Ctrl+Shift+K) na v1; **sem paleta de comandos** por enquanto.
+- [x] Configurações do Rex iPhone/Mac recebidas → §7.1
+- [x] Fonte da UI: **Inter** (o genesis já instala e usa no GNOME)
+- [x] Fonte/tema do terminal: do client (tema enviado via `set_theme`).
+- [ ] Remoto: tailnet ou pareamento? (investigar pareamento na Fase 6)
+- [x] Cortes da tela de configurações (seção 7.1): aprovados
+
+## 10. Nome — colisões conhecidas (verificado 2026-12-13)
+
+- apt/binário `exodus`: livre no Ubuntu.
+- crates.io `exodus`: ocupado (crate pequena) → crates internas com prefixo
+  (`exodus-proto`, `exodus-app`), sem publicar.
+- GitHub: `intoli/exodus` (CLI Linux de relocar binários) e a carteira de cripto
+  **Exodus** (tem app desktop Linux). Só colide se instalados na mesma máquina.
