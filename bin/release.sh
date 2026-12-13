@@ -95,8 +95,13 @@ trap 'rm -f "$changes" "$notes"' EXIT
   cat "$changes"
   echo "### Download"
   echo
-  echo "Linux x86_64 (Wayland/X11): \`exodus-$version-linux-x86_64.tar.gz\`"
-  echo "(binário + .desktop + ícone; \`sha256\` ao lado). Requer um Rex Server."
+  echo "Linux x86_64 (Wayland/X11, Ubuntu 22.04+), cada um com \`.sha256\`. Requer um Rex Server."
+  echo
+  echo "| Formato | Instalar |"
+  echo "| --- | --- |"
+  echo "| \`exodus-$version-linux-amd64.deb\` | \`sudo apt install ./exodus-$version-linux-amd64.deb\` |"
+  echo "| \`exodus-$version-linux-x86_64.tar.gz\` | \`tar xzf exodus-$version-linux-x86_64.tar.gz && exodus-$version-linux-x86_64/install.sh\` |"
+  echo "| \`exodus-$version-linux-x86_64.AppImage\` | \`chmod +x exodus-$version-linux-x86_64.AppImage && ./exodus-$version-linux-x86_64.AppImage\` |"
   echo
   [[ -n $last ]] && echo "Desde ${last}."
 } >"$notes"

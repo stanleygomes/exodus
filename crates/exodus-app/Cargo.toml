@@ -30,3 +30,20 @@ pollster = "0.4"
 
 [lints]
 workspace = true
+
+# .deb (cargo-deb, bin/package.sh). Depends: bibliotecas NEEDED do binário e as
+# carregadas em runtime (Wayland, EGL), nomes de pacote do Ubuntu 22.04.
+[package.metadata.deb]
+name = "exodus"
+maintainer = "Exodus contributors <noreply@github.com>"
+copyright = "Exodus contributors"
+extended-description = "Native Linux client for Rex Server terminal sessions."
+section = "utils"
+priority = "optional"
+depends = "libc6 (>= 2.35), libgcc-s1, libxcb1, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libwayland-egl1, libegl1"
+assets = [
+  ["target/release/exodus", "usr/bin/", "755"],
+  ["../../assets/linux/dev.exodus.Exodus.desktop", "usr/share/applications/", "644"],
+  ["../../assets/linux/dev.exodus.Exodus.metainfo.xml", "usr/share/metainfo/", "644"],
+  ["../../assets/linux/icons/hicolor/scalable/apps/dev.exodus.Exodus.svg", "usr/share/icons/hicolor/scalable/apps/", "644"],
+]
