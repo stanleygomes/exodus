@@ -1,9 +1,13 @@
 //! Hover da aba com agente: o estado agora ("trabalhando há 12 min") e as
 //! últimas execuções daquela aba, lidas do histórico na hora do hover (o
-//! banco só é aberto se já existir).
+//! banco só é aberto se já existir). Também a dica de texto puro da
+//! lateral; as duas abrem logo abaixo do ponteiro.
 
 use exodus_core::agents::{HistoryStore, TabKey, default_history_path};
-use gpui::{AnyView, App, AppContext, IntoElement, ParentElement, Render, Styled, Window, div, px};
+use gpui::{
+    AnyView, App, AppContext, Div, IntoElement, ParentElement, Render, SharedString, Styled,
+    Window, div, px,
+};
 
 use super::theme::{self, TEXT, TEXT_DIM};
 use crate::workspace::elapsed;
@@ -17,8 +21,34 @@ struct HistoryTip {
     runs: Vec<String>,
 }
 
+/// Distância do balão abaixo do ponteiro: o GPUI põe a dica colada no
+/// mouse, em cima do texto da própria linha; descer a deixa logo abaixo.
+const BELOW_POINTER: f32 = 18.0;
+
+/// O balão das dicas da lateral (vidro flutuante, texto pequeno).
+fn bubble() -> Div {
+    div()
+        .px(px(10.0))
+        .py(px(6.0))
+        .rounded(px(8.0))
+        .bg(theme::with_alpha(theme::FLOAT_TINT, theme::FLOAT_OPACITY))
+        .border_1()
+        .border_color(theme::color(theme::FLOAT_BORDER))
+        .font_family(theme::UI_FONT)
+        .text_size(px(12.0))
+        .text_color(theme::color(TEXT))
+        .flex()
+        .flex_col()
+        .gap(px(2.0))
+}
+
 impl Render for HistoryTip {
     fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+        // Sem estado nem histórico, nada: um balão vazio virava um
+        // quadradinho solto em cima da linha.
+        if self.now.is_none() && self.runs.is_empty() {
+            return div();
+        }
         let runs = self.runs.iter().map(|r| {
             div()
                 .text_size(px(11.0))
@@ -26,21 +56,28 @@ impl Render for HistoryTip {
                 .child(r.clone())
         });
         div()
-            .px(px(10.0))
-            .py(px(6.0))
-            .rounded(px(8.0))
-            .bg(theme::with_alpha(theme::FLOAT_TINT, theme::FLOAT_OPACITY))
-            .border_1()
-            .border_color(theme::color(theme::FLOAT_BORDER))
-            .font_family(theme::UI_FONT)
-            .text_size(px(12.0))
-            .text_color(theme::color(TEXT))
-            .flex()
-            .flex_col()
-            .gap(px(2.0))
-            .children(self.now.clone())
-            .children(runs)
+            .pt(px(BELOW_POINTER))
+            .child(bubble().children(self.now.clone()).children(runs))
     }
+}
+
+/// Dica de texto puro (o erro inteiro do host, por exemplo).
+struct TextTip(SharedString);
+
+impl Render for TextTip {
+    fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+        div()
+            .pt(px(BELOW_POINTER))
+            .child(bubble().max_w(px(320.0)).child(self.0.clone()))
+    }
+}
+
+/// Monta a dica com `text`.
+pub(super) fn text(
+    text: impl Into<SharedString>,
+) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+    let text = text.into();
+    move |_, cx| cx.new(|_| TextTip(text.clone())).into()
 }
 
 /// Monta o hover para a aba `key`; `now` = o estado já em texto.
