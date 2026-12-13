@@ -2,7 +2,6 @@
 //! abas, na ordem escolhida no `≡`; arrastar reordena; translúcida só
 //! com vidro disponível.
 
-use exodus_core::sort::ActivityLevel;
 use gpui::{
     AnyElement, AppContext, Context, ElementId, FontWeight, InteractiveElement, IntoElement,
     ParentElement, SharedString, StatefulInteractiveElement, StyleRefinement, Styled, Window, div,
@@ -16,20 +15,11 @@ use super::theme::{
     self, ACCENT, DIVIDER, GROUP_BG, HOVER, PILL_RADIUS, SELECTED, TEXT_DIM, WINDOW_BG,
 };
 use super::{Root, SIDEBAR_W, TITLEBAR_H};
-use crate::workspace::order::{display_name, session_order, tab_level, tab_order};
+use crate::workspace::order::{display_name, session_order, tab_order};
 use crate::workspace::{Host, HostStatus, Session, Tab, TabKey};
 
 fn id(prefix: &str, rest: impl std::fmt::Display) -> ElementId {
     ElementId::Name(SharedString::from(format!("{prefix}:{rest}")))
-}
-
-fn attention_dot(on: bool) -> Option<gpui::Div> {
-    on.then(|| {
-        div()
-            .size(px(6.0))
-            .rounded_full()
-            .bg(theme::color(0xf59e_0bff))
-    })
 }
 
 /// Destaque de soltar só quando o alvo aceita o que está sendo arrastado.
@@ -38,12 +28,6 @@ fn highlight(
     style: fn(StyleRefinement) -> StyleRefinement,
 ) -> impl Fn(StyleRefinement, &Dragged, &mut Window, &mut gpui::App) -> StyleRefinement + 'static {
     move |st, d, _, _| if d.accepts(&target) { style(st) } else { st }
-}
-
-fn needs_you(s: &Session) -> bool {
-    s.tabs
-        .iter()
-        .any(|t| tab_level(t) == ActivityLevel::Attention)
 }
 
 impl Root {
@@ -86,6 +70,7 @@ impl Root {
             .bg(bg)
             .text_size(px(12.5))
             .child(top)
+            .children(self.waiting_banner(cx))
             .child(
                 div()
                     .id("sidebar-list")
@@ -125,9 +110,7 @@ impl Root {
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(host.label.clone()),
             )
-            .children(attention_dot(
-                host.collapsed && host.sessions.iter().any(needs_you),
-            ))
+            .children(self.host_attention(host))
             .when(offline, |d| {
                 d.child(
                     div()
@@ -195,7 +178,7 @@ impl Root {
             }))
             .on_drop(cx.listener(move |this, d: &Dragged, _, cx| this.drop_on(d, &target, pos, cx)))
             .child(div().flex_1().truncate().child(s.label.to_lowercase()))
-            .children(attention_dot(s.collapsed && needs_you(s)))
+            .children(self.session_attention(host, s))
             .child(
                 chrome::icon_button(id("session-new", &s.id), "⊕").on_click(cx.listener(
                     move |this, _, _, cx| {
@@ -284,7 +267,7 @@ impl Root {
                 st.border_t_2().border_color(theme::color(ACCENT))
             }))
             .on_drop(cx.listener(move |this, d: &Dragged, _, cx| this.drop_on(d, &target, pos, cx)))
-            .child(rows::tab_line(tab))
+            .child(rows::tab_line(tab, self.ws.agent_now_ms()))
             .child(
                 chrome::icon_button(id("tab-close", &tab.window), "×")
                     .invisible()

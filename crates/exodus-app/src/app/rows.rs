@@ -8,10 +8,14 @@ use gpui::{
     prelude::FluentBuilder, px, rgb,
 };
 
+use exodus_core::agents::BlockKind;
+
+use super::agents::DOTS_STEP_MS;
 use super::theme::{self, ACCENT, TEXT, TEXT_DIM};
+use crate::notify::center::block_reason;
 use crate::workspace::icons::glyph;
 use crate::workspace::order::display_name;
-use crate::workspace::{AgentState, Tab};
+use crate::workspace::{AgentState, Tab, elapsed};
 
 /// O ícone da aba. Ponto de troca: os SVGs do Simple Icons entram aqui.
 pub(super) fn badge(d: &Detection, dot: bool) -> AnyElement {
@@ -45,31 +49,90 @@ pub(super) fn badge(d: &Detection, dot: bool) -> AnyElement {
         .into_any_element()
 }
 
-/// Selo à direita da linha conforme o estado do agente.
-fn state_mark(tab: &Tab) -> Option<Div> {
-    let (text, color) = match tab.agent? {
-        AgentState::Working => ("•••", TEXT_DIM),
-        AgentState::Blocked => ("precisa de você", 0xf59e_0bff),
-        AgentState::Done => ("✓", 0x22c5_5eff),
-        AgentState::Error => ("erro", 0xef44_44ff),
-    };
-    Some(
-        div()
-            .flex_none()
-            .text_size(px(10.5))
-            .text_color(theme::color(color))
-            .child(text),
-    )
+/// Laranja de `blocked`, verde de `done`, vermelho de `error`.
+pub(super) const ORANGE: u32 = 0xf59e_0bff;
+pub(super) const GREEN: u32 = 0x22c5_5eff;
+pub(super) const RED: u32 = 0xef44_44ff;
+
+/// Selo colorido (pílula) com texto.
+pub(super) fn pill(text: impl Into<SharedString>, color: u32) -> Div {
+    div()
+        .flex_none()
+        .px(px(5.0))
+        .rounded(px(6.0))
+        .bg(theme::with_alpha(color >> 8, 0.18))
+        .text_size(px(10.0))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(theme::color(color))
+        .child(text.into())
+}
+
+/// `•••` animado: o ponto aceso anda a cada passo.
+fn dots(now_ms: i64) -> Div {
+    let lit = (now_ms / DOTS_STEP_MS).rem_euclid(3);
+    div()
+        .flex_none()
+        .flex()
+        .flex_row()
+        .gap(px(2.0))
+        .children((0..3).map(|i| {
+            let alpha = if i == lit { 0.95 } else { 0.35 };
+            div()
+                .size(px(3.5))
+                .rounded_full()
+                .bg(theme::with_alpha(TEXT >> 8, alpha))
+        }))
+}
+
+fn small(text: String) -> Div {
+    div()
+        .flex_none()
+        .text_size(px(10.5))
+        .text_color(theme::color(TEXT_DIM))
+        .child(text)
+}
+
+/// O que vai à direita da linha conforme o estado do agente.
+fn state_marks(tab: &Tab, now_ms: i64) -> Vec<Div> {
+    let info = &tab.agent_info;
+    let since = |t: Option<i64>| t.map(|t| now_ms - t);
+    match tab.agent {
+        Some(AgentState::Working) => {
+            let mut out = vec![dots(now_ms)];
+            out.extend(since(info.started_ms).map(|ms| small(elapsed::short(ms))));
+            out
+        }
+        Some(AgentState::Blocked) => {
+            let reason = block_reason(info.kind.unwrap_or(BlockKind::Other));
+            let mut out = vec![pill(reason, ORANGE)];
+            out.extend(since(info.since_ms).map(|ms| small(elapsed::ago(ms))));
+            out
+        }
+        Some(AgentState::Done) => vec![
+            div()
+                .flex_none()
+                .text_size(px(11.0))
+                .text_color(theme::color(GREEN))
+                .child("✓"),
+        ],
+        Some(AgentState::Error) => vec![pill("erro", RED)],
+        None => Vec::new(),
+    }
 }
 
 /// Conteúdo da linha da aba (sem interação; quem chama põe clique,
-/// arrastar e o fundo de selecionada).
-pub(super) fn tab_line(tab: &Tab) -> Div {
+/// arrastar e o fundo de selecionada). Em `blocked`, a `msg` do agente
+/// esmaecida fica no lugar do caminho.
+pub(super) fn tab_line(tab: &Tab, now_ms: i64) -> Div {
+    let second = match (&tab.agent, &tab.agent_info.msg) {
+        (Some(AgentState::Blocked), Some(msg)) if !msg.is_empty() => msg.clone(),
+        _ => tab.detection.path.clone(),
+    };
     div()
         .flex()
         .flex_row()
         .items_center()
-        .gap(px(7.0))
+        .gap(px(5.0))
         .min_w_0()
         .flex_1()
         .child(badge(&tab.detection, tab.unseen))
@@ -84,7 +147,7 @@ pub(super) fn tab_line(tab: &Tab) -> Div {
                 .child(
                     div()
                         .flex_none()
-                        .max_w(px(130.0))
+                        .max_w(px(120.0))
                         .truncate()
                         .child(display_name(tab).to_owned()),
                 )
@@ -94,10 +157,10 @@ pub(super) fn tab_line(tab: &Tab) -> Div {
                         .min_w_0()
                         .truncate()
                         .text_color(theme::color(TEXT_DIM))
-                        .child(tab.detection.path.clone()),
+                        .child(second),
                 ),
         )
-        .children(state_mark(tab))
+        .children(state_marks(tab, now_ms))
 }
 
 /// Ícone do host (notebook desenhado).

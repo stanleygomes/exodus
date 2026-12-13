@@ -198,7 +198,11 @@ impl Root {
                     .ws
                     .session(&key.host, &key.session)
                     .map(|s| s.label.clone());
-                (tab.map(|t| rows::tab_line(t).into_any_element()), session)
+                let now = self.ws.agent_now_ms();
+                (
+                    tab.map(|t| rows::tab_line(t, now).into_any_element()),
+                    session,
+                )
             }
             Some(Target::Session { host, session }) => {
                 let label = self
