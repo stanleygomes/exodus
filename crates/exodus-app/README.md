@@ -611,6 +611,36 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   reconecta, 403 e certificado errado viram texto. Estado e endereços
   sem rede em `src/fleet/`.
 
+## Idioma (i18n)
+
+Interface em inglês por padrão, `pt-BR` quando `LANG`/`LC_MESSAGES` começa
+com `pt` (`LC_ALL` vence os dois). Configurações › Aparência › Idioma grava
+`[appearance] language` (`auto`, `en`, `pt-BR`) e troca **ao vivo**: o
+idioma é um global (`i18n::set_locale`) e a `LiveConfig` pede
+`cx.refresh_windows()`; texto que já foi embora (notificação mostrada,
+nome de sessão criada) fica como saiu.
+
+- **Catálogos:** `locales/en.toml` (referência) e `locales/pt-BR.toml`,
+  chaves por área (`sidebar.*`, `git.*`, `settings.*`…). Plural é uma
+  tabela `{ one, other }` (e `zero`, opcional); campos são `{nome}`.
+- **Custo zero:** o `build.rs` compila os catálogos em arrays estáticos;
+  `t!("chave")` resolve a chave em tempo de compilação (`const`) e vira
+  um índice. Chave inexistente não compila (só no `cargo build`/`test`;
+  o `cargo check` não avalia `const`). O build também reprova catálogo
+  sem alguma chave, com plural diferente ou `{campo}` diferente do `en`.
+- **Uso:** `t!("a.b")` → `&'static str`; `t!("a.b", n = 3)` → `String`;
+  `tp!("a.b", n)` escolhe a forma de plural (regra CLDR por idioma em
+  `Locale::is_one`). O core não tem idioma: devolve avisos e erros
+  tipados e `i18n::core_text` traduz.
+- **Fora do catálogo:** logs, mensagens de commit, nomes de ação do
+  keymap (`tab.new`), nomes de tema e o que o Rex manda. Exceção no
+  código: `// no-i18n: motivo` (`tests/i18n.rs` reprova texto literal).
+- **Novo idioma:** copie `locales/en.toml` para `locales/<tag>.toml`
+  (`es`, `fr`, `pt-PT`…), traduza tudo (inclusive `meta.language_name`, o
+  nome no próprio idioma) e rode `make check`. Ele aparece sozinho na
+  Aparência e no `LANG`; plural fora de "1 vs. resto" pede uma linha em
+  `Locale::is_one`.
+
 ## Pendências conhecidas
 
 - Git: host remoto ainda não (o `GitRunner` por bloco oculto do Rex);

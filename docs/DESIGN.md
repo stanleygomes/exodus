@@ -356,6 +356,16 @@ Layout macOS: **janela própria com lista de categorias à esquerda e conteúdo 
 direita**, conteúdo em cartões agrupados (estilo iOS). Categorias v1: Hosts,
 Aparência, Terminal, Notificações, Atalhos, Sobre. Detalhe em PLAN.md §7.1.
 
+## Idioma (2026-12-13)
+
+Interface em **inglês por padrão**, curto e no tom do macOS ("Close
+Session", "No Results", "1 min ago"); `pt-BR` é o texto original. Segue
+o `LANG` (pt* → pt-BR, resto → en) e Configurações › Aparência › Idioma
+(Automático / English / Português (Brasil)) troca ao vivo. Plural e
+tempo relativo vêm do catálogo, nunca de concatenação. Para acrescentar
+um idioma: um `locales/<tag>.toml` em `crates/exodus-app` (passo a passo
+no [README da crate](../crates/exodus-app/README.md#idioma-i18n)).
+
 ## Fora da v1 (visto nos prints, cortado)
 
 - Onboarding / tela de boas-vindas.
