@@ -18,6 +18,8 @@ use rustls::{ServerConfig, ServerConnection, StreamOwned};
 
 /// Poll interval while pumping bytes both ways.
 const POLL: Duration = Duration::from_millis(2);
+/// Time the server gets to see a cut before the client does.
+const SERVER_NOTICES: Duration = Duration::from_millis(100);
 
 /// Where accepted connections go.
 #[derive(Clone)]
@@ -33,7 +35,13 @@ pub struct TlsProxy {
     pub url: String,
     /// DER of the CA that signed the proxy's certificate.
     pub ca_der: Vec<u8>,
-    conns: Arc<Mutex<Vec<TcpStream>>>,
+    links: Arc<Mutex<Vec<Arc<Link>>>>,
+}
+
+/// One accepted connection: the client side and, once open, the server side.
+struct Link {
+    tcp: TcpStream,
+    upstream: Mutex<Option<UnixStream>>,
 }
 
 impl TlsProxy {
@@ -41,20 +49,24 @@ impl TlsProxy {
         let (config, ca_der) = server_config();
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
-        let conns = Arc::new(Mutex::new(Vec::new()));
-        let seen = Arc::clone(&conns);
+        let links = Arc::new(Mutex::new(Vec::new()));
+        let seen = Arc::clone(&links);
         std::thread::spawn(move || {
             for tcp in listener.incoming() {
                 let Ok(tcp) = tcp else { return };
-                seen.lock().unwrap().push(tcp.try_clone().unwrap());
+                let link = Arc::new(Link {
+                    tcp: tcp.try_clone().unwrap(),
+                    upstream: Mutex::new(None),
+                });
+                seen.lock().unwrap().push(Arc::clone(&link));
                 let (config, upstream) = (Arc::clone(&config), upstream.clone());
-                std::thread::spawn(move || serve(tcp, config, upstream));
+                std::thread::spawn(move || serve(tcp, config, upstream, &link));
             }
         });
         Self {
             url: format!("https://localhost:{port}"),
             ca_der,
-            conns,
+            links,
         }
     }
 
@@ -66,17 +78,33 @@ impl TlsProxy {
         }
     }
 
-    /// Cuts every connection accepted so far except the first `keep`
-    /// (like a network drop: no TLS close, no WebSocket close).
+    /// Cuts every connection accepted so far except the first `keep`, with
+    /// no TLS or WebSocket close. The server side goes first and the client
+    /// side a moment later: rex 1.0.1 refuses a resume (REJECT Unavailable)
+    /// that arrives before it has seen the old connection drop.
     pub fn cut(&self, keep: usize) {
-        for tcp in self.conns.lock().unwrap().iter().skip(keep) {
-            let _ = tcp.shutdown(Shutdown::Both);
+        let links: Vec<_> = self
+            .links
+            .lock()
+            .unwrap()
+            .iter()
+            .skip(keep)
+            .cloned()
+            .collect();
+        for link in &links {
+            if let Some(up) = link.upstream.lock().unwrap().as_ref() {
+                let _ = up.shutdown(Shutdown::Both);
+            }
+        }
+        std::thread::sleep(SERVER_NOTICES);
+        for link in &links {
+            let _ = link.tcp.shutdown(Shutdown::Both);
         }
     }
 
     /// Number of connections accepted so far.
     pub fn accepted(&self) -> usize {
-        self.conns.lock().unwrap().len()
+        self.links.lock().unwrap().len()
     }
 }
 
@@ -101,7 +129,7 @@ fn server_config() -> (Arc<ServerConfig>, Vec<u8>) {
     (Arc::new(config), ca.der().to_vec())
 }
 
-fn serve(tcp: TcpStream, config: Arc<ServerConfig>, upstream: Upstream) {
+fn serve(tcp: TcpStream, config: Arc<ServerConfig>, upstream: Upstream, link: &Link) {
     tcp.set_read_timeout(Some(POLL)).unwrap();
     let conn = ServerConnection::new(config).unwrap();
     let mut tls = StreamOwned::new(conn, tcp);
@@ -111,6 +139,7 @@ fn serve(tcp: TcpStream, config: Arc<ServerConfig>, upstream: Upstream) {
                 return;
             };
             unix.set_read_timeout(Some(POLL)).unwrap();
+            *link.upstream.lock().unwrap() = Some(unix.try_clone().unwrap());
             pump(&mut tls, unix);
         }
         Upstream::Respond(response) => respond(&mut tls, response),

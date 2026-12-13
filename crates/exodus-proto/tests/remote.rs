@@ -52,27 +52,38 @@ fn tls_drop_resumes_from_the_exact_byte() {
     let (session, block) = sh_session(&c);
     let stream = open_stream(&c, &session, &block);
     drain_idle(&stream, Duration::from_millis(300));
-    block_on(c.write(&session, &block, "seq 1 20000; echo FIN_$((1+1))\n")).unwrap();
+    // Bursts of ~20 KB, each cut in the middle (a network drop on the data
+    // connection; the control, first, stays). Bigger bursts can leave more
+    // bytes in flight (loopback TCP + proxy) than the server keeps for a
+    // resume, and then it answers REJECT Unavailable.
     let mut out = Vec::new();
-    let mut chunks = 0;
-    while !contains(&out, b"FIN_2\r\n") {
-        match next_data(&stream) {
-            DataEvent::Output(b) => out.extend_from_slice(&b),
-            DataEvent::Snapshot(_) => panic!("resume must not send a new snapshot"),
-            _ => {}
-        }
-        chunks += 1;
-        if chunks % 3 == 1 && chunks < 20 {
-            // Network drop on the data connections; control (first) stays.
-            proxy.cut(1);
+    for burst in 0..4u64 {
+        let (from, to) = (burst * 4000 + 1, burst * 4000 + 4000);
+        let cmd = format!("seq {from} {to}; echo FIN_$(({burst}+100))\n");
+        block_on(c.write(&session, &block, &cmd)).unwrap();
+        let marker = format!("FIN_{}\r\n", burst + 100);
+        let mut cut = false;
+        while !contains(&out, marker.as_bytes()) {
+            match next_data(&stream) {
+                DataEvent::Output(b) => out.extend_from_slice(&b),
+                DataEvent::Snapshot(_) => panic!("resume must not send a new snapshot"),
+                _ => {}
+            }
+            if !cut {
+                proxy.cut(1);
+                cut = true;
+            }
         }
     }
-    let expected: String = (1..=20000).map(|n| format!("{n}\r\n")).collect();
     let text = String::from_utf8_lossy(&out);
-    let start = text.find("\r\n1\r\n2\r\n").expect("sequence start") + 2;
-    assert_eq!(&text[start..start + expected.len()], expected);
+    for burst in 0..4u64 {
+        let (from, to) = (burst * 4000 + 1, burst * 4000 + 4000);
+        let expected: String = (from..=to).map(|n| format!("{n}\r\n")).collect();
+        let start = text.find(&format!("\r\n{from}\r\n")).expect("burst start") + 2;
+        assert_eq!(&text[start..start + expected.len()], expected);
+    }
     assert!(stream.end_reason().is_none());
-    assert!(stream.resumes() >= 1, "the test must actually resume");
+    assert!(stream.resumes() >= 2, "the test must actually resume");
 }
 
 #[test]
@@ -119,11 +130,9 @@ fn forbidden_is_typed_with_the_server_text() {
 
 #[test]
 fn refused_and_dns_failures_are_typed() {
-    let port = {
-        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        l.local_addr().unwrap().port()
-    };
-    let err = connect(&Endpoint::Https(format!("https://127.0.0.1:{port}"))).unwrap_err();
+    // Port 1 (tcpmux) is privileged and unused: a freed ephemeral port could
+    // be taken by a proxy of a parallel test.
+    let err = connect(&Endpoint::Https("https://127.0.0.1:1".into())).unwrap_err();
     assert!(matches!(err, Error::Refused(_)), "{err:?}");
     // `.invalid` never resolves (RFC 6761); no server is contacted.
     let err = connect(&Endpoint::Https("https://exodus-test.invalid".into())).unwrap_err();
