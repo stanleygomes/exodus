@@ -54,6 +54,18 @@ impl Root {
         self.hosts.iter().position(|h| h.id == id)
     }
 
+    /// As vistas de terminal vivas do host.
+    fn terminals(
+        &self,
+        host: &str,
+    ) -> Vec<(TabKey, gpui::Entity<crate::terminal_view::TerminalView>)> {
+        self.views
+            .iter()
+            .filter(|(k, _)| k.host == host)
+            .filter_map(|(k, v)| Some((k.clone(), v.terminal()?.clone())))
+            .collect()
+    }
+
     pub(super) fn control(&self, host: &str) -> Option<Control> {
         self.hosts.iter().find(|h| h.id == host)?.control.clone()
     }
@@ -102,11 +114,9 @@ impl Root {
             event_loop(this, host, rx, cx).await;
         }));
         self.resync_host(id, cx);
-        for (key, view) in self.views.iter() {
-            if key.host == id {
-                let control = control.clone();
-                view.update(cx, |v, cx| v.hub_restored(control, cx));
-            }
+        for (_, view) in self.terminals(id) {
+            let control = control.clone();
+            view.update(cx, |v, cx| v.hub_restored(control, cx));
         }
         cx.notify();
     }
@@ -174,10 +184,8 @@ impl Root {
             .and_then(|c| c.reconnect_token().map(str::to_owned));
         self.ws
             .set_status(id, HostStatus::Offline("reconectando…".into()));
-        for (key, view) in self.views.iter() {
-            if key.host == id {
-                view.update(cx, |v, cx| v.hub_lost(cx));
-            }
+        for (_, view) in self.terminals(id) {
+            view.update(cx, |v, cx| v.hub_lost(cx));
         }
         self.connect_host(id, token, cx);
         cx.notify();
@@ -191,8 +199,8 @@ impl Root {
         event: &ControlEvent,
         cx: &mut Context<Self>,
     ) {
-        for (key, view) in self.views.iter() {
-            if key.host == host && session.is_none_or(|s| *s == key.session) {
+        for (key, view) in self.terminals(host) {
+            if session.is_none_or(|s| *s == key.session) {
                 let event = event.clone();
                 view.update(cx, |v, cx| v.hub_event(event, cx));
             }

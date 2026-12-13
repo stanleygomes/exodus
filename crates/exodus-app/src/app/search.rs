@@ -5,7 +5,7 @@
 
 use exodus_core::search::{Hit, Index};
 use gpui::{
-    Context, FocusHandle, Focusable, InteractiveElement, IntoElement, KeyDownEvent, ParentElement,
+    Context, FocusHandle, InteractiveElement, IntoElement, KeyDownEvent, ParentElement,
     StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
 };
 

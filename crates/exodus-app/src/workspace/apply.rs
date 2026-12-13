@@ -5,11 +5,12 @@ use exodus_core::detect::DirItem;
 use exodus_proto::control::terminal::ProcessState;
 use exodus_proto::event::block::ProgramStatusRecord;
 use exodus_proto::{
-    BlockEvent, BlockId, Event, SessionEvent, SessionId, SessionSummary, SessionView, WindowView,
+    BlockEvent, BlockId, Event, SessionEvent, SessionId, SessionSummary, SessionView,
 };
 
-use super::icons::{IconState, clean_pwd, foreground};
-use super::{AgentState, Host, Session, Tab, TabKey, Workspace};
+use super::icons::{clean_pwd, foreground};
+use super::view::{empty_session, rebuild_tabs};
+use super::{AgentState, Host, Tab, TabKey, Workspace};
 
 /// Pedido que a casca precisa fazer ao server; a resposta volta por
 /// `Workspace::apply_*`.
@@ -62,49 +63,6 @@ fn find_tab_mut<'a>(hosts: &'a mut [Host], key: &TabKey) -> Option<&'a mut Tab> 
     let host = hosts.iter_mut().find(|h| h.id == key.host)?;
     let session = host.sessions.iter_mut().find(|s| s.id == key.session)?;
     session.tabs.iter_mut().find(|t| t.window == key.window)
-}
-
-fn new_tab(window: &WindowView, block: Option<BlockId>, icons: &mut IconState, host: &str) -> Tab {
-    let mut tab = Tab {
-        window: window
-            .window_id
-            .clone()
-            .unwrap_or_else(|| exodus_proto::WindowId(String::new())),
-        label: window.label.clone(),
-        block,
-        title: String::new(),
-        cwd: None,
-        home: None,
-        process: None,
-        app: None,
-        agent: None,
-        unseen: false,
-        last_activity_ms: None,
-        detection: placeholder_detection(),
-    };
-    tab.detection = icons.detect(host, &tab).0;
-    tab
-}
-
-fn placeholder_detection() -> exodus_core::detect::Detection {
-    exodus_core::detect::Detection {
-        icon: "terminal",
-        color: exodus_core::detect::color_of("terminal").unwrap_or(0x2B2B2B),
-        title: "terminal".into(),
-        path: String::new(),
-        source: exodus_core::detect::Source::Terminal,
-    }
-}
-
-/// Bloco que recebe digitação na janela (ou o primeiro).
-fn focused_block(window: &WindowView) -> Option<BlockId> {
-    window.focused_block_id.clone().or_else(|| {
-        window
-            .layers
-            .iter()
-            .flat_map(|l| l.blocks.iter())
-            .find_map(|b| b.block_id.clone())
-    })
 }
 
 impl Workspace {
@@ -338,54 +296,4 @@ fn set_status(tab: &mut Tab, record: Option<&ProgramStatusRecord>) {
     }
     tab.agent = agent;
     tab.app = record.and_then(|r| r.effective_app.clone().or_else(|| r.app.clone()));
-}
-
-fn empty_session(summary: &SessionSummary) -> Session {
-    Session {
-        id: summary.session_id.clone(),
-        label: summary.label.clone(),
-        revision: 0,
-        active_window: None,
-        tabs: Vec::new(),
-        collapsed: false,
-    }
-}
-
-/// Refaz as abas na ordem da view, mantendo o que já se sabia de cada uma.
-fn rebuild_tabs(
-    session: &mut Session,
-    view: &SessionView,
-    icons: &mut IconState,
-    host: &str,
-) -> Vec<Effect> {
-    let mut old = std::mem::take(&mut session.tabs);
-    let mut effects = Vec::new();
-    for window in &view.windows {
-        let Some(id) = &window.window_id else {
-            continue;
-        };
-        let block = focused_block(window);
-        let reused = old
-            .iter()
-            .position(|t| t.window == *id)
-            .map(|i| old.remove(i));
-        let tab = match reused {
-            Some(mut t) if t.block == block => {
-                t.label.clone_from(&window.label);
-                t
-            }
-            _ => {
-                if let Some(b) = &block {
-                    effects.push(Effect::FetchInfo {
-                        host: host.to_owned(),
-                        session: session.id.clone(),
-                        block: b.clone(),
-                    });
-                }
-                new_tab(window, block, icons, host)
-            }
-        };
-        session.tabs.push(tab);
-    }
-    effects
 }

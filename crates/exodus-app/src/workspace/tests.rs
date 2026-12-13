@@ -252,3 +252,35 @@ fn sigla_e_contraste_do_icone() {
     assert_eq!(icons::glyph("lang.bun", 0xFBF0DF).fg, 0x1A1A1A);
     assert_eq!(icons::glyph("lang.elixir", 0x4B275F).text, "El");
 }
+
+#[test]
+fn aba_local_de_editor_sobrevive_a_view_e_nao_vai_ao_server() {
+    let mut ws = ws_with(&[("window:1", "b1"), ("window:2", "b2")]);
+    let s = ws.session_mut(H, &SessionId("session:a".into())).unwrap();
+    let mut editor = s.tabs[0].clone();
+    editor.window = WindowId(format!("{LOCAL_PREFIX}editor:1"));
+    editor.kind = TabKind::Editor {
+        path: "/tmp/a.rs".into(),
+    };
+    editor.block = None;
+    s.tabs.insert(1, editor);
+    ws.apply_view(
+        H,
+        &view("session:a", 2, &[("window:2", "b2"), ("window:1", "b1")]),
+    );
+    let ids: Vec<&str> = session(&ws)
+        .tabs
+        .iter()
+        .map(|t| t.window.as_str())
+        .collect();
+    assert_eq!(ids, ["window:2", "local:editor:1", "window:1"]);
+    assert!(key("local:editor:1").is_local() && !key("window:1").is_local());
+    // Arrastar o editor para o fim só reordena localmente: nenhum
+    // move_window para ele.
+    let drop = plan_tab_drop(session(&ws), SortMode::Manual, 1, 2);
+    assert!(drop.is_none_or(|d| {
+        d.moves
+            .iter()
+            .all(|(w, _)| !w.as_str().starts_with(LOCAL_PREFIX))
+    }));
+}

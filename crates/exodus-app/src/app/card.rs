@@ -63,7 +63,7 @@ impl Root {
     /// O cartão do terminal.
     pub(super) fn card(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let body = match self.active_view() {
-            Some(view) => div().size_full().child(view),
+            Some(view) => div().size_full().child(view.any_view()),
             None => div()
                 .size_full()
                 .flex()
@@ -107,6 +107,7 @@ impl Root {
 
     fn status_text(&self, cx: &Context<Self>) -> Option<String> {
         let view = self.active_view()?;
+        let view = view.terminal()?;
         match view.read(cx).status() {
             Status::Connecting => Some("conectando…".to_owned()),
             Status::Reconnecting => Some("reconectando…".to_owned()),

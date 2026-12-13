@@ -47,7 +47,7 @@ pub struct Root {
     paths: Option<Paths>,
     keymap: Keymap,
     hosts: Vec<hub::HostConn>,
-    views: tabs::Lru<gpui::Entity<crate::terminal_view::TerminalView>>,
+    views: tabs::Lru<tabs::TabView>,
     /// Aba na tela.
     active: Option<TabKey>,
     /// Aba a mostrar no próximo desenho (de tarefas sem `Window`).

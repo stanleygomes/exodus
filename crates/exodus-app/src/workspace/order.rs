@@ -150,8 +150,18 @@ pub fn plan_tab_drop(session: &Session, mode: SortMode, from: usize, to: usize) 
     if !sort::move_item(&mut order, from, to) {
         return None;
     }
-    let current: Vec<WindowId> = session.tabs.iter().map(|t| t.window.clone()).collect();
-    let moves = moves_for(&current, &order);
+    // Abas locais (editor) não vão ao server: a ordem delas fica no
+    // modelo local (M12); o server só reordena as janelas dele.
+    let remote = |w: &&WindowId| !w.as_str().starts_with(super::LOCAL_PREFIX);
+    let current: Vec<WindowId> = session
+        .tabs
+        .iter()
+        .map(|t| &t.window)
+        .filter(remote)
+        .cloned()
+        .collect();
+    let target: Vec<WindowId> = order.iter().filter(remote).cloned().collect();
+    let moves = moves_for(&current, &target);
     (!moves.is_empty()).then_some(TabDrop { order, moves })
 }
 

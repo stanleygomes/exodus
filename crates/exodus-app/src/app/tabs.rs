@@ -8,13 +8,15 @@
 use std::time::Instant;
 
 use exodus_proto::WindowId;
-use gpui::{AppContext, Context, Entity, Focusable, Window};
+use gpui::{
+    AnyView, App, AppContext, Context, Entity, FocusHandle, Focusable, Subscription, Window,
+};
 
 use super::Root;
 use crate::connection::Target;
 use crate::terminal_view::{Link, TerminalView};
-use crate::workspace::TabKey;
 use crate::workspace::order::{session_order, tab_order};
+use crate::workspace::{TabKey, TabKind};
 
 /// Quantas vistas de terminal ficam vivas (a ativa sempre fica).
 pub const MAX_LIVE_TERMINALS: usize = 8;
@@ -81,30 +83,56 @@ impl<V> Lru<V> {
     }
 }
 
+/// A vista de uma aba viva. Hoje só terminal; o editor local (M12) entra
+/// como outra variante sem mexer na troca de abas.
+#[derive(Clone)]
+pub enum TabView {
+    /// Terminal do Rex.
+    Terminal(Entity<TerminalView>),
+}
+
+impl TabView {
+    /// Quem recebe o teclado.
+    pub fn focus_handle(&self, cx: &App) -> FocusHandle {
+        match self {
+            Self::Terminal(v) => v.focus_handle(cx),
+        }
+    }
+
+    /// A vista de terminal, se for uma.
+    #[must_use]
+    pub fn terminal(&self) -> Option<&Entity<TerminalView>> {
+        match self {
+            Self::Terminal(v) => Some(v),
+        }
+    }
+
+    /// Para pôr na árvore de elementos.
+    #[must_use]
+    pub fn any_view(&self) -> AnyView {
+        match self {
+            Self::Terminal(v) => v.clone().into(),
+        }
+    }
+
+    /// A raiz redesenha quando a vista muda (só a visível é observada).
+    fn observe(&self, cx: &mut Context<Root>) -> Subscription {
+        match self {
+            Self::Terminal(v) => cx.observe(v, |_, _, cx| cx.notify()),
+        }
+    }
+}
+
 impl Root {
     /// Mostra a aba `key` (cria a vista se preciso) e passa o foco a ela.
     pub(super) fn activate(&mut self, key: &TabKey, window: &mut Window, cx: &mut Context<Self>) {
         let started = Instant::now();
-        let Some(block) = self.ws.tab(key).and_then(|t| t.block.clone()) else {
+        let Some(view) = self.view_for(key, window, cx) else {
             return;
-        };
-        let stale = self
-            .views
-            .get(key)
-            .is_some_and(|v| v.read(cx).shared_target().is_none_or(|t| t.block != block));
-        if stale {
-            self.views.retain(|k, _| k != key);
-        }
-        let view = match self.views.get(key) {
-            Some(v) => v.clone(),
-            None => match self.create_view(key, block, window, cx) {
-                Some(v) => v,
-                None => return,
-            },
         };
         self.views.touch(key);
         self.active = Some(key.clone());
-        self.active_sub = Some(cx.observe(&view, |_, _, cx| cx.notify()));
+        self.active_sub = Some(view.observe(cx));
         window.focus(&view.focus_handle(cx), cx);
         self.ws.mark_seen(key);
         let live = self.views.len();
@@ -113,6 +141,37 @@ impl Root {
             tracing::info!(us, live, "troca de aba");
         });
         cx.notify();
+    }
+
+    /// A vista viva da aba, ou uma nova (terminal: só se tiver bloco; a
+    /// vista velha de outro bloco é trocada).
+    fn view_for(
+        &mut self,
+        key: &TabKey,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<TabView> {
+        let tab = self.ws.tab(key)?;
+        match tab.kind {
+            TabKind::Editor { .. } => None, // M12
+            TabKind::Terminal => {
+                let block = tab.block.clone()?;
+                let stale = self
+                    .views
+                    .get(key)
+                    .and_then(TabView::terminal)
+                    .is_some_and(|v| v.read(cx).shared_target().is_none_or(|t| t.block != block));
+                if stale {
+                    self.views.retain(|k, _| k != key);
+                }
+                match self.views.get(key) {
+                    Some(v) => Some(v.clone()),
+                    None => self
+                        .create_view(key, block, window, cx)
+                        .map(TabView::Terminal),
+                }
+            }
+        }
     }
 
     fn create_view(
@@ -137,7 +196,10 @@ impl Root {
         let font = self.font.clone();
         let link = Link { control, target };
         let view = cx.new(|cx| TerminalView::new_shared(term, link, font, window, cx));
-        let dropped = self.views.insert(key.clone(), view.clone()).len();
+        let dropped = self
+            .views
+            .insert(key.clone(), TabView::Terminal(view.clone()))
+            .len();
         tracing::debug!(dropped, live = self.views.len(), "vista de terminal criada");
         if let Some(cfg) = self.bench.take() {
             crate::bench::start(cfg, &view, window.window_handle(), cx);
@@ -158,7 +220,7 @@ impl Root {
     }
 
     /// A vista da aba ativa.
-    pub(super) fn active_view(&self) -> Option<Entity<TerminalView>> {
+    pub(super) fn active_view(&self) -> Option<TabView> {
         self.views.get(self.active.as_ref()?).cloned()
     }
 

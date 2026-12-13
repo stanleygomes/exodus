@@ -18,11 +18,16 @@ pub mod find;
 pub mod icons;
 pub mod net;
 pub mod order;
+mod view;
 
 use exodus_core::detect::{Detection, ForegroundProcess};
 use exodus_proto::{BlockId, SessionId, WindowId};
 
 pub use apply::Effect;
+
+/// Prefixo do ID de aba local (editor, M12): o Rex não conhece essas
+/// abas, então elas nunca vão em pedidos ao server.
+pub const LOCAL_PREFIX: &str = "local:";
 
 /// Identifica uma aba em qualquer host.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -33,6 +38,29 @@ pub struct TabKey {
     pub session: SessionId,
     /// Janela (aba) do Rex.
     pub window: WindowId,
+}
+
+impl TabKey {
+    /// Aba só deste client (editor), fora do Rex?
+    #[must_use]
+    pub fn is_local(&self) -> bool {
+        self.window.as_str().starts_with(LOCAL_PREFIX)
+    }
+}
+
+/// Tipo de aba. As de terminal vêm do Rex (janelas); as de editor (M12)
+/// são locais, guardadas em `~/.local/state/exodus/`, com `window`
+/// começando por [`LOCAL_PREFIX`]. O modelo, a ordem e a troca de abas
+/// já aceitam as duas; o editor em si ainda não existe.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TabKind {
+    /// Terminal do Rex.
+    Terminal,
+    /// Editor local de um arquivo.
+    Editor {
+        /// Caminho do arquivo.
+        path: String,
+    },
 }
 
 /// Estado do agente na aba (`program_status`, OSC 7501).
@@ -65,8 +93,10 @@ impl AgentState {
 /// Uma aba (janela do Rex) e o que a lateral mostra dela.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Tab {
-    /// Janela do Rex.
+    /// Janela do Rex (ou ID local, se for editor).
     pub window: WindowId,
+    /// Terminal ou editor.
+    pub kind: TabKind,
     /// Rótulo da janela.
     pub label: String,
     /// Bloco que recebe digitação (o Linux mostra só o focado).
