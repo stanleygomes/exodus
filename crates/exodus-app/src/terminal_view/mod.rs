@@ -136,6 +136,13 @@ pub struct TerminalView {
     paths: path_hover::PathHover,
 }
 
+/// O stream voltou a dar trabalho à thread da UI depois de um
+/// [`TerminalView::take_busy`] (a casca volta a medir as abas escondidas).
+#[derive(Debug, Clone, Copy)]
+pub struct Busy;
+
+impl gpui::EventEmitter<Busy> for TerminalView {}
+
 impl TerminalView {
     /// O motor do terminal (pode falhar ao alocar); crie antes da vista.
     pub fn new_term() -> anyhow::Result<Term> {
@@ -238,7 +245,8 @@ impl TerminalView {
     }
 
     /// Tempo de UI gasto aplicando o stream desde a última chamada (a
-    /// casca solta a vista escondida que gasta demais).
+    /// casca solta a vista escondida que gasta demais). O primeiro lote
+    /// depois dela emite [`Busy`].
     pub fn take_busy(&mut self) -> std::time::Duration {
         std::mem::take(&mut self.busy)
     }
@@ -252,6 +260,7 @@ impl TerminalView {
     /// Aplica um lote de eventos do stream, na ordem. `false` = reabrir.
     fn apply_batch(&mut self, batch: Vec<DataEvent>, cx: &mut Context<Self>) -> bool {
         let started = std::time::Instant::now();
+        let was_idle = self.busy.is_zero();
         let events = batch.len();
         let mut ok = true;
         for event in batch {
@@ -268,6 +277,9 @@ impl TerminalView {
         self.probe.batch_applied();
         self.busy += started.elapsed();
         tracing::trace!(events, us = started.elapsed().as_micros(), "lote aplicado");
+        if was_idle {
+            cx.emit(Busy);
+        }
         cx.notify();
         ok
     }

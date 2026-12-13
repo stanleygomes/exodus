@@ -201,6 +201,10 @@ impl Root {
             r.on_path_event(&k, e, window, cx);
         })
         .detach();
+        cx.subscribe(&view, |r, _, _: &crate::terminal_view::Busy, cx| {
+            r.watch_hidden(cx);
+        })
+        .detach();
         let dropped = self
             .views
             .insert(key.clone(), TabView::Terminal(view.clone()))

@@ -1,10 +1,12 @@
 //! Abas escondidas que inundam a thread da UI. Cada vista viva aplica o
 //! stream na thread da UI, mesmo escondida; medido com `yes` numa aba
 //! escondida, isso tomava ~70% da thread (lotes de até 15 ms, também em
-//! release), roubando quadros da aba visível. A cada segundo, enquanto há
-//! vista escondida viva, a que gastou mais que [`HIDDEN_BUDGET`] é solta:
-//! o stream fecha e, ao voltar, reabre com snapshot (como na saída pelo
-//! limite de vistas).
+//! release), roubando quadros da aba visível. A cada segundo, enquanto
+//! alguma vista escondida recebe saída, a que gastou mais que
+//! [`HIDDEN_BUDGET`] é solta: o stream fecha e, ao voltar, reabre com
+//! snapshot (como na saída pelo limite de vistas). Escondidas quietas =
+//! a checagem para (nada de acordar parado); o primeiro lote de uma
+//! vista depois disso ([`Busy`](crate::terminal_view::Busy)) religa.
 
 use std::time::Duration;
 
@@ -26,6 +28,14 @@ pub fn over_budget(spent: &[(TabKey, Duration)], active: Option<&TabKey>) -> Vec
         .filter(|(k, d)| Some(k) != active && *d > HIDDEN_BUDGET)
         .map(|(k, _)| k.clone())
         .collect()
+}
+
+/// Continuar checando? Só se alguma escondida que fica gastou algo.
+#[must_use]
+pub fn keep_checking(spent: &[(TabKey, Duration)], active: Option<&TabKey>) -> bool {
+    spent
+        .iter()
+        .any(|(k, d)| Some(k) != active && !d.is_zero() && *d <= HIDDEN_BUDGET)
 }
 
 impl Root {
@@ -60,7 +70,7 @@ impl Root {
             tracing::info!(window = %key.window, "aba escondida inundando: soltando o stream");
         }
         self.views.retain(|k, _| !drop.contains(k));
-        self.hidden_watch = self.views.len() > 1;
+        self.hidden_watch = self.views.len() > 1 && keep_checking(&spent, self.active.as_ref());
         self.hidden_watch
     }
 }
@@ -90,5 +100,19 @@ mod tests {
             over_budget(&spent, Some(&key("ativa"))),
             vec![key("inunda")]
         );
+    }
+
+    #[test]
+    fn para_de_checar_com_as_escondidas_quietas() {
+        let ms = Duration::from_millis;
+        let ativa = Some(key("ativa"));
+        // A visível ocupada não segura a checagem.
+        let quietas = [(key("ativa"), ms(900)), (key("calma"), ms(0))];
+        assert!(!keep_checking(&quietas, ativa.as_ref()));
+        // A que vai ser solta também não.
+        let solta = [(key("calma"), ms(0)), (key("inunda"), ms(700))];
+        assert!(!keep_checking(&solta, ativa.as_ref()));
+        let recebendo = [(key("calma"), ms(3))];
+        assert!(keep_checking(&recebendo, ativa.as_ref()));
     }
 }
