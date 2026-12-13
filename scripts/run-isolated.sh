@@ -1,6 +1,6 @@
 #!/bin/sh
 # Abre o Exodus num rex server isolado e descartável (socket e estado em
-# pasta temporária, morre junto). Nunca toca o Rex do dono.
+# pasta temporária, morre junto). Nunca toca o Rex do dono nem o config dele.
 #   scripts/run-isolated.sh [--release] [args do exodus...]
 # EXODUS_SHELL troca o shell da sessão (padrão: /bin/sh).
 set -eu
@@ -36,6 +36,12 @@ shell=${EXODUS_SHELL:-/bin/sh}
 env -u REX_BLOCK -u REX_SESSION rex -S "unix://$sock" --autostart=false \
   api call session.create "{\"label\":\"isolado\",\"initial_windows\":[{\"layout\":{\"block\":{\"flavor\":\"com.superlogical.terminal.shell\",\"options\":{\"shell\":\"$shell\"}}}}]}" \
   > /dev/null
+
+# Config, estado e cache do client também descartáveis: o config.toml real
+# traz a lista de hosts (conectaria nos remotos e gravaria a lista do
+# server isolado por cima da sua).
+mkdir -p "$dir/config" "$dir/xdg-state" "$dir/cache"
+export XDG_CONFIG_HOME="$dir/config" XDG_STATE_HOME="$dir/xdg-state" XDG_CACHE_HOME="$dir/cache"
 
 # shellcheck disable=SC2086
 cargo run $profile -p exodus-app --bin exodus -- --endpoint "unix://$sock" "$@"
