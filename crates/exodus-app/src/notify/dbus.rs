@@ -1,4 +1,4 @@
-//! O transporte de verdade: `org.freedesktop.Notifications` e o sinal
+//! O transporte de verdade: `org.freedesktop.Notifications` e o evento
 //! `com.canonical.Unity.LauncherEntry.Update` no barramento de sessão
 //! (zbus, API bloqueante, numa thread própria). Sem barramento = nada.
 

@@ -147,7 +147,7 @@ impl Agents {
         self.clock.now_ms()
     }
 
-    /// Passa um sinal da aba `key` ao rastreador e atualiza `tab`.
+    /// Passa um evento da aba `key` ao rastreador e atualiza `tab`.
     pub(super) fn feed(&mut self, key: &TabKey, tab: &mut Tab, signal: Signal<'_>) {
         let ck = core_key(key);
         self.known.insert(key.clone());

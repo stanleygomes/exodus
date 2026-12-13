@@ -43,7 +43,7 @@ impl Render for HistoryTip {
     }
 }
 
-/// Construtor do hover para a aba `key`; `now` = o estado já em texto.
+/// Monta o hover para a aba `key`; `now` = o estado já em texto.
 pub(super) fn builder(
     key: TabKey,
     now: Option<String>,
