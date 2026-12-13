@@ -41,8 +41,8 @@ make run       # abre num Rex isolado e descartável
 | Histórico dos agentes | `~/.local/state/exodus/history.db` |
 
 Os atalhos usam Ctrl+Shift: T nova aba, W fecha, K busca, F busca no terminal,
-B lateral, E painel. A lista completa fica em Configurações › Atalhos, e todos
-podem ser redefinidos em `[keybindings]`.
+B lateral, E painel. A lista completa fica em Configurações › Atalhos; para
+redefinir, use `[keybindings]`.
 
 ## Docs
 
