@@ -3,6 +3,15 @@
 extend-exclude = ["docs/", "tests/fixtures/term/"]
 
 [default.extend-words]
+ative = "ative"
+eles = "eles"
+ignora = "ignora"
+itens = "itens"
+leve = "leve"
+momento = "momento"
+relevante = "relevante"
+saem = "saem"
+variante = "variante"
 independente = "independente"
 erro = "erro"
 erros = "erros"

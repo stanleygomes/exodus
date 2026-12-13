@@ -99,6 +99,10 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   padrão no keymap; botão ↺ no rodapé), nova sessão, próxima/anterior,
   Alt+1..9, busca (Ctrl+Shift+K), lateral (Ctrl+Shift+B). Copiar/colar,
   buscar e fonte continuam no terminal.
+- **Abas de editor (M12):** o modelo já aceita `TabKind::Editor` (abas
+  locais, ID com `local:`, que nunca vão ao Rex e sobrevivem às views) e a
+  troca usa `tabs::TabView`; falta só a variante do editor. Abertura leve:
+  janela, lateral, conexão e a aba focada; nada pesado no caminho.
 - **Ordem:** abas na ordem do server (`move_window`), sessões no
   `[sessions] order` do `config.toml`; Nome/Atividade são vista e
   arrastar com eles ativos vira Manual. O Rex 1.0.1 tem `session.move`

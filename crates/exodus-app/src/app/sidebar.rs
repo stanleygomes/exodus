@@ -204,7 +204,7 @@ impl Root {
             let rows: Vec<AnyElement> = tab_order(s, self.prefs.tabs)
                 .into_iter()
                 .enumerate()
-                .map(|(tpos, i)| self.tab_row(host, s, &s.tabs[i], tpos, cx))
+                .map(|(row_pos, i)| self.tab_row(host, s, &s.tabs[i], row_pos, cx))
                 .collect();
             div()
                 .rounded(px(10.0))
