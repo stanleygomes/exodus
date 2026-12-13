@@ -246,7 +246,11 @@ pub fn skipped_text(s: &Skipped) -> String {
         SkipReason::AlreadyBound => "já é assim no Exodus".to_owned(),
         SkipReason::Malformed => "entrada sem \"key\" ou \"command\"".to_owned(),
     };
-    let key = if s.key.is_empty() { "?" } else { &s.key };
+    let key = if s.key.is_empty() {
+        "?".to_owned()
+    } else {
+        super::shortcuts::pretty_text(&s.key)
+    };
     format!("{key} · {}: {why}", s.command)
 }
 

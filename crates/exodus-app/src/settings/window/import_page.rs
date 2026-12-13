@@ -14,7 +14,9 @@ use crate::settings::import::{
     ImportState, List, Mark, current_text, entry_text, guard_text, skipped_text,
 };
 use crate::settings::live::LiveConfig;
-use crate::settings::widgets::{OnClick, card, dim, row, section, small_button, toggle};
+use crate::settings::widgets::{
+    OnClick, card, dim, primary_button, row, section, small_button, toggle,
+};
 
 impl SettingsWindow {
     /// "Importar do VS Code": procura as origens (com uma só, já lê).
@@ -135,7 +137,7 @@ impl SettingsWindow {
         }
         bar = bar.child(div().flex_1());
         if state.plan.is_some() {
-            bar = bar.child(small_button(
+            bar = bar.child(primary_button(
                 "import-apply",
                 "Aplicar",
                 Box::new(cx.listener(|this, _: &ClickEvent, _, cx| this.apply_import(cx))),

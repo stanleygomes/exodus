@@ -154,23 +154,35 @@ pub fn stepper(id: &'static str, value: String, minus: OnClick, plus: OnClick) -
 
 /// Botão de texto pequeno.
 pub fn small_button(id: impl Into<ElementId>, label: &'static str, click: OnClick) -> AnyElement {
+    button_base(id, label)
+        .text_color(theme::color(theme::TEXT))
+        .bg(theme::color(0xffff_ff12))
+        .hover(|s| s.bg(theme::color(0xffff_ff1f)))
+        .on_click(click)
+        .into_any_element()
+}
+
+/// Botão principal (azul): a ação que conclui a tela, como "Aplicar".
+pub fn primary_button(id: impl Into<ElementId>, label: &'static str, click: OnClick) -> AnyElement {
+    button_base(id, label)
+        .font_weight(gpui::FontWeight::MEDIUM)
+        .text_color(gpui::white())
+        .bg(theme::color(theme::ACCENT))
+        .hover(|s| s.bg(theme::color(0x2563_ebff)))
+        .on_click(click)
+        .into_any_element()
+}
+
+fn button_base(id: impl Into<ElementId>, label: &'static str) -> gpui::Stateful<Div> {
     div()
         .id(id)
-        .px(px(8.0))
-        .h(px(22.0))
+        .px(px(10.0))
+        .h(px(24.0))
         .flex()
         .items_center()
-        .rounded(px(5.0))
-        .text_size(px(11.0))
-        .text_color(theme::color(TEXT_DIM))
-        .bg(theme::color(0xffff_ff0a))
-        .hover(|s| {
-            s.bg(theme::color(HOVER))
-                .text_color(theme::color(theme::TEXT))
-        })
-        .on_click(click)
+        .rounded(px(6.0))
+        .text_size(px(12.0))
         .child(label)
-        .into_any_element()
 }
 
 /// Texto secundário.

@@ -147,8 +147,13 @@ const fn editor_label(action: EditorAction) -> &'static str {
 /// `ctrl+shift+t` → `Ctrl+Shift+T`.
 #[must_use]
 pub fn pretty(key: &Key) -> String {
-    key.to_string()
-        .split('+')
+    pretty_text(&key.to_string())
+}
+
+/// [`pretty`] para uma tecla escrita à mão (a do VS Code, por exemplo).
+#[must_use]
+pub fn pretty_text(key: &str) -> String {
+    key.split('+')
         .map(|part| match part {
             "pageup" => "PageUp".to_owned(),
             "pagedown" => "PageDown".to_owned(),
