@@ -254,6 +254,18 @@ Desempenho do item 3 (várias pastas abertas):
   `process_changed` no remoto); limite de arquivos com aviso.
 - Busca fuzzy é a mesma do `exodus-core::search` (10 k itens < 2 ms).
 
+### 7.8 Ideias do Orca (decidido 2026-12-13)
+
+Comparado com o Orca (o que já cobrimos: lateral com estado dos agentes,
+notificações, commit no app, celular via Rex, remoto via Rex).
+
+- **Entra (pós-v1): worktree em um clique.** No painel Git ou no menu da
+  sessão, "Nova tarefa em worktree": `git worktree add` numa branch nova + aba
+  aberta nessa pasta. Isola agentes sem stash nem troca de branch; usa o motor
+  git do `exodus-core`.
+- **Fora:** comentar no diff e mandar ao agente; responder permissão pela
+  interface (exige hooks por agente); navegador embutido; GitHub/Linear.
+
 ## 8. Execução noturna (regras)
 
 - Marcos, ordem e critérios: [EXECUTION.md](EXECUTION.md)
