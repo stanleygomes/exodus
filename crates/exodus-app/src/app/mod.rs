@@ -15,6 +15,7 @@ mod history_tip;
 mod hub;
 pub mod keys;
 mod menu;
+mod pane;
 mod rows;
 mod search;
 mod sidebar;
@@ -67,7 +68,9 @@ pub struct Root {
     created_default: bool,
     /// Fechamentos que dá para desfazer nesta execução.
     closed: usize,
-    active_sub: Option<Subscription>,
+    /// A lateral em cache (só se refaz quando a raiz muda).
+    side_pane: Option<gpui::Entity<pane::SidebarPane>>,
+    _self_sub: Option<Subscription>,
     /// A janela tem o foco do sistema (só então a aba ativa conta como
     /// vista).
     window_active: bool,
@@ -83,7 +86,8 @@ pub struct Root {
     window_title: SharedString,
     view_error: Option<SharedString>,
     bench: Option<crate::bench::Config>,
-    /// Já começou o passeio do `EXODUS_TOUR`.
+    /// Já começou (ou não vai ter) o passeio do `EXODUS_TOUR`, lido uma
+    /// vez na abertura.
     toured: bool,
     /// Notificações, dock, histórico e relógio dos agentes.
     agent: agents::AgentShell,
@@ -94,17 +98,14 @@ impl Root {
         endpoint: exodus_proto::Endpoint,
         pick: &Pick,
         font: TermFont,
+        boot: Boot,
         cx: &mut Context<Self>,
     ) -> Self {
-        let paths = Paths::from_env().ok();
-        let config = match paths.as_ref().map(Config::load) {
-            Some(Ok(loaded)) => loaded.config,
-            Some(Err(e)) => {
-                tracing::warn!(error = %e, "config.toml ilegível: usando o padrão");
-                Config::default()
-            }
-            None => Config::default(),
-        };
+        let Boot {
+            config,
+            paths,
+            bench,
+        } = boot;
         let mut ws = Workspace::new();
         ws.add_host(LOCAL_HOST, &local_label());
         let mut root = Self {
@@ -123,7 +124,8 @@ impl Root {
             initial: pick.session.clone(),
             created_default: false,
             closed: 0,
-            active_sub: None,
+            side_pane: None,
+            _self_sub: None,
             window_active: true,
             activation_sub: None,
             sidebar: true,
@@ -134,11 +136,19 @@ impl Root {
             focus: cx.focus_handle(),
             window_title: SharedString::default(),
             view_error: None,
-            bench: crate::bench::Config::from_env(),
-            toured: false,
+            bench,
+            toured: std::env::var("EXODUS_TOUR").map_or(true, |v| v != "1"),
             agent: agents::AgentShell::default(),
         };
         root.connect_host(LOCAL_HOST, None, cx);
+        let weak = cx.entity().downgrade();
+        let pane = cx.new(|_| pane::SidebarPane::new(weak));
+        root._self_sub = Some(cx.observe_self(|r: &mut Self, cx| {
+            if let Some(pane) = &r.side_pane {
+                pane.update(cx, |_, cx| cx.notify());
+            }
+        }));
+        root.side_pane = Some(pane);
         root
     }
 
@@ -212,7 +222,9 @@ impl Render for Root {
             .track_focus(&self.focus)
             .key_context("Exodus")
             .capture_key_down(cx.listener(Self::on_capture_key))
-            .when(self.sidebar, |d| d.child(self.sidebar_column(window, cx)))
+            .when_some(self.side_pane.as_ref().filter(|_| self.sidebar), |d, p| {
+                d.child(pane::cached(p))
+            })
             .child(main)
             .children(chrome::resize_edges(window))
             .when(self.menu, |d| d.child(self.sort_menu(cx)))
@@ -223,11 +235,9 @@ impl Render for Root {
 
 /// Abre a janela. Erro ao abrir fica no log.
 pub fn open_window(endpoint: exodus_proto::Endpoint, pick: Pick, font: TermFont, cx: &mut App) {
-    let bounds = Bounds::centered(None, window_size(), cx);
-    let glass = Paths::from_env()
-        .ok()
-        .and_then(|p| Config::load(&p).ok())
-        .is_some_and(|l| theme::glass_available(&l.config));
+    let boot = Boot::load();
+    let bounds = Bounds::centered(None, window_size(boot.bench.as_ref()), cx);
+    let glass = theme::glass_available(&boot.config);
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         titlebar: Some(TitlebarOptions {
@@ -245,7 +255,7 @@ pub fn open_window(endpoint: exodus_proto::Endpoint, pick: Pick, font: TermFont,
         ..Default::default()
     };
     let opened = cx.open_window(options, move |window, cx| {
-        let root = cx.new(|cx| Root::new(endpoint, &pick, font, cx));
+        let root = cx.new(|cx| Root::new(endpoint, &pick, font, boot, cx));
         root.update(cx, |r, cx| r.watch_activation(window, cx));
         let focus = root.read(cx).focus.clone();
         window.focus(&focus, cx);
@@ -254,9 +264,36 @@ pub fn open_window(endpoint: exodus_proto::Endpoint, pick: Pick, font: TermFont,
     opened.detach_and_log_err(cx);
 }
 
+/// O que se lê uma vez só na abertura: `config.toml`, caminhos e o modo
+/// benchmark.
+struct Boot {
+    config: Config,
+    paths: Option<Paths>,
+    bench: Option<crate::bench::Config>,
+}
+
+impl Boot {
+    fn load() -> Self {
+        let paths = Paths::from_env().ok();
+        let config = match paths.as_ref().map(Config::load) {
+            Some(Ok(loaded)) => loaded.config,
+            Some(Err(e)) => {
+                tracing::warn!(error = %e, "config.toml ilegível: usando o padrão");
+                Config::default()
+            }
+            None => Config::default(),
+        };
+        Self {
+            config,
+            paths,
+            bench: crate::bench::Config::from_env(),
+        }
+    }
+}
+
 /// Tamanho inicial; no modo benchmark, o da grade alvo (ultrawide).
-fn window_size() -> gpui::Size<gpui::Pixels> {
-    match crate::bench::Config::from_env() {
+fn window_size(bench: Option<&crate::bench::Config>) -> gpui::Size<gpui::Pixels> {
+    match bench {
         Some(_) => crate::bench::window_size(),
         None => size(px(1100.0), px(680.0)),
     }

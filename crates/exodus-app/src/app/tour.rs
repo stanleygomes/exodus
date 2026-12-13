@@ -21,7 +21,7 @@ fn rss_mb() -> Option<u64> {
 impl Root {
     /// Começa o passeio se `EXODUS_TOUR=1` (espera as abas carregarem).
     pub(super) fn maybe_tour(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.toured || std::env::var("EXODUS_TOUR").map_or(true, |v| v != "1") {
+        if self.toured {
             return;
         }
         self.toured = true;

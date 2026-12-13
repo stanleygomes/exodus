@@ -8,9 +8,7 @@
 use std::time::Instant;
 
 use exodus_proto::WindowId;
-use gpui::{
-    AnyView, App, AppContext, Context, Entity, FocusHandle, Focusable, Subscription, Window,
-};
+use gpui::{AnyView, App, AppContext, Context, Entity, FocusHandle, Focusable, Window};
 
 use super::Root;
 use crate::connection::Target;
@@ -114,13 +112,6 @@ impl TabView {
             Self::Terminal(v) => v.clone().into(),
         }
     }
-
-    /// A raiz redesenha quando a vista muda (só a visível é observada).
-    fn observe(&self, cx: &mut Context<Root>) -> Subscription {
-        match self {
-            Self::Terminal(v) => cx.observe(v, |_, _, cx| cx.notify()),
-        }
-    }
 }
 
 impl Root {
@@ -132,7 +123,6 @@ impl Root {
         };
         self.views.touch(key);
         self.active = Some(key.clone());
-        self.active_sub = Some(view.observe(cx));
         window.focus(&view.focus_handle(cx), cx);
         self.ws.mark_seen(key);
         let live = self.views.len();
@@ -286,7 +276,6 @@ impl Root {
             && self.ws.tab(&active).is_none()
         {
             self.active = None;
-            self.active_sub = None;
             if self.want.is_none() {
                 self.want = self.fallback.take();
             }

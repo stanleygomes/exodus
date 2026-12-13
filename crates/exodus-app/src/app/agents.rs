@@ -46,6 +46,9 @@ impl Root {
             self.ws.set_focus(now.0.as_ref(), now.1);
             self.agent.synced = Some(now);
             self.agents_changed(cx);
+            // O foco mudou o modelo durante o desenho: a lateral em cache
+            // (`pane`) precisa se refazer no próximo quadro.
+            cx.notify();
         }
         if std::mem::take(&mut self.agent.raise) {
             window.activate_window();
