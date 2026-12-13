@@ -6,7 +6,7 @@
 # Todos os commits desde a última tag entram (docs/chore/test/ci não lançam).
 #
 # Uso: bin/release.sh                      # mostra a versão e o changelog
-#      bin/release.sh --publish            # cria a tag vX.Y.Z e a release (CI)
+#      bin/release.sh --publish            # CHANGELOG.md + tag vX.Y.Z + release (CI)
 #      bin/release.sh --version v1.2.3     # força a versão (em vez da automática)
 #      bin/release.sh --prerelease         # marca a release como pré-release
 set -euo pipefail
@@ -41,6 +41,8 @@ re='^([a-z]+)(\([^)]*\))?(!)?: (.+)$'
 while IFS=$'\x1f' read -r -d $'\x1e' hash subject body; do
   hash=${hash//$'\n'/}
   [[ -z $hash ]] && continue
+  # o próprio commit do changelog não entra no changelog seguinte
+  [[ $subject == "docs: atualiza changelog para "* ]] && continue
   if [[ -n $repo_url ]]; then
     line="- ${subject} ([${hash:0:7}](${repo_url}/commit/${hash}))"
   else
@@ -74,8 +76,8 @@ case $bump in
 esac
 version=${forced:-$version}
 
-notes=$(mktemp)
-trap 'rm -f "$notes"' EXIT
+changes=$(mktemp) notes=$(mktemp)
+trap 'rm -f "$changes" "$notes"' EXIT
 {
   for key in breaking feat fix perf other; do
     [[ -z ${section[$key]} ]] && continue
@@ -88,6 +90,9 @@ trap 'rm -f "$notes"' EXIT
     esac
     printf '%s\n' "${section[$key]}"
   done
+} >"$changes"
+{
+  cat "$changes"
   echo "### Download"
   echo
   echo "Linux x86_64 (Wayland/X11): \`exodus-$version-linux-x86_64.tar.gz\`"
@@ -101,6 +106,20 @@ echo
 cat "$notes"
 
 ((publish)) || exit 0
+# CHANGELOG.md: a release nova entra no topo, commit no main antes da tag
+branch=$(git rev-parse --abbrev-ref HEAD)
+{
+  echo "# Changelog"
+  echo
+  echo "## $version — $(date -u +%Y-%m-%d)"
+  echo
+  cat "$changes"
+  if [[ -f CHANGELOG.md ]]; then tail -n +3 CHANGELOG.md; fi
+} >CHANGELOG.md.new
+mv CHANGELOG.md.new CHANGELOG.md
+git add CHANGELOG.md
+git commit -q -m "docs: atualiza changelog para $version"
+git push origin "HEAD:$branch"
 git tag -a "$version" -m "release $version"
 git push origin "$version"
 flags=()

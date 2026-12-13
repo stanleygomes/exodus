@@ -62,6 +62,7 @@ código da libghostty-vt (precisa de rede).
 
 ## Release
 Só manual: Actions › `release` › Run workflow (versão vazia = automática pelos
-Conventional Commits: feat → minor, fix/perf → patch, `!` → major). Cria a tag
+Conventional Commits: feat → minor, fix/perf → patch, `!` → major). Atualiza o
+`CHANGELOG.md` (commit no main), cria a tag
 `vX.Y.Z`, a release com changelog e anexa o `.tar.gz` Linux (`bin/package.sh`).
 `make release-preview` mostra o que sairia. **Não lançar antes da v1 fechada.**
