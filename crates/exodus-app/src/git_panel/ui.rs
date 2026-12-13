@@ -4,7 +4,7 @@
 
 use gpui::{
     Div, Hsla, InteractiveElement, MouseButton, ParentElement, SharedString, Stateful, Styled, div,
-    prelude::FluentBuilder, px,
+    px,
 };
 
 use crate::app::theme::{ACCENT, HOVER, TEXT, TEXT_DIM};
@@ -76,6 +76,11 @@ pub const fn letter_color(letter: char) -> u32 {
 
 /// Botão de texto pequeno (o clique não vira arrasto da janela).
 pub fn button(id: impl Into<gpui::ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
+    base(id, label).hover(|s| s.bg(c(HOVER)).text_color(c(TEXT)))
+}
+
+/// O botão sem o hover (o GPUI só aceita um `hover` por elemento).
+fn base(id: impl Into<gpui::ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     div()
         .id(id)
         .flex_none()
@@ -87,23 +92,27 @@ pub fn button(id: impl Into<gpui::ElementId>, label: impl Into<SharedString>) ->
         .text_size(px(12.0))
         .text_color(c(TEXT_DIM))
         .cursor_pointer()
-        .hover(|s| s.bg(c(HOVER)).text_color(c(TEXT)))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .child(label.into())
 }
 
-/// Botão principal (fundo azul).
+/// Botão principal: azul quando dá para usar, apagado quando não.
 pub fn primary(
     id: impl Into<gpui::ElementId>,
     label: impl Into<SharedString>,
     on: bool,
 ) -> Stateful<Div> {
-    button(id, label)
+    let b = base(id, label)
         .justify_center()
         .px(px(12.0))
-        .text_color(c(TEXT))
-        .when(on, |d| d.bg(c(ACCENT)).hover(|s| s.bg(c(0x2563_ebff))))
-        .when(!on, |d| d.bg(c(HOVER)).text_color(c(TEXT_DIM)))
+        .font_weight(gpui::FontWeight::MEDIUM);
+    if on {
+        b.bg(c(ACCENT))
+            .text_color(gpui::white())
+            .hover(|s| s.bg(c(0x2563_ebff)))
+    } else {
+        b.bg(c(HOVER)).text_color(c(TEXT_DIM))
+    }
 }
 
 /// Selo de uma letra (estado do arquivo).
@@ -136,12 +145,13 @@ pub fn label(text: impl Into<SharedString>) -> Div {
         .child(text.into())
 }
 
-/// Botões que só aparecem com o mouse sobre a linha do grupo `group`.
+/// Botões que só aparecem com o mouse sobre a linha do grupo `group`
+/// (escondidos não ocupam lugar: o texto da linha usa a largura toda).
 pub fn hover_actions(group: SharedString, children: Vec<gpui::AnyElement>) -> Div {
     div()
-        .flex()
+        .hidden()
+        .flex_none()
         .gap(px(2.0))
-        .invisible()
-        .group_hover(group, |s| s.visible())
+        .group_hover(group, |s| s.flex())
         .children(children)
 }

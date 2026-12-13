@@ -126,7 +126,9 @@ impl GitView {
                 );
             }))
             .child(dim(format!("{{{i}}}")))
-            .child(ui::label(SharedString::from(s.message.clone())))
+            .child(ui::label(SharedString::from(
+                stash_title(&s.message).to_owned(),
+            )))
             .child(dim(relative(s.timestamp, now)))
             .child(ui::hover_actions(id, self.stash_actions(s, cx)))
             .into_any_element()
@@ -162,4 +164,12 @@ impl GitView {
                 .into_any_element(),
         ]
     }
+}
+
+/// A mensagem do stash sem o `On <branch>: ` que o git põe na frente.
+fn stash_title(message: &str) -> &str {
+    message
+        .strip_prefix("On ")
+        .and_then(|rest| rest.split_once(": "))
+        .map_or(message, |(_, title)| title)
 }

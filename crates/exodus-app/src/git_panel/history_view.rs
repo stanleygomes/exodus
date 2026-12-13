@@ -62,7 +62,6 @@ fn log_row(
     cx: &mut Context<GitView>,
 ) -> AnyElement {
     let commit = &gc.commit;
-    let short: String = commit.hash.chars().take(7).collect();
     let date = relative(commit.timestamp, now);
     let (title, hash) = (commit.subject.clone(), commit.hash.clone());
     let meta = format!("{} · {date}", commit.author_name);
@@ -88,22 +87,17 @@ fn log_row(
         )
         .children(commit.refs.iter().map(|r| ref_chip(r, gc.graph.color)))
         .child(ui::label(SharedString::from(commit.subject.clone())))
-        .child(
-            dim(commit.author_name.clone())
-                .flex_none()
-                .max_w(px(110.0))
-                .overflow_hidden()
-                .whitespace_nowrap(),
-        )
+        // Autor e hash ficam no detalhe do commit: na linha, só o assunto
+        // e quando (a largura do painel é curta).
         .child(dim(date).flex_none())
-        .child(dim(short).flex_none().font_family("monospace"))
         .into_any_element()
 }
 
 /// Selo de uma ref (`HEAD -> main`, `origin/main`, `tag: v1`).
 fn ref_chip(name: &str, color: usize) -> AnyElement {
     let head = name.starts_with("HEAD");
-    let text = name.strip_prefix("HEAD -> ").unwrap_or(name).to_owned();
+    let text = name.strip_prefix("HEAD -> ").unwrap_or(name);
+    let text = text.strip_prefix("refs/").unwrap_or(text).to_owned();
     div()
         .flex_none()
         .px(px(5.0))

@@ -133,8 +133,14 @@ impl GitView {
             return None;
         }
         let count = doc.selected.len();
+        if count == 0 {
+            // Sem seleção, só a dica: os botões apagados só ocupavam lugar.
+            let hint = dim("Clique ou arraste nas linhas para escolher")
+                .min_w_0()
+                .truncate();
+            return Some(bar.child(hint).into_any_element());
+        }
         let hint = match count {
-            0 => "Clique ou arraste nas linhas para escolher".to_owned(),
             1 => "1 linha escolhida".to_owned(),
             n => format!("{n} linhas escolhidas"),
         };
@@ -181,14 +187,20 @@ impl GitView {
             .size_full()
             .flex()
             .flex_col()
-            .font_family(self.mono.clone())
             .on_mouse_up(
                 MouseButton::Left,
                 cx.listener(|v, _, _, _| v.dragging = false),
             )
             .child(self.diff_header(cx))
             .children(self.selection_bar(cx))
-            .child(div().flex_1().min_h_0().child(list))
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .font_family(self.mono.clone())
+                    .font_features(gpui::FontFeatures::disable_ligatures())
+                    .child(list),
+            )
             .into_any_element()
     }
 
