@@ -216,6 +216,14 @@ fn write_atomic(target: &Path, bytes: &[u8]) -> Result<(), FileError> {
     Ok(result?)
 }
 
+/// O evento do vigia da pasta (`paths`) diz respeito a `file`? Vazio =
+/// erro do vigia, que conta (melhor conferir). Outros arquivos da pasta
+/// (um log escrito sem parar ao lado) não acordam a aba.
+#[must_use]
+pub fn touches(paths: &[PathBuf], file: &Path) -> bool {
+    paths.is_empty() || paths.iter().any(|p| p.file_name() == file.file_name())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -338,5 +346,17 @@ mod tests {
         save(&target, "novo", None, false).unwrap();
         assert_eq!(std::fs::read_to_string(&victim).unwrap(), "intacto");
         assert_eq!(std::fs::read_to_string(&target).unwrap(), "novo");
+    }
+
+    #[test]
+    fn vigia_so_acorda_com_o_proprio_arquivo() {
+        let file = Path::new("/p/main.rs");
+        assert!(touches(&[PathBuf::from("/p/main.rs")], file));
+        assert!(touches(
+            &[PathBuf::from("/p/.tmp1"), PathBuf::from("/p/main.rs")],
+            file
+        ));
+        assert!(touches(&[], file), "erro do vigia confere");
+        assert!(!touches(&[PathBuf::from("/p/build.log")], file));
     }
 }

@@ -180,16 +180,20 @@ impl EditorTab {
                 return;
             }
         };
+        let path = self.path.clone();
         let task = cx.spawn_in(window, async move |this, cx| {
-            while rx.recv().await.is_ok() {
+            while let Ok(paths) = rx.recv().await {
+                if !file::touches(&paths, &path) {
+                    continue;
+                }
                 // Espera o disco sossegar (no máximo `DISK_MAX_WAIT`): log
                 // que muda direto relê no máximo uma vez nesse tempo.
                 let started = std::time::Instant::now();
                 loop {
                     cx.background_executor().timer(DISK_DEBOUNCE).await;
                     let mut more = false;
-                    while rx.try_recv().is_ok() {
-                        more = true;
+                    while let Ok(paths) = rx.try_recv() {
+                        more |= file::touches(&paths, &path);
                     }
                     if !more || started.elapsed() >= DISK_MAX_WAIT {
                         break;
