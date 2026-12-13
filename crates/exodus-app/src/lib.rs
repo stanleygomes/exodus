@@ -14,6 +14,7 @@ pub mod app;
 pub mod bench;
 pub mod cli;
 pub mod connection;
+pub mod editor;
 pub mod fleet;
 pub mod git_panel;
 pub mod glass;
