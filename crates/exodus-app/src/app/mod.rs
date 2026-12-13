@@ -15,6 +15,7 @@ mod search;
 mod sidebar;
 pub mod tabs;
 pub mod theme;
+mod tour;
 
 use exodus_core::config::{Config, Paths};
 use exodus_core::keymap::Keymap;
@@ -71,6 +72,8 @@ pub struct Root {
     window_title: SharedString,
     view_error: Option<SharedString>,
     bench: Option<crate::bench::Config>,
+    /// Já começou o passeio do `EXODUS_TOUR`.
+    toured: bool,
 }
 
 impl Root {
@@ -116,6 +119,7 @@ impl Root {
             window_title: SharedString::default(),
             view_error: None,
             bench: crate::bench::Config::from_env(),
+            toured: false,
         };
         root.connect_host(LOCAL_HOST, None, cx);
         root
@@ -154,6 +158,7 @@ impl Render for Root {
             self.activate(&key, window, cx);
         }
         self.sync_window_title(window);
+        self.maybe_tour(window, cx);
         let main = div()
             .flex_1()
             .min_w_0()
