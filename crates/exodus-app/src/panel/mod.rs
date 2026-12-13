@@ -5,8 +5,9 @@
 //!
 //! Carga sob demanda: a vista só nasce no primeiro Ctrl+Shift+E (ou ao
 //! abrir uma nota pela busca global), e as notas só quando a aba Notas
-//! aparece. O Git é do M11: a aba já existe e mostra um espaço reservado;
-//! basta trocar [`PanelView::git_body`] pela vista do Git.
+//! aparece. O Git (`crate::git_panel`) também só nasce quando a aba Git
+//! aparece; a casca manda o alvo (pasta/processo/host da aba focada) por
+//! [`PanelView::set_git_target`], guardado até lá.
 
 pub mod width;
 
@@ -20,6 +21,7 @@ use gpui::{
 };
 
 use crate::app::theme::{self, BORDER, HOVER, SELECTED, TEXT, TEXT_DIM};
+use crate::git_panel::{GitTarget, GitView};
 use crate::notes::NotesView;
 
 /// O que o painel avisa à casca.
@@ -34,6 +36,8 @@ pub struct PanelView {
     tab: PanelTab,
     notes: Option<Entity<NotesView>>,
     notes_dir: Option<PathBuf>,
+    git: Option<Entity<GitView>>,
+    git_target: GitTarget,
     mono: SharedString,
     focus: FocusHandle,
 }
@@ -52,6 +56,8 @@ impl PanelView {
             tab,
             notes: None,
             notes_dir,
+            git: None,
+            git_target: GitTarget::default(),
             mono,
             focus: cx.focus_handle(),
         }
@@ -91,7 +97,7 @@ impl PanelView {
     pub fn focus_content(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let target = match self.tab {
             PanelTab::Notes => self.ensure_notes(window, cx).map(|n| n.focus_handle(cx)),
-            PanelTab::Git => None,
+            PanelTab::Git => Some(self.ensure_git(window, cx).focus_handle(cx)),
         };
         window.focus(&target.unwrap_or_else(|| self.focus.clone()), cx);
     }
@@ -101,6 +107,43 @@ impl PanelView {
         if let Some(notes) = &self.notes {
             notes.update(cx, |n, _| n.flush());
         }
+    }
+
+    /// O alvo do Git (aba focada) que a casca viu por último.
+    #[must_use]
+    pub const fn git_target(&self) -> &GitTarget {
+        &self.git_target
+    }
+
+    /// A aba focada mudou: o Git segue (se já existe; senão guarda).
+    pub fn set_git_target(
+        &mut self,
+        target: GitTarget,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(git) = &self.git {
+            let t = target.clone();
+            git.update(cx, |g, cx| g.set_target(t, window, cx));
+        }
+        self.git_target = target;
+    }
+
+    /// O Git está na tela (painel aberto na aba Git)?
+    pub fn set_git_visible(&self, visible: bool, cx: &mut Context<Self>) {
+        if let Some(git) = &self.git {
+            git.update(cx, |g, cx| g.set_visible(visible, cx));
+        }
+    }
+
+    fn ensure_git(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<GitView> {
+        if let Some(git) = &self.git {
+            return git.clone();
+        }
+        let (target, mono) = (self.git_target.clone(), self.mono.clone());
+        let git = cx.new(|cx| GitView::new(target, mono, window, cx));
+        self.git = Some(git.clone());
+        git
     }
 
     fn ensure_notes(
@@ -135,20 +178,9 @@ impl PanelView {
             .into_any_element()
     }
 
-    /// Espaço reservado da aba Git até o M11.
-    fn git_body() -> AnyElement {
-        div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .items_center()
-            .justify_center()
-            .gap(px(6.0))
-            .text_size(px(12.5))
-            .text_color(theme::color(TEXT_DIM))
-            .child("Git")
-            .child("mudanças, diff e commits chegam no M11")
-            .into_any_element()
+    fn git_body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let git = self.ensure_git(window, cx);
+        div().size_full().child(git).into_any_element()
     }
 
     fn notes_body(&mut self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
@@ -173,7 +205,7 @@ impl Focusable for PanelView {
 impl Render for PanelView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let body = match self.tab {
-            PanelTab::Git => Self::git_body(),
+            PanelTab::Git => self.git_body(window, cx),
             PanelTab::Notes => self.notes_body(window, cx),
         };
         div()

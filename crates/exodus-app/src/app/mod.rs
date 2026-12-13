@@ -233,6 +233,7 @@ impl Render for Root {
         self.sync_window_title(window);
         self.focus_confirm(window, cx);
         self.agents_frame(window, cx);
+        self.sync_git(window, cx);
         self.maybe_tour(window, cx);
         self.fleet_frame(window, cx);
         let (outer, inner, corner) = chrome::window_frame(window);

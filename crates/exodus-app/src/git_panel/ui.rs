@@ -1,0 +1,148 @@
+//! Cores e peças pequenas do painel Git: botões de texto e de ícone,
+//! selo de estado do arquivo, cores do diff e paleta do grafo. Tudo
+//! opaco sobre o cartão (regra do vidro).
+
+use gpui::{
+    Div, Hsla, InteractiveElement, MouseButton, ParentElement, SharedString, Stateful, Styled, div,
+    prelude::FluentBuilder, px,
+};
+
+use crate::app::theme::{ACCENT, HOVER, TEXT, TEXT_DIM};
+use crate::text_edit::rgba_color;
+
+/// Verde do adicionado.
+pub const ADDED: u32 = 0x4ade_80ff;
+/// Vermelho do removido.
+pub const REMOVED: u32 = 0xf871_71ff;
+/// Amarelo do alterado.
+pub const MODIFIED: u32 = 0xfacc_15ff;
+/// Laranja do conflito.
+pub const CONFLICT: u32 = 0xfb92_3cff;
+/// Fundo da linha adicionada.
+pub const ADDED_BG: u32 = 0x22c5_5e1f;
+/// Fundo da linha removida.
+pub const REMOVED_BG: u32 = 0xef44_441f;
+/// Fundo da palavra adicionada.
+pub const ADDED_WORD: u32 = 0x22c5_5e55;
+/// Fundo da palavra removida.
+pub const REMOVED_WORD: u32 = 0xef44_4455;
+/// Fundo da linha escolhida.
+pub const PICKED_BG: u32 = 0x3b82_f640;
+/// Fundo do cabeçalho do trecho.
+pub const HUNK_BG: u32 = 0x3b82_f614;
+/// Fundo dos avisos de erro.
+pub const PROBLEM_BG: u32 = 0x3a16_16ff;
+/// Fundo das confirmações.
+pub const CONFIRM_BG: u32 = 0x3a28_10ff;
+/// Altura de uma linha do diff e da lista.
+pub const ROW_H: f32 = 20.0;
+/// Altura de uma linha do histórico.
+pub const LOG_ROW_H: f32 = 24.0;
+
+/// Cores das colunas do grafo (`color % len`).
+pub const LANES: [u32; 8] = [
+    0x60a5_faff,
+    0xf472_b6ff,
+    0x34d3_99ff,
+    0xfbbf_24ff,
+    0xa78b_faff,
+    0xf871_71ff,
+    0x22d3_eeff,
+    0xa3e6_35ff,
+];
+
+/// `0xRRGGBBAA` → `Hsla`.
+#[must_use]
+pub fn c(hex: u32) -> Hsla {
+    rgba_color(hex)
+}
+
+/// Cor da coluna `color` do grafo.
+#[must_use]
+pub fn lane(color: usize) -> Hsla {
+    c(LANES[color % LANES.len()])
+}
+
+/// Cor da letra de estado (M, A, D, R, U, ?).
+#[must_use]
+pub const fn letter_color(letter: char) -> u32 {
+    match letter {
+        'A' | '?' => ADDED,
+        'D' => REMOVED,
+        'U' => CONFLICT,
+        'R' | 'C' => ACCENT,
+        _ => MODIFIED,
+    }
+}
+
+/// Botão de texto pequeno (o clique não vira arrasto da janela).
+pub fn button(id: impl Into<gpui::ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
+    div()
+        .id(id)
+        .flex_none()
+        .h(px(22.0))
+        .px(px(7.0))
+        .rounded(px(5.0))
+        .flex()
+        .items_center()
+        .text_size(px(12.0))
+        .text_color(c(TEXT_DIM))
+        .cursor_pointer()
+        .hover(|s| s.bg(c(HOVER)).text_color(c(TEXT)))
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .child(label.into())
+}
+
+/// Botão principal (fundo azul).
+pub fn primary(
+    id: impl Into<gpui::ElementId>,
+    label: impl Into<SharedString>,
+    on: bool,
+) -> Stateful<Div> {
+    button(id, label)
+        .justify_center()
+        .px(px(12.0))
+        .text_color(c(TEXT))
+        .when(on, |d| d.bg(c(ACCENT)).hover(|s| s.bg(c(0x2563_ebff))))
+        .when(!on, |d| d.bg(c(HOVER)).text_color(c(TEXT_DIM)))
+}
+
+/// Selo de uma letra (estado do arquivo).
+pub fn badge(letter: char) -> Div {
+    div()
+        .flex_none()
+        .w(px(14.0))
+        .text_size(px(11.0))
+        .text_color(c(letter_color(letter)))
+        .child(SharedString::from(letter.to_string()))
+}
+
+/// Texto secundário pequeno.
+pub fn dim(text: impl Into<SharedString>) -> Div {
+    div()
+        .text_size(px(11.5))
+        .text_color(c(TEXT_DIM))
+        .child(text.into())
+}
+
+/// Texto principal de uma linha: ocupa o resto e corta com "…".
+pub fn label(text: impl Into<SharedString>) -> Div {
+    div()
+        .flex_1()
+        .min_w_0()
+        .overflow_hidden()
+        .whitespace_nowrap()
+        .text_ellipsis()
+        .text_color(c(TEXT))
+        .child(text.into())
+}
+
+/// Botões que só aparecem com o mouse sobre a linha do grupo `group`.
+pub fn hover_actions(group: SharedString, children: Vec<gpui::AnyElement>) -> Div {
+    div()
+        .flex()
+        .gap(px(2.0))
+        .invisible()
+        .group_hover(group, |s| s.visible())
+        .children(children)
+}

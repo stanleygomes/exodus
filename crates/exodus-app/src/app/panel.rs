@@ -1,7 +1,8 @@
 //! A casca do painel direito (`crate::panel`): abrir/fechar
 //! (Ctrl+Shift+E), o cartão ao lado do terminal, a borda de arrastar
 //! (largura salva em `[panel] width`) e a aba salva em `[panel] tab`,
-//! gravadas pela `LiveConfig` (M7).
+//! gravadas pela `LiveConfig` (M7). Também passa ao Git a aba focada
+//! (pasta, processo, host local ou remoto) e se ele está na tela.
 //! Nada é criado antes do primeiro uso.
 
 use gpui::{
@@ -11,6 +12,7 @@ use gpui::{
 
 use super::theme::{self, BORDER, CARD_BG, CARD_MARGIN, CARD_RADIUS};
 use super::{Root, SIDEBAR_W};
+use crate::git_panel::GitTarget;
 use crate::panel::{PanelEvent, PanelView, width};
 
 /// Estado do painel na casca.
@@ -26,6 +28,8 @@ pub(super) struct PanelSlot {
     drag: Option<(f32, f32)>,
     /// O arrasto mexeu de fato (um clique na borda não grava nada).
     moved: bool,
+    /// O Git foi avisado de que está na tela.
+    git_visible: bool,
     _sub: Option<Subscription>,
 }
 
@@ -185,6 +189,49 @@ impl Root {
     pub(super) fn panel_config_changed(&mut self) {
         if !self.panel.dragging() {
             self.panel.width = f32::from(self.config.panel.width);
+        }
+    }
+
+    /// O Git segue a aba focada: pasta (`pwd_changed` ou a do processo),
+    /// processo em primeiro plano (voltar ao prompt relê o status) e se o
+    /// host é remoto. Barato: só compara; o painel só é tocado se mudou.
+    pub(super) fn sync_git(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(view) = self.panel.view.clone() else {
+            return;
+        };
+        let target = self.git_target();
+        let visible = self.panel.open && view.read(cx).tab() == exodus_core::config::PanelTab::Git;
+        if view.read(cx).git_target() != &target {
+            view.update(cx, |p, cx| p.set_git_target(target, window, cx));
+        }
+        if self.panel.git_visible != visible {
+            self.panel.git_visible = visible;
+            view.update(cx, |p, cx| p.set_git_visible(visible, cx));
+        }
+    }
+
+    fn git_target(&self) -> GitTarget {
+        let Some(key) = self.active.as_ref() else {
+            return GitTarget::default();
+        };
+        let tab = self.ws.tab(key);
+        let process = tab.and_then(|t| t.process.as_ref());
+        let local = self
+            .hosts
+            .iter()
+            .find(|h| h.id == key.host)
+            .is_some_and(|h| {
+                matches!(
+                    h.dial,
+                    super::hub::Dial::Fixed(exodus_proto::Endpoint::Unix(_))
+                )
+            });
+        GitTarget {
+            remote: !local,
+            dir: tab
+                .and_then(|t| t.cwd.clone())
+                .or_else(|| process.and_then(|p| p.cwd.clone())),
+            process: process.map(|p| p.name.clone()),
         }
     }
 }

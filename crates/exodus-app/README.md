@@ -2,7 +2,7 @@
 
 Binário `exodus`: janela GPUI (0.3, travado) com a casca do Rex (M5):
 barra de título própria, lateral host → sessões → abas, um terminal por
-aba num cartão inset e o painel direito recolhível (Git · Notas, M10).
+aba num cartão inset e o painel direito recolhível (Git, M11 · Notas, M10).
 Várias máquinas (M8): a máquina local e os hosts remotos da lista do
 Rex, cada um com sua conexão.
 
@@ -30,6 +30,7 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
 | `src/app/` | a janela: `hub.rs` (um control por host), `fleet.rs` (lista de hosts, remotos, tela Hosts), `tabs.rs` (vistas vivas), `actions.rs` (atalhos e cliques), `chrome.rs` (decoração própria), `sidebar.rs`/`rows.rs`, `card.rs`, `panel.rs` (painel: abrir, borda, config), `search.rs`, `menu.rs`, `theme.rs` (tokens e regras do vidro), `keys.rs`, `tour.rs`, `agents.rs` (notificações, dock, histórico, relógio), `attention.rs`, `history_tip.rs` |
 | `src/text_edit/` | editor de texto reutilizável (notas; base do editor do M12): `buffer.rs` (rope), `model.rs` + `history.rs` (seleção, edição, desfazer), `layout.rs` (quebra visual), `highlight.rs` (trait do realce), `keys.rs`; GPUI em `view.rs`, `input.rs`, `ime.rs`, `element.rs` |
 | `src/notes/` | notas globais: `state.rs` (camada sem GPUI sobre `exodus-core::notes`), `markdown.rs` (realce), `preview.rs` (pulldown-cmark → blocos), `watch.rs` (notify), `index.rs` (busca global), vista em `view.rs`/`list.rs`/`page.rs` |
+| `src/git_panel/` | aba Git (M11). Sem GPUI: `target.rs` (repositório da aba focada), `groups.rs`, `diff_model.rs` + `words.rs` (linhas, seleção, palavras alteradas), `ops.rs` (cada mudança como dado), `snapshot.rs`, `history.rs`, `branches.rs`, `message.rs` (contador de 72), `human.rs` (erros em português), `watch.rs`; testes em `tests.rs`. GPUI: `view.rs`, `tasks.rs` (git em thread de fundo), `render.rs` e um `*_view.rs` por tela |
 | `src/panel/` | painel direito: `PanelView` (abas Git · Notas) e `width.rs` (limites, arrasto, decisão do resize) |
 | `src/notify/` | notificações nativas e contador da dock: `center.rs` (lógica atrás da trait `DesktopBus`), `dbus.rs` (zbus) |
 | `src/settings/` | Configurações (M7). Sem GPUI: `store.rs` (config ao vivo), `themes.rs` (embutidos + Ghostty), `look.rs` (fonte/tema/cursor dos terminais), `shortcuts.rs` (tela Atalhos), `edit.rs` (cada controle = um `Edit`), `host_form.rs` (linhas e formulário da tela Hosts). Com GPUI: `hosts.rs` (ponte casca ↔ tela Hosts), `live.rs` (entidade + globais), `window.rs` + `window/` (uma página por categoria), `widgets.rs` |
@@ -177,8 +178,7 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   terminal); soltar grava `[panel] width` e trocar de aba grava `[panel]
   tab` (pela `LiveConfig`, sem eco). Nada é criado antes do primeiro uso: a vista
   nasce no primeiro Ctrl+Shift+E (ou ao abrir uma nota pela busca) e as
-  notas só quando a aba Notas aparece. A aba Git é um espaço reservado
-  até o M11 (trocar `PanelView::git_body`).
+  notas e o Git só quando a aba deles aparece.
 - **Terminal:** abrir o painel **reduz** o cartão do terminal (não
   sobrepõe). A grade nova vai ao Rex pelo `terminal.resize` com o
   debounce de 60 ms que já existia; arrastar a borda manda um pedido só;
@@ -204,6 +204,56 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   só as linhas sujas). A quebra mede caractere a caractere (fonte mono).
 - **Busca global:** grupo "Notas" (`Item::note`, lido da pasta quando a
   busca abre); Enter abre a nota no painel.
+
+## Git (M11)
+
+- **Repositório = o da aba focada:** a casca manda a cada desenho (só
+  compara) a pasta do terminal (`pwd_changed`, senão a do processo), o
+  processo em primeiro plano e se o host é remoto; o painel sobe até o
+  `.git` (só `stat`). Trocar de aba troca o repositório; resposta de um
+  repositório anterior é descartada (geração). Sem repositório, sem aba
+  ou host remoto: estado vazio ("Git de host remoto: em breve").
+- **Sob demanda:** nenhum git antes da aba Git aparecer. Todo git roda
+  na thread de fundo do GPUI (`tasks.rs`), um `Op` por vez com o nome no
+  cabeçalho ("Enviando…"); a UI nunca espera. Usamos `background_spawn`
+  em vez de `Repo::spawn` (que é por polling).
+- **Atualização sem polling** (debounce de 150 ms): processo da aba
+  mudou (voltou ao prompt), janela ganhou o foco, fim de cada operação do
+  painel e `notify` no `index`, `HEAD`, `logs/HEAD` e marcadores de
+  merge/rebase da pasta do git (worktree lê o `gitdir:`). Com o painel
+  escondido só marca "velho" e relê ao aparecer. O status usa
+  `GIT_OPTIONAL_LOCKS=0`: ler não escreve o `index` (sem eco).
+- **Mudanças:** grupos Conflitos / Staged / Alterações / Não rastreados
+  com contagem; no hover, `+`/`−` (stage/unstage) e `↶` (descartar, com
+  confirmação; não rastreado = apagar); por grupo, "Stage/Unstage tudo".
+  Clique abre o diff (conflito abre a tela de regiões).
+- **Diff:** ocupa o painel (voltar com ←), unificado ↔ lado a lado,
+  números, fundo verde/vermelho e palavra alterada realçada (prefixo e
+  sufixo comuns em fronteira de palavra), ↑/↓ entre trechos. Clique
+  escolhe a linha, Ctrl+clique soma, arrastar escolhe o intervalo; a
+  barra aplica Stage/Unstage/Descartar nas escolhidas e cada cabeçalho
+  tem os botões do trecho (aplicados de baixo para cima). Não rastreado:
+  stage do arquivo inteiro. Linha longa é cortada (sem rolagem lateral).
+- **Commit:** `text_edit` com o excesso de 72 colunas pintado de
+  vermelho em cada linha (e a linha 2 se não estiver vazia), contador
+  "34/72", Ctrl+Enter, aviso se nada staged; Amend preenche a última
+  mensagem se a caixa estiver vazia.
+- **Sync:** `⎇ branch` com ↑ahead ↓behind, Fetch, Pull (`--ff-only`),
+  Push ou Publicar (sem upstream). Erro vira frase (login, recusado,
+  conflito, divergência) com o texto do git embaixo; divergência oferece
+  "Pull com rebase".
+- **Branches:** busca rápida (letras na ordem; Enter troca), "+ Nova"
+  (a partir do HEAD), Renomear e Apagar no hover; sem merge oferece
+  "Apagar mesmo assim". Remota sem local cria a local rastreando.
+- **Stash:** mensagem opcional, com/sem não rastreados; Aplicar, Pop,
+  Apagar (confirmação); clique mostra os arquivos e o diff.
+- **Histórico:** `log_page --all` de 200 em 200, pedindo a próxima
+  quando a rolagem chega a 60 do fim; grafo pintado num `canvas` por
+  linha (curvas, cor por coluna, até 12 colunas), refs, assunto, autor,
+  data relativa e hash. Clique: arquivos do commit, "Copiar hash", diff.
+- **Conflitos:** regiões abertas com nosso/deles e "Nosso / Deles /
+  Ambos" por região, "Tudo nosso/deles" e "Marcar como resolvido" (só
+  sem marcadores; o core recusa antes).
 
 ## Agentes (M6)
 
@@ -348,6 +398,11 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   sem rede em `src/fleet/`.
 
 ## Pendências conhecidas
+
+- Git: host remoto ainda não (o `GitRunner` por bloco oculto do Rex);
+  diff sem realce de sintaxe nem rolagem lateral (o diff numa aba de
+  editor é do M12); blame não aparece; conflito de apagar/criar sem
+  marcadores só tem "marcar como resolvido" (mantém o arquivo).
 
 - Notas: sem renomear/apagar pela lista (só na nota aberta); prévia sem
   tabelas nem imagens (viram texto). Arquivo renomeado fora do app com

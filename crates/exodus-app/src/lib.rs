@@ -5,6 +5,7 @@
 //! - [`terminal_view`]: um terminal na tela (desenho + entrada).
 //! - [`app`]: a janela (o M5 põe a lateral e as abas aqui).
 //! - [`notify`]: notificações nativas e contador da dock (D-Bus).
+//! - [`panel`]: painel direito; [`notes`] e [`git_panel`] são as abas.
 //! - [`settings`]: config ao vivo e a janela de Configurações (M7).
 //! - [`power`]: impedir suspensão; [`glass`]: vidro Automático.
 //! - [`bench`] e [`probe`]: medições do M4 (`make bench`).
@@ -14,6 +15,7 @@ pub mod bench;
 pub mod cli;
 pub mod connection;
 pub mod fleet;
+pub mod git_panel;
 pub mod glass;
 pub mod notes;
 pub mod notify;

@@ -1,0 +1,319 @@
+//! Aba Mudanças: a caixa do commit (contador de 72, amend, Ctrl+Enter) e
+//! a lista em grupos, com stage/unstage num clique (botão no hover),
+//! descartar com confirmação e clique no arquivo para abrir o diff.
+
+use std::ops::Range;
+
+use exodus_core::git::{ChangeKind, FileChange};
+use gpui::{
+    AnyElement, Context, InteractiveElement, IntoElement, KeyDownEvent, ParentElement,
+    SharedString, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
+    uniform_list,
+};
+
+use super::diff_model::DiffSource;
+use super::groups::{Entry, GroupKind};
+use super::message;
+use super::ops::Op;
+use super::ui::{self, ROW_H, badge, button, c, dim};
+use super::view::GitView;
+use crate::app::theme::{BORDER, HOVER, TEXT, TEXT_DIM};
+
+/// Uma linha da lista: cabeçalho do grupo ou arquivo.
+#[derive(Debug, Clone, Copy)]
+enum ListRow {
+    Group(usize),
+    Entry(usize, usize),
+}
+
+impl GitView {
+    fn list_rows(&self) -> Vec<ListRow> {
+        let mut rows = Vec::new();
+        for (g, group) in self.groups.iter().enumerate() {
+            rows.push(ListRow::Group(g));
+            rows.extend((0..group.entries.len()).map(|e| ListRow::Entry(g, e)));
+        }
+        rows
+    }
+
+    /// Commit (ou amend) com a mensagem da caixa.
+    pub(super) fn commit(&mut self, cx: &mut Context<Self>) {
+        let text = self.message.read(cx).text();
+        if text.trim().is_empty() {
+            self.notice = Some("Escreva a mensagem do commit.".into());
+            return cx.notify();
+        }
+        let staged = self.status.as_ref().is_some_and(|s| s.has_staged());
+        if !staged && !self.amend {
+            self.notice = Some("Nada staged: faça stage de algum arquivo antes.".into());
+            return cx.notify();
+        }
+        self.run_op(
+            Op::Commit {
+                message: text,
+                amend: self.amend,
+            },
+            cx,
+        );
+    }
+
+    /// Liga/desliga o amend; ligado com a caixa vazia, traz a última
+    /// mensagem.
+    fn toggle_amend(&mut self, cx: &mut Context<Self>) {
+        self.amend = !self.amend;
+        if self.amend && self.message.read(cx).text().trim().is_empty() {
+            self.spawn_git(
+                cx,
+                |repo| repo.last_message(),
+                |v, result, cx| match result {
+                    Ok(Some(msg)) if v.amend => {
+                        v.message.update(cx, |m, cx| m.reset(msg.trim_end(), cx));
+                    }
+                    Ok(_) => {}
+                    Err(e) => v.report(&e),
+                },
+            );
+        }
+        cx.notify();
+    }
+
+    fn on_message_key(&mut self, e: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+        let k = &e.keystroke;
+        if k.key == "enter" && k.modifiers.control {
+            cx.stop_propagation();
+            self.commit(cx);
+        }
+    }
+
+    fn commit_box(&self, cx: &mut Context<Self>) -> AnyElement {
+        let text = self.message.read(cx).text();
+        let counter = message::counter(&text);
+        let staged = self.status.as_ref().map_or(0, |s| s.staged.len());
+        let label = if self.amend {
+            "Amend".to_owned()
+        } else if staged > 0 {
+            format!("Commit ({staged})")
+        } else {
+            "Commit".to_owned()
+        };
+        let ready = !text.trim().is_empty() && (staged > 0 || self.amend);
+        let check = if self.amend { "☑ Amend" } else { "☐ Amend" };
+        div()
+            .flex_none()
+            .flex()
+            .flex_col()
+            .gap(px(4.0))
+            .p(px(8.0))
+            .border_b_1()
+            .border_color(c(BORDER))
+            .child(
+                div()
+                    .h(px(76.0))
+                    .rounded(px(6.0))
+                    .border_1()
+                    .border_color(c(if counter.warn { ui::REMOVED } else { BORDER }))
+                    .overflow_hidden()
+                    .capture_key_down(cx.listener(Self::on_message_key))
+                    .child(self.message.clone()),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.0))
+                    .child(dim(counter.text).when(counter.warn, |d| d.text_color(c(ui::REMOVED))))
+                    .child(div().flex_1())
+                    .child(
+                        button("git-amend", check)
+                            .on_click(cx.listener(|v, _, _, cx| v.toggle_amend(cx))),
+                    )
+                    .child(
+                        ui::primary("git-commit", label, ready)
+                            .on_click(cx.listener(|v, _, _, cx| v.commit(cx))),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    /// O corpo da aba Mudanças.
+    pub(super) fn changes_body(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        let rows = self.list_rows();
+        let count = rows.len();
+        let list = if count == 0 {
+            div()
+                .p(px(16.0))
+                .child(dim("Nada mudou. Árvore limpa."))
+                .into_any_element()
+        } else {
+            uniform_list(
+                "git-changes",
+                count,
+                cx.processor(move |v: &mut Self, range: Range<usize>, _, cx| {
+                    range
+                        .filter_map(|i| rows.get(i).copied())
+                        .map(|r| v.list_row(r, cx))
+                        .collect::<Vec<_>>()
+                }),
+            )
+            .size_full()
+            .into_any_element()
+        };
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .child(self.commit_box(cx))
+            .child(div().flex_1().min_h_0().child(list))
+            .into_any_element()
+    }
+
+    fn list_row(&self, row: ListRow, cx: &mut Context<Self>) -> AnyElement {
+        match row {
+            ListRow::Group(g) => self.group_row(g, cx),
+            ListRow::Entry(g, e) => self.entry_row(g, e, cx),
+        }
+    }
+
+    fn group_row(&self, g: usize, cx: &mut Context<Self>) -> AnyElement {
+        let Some(group) = self.groups.get(g) else {
+            return div().into_any_element();
+        };
+        let kind = group.kind;
+        let paths: Vec<String> = group.entries.iter().map(|e| e.path.clone()).collect();
+        let action = match kind {
+            GroupKind::Staged => Some(("Unstage tudo", Op::Unstage(paths))),
+            GroupKind::Changes | GroupKind::Untracked => Some(("Stage tudo", Op::Stage(paths))),
+            GroupKind::Conflicts => None,
+        };
+        let id = SharedString::from(format!("git-group-{g}"));
+        div()
+            .id(id.clone())
+            .group(id.clone())
+            .h(px(ROW_H + 4.0))
+            .flex()
+            .items_center()
+            .gap(px(6.0))
+            .px(px(8.0))
+            .text_size(px(11.0))
+            .text_color(c(TEXT_DIM))
+            .child(SharedString::from(kind.title().to_uppercase()))
+            .child(SharedString::from(group.entries.len().to_string()))
+            .child(div().flex_1())
+            .when_some(action, |d, (label, op)| {
+                d.child(
+                    button(SharedString::from(format!("git-group-act-{g}")), label)
+                        .invisible()
+                        .group_hover(id, |s| s.visible())
+                        .on_click(cx.listener(move |v, _, _, cx| v.run_op(op.clone(), cx))),
+                )
+            })
+            .into_any_element()
+    }
+
+    fn entry_row(&self, g: usize, e: usize, cx: &mut Context<Self>) -> AnyElement {
+        let Some((kind, entry)) = self
+            .groups
+            .get(g)
+            .and_then(|gr| gr.entries.get(e).map(|en| (gr.kind, en.clone())))
+        else {
+            return div().into_any_element();
+        };
+        let id = SharedString::from(format!("git-entry-{g}-{e}"));
+        let open = entry.clone();
+        div()
+            .id(id.clone())
+            .group(id.clone())
+            .h(px(ROW_H))
+            .flex()
+            .items_center()
+            .gap(px(4.0))
+            .pl(px(14.0))
+            .pr(px(6.0))
+            .text_size(px(12.5))
+            .cursor_pointer()
+            .hover(|s| s.bg(c(HOVER)))
+            .on_click(cx.listener(move |v, _, _, cx| v.open_entry(kind, &open, cx)))
+            .child(badge(entry.letter))
+            .child(
+                div()
+                    .flex_none()
+                    .text_color(c(TEXT))
+                    .child(SharedString::from(entry.name().to_owned())),
+            )
+            .child(
+                dim(entry.folder().to_owned())
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis(),
+            )
+            .child(
+                div()
+                    .flex()
+                    .gap(px(2.0))
+                    .invisible()
+                    .group_hover(id, |s| s.visible())
+                    .children(self.entry_actions(kind, &entry, g, e, cx)),
+            )
+            .into_any_element()
+    }
+
+    fn entry_actions(
+        &self,
+        kind: GroupKind,
+        entry: &Entry,
+        g: usize,
+        e: usize,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        let id = |what: &str| SharedString::from(format!("git-{what}-{g}-{e}"));
+        let path = vec![entry.path.clone()];
+        let mut out = Vec::new();
+        if let Some(change) = entry.change.clone().filter(|_| kind != GroupKind::Staged) {
+            let question = discard_question(&change);
+            out.push(
+                button(id("discard"), "↶")
+                    .on_click(cx.listener(move |v, _, _, cx| {
+                        v.ask(&question, "Descartar", Op::Discard(change.clone()), cx);
+                    }))
+                    .into_any_element(),
+            );
+        }
+        let (label, op) = match kind {
+            GroupKind::Staged => ("−", Op::Unstage(path)),
+            _ => ("+", Op::Stage(path)),
+        };
+        out.push(
+            button(id("stage"), label)
+                .text_size(px(14.0))
+                .on_click(cx.listener(move |v, _, _, cx| v.run_op(op.clone(), cx)))
+                .into_any_element(),
+        );
+        out
+    }
+
+    fn open_entry(&mut self, kind: GroupKind, entry: &Entry, cx: &mut Context<Self>) {
+        let source = match kind {
+            GroupKind::Conflicts => return self.open_conflict(entry.path.clone(), cx),
+            GroupKind::Staged => DiffSource::Staged,
+            GroupKind::Changes => DiffSource::Unstaged,
+            GroupKind::Untracked => DiffSource::Untracked,
+        };
+        self.open_diff(entry.path.clone(), source, cx);
+    }
+}
+
+fn discard_question(change: &FileChange) -> String {
+    if change.kind == ChangeKind::Untracked {
+        format!(
+            "Apagar {}? O arquivo não está no git: não dá para desfazer.",
+            change.path
+        )
+    } else {
+        format!(
+            "Descartar as mudanças em {}? Não dá para desfazer.",
+            change.path
+        )
+    }
+}
