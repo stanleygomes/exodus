@@ -41,6 +41,11 @@ runtime async. Referência do protocolo: `docs/phase0/SPEC.md`.
   (`resize`, `theme`, `child_exited`) veio malformada e foi descartada;
   tamanho/tema podem estar errados. Reler o tamanho/tema do bloco ou
   reabrir o stream.
+- `StreamEnd::Failed` com `resume failed: ... Unavailable`: o rex 1.0.1
+  recusa (e encerra o stream) um RESUME que chega **antes** de ele perceber
+  a queda da conexão antiga. No socket local ele percebe na hora; no remoto,
+  uma queda silenciosa (troca de Wi-Fi) pode cair nisso. Pegar ticket novo
+  (`data.connect`) e reabrir: vem snapshot novo, nada se perde na tela.
 - Canal de eventos terminado sem `Closed` (canal cheio no fim): trate como
   conexão encerrada.
 - `DataStream::close()`/`Drop` nunca bloqueiam (o close frame vai numa
@@ -88,7 +93,8 @@ obsoleto desde 0.23.48 e o aws-lc já compila no build da ghostty-vt) e
 - Remoto: `tests/remote.rs` põe na frente do server isolado um proxy TLS
   do próprio teste (CA descartável do `rcgen`, `https://localhost:<porta>`)
   e roda control, data, queda com retomada no byte exato, token de
-  reconexão e os erros tipados. O Rex não tem listener TLS próprio.
+  reconexão e os erros tipados. O corte fecha primeiro o lado do server
+  (como o `interrupt` no socket local) por causa do limite acima. O Rex não tem listener TLS próprio.
 - Obs.: `--listen unix:<path>` (sem `//`) é recusado pelo rex 1.0.1; use
   `unix://<path absoluto>`.
 
