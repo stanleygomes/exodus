@@ -152,8 +152,6 @@ pub struct Sessions {
     pub sort_sessions: SortMode,
     /// Sort order of tabs.
     pub sort_tabs: SortMode,
-    /// Manual session order (the API cannot order sessions).
-    pub order: Vec<String>,
 }
 
 /// The whole `config.toml`.
@@ -232,7 +230,6 @@ impl Default for Sessions {
         Self {
             sort_sessions: SortMode::Manual,
             sort_tabs: SortMode::Manual,
-            order: Vec::new(),
         }
     }
 }

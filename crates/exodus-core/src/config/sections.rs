@@ -125,7 +125,6 @@ impl FileSection for Sessions {
         Self {
             sort_sessions: r.choice("sort_sessions", d.sort_sessions),
             sort_tabs: r.choice("sort_tabs", d.sort_tabs),
-            order: r.string_list("order"),
         }
     }
 
@@ -133,6 +132,5 @@ impl FileSection for Sessions {
         let d = Self::default();
         w.choice("sort_sessions", self.sort_sessions, d.sort_sessions);
         w.choice("sort_tabs", self.sort_tabs, d.sort_tabs);
-        w.string_list("order", &self.order);
     }
 }

@@ -112,7 +112,6 @@ fn round_trip_writes_only_the_difference() {
         endpoints: vec!["vps.example.ts.net".into()],
         ..Host::default()
     }];
-    config.sessions.order = vec!["b".into(), "a".into()];
     config.keybindings.insert("alt+1".into(), "none".into());
     let text = config.save(&p).unwrap();
     assert!(!text.contains("mode"), "{text}");
@@ -297,4 +296,20 @@ fn save_section_keeps_hand_edits_made_after_load() {
         Some("tab.close")
     );
     assert_eq!(loaded.sessions.sort_sessions, SortMode::Name);
+}
+
+#[test]
+fn old_sessions_order_is_ignored_with_a_warning() {
+    // The manual session order moved to the server (`session.move`).
+    let text = "[sessions]\nsort_tabs = \"name\"\norder = [\"b\", \"a\"]\n";
+    let loaded = Config::parse(text).unwrap();
+    assert_eq!(loaded.config.sessions.sort_tabs, SortMode::Name);
+    assert_eq!(loaded.warnings.len(), 1);
+    assert_eq!(loaded.warnings[0].path, "sessions.order");
+    // Saving keeps the line as the user left it.
+    let saved = loaded
+        .config
+        .render_section(text, Section::Sessions)
+        .unwrap();
+    assert!(saved.contains("order = [\"b\", \"a\"]"), "{saved}");
 }

@@ -155,25 +155,6 @@ impl<'a> Reader<'a> {
         }
     }
 
-    pub(super) fn string_list(&mut self, key: &'static str) -> Vec<String> {
-        let Some(item) = self.item(key) else {
-            return Vec::new();
-        };
-        let Some(array) = item.as_array() else {
-            self.invalid(key, "expected a list of strings");
-            return Vec::new();
-        };
-        let list: Vec<String> = array
-            .iter()
-            .filter_map(|v| v.as_str().map(str::to_owned))
-            .collect();
-        if list.len() != array.len() {
-            self.invalid(key, "expected a list of strings");
-            return Vec::new();
-        }
-        list
-    }
-
     /// Warn about every key of the table that was never read.
     pub(super) fn finish(self) {
         let Some(table) = self.table else { return };
@@ -235,11 +216,6 @@ impl<'a> Writer<'a> {
 
     pub(super) fn choice<T: Choice>(&mut self, key: &str, value: T, default: T) {
         self.put(key, Value::from(value.text()), value == default);
-    }
-
-    pub(super) fn string_list(&mut self, key: &str, list: &[String]) {
-        let array: toml_edit::Array = list.iter().map(String::as_str).collect();
-        self.put(key, Value::Array(array), list.is_empty());
     }
 
     pub(super) fn table(&mut self) -> &mut dyn TableLike {
