@@ -39,9 +39,13 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let Some(action) = keys::shell_action(&self.keymap, &e.keystroke) {
-            cx.stop_propagation();
-            self.perform(action, window, cx);
+        match keys::shell_key(&self.keymap, e) {
+            Some(keys::ShellKey::Run(action)) => {
+                cx.stop_propagation();
+                self.perform(action, window, cx);
+            }
+            Some(keys::ShellKey::Swallow) => cx.stop_propagation(),
+            None => {}
         }
     }
 

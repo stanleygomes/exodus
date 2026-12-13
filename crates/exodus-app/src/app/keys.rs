@@ -5,7 +5,7 @@
 //! resto vai cru para ele.
 
 use exodus_core::keymap::{Action, Key, KeyCode, Keymap, Modifiers, Named};
-use gpui::Keystroke;
+use gpui::{KeyDownEvent, Keystroke};
 
 use crate::terminal_view::keys::unshifted;
 
@@ -65,6 +65,28 @@ pub fn shell_action(keymap: &Keymap, k: &Keystroke) -> Option<Action> {
     is_shell(action).then_some(action)
 }
 
+/// O que a casca faz com uma tecla que é dela.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShellKey {
+    /// Executa a ação.
+    Run(Action),
+    /// Repetição de tecla segurada: engole sem executar (segurar
+    /// Ctrl+Shift+W não fecha aba após aba, nem T cria dezenas).
+    Swallow,
+}
+
+/// Decide o que fazer com o evento: `None` = não é da casca (vai ao
+/// terminal).
+#[must_use]
+pub fn shell_key(keymap: &Keymap, e: &KeyDownEvent) -> Option<ShellKey> {
+    let action = shell_action(keymap, &e.keystroke)?;
+    Some(if e.is_held {
+        ShellKey::Swallow
+    } else {
+        ShellKey::Run(action)
+    })
+}
+
 const fn is_shell(action: Action) -> bool {
     matches!(
         action,
@@ -108,6 +130,31 @@ mod tests {
         for (text, want) in cases {
             assert_eq!(shell_action(&map, &ks(text)), want, "{text}");
         }
+    }
+
+    fn down(text: &'static str, is_held: bool) -> KeyDownEvent {
+        KeyDownEvent {
+            keystroke: ks(text),
+            is_held,
+            prefer_character_input: false,
+        }
+    }
+
+    #[test]
+    fn repeticao_de_tecla_nao_executa_acao_da_casca() {
+        let map = Keymap::defaults();
+        for text in ["ctrl-shift-w", "ctrl-shift-t", "ctrl-shift-n", "alt-2"] {
+            assert!(
+                matches!(shell_key(&map, &down(text, false)), Some(ShellKey::Run(_))),
+                "{text}"
+            );
+            assert_eq!(
+                shell_key(&map, &down(text, true)),
+                Some(ShellKey::Swallow),
+                "{text}"
+            );
+        }
+        assert_eq!(shell_key(&map, &down("a", true)), None);
     }
 
     #[test]
