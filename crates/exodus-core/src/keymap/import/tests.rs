@@ -181,7 +181,7 @@ fn same_key_for_several_actions_and_cancelled_removals() {
 fn bad_files_are_errors() {
     assert!(matches!(
         plan("{ \"key\": 1 }", &Keymap::defaults()),
-        Err(ImportError::Format(_))
+        Err(ImportError::NotAList)
     ));
     assert!(matches!(
         plan("[ { ", &Keymap::defaults()),

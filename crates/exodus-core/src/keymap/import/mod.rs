@@ -48,9 +48,12 @@ pub enum ImportError {
         /// Cause.
         source: std::io::Error,
     },
-    /// Not JSONC, or not a list of bindings.
-    #[error("não é um keybindings.json: {0}")]
+    /// Not JSONC; the parser's detail.
+    #[error("not a keybindings.json: {0}")]
     Format(String),
+    /// Valid JSONC, but not a list of bindings.
+    #[error("not a keybindings.json: expected a list of bindings")]
+    NotAList,
 }
 
 /// Why a VS Code binding was not imported.
@@ -152,7 +155,7 @@ pub fn plan(text: &str, keymap: &Keymap) -> Result<ImportPlan, ImportError> {
     let value: serde_json::Value = serde_json::from_str(&jsonc::to_json(text))
         .map_err(|e| ImportError::Format(e.to_string()))?;
     let Some(items) = value.as_array() else {
-        return Err(ImportError::Format("esperava uma lista de atalhos".into()));
+        return Err(ImportError::NotAList);
     };
     Ok(resolve::resolve(items, keymap))
 }

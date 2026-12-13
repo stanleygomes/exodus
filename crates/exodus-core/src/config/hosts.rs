@@ -14,6 +14,7 @@ use toml_edit::{Array, ArrayOfTables, InlineTable, Item, Table, TableLike, Value
 
 use super::fields::{Reader, Writer};
 use super::sections::FileSection;
+use super::warning::Invalid;
 use crate::hosts::{Host, HostCache};
 
 impl FileSection for HostCache {
@@ -21,11 +22,7 @@ impl FileSection for HostCache {
 
     fn read(r: &mut Reader<'_>) -> Self {
         if r.item("primary").is_some() {
-            r.invalid(
-                "primary",
-                "não existe mais: o Rex principal é aquele em que o Exodus conecta \
-                 (--endpoint; padrão, o socket local); ignorado",
-            );
+            r.invalid("primary", Invalid::PrimaryRemoved);
         }
         Self {
             hash: Some(r.string("hash", "")).filter(|s| !s.is_empty()),
@@ -51,7 +48,7 @@ fn read_cached(r: &mut Reader<'_>) -> Vec<Host> {
         let inline = array.iter().filter_map(Value::as_inline_table);
         inline.map(|t| t as &dyn TableLike).collect()
     } else {
-        r.invalid("cached", "esperava uma lista de tabelas");
+        r.invalid("cached", Invalid::ExpectedTableList);
         return Vec::new();
     };
     let hosts: Vec<Host> = entries
@@ -59,7 +56,7 @@ fn read_cached(r: &mut Reader<'_>) -> Vec<Host> {
         .filter_map(|t| serde_json::from_value(table_to_json(t)).ok())
         .collect();
     if hosts.len() != entries_len(item) {
-        r.invalid("cached", "hosts sem nome ou endereço foram pulados");
+        r.invalid("cached", Invalid::HostsSkipped);
     }
     hosts
 }

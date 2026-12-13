@@ -27,18 +27,18 @@ use std::io;
 #[derive(Debug, thiserror::Error)]
 pub enum NoteError {
     /// Filesystem failure.
-    #[error("erro de disco nas notas: {0}")]
+    #[error("disk error in notes: {0}")]
     Io(#[from] io::Error),
     /// The id or title cannot name a note file.
-    #[error("nome de nota inválido: {0:?}")]
+    #[error("invalid note name: {0:?}")]
     InvalidName(String),
     /// No note with this id.
-    #[error("nota não encontrada: {0}")]
+    #[error("note not found: {0}")]
     NotFound(String),
     /// Another note already has this name.
-    #[error("já existe uma nota chamada {0:?}")]
+    #[error("a note named {0:?} already exists")]
     AlreadyExists(String),
     /// The note changed on disk and there are unsaved local edits.
-    #[error("a nota mudou no disco e há edição não salva")]
+    #[error("the note changed on disk and there are unsaved edits")]
     Conflict,
 }

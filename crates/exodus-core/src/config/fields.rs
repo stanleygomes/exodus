@@ -6,7 +6,7 @@ use std::ops::RangeInclusive;
 
 use toml_edit::{Item, TableLike, Value};
 
-use super::warning::Warning;
+use super::warning::{Invalid, Warning};
 
 /// An enum stored as one of a fixed set of strings.
 pub trait Choice: Copy + PartialEq + 'static {
@@ -59,7 +59,7 @@ impl<'a> Reader<'a> {
         self.table?.get(key)
     }
 
-    pub(super) fn invalid(&mut self, key: &str, reason: &str) {
+    pub(super) fn invalid(&mut self, key: &str, reason: Invalid) {
         let path = self.path(key);
         self.warnings.push(Warning::invalid(path, reason));
     }
@@ -67,7 +67,7 @@ impl<'a> Reader<'a> {
     fn value(&mut self, key: &'static str) -> Option<&'a Value> {
         let item = self.item(key)?;
         if item.as_value().is_none() {
-            self.invalid(key, "esperava um valor simples");
+            self.invalid(key, Invalid::ExpectedValue);
         }
         item.as_value()
     }
@@ -76,7 +76,7 @@ impl<'a> Reader<'a> {
         match self.value(key) {
             None => default.to_owned(),
             Some(v) => v.as_str().map(str::to_owned).unwrap_or_else(|| {
-                self.invalid(key, "esperava um texto");
+                self.invalid(key, Invalid::ExpectedText);
                 default.to_owned()
             }),
         }
@@ -86,7 +86,7 @@ impl<'a> Reader<'a> {
         match self.value(key) {
             None => default,
             Some(v) => v.as_bool().unwrap_or_else(|| {
-                self.invalid(key, "esperava true ou false");
+                self.invalid(key, Invalid::ExpectedBool);
                 default
             }),
         }
@@ -109,7 +109,7 @@ impl<'a> Reader<'a> {
                 default
             }
             None => {
-                self.invalid(key, "esperava um número");
+                self.invalid(key, Invalid::ExpectedNumber);
                 default
             }
         }
@@ -131,14 +131,20 @@ impl<'a> Reader<'a> {
                 default
             }
             None => {
-                self.invalid(key, "esperava um número inteiro");
+                self.invalid(key, Invalid::ExpectedInteger);
                 default
             }
         }
     }
 
     fn out_of_range(&mut self, key: &str, lo: impl Display, hi: impl Display) {
-        self.invalid(key, &format!("precisa estar entre {lo} e {hi}"));
+        self.invalid(
+            key,
+            Invalid::OutOfRange {
+                lo: lo.to_string(),
+                hi: hi.to_string(),
+            },
+        );
     }
 
     pub(super) fn choice<T: Choice>(&mut self, key: &'static str, default: T) -> T {
@@ -148,8 +154,8 @@ impl<'a> Reader<'a> {
         match v.as_str().and_then(T::parse) {
             Some(c) => c,
             None => {
-                let all: Vec<&str> = T::ALL.iter().map(|(_, t)| *t).collect();
-                self.invalid(key, &format!("esperava um destes: {}", all.join(", ")));
+                let all = T::ALL.iter().map(|(_, t)| (*t).to_owned()).collect();
+                self.invalid(key, Invalid::ExpectedOneOf(all));
                 default
             }
         }

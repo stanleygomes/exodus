@@ -30,7 +30,7 @@ pub use model::{
     PanelTab, Power, Sessions, SortMode, Tabs, Terminal, ThemeMode,
 };
 pub use paths::Paths;
-pub use warning::{Warning, WarningKind};
+pub use warning::{Invalid, Warning, WarningKind};
 pub use watch::{ConfigChange, ConfigWatcher};
 pub(crate) use write::write_atomic;
 
@@ -79,7 +79,7 @@ impl Section {
 #[derive(Debug, thiserror::Error)]
 pub enum ConfigError {
     /// No usable `HOME` and no absolute `XDG_*_HOME`.
-    #[error("pasta pessoal não encontrada")]
+    #[error("home folder not found")]
     NoHome,
     /// Reading or writing a file failed.
     #[error("{path}: {source}")]
@@ -90,10 +90,10 @@ pub enum ConfigError {
         source: std::io::Error,
     },
     /// The file is not valid TOML (it is never overwritten in that state).
-    #[error("TOML inválido: {0}")]
+    #[error("invalid TOML: {0}")]
     Syntax(String),
     /// The file watcher could not start.
-    #[error("vigia do arquivo: {0}")]
+    #[error("file watcher: {0}")]
     Watch(#[from] notify::Error),
 }
 
@@ -187,7 +187,7 @@ impl Config {
 fn read_section<S: FileSection>(doc: &DocumentMut, warnings: &mut Vec<Warning>) -> S {
     let item = doc.get(S::NAME);
     if item.is_some_and(|i| !i.is_table_like()) {
-        warnings.push(Warning::invalid(S::NAME.to_owned(), "esperava uma tabela"));
+        warnings.push(Warning::invalid(S::NAME.to_owned(), Invalid::ExpectedTable));
         return S::default();
     }
     let mut reader = Reader::new(item.and_then(Item::as_table_like), S::NAME, warnings);
@@ -204,7 +204,7 @@ fn read_keybindings(doc: &DocumentMut, warnings: &mut Vec<Warning>) -> BTreeMap<
     let Some(table) = item.as_table_like() else {
         warnings.push(Warning::invalid(
             "keybindings".into(),
-            "esperava uma tabela",
+            Invalid::ExpectedTable,
         ));
         return map;
     };
@@ -215,7 +215,7 @@ fn read_keybindings(doc: &DocumentMut, warnings: &mut Vec<Warning>) -> BTreeMap<
             }
             None => warnings.push(Warning::invalid(
                 format!("keybindings.{key}"),
-                "esperava o nome de uma ação (texto); linha ignorada",
+                Invalid::ExpectedActionName,
             )),
         }
     }

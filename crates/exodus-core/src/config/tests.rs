@@ -75,9 +75,12 @@ fn invalid_values_become_defaults_with_warnings() {
         ]
     );
     assert!(
+        matches!(
+            &loaded.warnings[0].kind,
+            WarningKind::InvalidValue(Invalid::ExpectedOneOf(all)) if all.contains(&"dark".to_owned())
+        ),
+        "{:?}",
         loaded.warnings[0]
-            .to_string()
-            .contains("esperava um destes")
     );
 }
 
