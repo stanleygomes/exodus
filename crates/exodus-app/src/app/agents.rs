@@ -11,7 +11,7 @@ use std::time::Duration;
 use exodus_core::agents::{
     Clock, HistoryEvent, HistoryStore, HistoryWriter, SystemClock, default_history_path,
 };
-use gpui::{Context, Subscription, Task, Window};
+use gpui::{Context, Task, Window};
 
 use super::Root;
 use crate::notify::{Cmd, Notifier};
@@ -27,7 +27,6 @@ const WAITING_TICK: Duration = Duration::from_secs(15);
 /// Estado da casca dos agentes.
 #[derive(Default)]
 pub(super) struct AgentShell {
-    window_active: bool,
     /// Último (aba, janela ativa) passado ao rastreador.
     synced: Option<(Option<TabKey>, bool)>,
     notifier: Option<Notifier>,
@@ -37,23 +36,12 @@ pub(super) struct AgentShell {
     tick: Option<(Duration, Task<()>)>,
     /// Trazer a janela para frente no próximo desenho ("Abrir").
     raise: bool,
-    activation: Option<Subscription>,
 }
 
 impl Root {
-    /// Observa a janela ativa (chamado ao abrir a janela).
-    pub(super) fn watch_activation(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.agent.window_active = window.is_window_active();
-        let sub = cx.observe_window_activation(window, |this, window, cx| {
-            this.agent.window_active = window.is_window_active();
-            cx.notify();
-        });
-        self.agent.activation = Some(sub);
-    }
-
     /// No desenho: foco no rastreador, "Abrir" pendente e o relógio.
     pub(super) fn agents_frame(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let now = (self.active.clone(), self.agent.window_active);
+        let now = (self.active.clone(), self.window_active);
         if self.agent.synced.as_ref() != Some(&now) {
             self.ws.set_focus(now.0.as_ref(), now.1);
             self.agent.synced = Some(now);
