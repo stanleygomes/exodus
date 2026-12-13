@@ -1,9 +1,18 @@
 name: ci
 
+# Repo público: minutos do Actions são gratuitos. Mesmo assim, só roda quando
+# muda código (docs não disparam) e um push novo cancela o anterior.
 on:
   push:
     branches: [main]
+    paths-ignore: ["docs/**", "**/*.md", "LICENSE"]
   pull_request:
+    paths-ignore: ["docs/**", "**/*.md", "LICENSE"]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: always
