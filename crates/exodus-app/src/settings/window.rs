@@ -11,6 +11,8 @@ use gpui::{
 };
 
 use super::edit::{Edit, apply};
+use super::host_form::HostForm;
+use super::hosts::HostDirectory;
 use super::live::LiveConfig;
 use super::widgets::OnClick;
 use crate::app::chrome::{self, Side};
@@ -18,6 +20,7 @@ use crate::app::theme::{self, HOVER, SELECTED, TEXT_DIM, UI_FONT, WINDOW_BG};
 
 mod appearance;
 mod general;
+mod hosts_page;
 mod info;
 mod keys_page;
 mod pages;
@@ -86,36 +89,32 @@ impl Page {
     }
 }
 
-/// Uma máquina como a tela Hosts mostra.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct HostLine {
-    /// Nome.
-    pub label: String,
-    /// Endereço (socket ou URL).
-    pub address: String,
-    /// Estado da conexão, em texto.
-    pub status: String,
-}
-
 /// A janela.
 pub struct SettingsWindow {
     live: Entity<LiveConfig>,
     page: Page,
     /// Busca da tela Atalhos.
     query: String,
-    hosts: Vec<HostLine>,
+    hosts: Entity<HostDirectory>,
+    /// Formulário da tela Hosts (adicionar/renomear) aberto.
+    form: Option<HostForm>,
+    /// Host com o "Remover" pedindo confirmação.
+    confirm_remove: Option<String>,
+    /// Edições concluídas já vistas (fecha o formulário quando muda).
+    seen_done: u64,
     /// Famílias mono instaladas (lidas ao abrir).
     fonts: Vec<String>,
     focus: FocusHandle,
-    _sub: Subscription,
+    _subs: [Subscription; 2],
 }
 
 const SIDE_W: f32 = 200.0;
 const TOP_H: f32 = 44.0;
 
 impl SettingsWindow {
-    fn new(live: Entity<LiveConfig>, hosts: Vec<HostLine>, cx: &mut Context<Self>) -> Self {
+    fn new(live: Entity<LiveConfig>, hosts: Entity<HostDirectory>, cx: &mut Context<Self>) -> Self {
         let sub = cx.observe(&live, |_, _, cx| cx.notify());
+        let host_sub = cx.observe(&hosts, Self::hosts_changed);
         let fonts = cx.background_spawn(async { pages::mono_families() });
         cx.spawn(async move |this, cx| {
             let fonts = fonts.await;
@@ -129,10 +128,13 @@ impl SettingsWindow {
             live,
             page: Page::Appearance,
             query: String::new(),
+            seen_done: hosts.read(cx).done(),
             hosts,
+            form: None,
+            confirm_remove: None,
             fonts: Vec::new(),
             focus: cx.focus_handle(),
-            _sub: sub,
+            _subs: [sub, host_sub],
         }
     }
 
@@ -156,6 +158,9 @@ impl SettingsWindow {
     fn on_key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let k = &e.keystroke;
         let plain = !(k.modifiers.control || k.modifiers.alt || k.modifiers.platform);
+        if self.page == Page::Hosts && self.form.is_some() {
+            return self.form_key(e, cx);
+        }
         match k.key.as_str() {
             "escape" if self.query.is_empty() => window.remove_window(),
             "escape" => self.query.clear(),
@@ -287,7 +292,7 @@ pub fn raise(handle: WindowHandle<SettingsWindow>, cx: &mut App) -> bool {
 /// Abre a janela; a tarefa devolve o handle (para não abrir duas).
 pub fn open(
     live: Entity<LiveConfig>,
-    hosts: Vec<HostLine>,
+    hosts: Entity<HostDirectory>,
     cx: &mut App,
 ) -> Task<anyhow::Result<WindowHandle<SettingsWindow>>> {
     let options = WindowOptions {

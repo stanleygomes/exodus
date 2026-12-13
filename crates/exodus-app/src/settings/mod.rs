@@ -6,13 +6,16 @@
 //! - [`themes`]: temas embutidos e os do Ghostty em `themes/`;
 //! - [`look`]: fonte, cursor e tema que vão para os terminais;
 //! - [`shortcuts`]: a lista da tela Atalhos;
-//! - [`edit`]: cada controle da janela como uma mudança no config.
+//! - [`edit`]: cada controle da janela como uma mudança no config;
+//! - [`host_form`]: linhas e formulário da tela Hosts.
 //!
-//! Com GPUI: [`live`] (o config como entidade observada pela casca) e
+//! Com GPUI: [`hosts`] (a tela Hosts ligada à casca), [`live`] (o config como entidade observada pela casca) e
 //! [`window`] (a janela de Configurações, uma página por categoria) com as
 //! peças de [`widgets`].
 
 pub mod edit;
+pub mod host_form;
+pub mod hosts;
 pub mod live;
 pub mod look;
 pub mod shortcuts;

@@ -15,10 +15,10 @@ use gpui::{
 use super::Root;
 use crate::settings::live::{ActiveKeymap, ActiveLook, ConfigEvent, LiveConfig};
 use crate::settings::look::{Look, font_for};
-use crate::settings::window::{self as settings_window, HostLine, WARN};
+use crate::settings::window::{self as settings_window, WARN};
 use crate::terminal_view::font::TermFont;
+use crate::workspace::AgentState;
 use crate::workspace::order::SortPrefs;
-use crate::workspace::{AgentState, HostStatus};
 
 /// Passo do Ctrl+Shift+= / Ctrl+Shift+- (não gravado no config).
 const ZOOM_STEP: f32 = 1.0;
@@ -167,7 +167,7 @@ impl Root {
         {
             return;
         }
-        let task = settings_window::open(self.live.clone(), self.host_lines(), cx);
+        let task = settings_window::open(self.live.clone(), self.fleet.directory.clone(), cx);
         cx.spawn(async move |this, cx| match task.await {
             Ok(handle) => {
                 let _ = this.update(cx, |r, _| r.settings_win = Some(handle));
@@ -175,27 +175,6 @@ impl Root {
             Err(e) => tracing::warn!(error = %e, "janela de Configurações não abriu"),
         })
         .detach();
-    }
-
-    fn host_lines(&self) -> Vec<HostLine> {
-        self.ws
-            .hosts
-            .iter()
-            .map(|h| HostLine {
-                label: h.label.clone(),
-                address: self
-                    .hosts
-                    .iter()
-                    .find(|c| c.id == h.id)
-                    .map(|c| address(&c.endpoint))
-                    .unwrap_or_default(),
-                status: match &h.status {
-                    HostStatus::Connecting => "conectando…".to_owned(),
-                    HostStatus::Online => "conectado".to_owned(),
-                    HostStatus::Offline(e) => format!("fora do ar: {e}"),
-                },
-            })
-            .collect()
     }
 
     /// O ⚙ do rodapé: abre as Configurações; com aviso no `config.toml`
@@ -223,14 +202,5 @@ impl Root {
     #[must_use]
     pub fn live(&self) -> &Entity<LiveConfig> {
         &self.live
-    }
-}
-
-fn address(e: &exodus_proto::Endpoint) -> String {
-    match e {
-        exodus_proto::Endpoint::Unix(p) => format!("unix://{}", p.display()),
-        exodus_proto::Endpoint::Https(u) | exodus_proto::Endpoint::HttpsWithCa { url: u, .. } => {
-            u.clone()
-        }
     }
 }

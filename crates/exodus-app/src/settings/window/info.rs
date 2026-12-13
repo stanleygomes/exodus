@@ -1,5 +1,4 @@
-//! Hosts (a lista local e o host principal; adicionar remoto chega com a
-//! sincronização do M8) e Sobre (versão, licença, links, arquivos).
+//! Sobre (versão, licença, links, arquivos).
 
 use gpui::{
     AnyElement, ClickEvent, Context, IntoElement, ParentElement, SharedString, Styled, div, px,
@@ -12,47 +11,6 @@ use crate::settings::widgets::{card, dim, row, section, small_button};
 const REPO: &str = env!("CARGO_PKG_REPOSITORY");
 
 impl SettingsWindow {
-    pub(super) fn hosts_page(&self, cx: &mut Context<Self>) -> AnyElement {
-        let primary = self
-            .live
-            .read(cx)
-            .config()
-            .hosts
-            .primary
-            .clone()
-            .unwrap_or_else(|| "socket local".to_owned());
-        let hosts = self
-            .hosts
-            .iter()
-            .map(|h| {
-                row(
-                    h.label.clone(),
-                    Some(h.address.clone()),
-                    dim(h.status.clone()).into_any_element(),
-                )
-            })
-            .collect();
-        div()
-            .flex()
-            .flex_col()
-            .child(section("Máquinas"))
-            .child(card(hosts))
-            .child(section("Host principal"))
-            .child(card(vec![
-                row(
-                    "Casa",
-                    Some("de onde vem a lista de máquinas (sincronizada com o Rex)".into()),
-                    dim(primary).into_any_element(),
-                ),
-                row(
-                    "Adicionar host remoto",
-                    Some("por endereço ou pareamento: chega na próxima versão".into()),
-                    dim("em breve").into_any_element(),
-                ),
-            ]))
-            .into_any_element()
-    }
-
     pub(super) fn about_page(&self, cx: &mut Context<Self>) -> AnyElement {
         let version = env!("CARGO_PKG_VERSION");
         let commit = option_env!("EXODUS_COMMIT").unwrap_or("desenvolvimento");
