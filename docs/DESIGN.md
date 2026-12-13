@@ -30,7 +30,21 @@ Seguir o **espírito** (layout, ritmo, sobriedade), desenhado por nós: nada de 
   no hover (menu: renomear, fechar).
 - **Ponto azul no ícone** = aba com atividade/notificação não vista (bell). Some ao
   focar. É a ponte com as notificações nativas.
-- Arrastar para reordenar abas (dentro da sessão) e sessões (dentro do host).
+- **Ordenação** (decidido 2026-12-13), escolhida separado para **sessões** e
+  para **abas**, no botão de filtro do rodapé da lateral (`≡`):
+  - **Manual** (padrão): arrastar para reordenar. Abas: a ordem vai pro
+    servidor (`session.move_window`) e aparece igual no Mac/iPhone. Sessões: a
+    API não ordena sessões, então a ordem fica no `config.toml`.
+  - **Nome**: alfabética, sem diferenciar maiúsculas; números em ordem natural
+    (`api-2` antes de `api-10`).
+  - **Atividade**: primeiro o que precisa de você (bloqueado, erro, terminou e
+    não visto), depois trabalhando, depois o resto; empate segue a ordem manual.
+    Para a lista não "pular" o tempo todo, a posição só muda quando o estado
+    muda, com animação curta.
+  - Nome e Atividade são só **vista**: não alteram a ordem manual guardada.
+    Arrastar enquanto um deles está ativo troca para Manual a partir da ordem
+    que está na tela.
+- Hosts: sempre na ordem manual (arrastar).
 - Rodapé discreto: configurações e adicionar host.
 
 ## Linha da aba: ícone + rótulo (ref: `ios/IMG_8022`, `mac/IMG_8018`)
@@ -91,8 +105,8 @@ apagado + `⊕` (nova aba) + `⌄` (recolher). Cabeçalho do host: ícone
 
 ### Rodapé da lateral
 
-Configurações à esquerda; à direita busca (= troca rápida Ctrl+Shift+K). Filtro
-e "olho" do Rex ficam fora da v1.
+Configurações à esquerda; à direita busca (= troca rápida Ctrl+Shift+K) e `≡`
+(ordenação de sessões e abas). O "olho" do Rex fica fora da v1.
 
 ## Agentes: estado, atenção e histórico (ref: `ios/IMG_8023`)
 
