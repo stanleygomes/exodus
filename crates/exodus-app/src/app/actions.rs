@@ -195,7 +195,7 @@ impl Root {
         self.create_session(&host, &format!("sessão {n}"), cx);
     }
 
-    fn create_session(&mut self, host: &str, label: &str, cx: &mut Context<Self>) {
+    pub(super) fn create_session(&mut self, host: &str, label: &str, cx: &mut Context<Self>) {
         let Some(control) = self.control(host) else {
             return;
         };

@@ -236,6 +236,7 @@ impl Render for Root {
         if let Some(key) = self.want.take() {
             self.activate(&key, window, cx);
         }
+        self.open_waiting_editor(window, cx);
         self.sync_window_title(window);
         self.focus_confirm(window, cx);
         self.agents_frame(window, cx);

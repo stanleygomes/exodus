@@ -325,7 +325,7 @@ impl Root {
 
     /// A primeira aba a mostrar: a da sessão pedida (`--session`) ou da
     /// primeira sessão; a aba ativa dela no server, ou a primeira.
-    fn initial_tab(&self) -> Option<TabKey> {
+    pub(super) fn initial_tab(&self) -> Option<TabKey> {
         let host = self.ws.hosts.first()?;
         let wanted = self.initial.as_deref();
         let session = match wanted {

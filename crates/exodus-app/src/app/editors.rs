@@ -31,6 +31,9 @@ pub(super) struct EditorSlot {
     goto: HashMap<TabKey, (u32, u32)>,
     next: u64,
     file: Option<PathBuf>,
+    /// Arquivo pedido sem nenhuma aba para dar a sessão ("Editar atalhos"
+    /// com o server vazio): abre quando a sessão criada chegar.
+    waiting: Option<(PathBuf, Option<(u32, u32)>)>,
 }
 
 impl EditorSlot {
@@ -139,7 +142,9 @@ impl Root {
     }
 
     /// Abre `path` num editor (na linha/coluna, 1 = a primeira), na sessão
-    /// de `origin` (ou da aba ativa), logo depois dela.
+    /// de `origin`, logo depois dela. Sem `origin`: a aba ativa; sem ela, a
+    /// primeira aba da casa (a que a janela mostraria); sem nenhuma, cria a
+    /// sessão padrão no host local e abre quando ela chegar.
     pub(crate) fn open_editor(
         &mut self,
         path: PathBuf,
@@ -148,8 +153,14 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(origin) = origin.or_else(|| self.active.clone()) else {
-            return;
+        let origin = origin
+            .or_else(|| self.active.clone())
+            .or_else(|| self.initial_tab());
+        let Some(origin) = origin else {
+            self.editors.waiting = Some((path, at));
+            // Também é a sessão padrão: a lista que chegar vazia não cria outra.
+            self.created_default = true;
+            return self.create_session(LOCAL_HOST, crate::connection::NEW_SESSION_LABEL, cx);
         };
         let text = path.to_string_lossy().into_owned();
         if let Some(key) = self.ws.find_editor(&origin.host, &origin.session, &text) {
@@ -177,6 +188,16 @@ impl Root {
         }
         self.persist_editors(cx);
         self.activate(&key, window, cx);
+    }
+
+    /// Abre o arquivo que esperava uma sessão, se ela já chegou.
+    pub(super) fn open_waiting_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.editors.waiting.is_none() || self.initial_tab().is_none() {
+            return;
+        }
+        if let Some((path, at)) = self.editors.waiting.take() {
+            self.open_editor(path, at, None, window, cx);
+        }
     }
 
     /// A vista do editor da aba (criada agora, se preciso: lê o arquivo).
