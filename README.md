@@ -14,10 +14,17 @@ lateral, agentes, configurações, notas e Git estão a caminho
 
 - Linux com Wayland ou X11, glibc ≥ 2.35 (Ubuntu 22.04+)
 - `rex` instalado e o server rodando (`rex server install`)
+- Bibliotecas (já vêm no Ubuntu desktop): `libxcb1 libxkbcommon0
+  libxkbcommon-x11-0 libwayland-client0 libwayland-egl1 libegl1`
 
 ## Instalar
 
-Ainda sem release. Por enquanto, compile.
+Ainda sem release (sai depois da v1). Cada release terá três formatos:
+
+- `.deb`: `sudo apt install ./exodus-vX.Y.Z-linux-amd64.deb`
+- `.tar.gz`: `tar xzf exodus-*.tar.gz && exodus-*/install.sh`
+- AppImage: `chmod +x exodus-*.AppImage && ./exodus-*.AppImage` (pede `fuse3`)
+- Do código: `make install` (em `~/.local`; `make uninstall` desfaz)
 
 ## Compilar
 
