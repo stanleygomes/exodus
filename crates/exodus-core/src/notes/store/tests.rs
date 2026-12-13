@@ -188,3 +188,22 @@ fn conflict_found_at_save_time_and_use_disk() {
     assert_eq!(n.content(), "remote");
     assert!(!n.is_dirty() && !n.has_conflict());
 }
+
+#[test]
+fn summary_and_head_read_only_the_start() {
+    let (_d, s) = store();
+    let big = format!("# Big\n\nfirst\n{}", "é".repeat(2_000_000));
+    s.write("big", &big).expect("write");
+    let summary = s.summary("big").expect("summary");
+    assert_eq!(
+        (summary.title.as_str(), summary.preview.as_str()),
+        ("Big", "first")
+    );
+    // 13 bytes of header, then 2-byte characters: an odd limit splits one.
+    let head = s.read_head("big", 20).expect("head");
+    assert_eq!(head, format!("# Big\n\nfirst\n{}", "é".repeat(3)));
+    assert!(matches!(
+        s.read_head("nope", 9),
+        Err(NoteError::NotFound(_))
+    ));
+}

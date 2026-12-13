@@ -1,6 +1,7 @@
 //! Notas na busca global (Ctrl+Shift+K): itens `Item::note` do
-//! `exodus_core::search` lidos da pasta na hora em que a busca abre (não
-//! cria o painel nem a vista das notas).
+//! `exodus_core::search` lidos da pasta quando a busca abre, numa thread
+//! de fundo (a busca abre na hora com as abas; as notas chegam depois).
+//! Não cria o painel nem a vista das notas.
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -11,7 +12,7 @@ use exodus_core::search::Item;
 /// Notas lidas no máximo (as mais recentes).
 const MAX_NOTES: usize = 2000;
 /// Conteúdo indexado por nota, em bytes (o começo basta para achar).
-const MAX_CONTENT: usize = 64 * 1024;
+const MAX_CONTENT: u64 = 64 * 1024;
 
 /// Título e prévia de uma nota, para a linha do resultado.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -24,6 +25,7 @@ pub struct NoteInfo {
 
 /// Itens das notas de `dir` e o título/prévia de cada uma (pelo ID).
 /// Pasta ilegível = nenhuma nota (a busca de abas segue funcionando).
+/// Lê o disco: chame fora da thread da UI.
 #[must_use]
 pub fn search_items(dir: &Path) -> (Vec<Item>, HashMap<String, NoteInfo>) {
     let notes = match NoteStore::new(dir).and_then(|s| Ok((s.list()?, s))) {
@@ -37,14 +39,8 @@ pub fn search_items(dir: &Path) -> (Vec<Item>, HashMap<String, NoteInfo>) {
     let mut items = Vec::new();
     let mut info = HashMap::new();
     for note in list.into_iter().take(MAX_NOTES) {
-        let mut content = store.read(&note.id).unwrap_or_default();
-        if content.len() > MAX_CONTENT {
-            let mut cut = MAX_CONTENT;
-            while !content.is_char_boundary(cut) {
-                cut -= 1;
-            }
-            content.truncate(cut);
-        }
+        // Só o começo: uma nota de 2 MB custa o mesmo que uma curta.
+        let content = store.read_head(&note.id, MAX_CONTENT).unwrap_or_default();
         items.push(Item::note(&note.id, &note.title, &content));
         let entry = NoteInfo {
             title: note.title,

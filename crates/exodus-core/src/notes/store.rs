@@ -1,7 +1,7 @@
 //! The notes folder: list, create, rename, delete, search, atomic write.
 
 use std::fs;
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::SystemTime;
@@ -12,6 +12,9 @@ use super::name::{sanitize, validate_id};
 const EXT: &str = "md";
 const TRASH: &str = ".trash";
 const PREVIEW_CHARS: usize = 80;
+/// Bytes read to build a summary: title and preview are in the first
+/// lines, so a 2 MB note costs the same as a short one.
+const SUMMARY_BYTES: u64 = 8 * 1024;
 static TMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 /// A note as shown in the list.
@@ -63,6 +66,12 @@ impl NoteStore {
     /// Reads the content of a note.
     pub fn read(&self, id: &str) -> Result<String, NoteError> {
         fs::read_to_string(self.path(id)?).map_err(|e| not_found(e, id))
+    }
+
+    /// Reads at most the first `limit` bytes of a note (indexing does not
+    /// need all of a huge one), cut at a whole UTF-8 character.
+    pub fn read_head(&self, id: &str, limit: u64) -> Result<String, NoteError> {
+        read_head(&self.path(id)?, limit).map_err(|e| not_found(e, id))
     }
 
     /// Writes a note atomically (temp file in the same folder, then rename).
@@ -154,7 +163,9 @@ impl NoteStore {
         Ok(hits.into_iter().map(|(_, n)| n).collect())
     }
 
-    fn summary(&self, id: &str) -> Result<NoteSummary, NoteError> {
+    /// The list entry of one note (reads only the start of the file):
+    /// after a save, update that entry instead of listing again.
+    pub fn summary(&self, id: &str) -> Result<NoteSummary, NoteError> {
         summarize(&self.path(id)?).ok_or_else(|| NoteError::NotFound(id.to_owned()))
     }
 }
@@ -208,7 +219,7 @@ fn summarize(path: &Path) -> Option<NoteSummary> {
         return None;
     }
     let modified = fs::metadata(path).ok()?.modified().ok()?;
-    let content = fs::read_to_string(path).unwrap_or_default();
+    let content = read_head(path, SUMMARY_BYTES).unwrap_or_default();
     let (title, preview) = title_and_preview(&content, id);
     Some(NoteSummary {
         id: id.to_owned(),
@@ -216,6 +227,27 @@ fn summarize(path: &Path) -> Option<NoteSummary> {
         modified,
         preview,
     })
+}
+
+/// The first `limit` bytes of a file as text, cut at the last whole
+/// UTF-8 character (a multi-byte one split by the limit is dropped).
+fn read_head(path: &Path, limit: u64) -> io::Result<String> {
+    let mut buf = Vec::new();
+    fs::File::open(path)?.take(limit).read_to_end(&mut buf)?;
+    match String::from_utf8(buf) {
+        Ok(text) => Ok(text),
+        Err(e) => {
+            let (cut, valid) = (
+                e.utf8_error().error_len().is_none(),
+                e.utf8_error().valid_up_to(),
+            );
+            let mut bytes = e.into_bytes();
+            if cut {
+                bytes.truncate(valid);
+            }
+            Ok(String::from_utf8_lossy(&bytes).into_owned())
+        }
+    }
 }
 
 /// Title (first non-empty line if it is a `# ` heading, else `fallback`) and
