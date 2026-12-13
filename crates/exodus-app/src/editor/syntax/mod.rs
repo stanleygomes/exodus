@@ -14,11 +14,21 @@ pub use highlighter::TreeSitter;
 pub use kind::{SyntaxTheme, TokenKind};
 
 use super::lang::Lang;
+use crate::text_edit::buffer::Buffer;
 
 /// Realce para `lang` (carrega a gramática se ainda não estava).
 #[must_use]
 pub fn for_lang(lang: Lang, theme: SyntaxTheme) -> Option<TreeSitter> {
     TreeSitter::new(grammar::registry().get(lang)?, theme)
+}
+
+/// Realce para `lang` já com o primeiro parse de `buffer` (para rodar
+/// numa tarefa de fundo: a gramática e a consulta compilam aqui).
+#[must_use]
+pub fn prepared(lang: Lang, theme: SyntaxTheme, buffer: &Buffer) -> Option<TreeSitter> {
+    let mut ts = for_lang(lang, theme)?;
+    ts.prime(buffer);
+    Some(ts)
 }
 
 #[cfg(test)]

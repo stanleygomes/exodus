@@ -5,7 +5,7 @@
 //!
 //! Nasce quando a aba é focada; o arquivo é lido numa tarefa de fundo
 //! (arquivo grande não trava a janela) e a gramática da linguagem só é
-//! carregada nessa hora.
+//! carregada nessa hora, também no fundo (primeiro desenho sem cor).
 
 use std::path::PathBuf;
 
@@ -17,7 +17,7 @@ use gpui::{
 use super::file::{self, Loaded, Stamp};
 use super::lang::Lang;
 use super::style;
-use crate::text_edit::highlight::{Highlighter, Plain};
+use crate::text_edit::highlight::Plain;
 use crate::text_edit::{EditorEvent, TextEditor, rgba_color};
 
 /// O que a aba avisa à casca.
@@ -71,6 +71,8 @@ pub struct EditorTab {
     pub(super) diff: Option<super::diff_pane::DiffPane>,
     /// Fechar depois de salvar (Salvar e fechar).
     pub(super) close_after_save: bool,
+    /// Busca de fundo em arquivo grande (a nova cancela a anterior).
+    pub(super) find_task: Option<Task<()>>,
     pub(super) _watch: Option<(notify::RecommendedWatcher, Task<()>)>,
     pub(super) _subs: Vec<Subscription>,
 }
@@ -102,6 +104,7 @@ impl EditorTab {
             modified: false,
             diff: None,
             close_after_save: false,
+            find_task: None,
             _watch: None,
             _subs: Vec::new(),
         };
@@ -205,27 +208,47 @@ impl EditorTab {
         cx.notify();
     }
 
-    fn highlighter(&self, len: usize, cx: &App) -> Box<dyn Highlighter> {
-        let big = len > super::syntax::highlighter::MAX_HIGHLIGHT_BYTES;
-        match self.lang.filter(|_| !big) {
-            Some(lang) => super::syntax::for_lang(lang, style::syntax_theme(cx))
-                .map_or_else(|| Box::new(Plain) as Box<dyn Highlighter>, |h| Box::new(h)),
-            None => Box::new(Plain),
-        }
+    /// Realce numa tarefa de fundo: carregar a gramática (compilar a
+    /// consulta) e o primeiro parse saem da thread da janela; até lá o
+    /// texto aparece sem cor.
+    fn load_syntax(&self, ed: &Entity<TextEditor>, cx: &mut Context<Self>) {
+        let m = ed.read(cx).model();
+        let big = m.buffer().len() > super::syntax::highlighter::MAX_HIGHLIGHT_BYTES;
+        let Some(lang) = self.lang.filter(|_| !big) else {
+            return;
+        };
+        let (buffer, version) = (m.buffer().clone(), m.version());
+        let theme = style::syntax_theme(cx);
+        let task =
+            cx.background_spawn(async move { super::syntax::prepared(lang, theme, &buffer) });
+        let ed = ed.downgrade();
+        cx.spawn(async move |_, cx| {
+            let Some(mut ts) = task.await else { return };
+            let _ = ed.update(cx, |e, cx| {
+                if e.model().version() != version {
+                    ts.invalidate(); // editou enquanto parseava: parse inteiro
+                }
+                e.set_highlighter(Box::new(ts), cx);
+            });
+        })
+        .detach();
     }
 
     fn build_editor(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
         let theme = style::active_theme(cx);
         let st = style::code_style(&self.mono, &theme, self.lang);
-        let hl = self.highlighter(text.len(), cx);
         let ro = self.read_only.is_some();
         let ed = cx.new(|cx| {
-            let mut e = TextEditor::new(text, st, hl, cx);
+            let mut e = TextEditor::new(text, st, Box::new(Plain), cx);
             e.set_read_only(ro);
             e
         });
+        self.load_syntax(&ed, cx);
         let sub = cx.subscribe_in(&ed, window, |t, _, e: &EditorEvent, window, cx| match e {
-            EditorEvent::Changed => t.sync_modified(cx),
+            EditorEvent::Changed => {
+                t.sync_modified(cx);
+                t.refresh_find(cx);
+            }
             EditorEvent::Escape => t.close_bar(window, cx),
             EditorEvent::Submit => {}
         });

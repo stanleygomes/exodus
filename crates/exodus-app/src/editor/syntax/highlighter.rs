@@ -52,6 +52,17 @@ impl TreeSitter {
         })
     }
 
+    /// Faz o primeiro parse agora (numa tarefa de fundo).
+    pub fn prime(&mut self, buffer: &Buffer) {
+        let _ = self.ensure_parsed(buffer);
+    }
+
+    /// Esquece a árvore: o texto mudou sem as trocas chegarem aqui.
+    pub fn invalidate(&mut self) {
+        self.tree = None;
+        self.dirty = true;
+    }
+
     /// Troca as cores (tema novo).
     pub fn set_theme(&mut self, theme: SyntaxTheme) {
         self.theme = theme;

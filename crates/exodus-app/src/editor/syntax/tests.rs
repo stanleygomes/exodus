@@ -202,12 +202,34 @@ fn web_e_outros() {
     );
 }
 
+/// Prova a preguiça do [`Registry`] (um registro novo não carrega nada
+/// até pedirem uma linguagem), não a abertura do app: lá a gramática só
+/// é pedida em `EditorTab::load_syntax`, numa tarefa de fundo, quando um
+/// arquivo da linguagem abre.
 #[test]
-fn gramatica_so_carrega_quando_usada() {
+fn registro_novo_so_carrega_a_gramatica_pedida() {
     let reg = Registry::default();
     assert!(reg.loaded().is_empty(), "nada na abertura");
     assert!(reg.get(Lang::Toml).is_some());
     assert_eq!(reg.loaded(), [Lang::Toml]);
+}
+
+#[test]
+fn realce_preparado_no_fundo_ja_vem_parseado() {
+    let src = "fn a() {}\n";
+    let m = TextModel::new(src);
+    let mut ts = super::prepared(
+        Lang::Rust,
+        SyntaxTheme::from_term(&exodus_dark()),
+        m.buffer(),
+    )
+    .unwrap();
+    assert_eq!(ts.parses, 1);
+    assert_eq!(kind_of(&mut ts, &m, "fn a"), Some(K::Keyword));
+    assert_eq!(ts.parses, 1, "desenhar não reparseia");
+    ts.invalidate();
+    let _ = ts.tokens(m.buffer(), 0..1);
+    assert_eq!(ts.parses, 2);
 }
 
 #[test]

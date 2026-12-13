@@ -13,9 +13,14 @@ use gpui::{
 use super::tab::EditorTab;
 use crate::app::theme::{BORDER, TEXT_DIM};
 use crate::notes::style::{button, field};
+use crate::text_edit::buffer::Buffer;
 use crate::text_edit::model::{After, Selection};
 use crate::text_edit::search;
 use crate::text_edit::{EditorEvent, TextEditor, rgba_color};
+
+/// Até este tamanho a busca roda na hora, a cada tecla; acima, no fundo.
+const SYNC_FIND_BYTES: usize = 1024 * 1024;
+const FIND_DEBOUNCE: std::time::Duration = std::time::Duration::from_millis(120);
 
 /// A barra aberta.
 pub enum Bar {
@@ -153,25 +158,56 @@ impl EditorTab {
         }
     }
 
-    /// Refaz a lista de ocorrências (texto ou busca mudou).
+    /// Refaz a lista de ocorrências (texto ou busca mudou); arquivo grande
+    /// busca no fundo após uma pausa (a tarefa nova cancela a anterior).
     pub(super) fn refresh_find(&mut self, cx: &mut Context<Self>) {
+        let Some((buffer, q, case, at)) = self.find_input(cx) else {
+            return;
+        };
+        if buffer.len() <= SYNC_FIND_BYTES {
+            let found = search::find_all(&buffer, &q, case);
+            return self.set_matches(found, at, cx);
+        }
+        let task = cx.background_spawn(async move { search::find_all(&buffer, &q, case) });
+        self.find_task = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(FIND_DEBOUNCE).await;
+            let found = task.await;
+            let _ = this.update(cx, |t, cx| t.set_matches(found, at, cx));
+        }));
+    }
+
+    /// Refaz a lista agora (antes de substituir: nada de ocorrência velha).
+    fn refresh_find_now(&mut self, cx: &mut Context<Self>) {
+        self.find_task = None;
+        if let Some((buffer, q, case, at)) = self.find_input(cx) {
+            let found = search::find_all(&buffer, &q, case);
+            self.set_matches(found, at, cx);
+        }
+    }
+
+    /// Texto (cópia barata da rope), busca, caixa e onde está o cursor.
+    fn find_input(&self, cx: &gpui::App) -> Option<(Buffer, String, bool, usize)> {
+        let ed = self.editor()?;
+        let Some(Bar::Find { query, case, .. }) = &self.bar else {
+            return None;
+        };
+        let m = ed.read(cx).model();
+        let at = m.selection().range().start;
+        Some((m.buffer().clone(), query.read(cx).text(), *case, at))
+    }
+
+    fn set_matches(&mut self, found: Vec<Range<usize>>, at: usize, cx: &mut Context<Self>) {
         let Some(ed) = self.editor().cloned() else {
             return;
         };
         let Some(Bar::Find {
-            query,
-            matches,
-            current,
-            case,
-            ..
+            matches, current, ..
         }) = &mut self.bar
         else {
             return;
         };
-        let q = query.read(cx).text();
-        let m = ed.read(cx).model();
-        *matches = search::find_all(m.buffer(), &q, *case);
-        *current = search::nearest(matches, m.selection().range().start);
+        *matches = found;
+        *current = search::nearest(matches, at);
         let (found, cur) = (matches.clone(), *current);
         ed.update(cx, |e, cx| e.set_found(found, cur, cx));
         cx.notify();
@@ -226,6 +262,7 @@ impl EditorTab {
         let (Some(ed), Some(with)) = (self.editor().cloned(), self.replacement(cx)) else {
             return;
         };
+        self.refresh_find_now(cx);
         let Some(Bar::Find {
             matches,
             current: Some(c),
@@ -249,6 +286,7 @@ impl EditorTab {
         let (Some(ed), Some(with)) = (self.editor().cloned(), self.replacement(cx)) else {
             return;
         };
+        self.refresh_find_now(cx);
         let Some(Bar::Find { matches, .. }) = &self.bar else {
             return;
         };

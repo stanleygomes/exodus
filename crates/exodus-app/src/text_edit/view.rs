@@ -210,6 +210,22 @@ impl TextEditor {
         cx.notify();
     }
 
+    /// Recarga de fora sem edição local: texto novo sem histórico, o
+    /// cursor e a rolagem ficam (não avisa `Changed`).
+    pub fn replace_clean(&mut self, text: &str, cx: &mut Context<Self>) {
+        self.model.replace_clean(text);
+        cx.notify();
+    }
+
+    /// Troca o realce (o de sintaxe chega de uma tarefa de fundo). As
+    /// trocas do diário até aqui já estão no texto que ele viu.
+    pub fn set_highlighter(&mut self, highlighter: Box<dyn Highlighter>, cx: &mut Context<Self>) {
+        let _ = self.model.take_changes();
+        self.highlighter = highlighter;
+        self.spans_key = None;
+        cx.notify();
+    }
+
     /// Outro documento: texto novo, sem histórico, no topo.
     pub fn reset(&mut self, text: &str, cx: &mut Context<Self>) {
         self.model.reset(text);

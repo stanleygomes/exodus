@@ -21,6 +21,11 @@ use exodus_core::keymap::EditorAction;
 
 /// Espera depois de um evento do disco (salvar gera vários).
 const DISK_DEBOUNCE: Duration = Duration::from_millis(150);
+/// Espera máxima com o disco mudando sem parar (log).
+const DISK_MAX_WAIT: Duration = Duration::from_secs(1);
+
+/// O que a conferência do disco achou (ver `disk_checked`).
+type DiskCheck = Result<Option<Option<Result<Loaded, FileError>>>, FileError>;
 
 impl EditorTab {
     /// Teclas do mapa redefinível, antes do editor de texto.
@@ -110,25 +115,52 @@ impl EditorTab {
     }
 
     /// Relê do disco (descarta o que não foi salvo; dá para desfazer).
+    /// A leitura roda numa tarefa de fundo.
     pub(super) fn reload(&mut self, cx: &mut Context<Self>) {
+        let path = self.path.clone();
+        let task = cx.background_spawn(async move { file::load(&path) });
+        cx.spawn(async move |this, cx| {
+            let loaded = task.await;
+            let _ = this.update(cx, |t, cx| t.apply_reload(loaded, true, cx));
+        })
+        .detach();
+    }
+
+    /// O texto relido chegou. `user` = pedido pelo botão (dá para
+    /// desfazer); senão é a recarga automática, que troca sem histórico
+    /// e desiste se houve edição local enquanto lia.
+    fn apply_reload(
+        &mut self,
+        loaded: Result<Loaded, FileError>,
+        user: bool,
+        cx: &mut Context<Self>,
+    ) {
         let Some(ed) = self.editor().cloned() else {
             return;
         };
-        match file::load(&self.path) {
+        match loaded {
+            Ok(Loaded::Text { .. }) if !user && self.modified => {
+                self.notice = Some(Notice::DiskChanged);
+            }
             Ok(Loaded::Text { text, stamp, .. }) => {
                 self.stamp = Some(stamp);
                 ed.update(cx, |e, cx| {
-                    e.set_text(&text, cx);
-                    e.mark_saved(cx);
+                    if user {
+                        e.set_text(&text, cx);
+                        e.mark_saved(cx);
+                    } else {
+                        e.replace_clean(&text, cx);
+                    }
                 });
                 self.notice = None;
                 self.sync_modified(cx);
                 self.refresh_marks(cx);
+                self.refresh_find(cx);
             }
             Ok(_) => {
                 self.notice = Some(Notice::Info(
                     "O arquivo virou binário ou grande demais.".into(),
-                ))
+                ));
             }
             Err(e) => self.notice = Some(Notice::Info(format!("{e}").into())),
         }
@@ -149,8 +181,19 @@ impl EditorTab {
         };
         let task = cx.spawn_in(window, async move |this, cx| {
             while rx.recv().await.is_ok() {
-                cx.background_executor().timer(DISK_DEBOUNCE).await;
-                while rx.try_recv().is_ok() {}
+                // Espera o disco sossegar (no máximo `DISK_MAX_WAIT`): log
+                // que muda direto relê no máximo uma vez nesse tempo.
+                let started = std::time::Instant::now();
+                loop {
+                    cx.background_executor().timer(DISK_DEBOUNCE).await;
+                    let mut more = false;
+                    while rx.try_recv().is_ok() {
+                        more = true;
+                    }
+                    if !more || started.elapsed() >= DISK_MAX_WAIT {
+                        break;
+                    }
+                }
                 if this.update_in(cx, |t, _, cx| t.on_disk(cx)).is_err() {
                     break;
                 }
@@ -159,13 +202,33 @@ impl EditorTab {
         self._watch = Some((watcher, task));
     }
 
-    /// Algo mudou na pasta: se foi o arquivo, recarrega ou avisa.
+    /// Algo mudou na pasta: confere (e relê, sem edição local) numa
+    /// tarefa de fundo; o arquivo mudado recarrega ou avisa.
     fn on_disk(&mut self, cx: &mut Context<Self>) {
         let Some(stamp) = self.stamp else { return };
-        match file::unchanged(&self.path, &stamp) {
-            Ok(true) => {}
-            Ok(false) if self.modified => self.notice = Some(Notice::DiskChanged),
-            Ok(false) => self.reload(cx),
+        let (path, read) = (self.path.clone(), !self.modified);
+        let task = cx.background_spawn(async move {
+            match file::unchanged(&path, &stamp) {
+                Ok(true) => Ok(None),
+                Ok(false) => Ok(Some(read.then(|| file::load(&path)))),
+                Err(e) => Err(e),
+            }
+        });
+        cx.spawn(async move |this, cx| {
+            let checked = task.await;
+            let _ = this.update(cx, |t, cx| t.disk_checked(checked, cx));
+        })
+        .detach();
+    }
+
+    /// Resultado da conferência: `None` = igual; `Some(None)` = mudou (não
+    /// lido, há edição local); `Some(Some(_))` = mudou e já foi lido.
+    fn disk_checked(&mut self, checked: DiskCheck, cx: &mut Context<Self>) {
+        match checked {
+            Ok(None) => {}
+            Ok(Some(Some(loaded))) => self.apply_reload(loaded, false, cx),
+            Ok(Some(None)) if self.modified => self.notice = Some(Notice::DiskChanged),
+            Ok(Some(None)) => self.on_disk(cx),
             Err(FileError::Missing) => {
                 self.notice = Some(Notice::Info("O arquivo foi apagado ou movido.".into()));
             }
