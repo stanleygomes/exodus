@@ -143,6 +143,26 @@ pub fn snapshot(
     out
 }
 
+/// As abas que perderam a sessão e esperam outra do host, para a lista
+/// gravada continuar com elas (na sessão de antes).
+#[must_use]
+pub fn stranded(ws: &Workspace, previous: &[SavedTab]) -> Vec<SavedTab> {
+    ws.stranded()
+        .map(|(key, path)| {
+            let id = key.window.as_str().to_owned();
+            let old = previous.iter().find(|t| t.id == id);
+            SavedTab {
+                line: old.map_or(0, |t| t.line),
+                pos: old.map_or(0, |t| t.pos),
+                id,
+                host: key.host.clone(),
+                session: key.session.as_str().to_owned(),
+                path: path.to_owned(),
+            }
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

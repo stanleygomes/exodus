@@ -67,6 +67,7 @@ impl Workspace {
     /// (`FetchInfo`), porque o estado do agente, o processo e a pasta podem
     /// ter mudado sem evento e a view reaproveita a aba com o mesmo bloco.
     pub fn set_sessions(&mut self, host: &str, list: &[SessionSummary]) -> Vec<Effect> {
+        self.rescue_editors(host, |id| list.iter().any(|l| l.session_id == *id));
         let Some(h) = self.host_mut(host) else {
             return Vec::new();
         };
@@ -166,6 +167,7 @@ impl Workspace {
                 }]
             }
             Event::SessionDestroyed { session_id } => {
+                self.rescue_editors(host, |id| id != session_id);
                 if let Some(h) = self.host_mut(host) {
                     h.sessions.retain(|s| s.id != *session_id);
                 }
@@ -361,6 +363,7 @@ impl Workspace {
             hosts,
             icons,
             agents,
+            ..
         } = self;
         let Some(tab) = find_tab_mut(hosts, key) else {
             return Vec::new();

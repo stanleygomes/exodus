@@ -1,5 +1,10 @@
 //! Abas de editor no modelo da lateral: locais (o Rex não as conhece),
 //! com ícone da linguagem e o "modificado" (●). Sem GPUI.
+//!
+//! Sessão que some (destruída, fora da lista, host removido) não leva as
+//! abas de editor junto: elas vão para outra sessão do mesmo host ou
+//! esperam uma ([`Workspace::stranded`]). Nunca para outro host: o
+//! caminho é do host de origem.
 
 use std::path::Path;
 
@@ -124,6 +129,74 @@ impl Workspace {
             host: host.to_owned(),
             session: session.clone(),
             window: tab.window.clone(),
+        })
+    }
+
+    /// Antes de tirar do host as sessões que não passam em `keep`: as
+    /// abas de editor delas vão para o fim da primeira sessão do host que
+    /// fica; sem nenhuma, esperam em [`Workspace::stranded`]. Uma vista
+    /// modificada nunca some.
+    pub(super) fn rescue_editors(&mut self, host: &str, keep: impl Fn(&SessionId) -> bool) {
+        let Self {
+            hosts, stranded, ..
+        } = self;
+        let Some(h) = hosts.iter_mut().find(|h| h.id == host) else {
+            return;
+        };
+        let gone: Vec<SessionId> = h
+            .sessions
+            .iter()
+            .filter(|s| !keep(&s.id))
+            .map(|s| s.id.clone())
+            .collect();
+        let mut moved = Vec::new();
+        for s in h.sessions.iter_mut().filter(|s| gone.contains(&s.id)) {
+            let (eds, rest): (Vec<Tab>, Vec<Tab>) = std::mem::take(&mut s.tabs)
+                .into_iter()
+                .partition(|t| matches!(t.kind, TabKind::Editor { .. }));
+            s.tabs = rest;
+            moved.extend(eds.into_iter().map(|t| (s.id.clone(), t)));
+        }
+        match h.sessions.iter_mut().find(|s| !gone.contains(&s.id)) {
+            Some(target) => target.tabs.extend(moved.into_iter().map(|(_, t)| t)),
+            None => stranded.extend(moved.into_iter().map(|(session, t)| {
+                let key = TabKey {
+                    host: host.to_owned(),
+                    session,
+                    window: t.window.clone(),
+                };
+                (key, t)
+            })),
+        }
+    }
+
+    /// Põe as abas que esperavam na sessão de antes (se voltou) ou na
+    /// primeira do host delas, no fim; `true` se alguma voltou.
+    pub fn place_stranded(&mut self) -> bool {
+        let Self {
+            hosts, stranded, ..
+        } = self;
+        let before = stranded.len();
+        let mut keep = Vec::new();
+        for (key, tab) in stranded.drain(..) {
+            let target = hosts.iter_mut().find(|h| h.id == key.host).and_then(|h| {
+                let back = h.sessions.iter().position(|s| s.id == key.session);
+                h.sessions.get_mut(back.unwrap_or(0))
+            });
+            match target {
+                Some(s) => s.tabs.push(tab),
+                None => keep.push((key, tab)),
+            }
+        }
+        *stranded = keep;
+        stranded.len() != before
+    }
+
+    /// As abas de editor esperando sessão, com a chave de antes.
+    pub fn stranded(&self) -> impl Iterator<Item = (&TabKey, &str)> {
+        self.stranded.iter().filter_map(|(k, t)| match &t.kind {
+            TabKind::Editor { path, .. } => Some((k, path.as_str())),
+            TabKind::Terminal => None,
         })
     }
 

@@ -233,6 +233,9 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   linguagem; arquivo já aberto na sessão só ganha o foco.
 - **Lista salva** em `~/.local/state/exodus/editors.json` (sessão,
   posição, caminho, linha do cursor), gravada ao abrir/fechar e ao sair.
+  Sessão que some (destruída, fora da lista, host removido) não leva as
+  abas de editor: vão para outra sessão do mesmo host (a vista, com o ●,
+  segue a aba) ou esperam uma sessão do host, continuando na lista.
   Na abertura volta ao modelo **sem ler os arquivos**: a vista (e a
   leitura, numa tarefa de fundo) só nasce quando a aba é focada. Volta
   só quando a sessão já tem as abas do Rex (senão perderia a posição);

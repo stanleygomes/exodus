@@ -8,6 +8,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+use exodus_proto::WindowId;
 use gpui::{AppContext, Context, Entity, SharedString, Subscription, Window};
 
 use super::{LOCAL_HOST, Root};
@@ -58,6 +59,11 @@ impl EditorSlot {
         self.views.get(key)
     }
 
+    /// A chave atual da aba de editor `id`.
+    fn key_of(&self, id: &WindowId) -> Option<TabKey> {
+        self.views.keys().find(|k| k.window == *id).cloned()
+    }
+
     /// As abas com mudança não salva (●), em ordem estável.
     pub(super) fn modified(&self, cx: &gpui::App) -> Vec<TabKey> {
         let mut keys: Vec<TabKey> = self
@@ -87,8 +93,12 @@ impl EditorSlot {
 }
 
 impl Root {
-    /// Põe no modelo as abas guardadas cuja sessão já chegou.
+    /// Põe no modelo as abas guardadas cuja sessão já chegou, as que
+    /// perderam a sessão e esperavam uma, e acompanha as que mudaram de
+    /// sessão (a vista segue a aba).
     pub(super) fn restore_editors(&mut self) {
+        self.ws.place_stranded();
+        self.follow_moved_editors();
         if self.editors.pending.is_empty() {
             return;
         }
@@ -102,6 +112,28 @@ impl Root {
                 .map_or(0, |t| t.line);
             if line > 0 {
                 self.editors.goto.insert(key, (line + 1, 1));
+            }
+        }
+    }
+
+    /// Aba de editor que mudou de sessão (a dela sumiu): a vista, o
+    /// "ir para" e a aba ativa passam para a chave nova.
+    fn follow_moved_editors(&mut self) {
+        let now: HashMap<WindowId, TabKey> = self
+            .ws
+            .editors()
+            .into_iter()
+            .map(|(k, ..)| (k.window.clone(), k))
+            .collect();
+        rekey(&mut self.editors.views, &now);
+        rekey(&mut self.editors.subs, &now);
+        rekey(&mut self.editors.goto, &now);
+        for slot in [&mut self.active, &mut self.want, &mut self.fallback] {
+            if let Some(k) = slot.as_mut()
+                && k.is_local()
+                && let Some(new) = now.get(&k.window)
+            {
+                k.clone_from(new);
             }
         }
     }
@@ -163,19 +195,21 @@ impl Root {
         let mono = self.font.family.clone();
         let file = PathBuf::from(path);
         let view = cx.new(|cx| EditorTab::new(file, goto, remote, mono, window, cx));
-        let k = key.clone();
-        let sub = cx.subscribe_in(
-            &view,
-            window,
-            move |r, _, e: &TabEvent, window, cx| match e {
+        // A aba pode mudar de sessão: acha a chave atual pelo ID.
+        let id = key.window.clone();
+        let sub = cx.subscribe_in(&view, window, move |r, _, e: &TabEvent, window, cx| {
+            let Some(k) = r.editors.key_of(&id) else {
+                return;
+            };
+            match e {
                 TabEvent::Modified(m) => {
                     if r.ws.set_modified(&k, *m) {
                         cx.notify();
                     }
                 }
                 TabEvent::Close => r.remove_editor(&k, window, cx),
-            },
-        );
+            }
+        });
         self.editors.subs.insert(key.clone(), sub);
         self.editors.views.insert(key.clone(), view.clone());
         self.sync_config_notice(cx);
@@ -246,7 +280,9 @@ impl Root {
         };
         let views = &self.editors.views;
         let line = |k: &TabKey| views.get(k).and_then(|v| v.read(cx).cursor_line(cx));
-        let list = saved::snapshot(&self.ws, &self.editors.pending, line, &self.editors.saved);
+        let mut pending = self.editors.pending.clone();
+        pending.extend(saved::stranded(&self.ws, &self.editors.saved));
+        let list = saved::snapshot(&self.ws, &pending, line, &self.editors.saved);
         if list == self.editors.saved {
             return;
         }
@@ -264,4 +300,18 @@ fn same_file(a: &Path, b: &Path) -> bool {
             (std::fs::canonicalize(a), std::fs::canonicalize(b)),
             (Ok(x), Ok(y)) if x == y
         )
+}
+
+/// Troca as chaves de `map` cuja aba mudou de sessão (mesmo ID).
+fn rekey<V>(map: &mut HashMap<TabKey, V>, now: &HashMap<WindowId, TabKey>) {
+    let moved: Vec<TabKey> = map
+        .keys()
+        .filter(|k| now.get(&k.window).is_some_and(|n| n != *k))
+        .cloned()
+        .collect();
+    for old in moved {
+        if let (Some(v), Some(new)) = (map.remove(&old), now.get(&old.window)) {
+            map.insert(new.clone(), v);
+        }
+    }
 }

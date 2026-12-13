@@ -185,6 +185,9 @@ pub struct Workspace {
     pub hosts: Vec<Host>,
     icons: icons::IconState,
     agents: agents::Agents,
+    /// Abas de editor cuja sessão sumiu sem outra no host para recebê-las
+    /// (com a chave antiga): esperam uma sessão do host (`editors`).
+    stranded: Vec<(TabKey, Tab)>,
 }
 
 impl Workspace {
@@ -337,5 +340,7 @@ impl Workspace {
 mod tests;
 #[cfg(test)]
 mod tests_agents;
+#[cfg(test)]
+mod tests_editors;
 #[cfg(test)]
 mod tests_sessions;
