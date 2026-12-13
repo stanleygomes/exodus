@@ -47,6 +47,13 @@ pub trait GitRunner: Send + Sync {
 ///
 /// Sets `GIT_OPTIONAL_LOCKS=0`, `LC_ALL=C`, no pager, no prompts and no
 /// editor, and clears `GIT_DIR`, `GIT_WORK_TREE` and `GIT_INDEX_FILE`.
+///
+/// Pathspecs are always literal (`GIT_LITERAL_PATHSPECS=1`): a file named
+/// `x*` or `[ab].txt` only ever means that file, so discarding or
+/// cleaning it can never touch its neighbours. `git stash` is the one
+/// exception: with `--include-untracked` it cleans through a `:/` magic
+/// pathspec that literal mode breaks (the files would stay behind), so it
+/// gets `GIT_NOGLOB_PATHSPECS=1` instead (globs off, magic on).
 #[derive(Debug, Clone, Default)]
 pub struct LocalRunner {
     program: Option<OsString>,
@@ -88,6 +95,12 @@ impl LocalRunner {
         for var in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"] {
             cmd.env_remove(var);
         }
+        let pathspecs = if args.first() == Some(&"stash") {
+            "GIT_NOGLOB_PATHSPECS"
+        } else {
+            "GIT_LITERAL_PATHSPECS"
+        };
+        cmd.env(pathspecs, "1");
         cmd.env("GIT_OPTIONAL_LOCKS", "0")
             .env("LC_ALL", "C")
             .env("GIT_TERMINAL_PROMPT", "0")

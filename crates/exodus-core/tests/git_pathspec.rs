@@ -1,0 +1,72 @@
+//! Paths are literal: glob characters in a file name never match others.
+
+#![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
+
+mod common;
+
+use exodus_core::git::{ChangeKind, FileChange};
+
+fn change(path: &str, kind: ChangeKind) -> FileChange {
+    FileChange {
+        path: path.to_string(),
+        orig_path: None,
+        kind,
+    }
+}
+
+#[test]
+fn discarding_a_star_file_keeps_its_neighbours() {
+    require_git!();
+    let sb = common::init();
+    for f in ["x*", "xa.txt", "xb.rs"] {
+        sb.write(f, "old\n");
+    }
+    sb.commit_all("base");
+    for f in ["x*", "xa.txt", "xb.rs"] {
+        sb.write(f, "new\n");
+    }
+    sb.repo
+        .discard_file(&change("x*", ChangeKind::Modified))
+        .expect("discard");
+    assert_eq!(sb.read("x*"), "old\n");
+    assert_eq!(sb.read("xa.txt"), "new\n");
+    assert_eq!(sb.read("xb.rs"), "new\n");
+}
+
+#[test]
+fn cleaning_an_untracked_star_file_deletes_only_it() {
+    require_git!();
+    let sb = common::init();
+    sb.commit_file("keep.txt", "k\n", "base");
+    for f in ["n*", "na.txt", "nb.txt"] {
+        sb.write(f, "u\n");
+    }
+    sb.repo
+        .discard_file(&change("n*", ChangeKind::Untracked))
+        .expect("clean");
+    assert!(!sb.path().join("n*").exists());
+    assert!(sb.path().join("na.txt").exists());
+    assert!(sb.path().join("nb.txt").exists());
+}
+
+#[test]
+fn bracket_names_stage_and_resolve_only_themselves() {
+    require_git!();
+    let sb = common::init();
+    for f in ["a.txt", "b.txt", "[ab].txt"] {
+        sb.write(f, "old\n");
+    }
+    sb.commit_all("base");
+    for f in ["a.txt", "b.txt", "[ab].txt"] {
+        sb.write(f, "new\n");
+    }
+    sb.repo.mark_resolved("[ab].txt").expect("mark resolved");
+    let status = sb.repo.status().expect("status");
+    let staged: Vec<&str> = status.staged.iter().map(|c| c.path.as_str()).collect();
+    assert_eq!(staged, ["[ab].txt"]);
+    sb.repo.unstage_paths(&["[ab].txt"]).expect("unstage");
+    sb.repo.stage_paths(&["[ab].txt"]).expect("stage");
+    let status = sb.repo.status().expect("status");
+    assert_eq!(status.staged.len(), 1);
+    assert_eq!(status.changes.len(), 2);
+}
