@@ -211,7 +211,7 @@ impl EditorTab {
     /// Realce numa tarefa de fundo: carregar a gramática (compilar a
     /// consulta) e o primeiro parse saem da thread da janela; até lá o
     /// texto aparece sem cor.
-    fn load_syntax(&self, ed: &Entity<TextEditor>, cx: &mut Context<Self>) {
+    pub(super) fn load_syntax(&self, ed: &Entity<TextEditor>, cx: &mut Context<Self>) {
         let m = ed.read(cx).model();
         let big = m.buffer().len() > super::syntax::highlighter::MAX_HIGHLIGHT_BYTES;
         let Some(lang) = self.lang.filter(|_| !big) else {
@@ -355,6 +355,7 @@ impl Focusable for EditorTab {
 impl Render for EditorTab {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = style::active_theme(cx);
+        self.follow_theme(&theme, cx);
         let bg = rgba_color((crate::settings::themes::to_u32(theme.background) << 8) | 0xff);
         let body = match (&self.diff, &self.body) {
             (Some(_), _) => self.diff_body(window, cx),

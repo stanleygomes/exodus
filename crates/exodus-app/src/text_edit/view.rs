@@ -252,6 +252,18 @@ impl TextEditor {
         cx.notify();
     }
 
+    /// Estilo em uso.
+    #[must_use]
+    pub const fn style(&self) -> &EditorStyle {
+        &self.style
+    }
+
+    /// Troca o estilo (o tema do terminal mudou com a aba aberta).
+    pub fn set_style(&mut self, style: EditorStyle, cx: &mut Context<Self>) {
+        self.style = style;
+        cx.notify();
+    }
+
     /// Troca o texto de exemplo (campo que muda de função).
     pub fn set_placeholder(&mut self, text: impl Into<SharedString>) {
         self.style.placeholder = Some(text.into());

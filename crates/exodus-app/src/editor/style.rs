@@ -2,10 +2,11 @@
 //! a fonte mono do terminal e as cores do tema do terminal em uso (fundo,
 //! texto, cursor e o realce).
 
-use gpui::{App, SharedString};
+use gpui::{App, Context, SharedString};
 
 use super::lang::Lang;
 use super::syntax::SyntaxTheme;
+use super::tab::{Body, EditorTab};
 use crate::settings::live::ActiveLook;
 use crate::settings::themes::{TermTheme, exodus_dark, to_u32};
 use crate::text_edit::{CodeOptions, EditorStyle};
@@ -72,4 +73,19 @@ pub const fn indent_for(lang: Option<Lang>) -> &'static str {
 #[must_use]
 pub fn syntax_theme(cx: &App) -> SyntaxTheme {
     SyntaxTheme::from_term(&active_theme(cx))
+}
+
+impl EditorTab {
+    /// O tema do terminal mudou com a aba aberta (modo claro/escuro ou
+    /// outro tema): cores e realce novos, sem reabrir.
+    pub(super) fn follow_theme(&self, theme: &TermTheme, cx: &mut Context<Self>) {
+        let Body::Ready(ed) = &self.body else { return };
+        let st = code_style(&self.mono, theme, self.lang);
+        let old = ed.read(cx).style();
+        if (old.background, old.text, old.caret) == (st.background, st.text, st.caret) {
+            return;
+        }
+        ed.update(cx, |e, cx| e.set_style(st, cx));
+        self.load_syntax(ed, cx);
+    }
 }
