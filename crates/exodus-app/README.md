@@ -3,6 +3,8 @@
 Binário `exodus`: janela GPUI (0.3, travado) com a casca do Rex (M5):
 barra de título própria, lateral host → sessões → abas, um terminal por
 aba num cartão inset e o painel direito recolhível (Git · Notas, M10).
+Várias máquinas (M8): a máquina local e os hosts remotos da lista do
+Rex, cada um com sua conexão.
 
 ## Rodar
 
@@ -21,15 +23,16 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
 
 | Pasta | O quê |
 | --- | --- |
+| `src/fleet/` | várias máquinas **sem GPUI**: `book.rs` (lista do Rex principal, plano de conexões, edição com releitura no conflito), `endpoints.rs` (`endpoints` → `https://`, o primeiro que responder), `link.rs` (erro → texto humano, espera da próxima tentativa) |
 | `src/connection/` | cola proto ↔ term sem UI: escolher sessão/bloco, aplicar o stream no `Term`, tema (texto → `Rgb`) |
 | `src/terminal_view/` | a vista: `link.rs` (stream), `control.rs` (eventos, dono, reconexão), `retry.rs`/`resize.rs` (políticas sem UI, testadas), `element.rs` + `cache.rs` (pintura), `runs.rs`, `input.rs`/`keys.rs`/`ime.rs`/`paste.rs` (entrada), `selection.rs`, `metrics.rs`, `font.rs`, `find/` (busca, Ctrl+Shift+F) |
 | `src/workspace/` | modelo da lateral **sem GPUI** (testado sem janela): `apply.rs` (eventos, views, dados da aba), `icons.rs` (`exodus-core::detect` + `list_dir`), `order.rs` (Manual/Nome/Atividade, arrastar), `find.rs` (busca global), `net.rs` (pedidos de cada efeito e ações com desfazer), `agents.rs` (eventos → `exodus-core::agents`, Ctrl+Shift+J), `elapsed.rs` (textos de tempo) |
-| `src/app/` | a janela: `hub.rs` (um control por host), `tabs.rs` (vistas vivas), `actions.rs` (atalhos e cliques), `chrome.rs` (decoração própria), `sidebar.rs`/`rows.rs`, `card.rs`, `panel.rs` (painel: abrir, borda, config), `search.rs`, `menu.rs`, `theme.rs` (tokens e regras do vidro), `keys.rs`, `tour.rs`, `agents.rs` (notificações, dock, histórico, relógio), `attention.rs`, `history_tip.rs` |
+| `src/app/` | a janela: `hub.rs` (um control por host), `fleet.rs` (lista de hosts, remotos, tela Hosts), `tabs.rs` (vistas vivas), `actions.rs` (atalhos e cliques), `chrome.rs` (decoração própria), `sidebar.rs`/`rows.rs`, `card.rs`, `panel.rs` (painel: abrir, borda, config), `search.rs`, `menu.rs`, `theme.rs` (tokens e regras do vidro), `keys.rs`, `tour.rs`, `agents.rs` (notificações, dock, histórico, relógio), `attention.rs`, `history_tip.rs` |
 | `src/text_edit/` | editor de texto reutilizável (notas; base do editor do M12): `buffer.rs` (rope), `model.rs` + `history.rs` (seleção, edição, desfazer), `layout.rs` (quebra visual), `highlight.rs` (trait do realce), `keys.rs`; GPUI em `view.rs`, `input.rs`, `ime.rs`, `element.rs` |
 | `src/notes/` | notas globais: `state.rs` (camada sem GPUI sobre `exodus-core::notes`), `markdown.rs` (realce), `preview.rs` (pulldown-cmark → blocos), `watch.rs` (notify), `index.rs` (busca global), vista em `view.rs`/`list.rs`/`page.rs` |
 | `src/panel/` | painel direito: `PanelView` (abas Git · Notas) e `width.rs` (limites, arrasto, decisão do resize) |
 | `src/notify/` | notificações nativas e contador da dock: `center.rs` (lógica atrás da trait `DesktopBus`), `dbus.rs` (zbus) |
-| `src/settings/` | Configurações (M7). Sem GPUI: `store.rs` (config ao vivo), `themes.rs` (embutidos + Ghostty), `look.rs` (fonte/tema/cursor dos terminais), `shortcuts.rs` (tela Atalhos), `edit.rs` (cada controle = um `Edit`). Com GPUI: `live.rs` (entidade + globais), `window.rs` + `window/` (uma página por categoria), `widgets.rs` |
+| `src/settings/` | Configurações (M7). Sem GPUI: `store.rs` (config ao vivo), `themes.rs` (embutidos + Ghostty), `look.rs` (fonte/tema/cursor dos terminais), `shortcuts.rs` (tela Atalhos), `edit.rs` (cada controle = um `Edit`), `host_form.rs` (linhas e formulário da tela Hosts). Com GPUI: `hosts.rs` (ponte casca ↔ tela Hosts), `live.rs` (entidade + globais), `window.rs` + `window/` (uma página por categoria), `widgets.rs` |
 | `src/power/` | impedir suspensão: `wanted` (Nunca/Agente/Sempre), `Guard` atrás da trait `InhibitBus`, `portal.rs` (zbus: portal `Inhibit` + logind) |
 | `src/glass/` | vidro Automático: `wayland.rs` (globais do compositor), `gnome.rs` (extensões pelo D-Bus do Shell), `translucent` |
 | `src/trace.rs` | p50/p99 do quadro (base do M4) |
@@ -276,8 +279,7 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   própria com decoração do app, categorias à esquerda (Hosts, Aparência,
   Terminal, Abas, Energia, Notificações, Atalhos, Sobre), cartões à
   direita. Atalhos: digite para buscar; "Copiar TOML" por linha; mudar é
-  pelo `[keybindings]`. Hosts: lista local e a casa; adicionar remoto é
-  do M8.
+  pelo `[keybindings]`. Hosts: ver "Várias máquinas".
 - **Temas:** "Exodus Dark" e "Exodus Light" embutidos; arquivos do
   Ghostty em `~/.config/exodus/themes/` (nome = arquivo; `background`,
   `foreground`, `cursor-color`, `palette = N=#rrggbb`; o resto é
@@ -306,6 +308,45 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
 - **Notificações:** `[notifications]` decide (desligado = nada; "só sem
   foco" não segura o agente esperando; sem som = `suppress-sound`).
 
+## Várias máquinas (M8)
+
+- **Lista:** vem do Rex principal, que é sempre o local (PLAN §7.4;
+  `[hosts] primary` remoto ainda não é seguido). Na conexão do local:
+  `server.status` (o `host_id` desta máquina, cuja entrada na lista não
+  vira remoto) e `hosts.list`; `hosts_changed` com hash diferente relê.
+  A lista vai para o cache `[hosts]` pelo `LiveConfig` (`ConfigWatcher`)
+  e serve na abertura com o Rex local fora.
+- **Conexão:** uma por host. Local pelo socket; remoto pelos
+  `endpoints` em ordem como `https://<endpoint>` (`unix://` e outros
+  esquemas são ignorados), vale o primeiro que responder e ele vai
+  primeiro na próxima vez. Só tailnet (PLAN §9). Os remotos do cache
+  entram na lateral na abertura, mas só conectam depois do primeiro
+  quadro (`on_next_frame`).
+- **Estado no cabeçalho:** "conectando…"; conectado = nada; fora do ar =
+  "offline" + "host fora do ar · nova tentativa em N s" (2, 4, 8, 16, 30,
+  60 s); erro = vermelho, nova tentativa a cada 60 s: "sem permissão no
+  tailnet" (401/403), "certificado inválido", "versão incompatível",
+  "endereço não encontrado (Tailscale ligado?)" (DNS). Queda depois de
+  conectado: reconecta com o `reconnect_token` como o local.
+- **Igual ao local:** sessões, abas, ícones (`list_dir` no host da aba),
+  agentes e atenção, Ctrl+Shift+J e a busca global percorrem todos os
+  hosts (o modelo já era por host). Sessão padrão só é criada no local;
+  ↺ reabre no host da aba ativa.
+- **Recolhido:** o host segue conectado (eventos, atenção, contadores),
+  mas as vistas de terminal dele são soltas (só a aba na tela fica).
+- **Configurações › Hosts:** cada máquina com estado e endereço;
+  adicionar (nome + endereços com vírgula), renomear e remover (com
+  confirmação). Validação local igual à do server (`HostSync::resolve`);
+  declarados no config do Rex = somente leitura; `diagnostics` aparecem.
+  Edição = `hosts.put`/`hosts.remove` no Rex local; no `conflict` relê a
+  lista e resolve a mesma edição uma vez (nome em uso de verdade vira
+  erro na tela).
+- **Testes:** `tests/hosts.rs` com dois servers isolados (o remoto atrás
+  do proxy TLS de `exodus-proto/tests/support`, CA de teste): sessões dos
+  dois, `hosts.put` de outro client aparece, conflito relê, queda
+  reconecta, 403 e certificado errado viram texto. Estado e endereços
+  sem rede em `src/fleet/`.
+
 ## Pendências conhecidas
 
 - Notas: sem renomear/apagar pela lista (só na nota aberta); prévia sem
@@ -319,7 +360,7 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   sem IME. Configurações: casca só escura (o modo Claro troca o tema do
   terminal), sem versão do Rex por host no Sobre, busca dos atalhos sem
   IME. Cantos da janela retos (sem sombra/inset do
-  CSD). Só o host local; remoto no M8.
+  CSD).
 - Formato de `block.event` `mouse`/`wheel` não está no `llms.txt`; achado
   testando (rex 1.0.1): `{action: press|release|motion, button: left|right|
   middle, x, y (células, 0 = canto), mods}` e `{delta_x, delta_y,
