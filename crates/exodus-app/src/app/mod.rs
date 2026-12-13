@@ -8,7 +8,7 @@ mod actions;
 mod agents;
 mod attention;
 mod card;
-mod chrome;
+pub(crate) mod chrome;
 mod confirm;
 mod drag;
 mod hidden;
@@ -19,12 +19,13 @@ mod menu;
 mod pane;
 mod rows;
 mod search;
+mod settings_link;
 mod sidebar;
 pub mod tabs;
 pub mod theme;
 mod tour;
 
-use exodus_core::config::{Config, Paths};
+use exodus_core::config::{Config, GlassMode, Paths};
 use exodus_core::keymap::Keymap;
 use gpui::{
     App, AppContext, Bounds, Context, FocusHandle, InteractiveElement, IntoElement, ParentElement,
@@ -34,6 +35,8 @@ use gpui::{
 };
 
 use crate::connection::Pick;
+use crate::settings::live::LiveConfig;
+use crate::settings::window::SettingsWindow;
 use crate::terminal_view::font::TermFont;
 use crate::workspace::order::SortPrefs;
 use crate::workspace::{TabKey, Workspace};
@@ -51,7 +54,6 @@ pub struct Root {
     ws: Workspace,
     prefs: SortPrefs,
     config: Config,
-    paths: Option<Paths>,
     keymap: Keymap,
     hosts: Vec<hub::HostConn>,
     views: tabs::Lru<tabs::TabView>,
@@ -96,6 +98,16 @@ pub struct Root {
     hidden_watch: bool,
     /// Raio dos cantos externos neste quadro (0 = maximizada ou colada).
     corner: f32,
+    /// O config ao vivo (`settings_link`).
+    live: gpui::Entity<LiveConfig>,
+    settings_subs: Vec<Subscription>,
+    settings_win: Option<gpui::WindowHandle<SettingsWindow>>,
+    /// Trava de suspensão.
+    power: crate::power::Power,
+    /// Família detectada para a fonte "monospace" do config.
+    auto_family: SharedString,
+    /// Zoom da fonte nesta execução (Ctrl+Shift+= / -).
+    zoom: f32,
 }
 
 impl Root {
@@ -104,22 +116,19 @@ impl Root {
         pick: &Pick,
         font: TermFont,
         boot: Boot,
+        live: gpui::Entity<LiveConfig>,
         cx: &mut Context<Self>,
     ) -> Self {
-        let Boot {
-            config,
-            paths,
-            bench,
-        } = boot;
+        let Boot { bench, .. } = boot;
+        let config = live.read(cx).config().clone();
         let mut ws = Workspace::new();
         ws.add_host(LOCAL_HOST, &local_label());
         let mut root = Self {
             ws,
             prefs: SortPrefs::from_config(&config.sessions),
             keymap: Keymap::from_overrides(&config.keybindings),
-            glass: theme::glass_available(&config),
+            glass: config.appearance.glass == GlassMode::On,
             config,
-            paths,
             hosts: vec![hub::HostConn::new(LOCAL_HOST, endpoint)],
             views: tabs::Lru::new(tabs::MAX_LIVE_TERMINALS),
             active: None,
@@ -137,7 +146,6 @@ impl Root {
             search: None,
             confirm: None,
             menu: false,
-            font,
             focus: cx.focus_handle(),
             window_title: SharedString::default(),
             view_error: None,
@@ -146,6 +154,13 @@ impl Root {
             agent: agents::AgentShell::default(),
             hidden_watch: false,
             corner: 0.0,
+            auto_family: font.family.clone(),
+            font,
+            live,
+            settings_subs: Vec::new(),
+            settings_win: None,
+            power: crate::power::Power::default(),
+            zoom: 0.0,
         };
         root.connect_host(LOCAL_HOST, None, cx);
         let weak = cx.entity().downgrade();
@@ -244,9 +259,13 @@ impl Render for Root {
 
 /// Abre a janela. Erro ao abrir fica no log.
 pub fn open_window(endpoint: exodus_proto::Endpoint, pick: Pick, font: TermFont, cx: &mut App) {
-    let boot = Boot::load();
+    let mut boot = Boot::load();
     let bounds = Bounds::centered(None, window_size(boot.bench.as_ref()), cx);
-    let glass = theme::glass_available(&boot.config);
+    let paths = boot.paths.take();
+    let dark = settings_link::appearance_is_dark(cx.window_appearance());
+    let live = cx.new(|cx| LiveConfig::new(paths, dark, cx));
+    // Vidro forçado já abre translúcido; o Automático espera a detecção.
+    let glass = live.read(cx).config().appearance.glass == GlassMode::On;
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         titlebar: Some(TitlebarOptions {
@@ -264,8 +283,11 @@ pub fn open_window(endpoint: exodus_proto::Endpoint, pick: Pick, font: TermFont,
         ..Default::default()
     };
     let opened = cx.open_window(options, move |window, cx| {
-        let root = cx.new(|cx| Root::new(endpoint, &pick, font, boot, cx));
-        root.update(cx, |r, cx| r.watch_activation(window, cx));
+        let root = cx.new(|cx| Root::new(endpoint, &pick, font, boot, live, cx));
+        root.update(cx, |r, cx| {
+            r.watch_activation(window, cx);
+            r.link_settings(window, cx);
+        });
         let focus = root.read(cx).focus.clone();
         window.focus(&focus, cx);
         root
@@ -273,28 +295,17 @@ pub fn open_window(endpoint: exodus_proto::Endpoint, pick: Pick, font: TermFont,
     opened.detach_and_log_err(cx);
 }
 
-/// O que se lê uma vez só na abertura: `config.toml`, caminhos e o modo
-/// benchmark.
+/// O que se lê uma vez só na abertura: caminhos e o modo benchmark (o
+/// `config.toml` é da `LiveConfig`).
 struct Boot {
-    config: Config,
     paths: Option<Paths>,
     bench: Option<crate::bench::Config>,
 }
 
 impl Boot {
     fn load() -> Self {
-        let paths = Paths::from_env().ok();
-        let config = match paths.as_ref().map(Config::load) {
-            Some(Ok(loaded)) => loaded.config,
-            Some(Err(e)) => {
-                tracing::warn!(error = %e, "config.toml ilegível: usando o padrão");
-                Config::default()
-            }
-            None => Config::default(),
-        };
         Self {
-            config,
-            paths,
+            paths: Paths::from_env().ok(),
             bench: crate::bench::Config::from_env(),
         }
     }

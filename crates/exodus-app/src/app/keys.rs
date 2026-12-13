@@ -1,8 +1,8 @@
 //! Atalhos da casca: tecla do GPUI → `exodus_core::keymap::Key` → ação.
 //!
-//! Só as ações da casca são tomadas aqui (abas, sessões, busca, lateral);
-//! copiar/colar, buscar no terminal e fonte continuam com o terminal, e o
-//! resto vai cru para ele.
+//! Só as ações da casca são tomadas aqui (abas, sessões, busca, lateral,
+//! configurações e zoom da fonte); copiar/colar e buscar no terminal
+//! continuam com o terminal, e o resto vai cru para ele.
 
 use exodus_core::keymap::{Action, Key, KeyCode, Keymap, Modifiers, Named};
 use gpui::{KeyDownEvent, Keystroke};
@@ -104,6 +104,10 @@ const fn is_shell(action: Action) -> bool {
             | Action::SessionSwitch
             | Action::SidebarToggle
             | Action::AgentNextWaiting
+            | Action::Settings
+            | Action::FontBigger
+            | Action::FontSmaller
+            | Action::FontReset
     )
 }
 

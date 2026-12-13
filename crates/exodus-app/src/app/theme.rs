@@ -1,12 +1,10 @@
 //! Tokens de cor (DESIGN.md "Tokens", tema escuro) e as regras numéricas
 //! do vidro (DESIGN.md "Vidro"), com o contraste checado em teste.
 //!
-//! Vidro hoje: a lateral só fica translúcida se [`glass_available`] disser
-//! que sim (por enquanto, só com o vidro forçado no `config.toml`); a
-//! detecção de verdade (protocolo do compositor e extensão do GNOME via
-//! D-Bus) é do M7 e entra nessa mesma função. Sem vidro, tudo é sólido.
+//! Quem decide se a lateral fica translúcida é `crate::glass` (modo do
+//! config + protocolo do compositor ou extensão do GNOME); sem vidro,
+//! tudo é sólido.
 
-use exodus_core::config::{Config, GlassMode};
 use gpui::{Hsla, Rgba, rgba};
 
 /// Fundo da janela.
@@ -55,14 +53,6 @@ pub const FLOAT_SHADOW_BLUR: f32 = 20.0;
 pub const FLOAT_SHADOW_ALPHA: f32 = 0.22;
 /// Tinta dos flutuantes: o fundo do tema um pouco mais claro.
 pub const FLOAT_TINT: u32 = 0x0020_2126;
-
-/// O compositor pode desfocar o fundo? Por enquanto só quando o vidro
-/// está forçado (`[appearance] glass = "on"`); Automático = sólido até o
-/// M7 detectar o suporte.
-#[must_use]
-pub fn glass_available(cfg: &Config) -> bool {
-    cfg.appearance.glass == GlassMode::On
-}
 
 /// Opacidade da lateral para a intensidade do config (0–20 no slider =
 /// 0–10% de transparência), nunca abaixo do mínimo.
@@ -164,13 +154,5 @@ mod tests {
                 assert!(ratio >= 4.5, "texto {text:08x} sobre {bg:06x}: {ratio:.2}");
             }
         }
-    }
-
-    #[test]
-    fn vidro_so_quando_forcado_por_enquanto() {
-        let mut cfg = Config::default();
-        assert!(!glass_available(&cfg));
-        cfg.appearance.glass = GlassMode::On;
-        assert!(glass_available(&cfg));
     }
 }

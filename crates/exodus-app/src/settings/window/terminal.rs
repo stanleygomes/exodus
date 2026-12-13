@@ -1,0 +1,115 @@
+//! Terminal: fonte (lista das mono instaladas), tamanho com prévia ao
+//! vivo, formato do cursor e piscar.
+
+use exodus_core::config::CursorStyle;
+use gpui::{
+    AnyElement, Context, ElementId, InteractiveElement, IntoElement, ParentElement,
+    StatefulInteractiveElement, Styled, div, prelude::FluentBuilder, px, rgb,
+};
+
+use super::SettingsWindow;
+use crate::app::theme::{self, HOVER, SELECTED};
+use crate::settings::edit::Edit;
+use crate::settings::look::{AUTO_FAMILY, Look};
+use crate::settings::themes::to_u32;
+use crate::settings::widgets::{card, row, section, segmented, stepper, toggle};
+
+/// Prévia ao vivo: o tema e a fonte em uso.
+fn sample(look: &Look) -> gpui::Div {
+    div()
+        .p(px(12.0))
+        .rounded(px(theme::PILL_RADIUS))
+        .bg(rgb(to_u32(look.theme.background)))
+        .text_color(rgb(to_u32(look.theme.foreground)))
+        .font_family(look.family.clone())
+        .text_size(px(look.size))
+        .child("~/projetos $ cargo run ▮")
+}
+
+impl SettingsWindow {
+    pub(super) fn terminal_page(&self, cx: &mut Context<Self>) -> AnyElement {
+        let live = self.live.read(cx);
+        let t = live.config().terminal.clone();
+        let look = live.look();
+        let size = stepper(
+            "font-size",
+            format!("{} px", t.font_size),
+            self.on(Edit::FontSize(-1.0), cx),
+            self.on(Edit::FontSize(1.0), cx),
+        );
+        let cursor = segmented(
+            "cursor",
+            [
+                (CursorStyle::Block, "Bloco"),
+                (CursorStyle::Bar, "Barra"),
+                (CursorStyle::Underline, "Sublinhado"),
+            ]
+            .into_iter()
+            .map(|(s, l)| (l, t.cursor_style == s, self.on(Edit::Cursor(s), cx)))
+            .collect(),
+        );
+        let blink = toggle(
+            "blink",
+            t.cursor_blink,
+            self.on(Edit::Blink(!t.cursor_blink), cx),
+        );
+        let sample = sample(&look);
+        div()
+            .flex()
+            .flex_col()
+            .child(section("Fonte"))
+            .child(card(vec![
+                row("Tamanho", None, size),
+                div().p(px(10.0)).child(sample).into_any_element(),
+            ]))
+            .child(section("Família"))
+            .child(self.font_list(&t.font_family, cx))
+            .child(section("Cursor"))
+            .child(card(vec![
+                row(
+                    "Formato",
+                    Some("quando o programa não pede outro".into()),
+                    cursor,
+                ),
+                row(
+                    "Piscar",
+                    Some("guardado; o pisca ainda não é desenhado".into()),
+                    blink,
+                ),
+            ]))
+            .into_any_element()
+    }
+
+    fn font_list(&self, current: &str, cx: &mut Context<Self>) -> AnyElement {
+        let names = std::iter::once(AUTO_FAMILY.to_owned()).chain(self.fonts.iter().cloned());
+        let mut list = div()
+            .id("fonts")
+            .max_h(px(180.0))
+            .overflow_y_scroll()
+            .flex()
+            .flex_col()
+            .p(px(4.0));
+        for (i, name) in names.enumerate() {
+            let on = name == current;
+            let label = if name == AUTO_FAMILY {
+                "Automática (a primeira mono boa instalada)".to_owned()
+            } else {
+                name.clone()
+            };
+            list = list.child(
+                div()
+                    .id(ElementId::NamedInteger("font".into(), i as u64))
+                    .h(px(28.0))
+                    .px(px(8.0))
+                    .flex()
+                    .items_center()
+                    .rounded(px(6.0))
+                    .when(on, |d| d.bg(theme::color(SELECTED)))
+                    .when(!on, |d| d.hover(|s| s.bg(theme::color(HOVER))))
+                    .on_click(self.on(Edit::FontFamily(name), cx))
+                    .child(label),
+            );
+        }
+        card(vec![list.into_any_element()]).into_any_element()
+    }
+}

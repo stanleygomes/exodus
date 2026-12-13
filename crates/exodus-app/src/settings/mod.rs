@@ -8,8 +8,9 @@
 //! - [`shortcuts`]: a lista da tela Atalhos;
 //! - [`edit`]: cada controle da janela como uma mudança no config.
 //!
-//! Com GPUI: [`live`], o config como entidade observada pela casca, e os
-//! globais que os terminais leem (mapa de atalhos e visual).
+//! Com GPUI: [`live`] (o config como entidade observada pela casca) e
+//! [`window`] (a janela de Configurações, uma página por categoria) com as
+//! peças de [`widgets`].
 
 pub mod edit;
 pub mod live;
@@ -17,3 +18,5 @@ pub mod look;
 pub mod shortcuts;
 pub mod store;
 pub mod themes;
+pub mod widgets;
+pub mod window;

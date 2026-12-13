@@ -82,7 +82,7 @@ impl Root {
         };
         if self.prefs.sessions != SortMode::Manual {
             self.prefs.sessions = SortMode::Manual;
-            self.save_config();
+            self.save_config(cx);
         }
         let futs: Vec<_> = plan
             .moves
@@ -117,7 +117,7 @@ impl Root {
         };
         if self.prefs.tabs != SortMode::Manual {
             self.prefs.tabs = SortMode::Manual;
-            self.save_config();
+            self.save_config(cx);
         }
         let id = d.session.clone();
         // A ordem nova já na tela (sem pular de volta à do server até o
@@ -151,16 +151,16 @@ impl Root {
         } else {
             self.prefs.tabs = mode;
         }
-        self.save_config();
+        self.save_config(cx);
         cx.notify();
     }
 
-    /// Grava a ordenação no `config.toml` (só o `[sessions]`).
-    fn save_config(&mut self) {
-        let Some(paths) = &self.paths else { return };
-        if let Err(e) = self.prefs.save(&mut self.config, paths) {
-            tracing::warn!(error = %e, "não gravou o config.toml");
-        }
+    /// Grava a ordenação no `config.toml` (só o `[sessions]`), pelo
+    /// config ao vivo (o vigia grava sem eco).
+    fn save_config(&mut self, cx: &mut Context<Self>) {
+        let prefs = self.prefs.clone();
+        self.live
+            .update(cx, |l, cx| l.edit(|c| prefs.write_to(&mut c.sessions), cx));
     }
 }
 

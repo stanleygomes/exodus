@@ -22,7 +22,7 @@ const EDGE: f32 = SHADOW;
 
 /// Lado da barra de título.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Side {
+pub(crate) enum Side {
     /// Esquerda.
     Left,
     /// Direita.
@@ -45,7 +45,7 @@ fn client_free(window: &Window) -> Option<bool> {
 /// ou com decoração do servidor, nada disso. Devolve a área externa
 /// (onde ficam as bordas de redimensionar), a interna (o conteúdo) e o
 /// raio dos cantos que o conteúdo deve seguir.
-pub(super) fn window_frame(window: &mut Window) -> (Div, Div, f32) {
+pub(crate) fn window_frame(window: &mut Window) -> (Div, Div, f32) {
     let outer = div().size_full().relative();
     let inner = div().size_full().relative();
     match client_free(window) {
@@ -74,7 +74,7 @@ pub(super) fn window_frame(window: &mut Window) -> (Div, Div, f32) {
 }
 
 /// Torna `bar` a área de arrastar a janela.
-pub(super) fn draggable(bar: Div) -> Div {
+pub(crate) fn draggable(bar: Div) -> Div {
     bar.on_mouse_down(MouseButton::Left, |e, window, _| {
         if e.click_count >= 2 {
             window.zoom_window();
@@ -100,7 +100,7 @@ pub(super) fn window_close_on_left(cx: &App) -> bool {
 }
 
 /// Os botões da janela de um lado (vazio com decoração do servidor).
-pub(super) fn window_buttons(side: Side, window: &Window, cx: &App) -> Option<Div> {
+pub(crate) fn window_buttons(side: Side, window: &Window, cx: &App) -> Option<Div> {
     client_free(window)?;
     let layout = cx
         .button_layout()
@@ -166,7 +166,7 @@ fn button(b: WindowButton, maximized: bool) -> impl IntoElement {
 }
 
 /// Botão pequeno da barra/lateral (texto ou símbolo).
-pub(super) fn icon_button(
+pub(crate) fn icon_button(
     id: impl Into<gpui::ElementId>,
     glyph: &'static str,
 ) -> gpui::Stateful<Div> {
@@ -186,7 +186,7 @@ pub(super) fn icon_button(
 
 /// Bordas e cantos de redimensionar (só com decoração própria e janela
 /// solta).
-pub(super) fn resize_edges(window: &Window) -> Vec<AnyElement> {
+pub(crate) fn resize_edges(window: &Window) -> Vec<AnyElement> {
     if client_free(window) != Some(true) || window.is_maximized() {
         return Vec::new();
     }

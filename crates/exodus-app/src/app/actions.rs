@@ -57,6 +57,10 @@ impl Root {
             Action::SessionSwitch => self.toggle_search(window, cx),
             Action::SidebarToggle => self.sidebar = !self.sidebar,
             Action::AgentNextWaiting => self.next_waiting(),
+            Action::Settings => self.open_settings(cx),
+            Action::FontBigger => self.zoom_font(Some(1.0), cx),
+            Action::FontSmaller => self.zoom_font(Some(-1.0), cx),
+            Action::FontReset => self.zoom_font(None, cx),
             _ => {}
         }
         if let Some(key) = self.want.take() {

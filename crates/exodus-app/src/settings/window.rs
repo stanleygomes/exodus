@@ -1,0 +1,314 @@
+//! A janela de Configurações (DESIGN.md "Configurações", layout do Mac):
+//! janela própria, categorias à esquerda, conteúdo em cartões à direita.
+//! Cada controle vira um [`Edit`] aplicado na [`LiveConfig`], que grava
+//! pelo vigia; a casca recebe o evento e aplica na hora.
+
+use gpui::{
+    AnyElement, App, AppContext, Bounds, ClickEvent, Context, Entity, FocusHandle,
+    InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Render, SharedString,
+    StatefulInteractiveElement, Styled, Subscription, Task, TitlebarOptions, Window, WindowBounds,
+    WindowDecorations, WindowHandle, WindowOptions, div, prelude::FluentBuilder, px, rgb, size,
+};
+
+use super::edit::{Edit, apply};
+use super::live::LiveConfig;
+use super::widgets::OnClick;
+use crate::app::chrome::{self, Side};
+use crate::app::theme::{self, HOVER, SELECTED, TEXT_DIM, UI_FONT, WINDOW_BG};
+
+mod appearance;
+mod general;
+mod info;
+mod keys_page;
+mod pages;
+mod terminal;
+
+/// Categorias (PLAN §7.1), na ordem da lista.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Page {
+    /// Hosts.
+    Hosts,
+    /// Aparência.
+    Appearance,
+    /// Terminal.
+    Terminal,
+    /// Abas.
+    Tabs,
+    /// Energia.
+    Power,
+    /// Notificações.
+    Notifications,
+    /// Atalhos.
+    Shortcuts,
+    /// Sobre.
+    About,
+}
+
+impl Page {
+    /// Todas, na ordem.
+    pub const ALL: [Self; 8] = [
+        Self::Hosts,
+        Self::Appearance,
+        Self::Terminal,
+        Self::Tabs,
+        Self::Power,
+        Self::Notifications,
+        Self::Shortcuts,
+        Self::About,
+    ];
+
+    /// Nome na lista.
+    #[must_use]
+    pub const fn title(self) -> &'static str {
+        match self {
+            Self::Hosts => "Hosts",
+            Self::Appearance => "Aparência",
+            Self::Terminal => "Terminal",
+            Self::Tabs => "Abas",
+            Self::Power => "Energia",
+            Self::Notifications => "Notificações",
+            Self::Shortcuts => "Atalhos",
+            Self::About => "Sobre",
+        }
+    }
+
+    const fn glyph(self) -> &'static str {
+        match self {
+            Self::Hosts => "▣",
+            Self::Appearance => "◐",
+            Self::Terminal => ">_",
+            Self::Tabs => "▤",
+            Self::Power => "⏻",
+            Self::Notifications => "◉",
+            Self::Shortcuts => "⌘",
+            Self::About => "ⓘ",
+        }
+    }
+}
+
+/// Uma máquina como a tela Hosts mostra.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HostLine {
+    /// Nome.
+    pub label: String,
+    /// Endereço (socket ou URL).
+    pub address: String,
+    /// Estado da conexão, em texto.
+    pub status: String,
+}
+
+/// A janela.
+pub struct SettingsWindow {
+    live: Entity<LiveConfig>,
+    page: Page,
+    /// Busca da tela Atalhos.
+    query: String,
+    hosts: Vec<HostLine>,
+    /// Famílias mono instaladas (lidas ao abrir).
+    fonts: Vec<String>,
+    focus: FocusHandle,
+    _sub: Subscription,
+}
+
+const SIDE_W: f32 = 200.0;
+const TOP_H: f32 = 44.0;
+
+impl SettingsWindow {
+    fn new(live: Entity<LiveConfig>, hosts: Vec<HostLine>, cx: &mut Context<Self>) -> Self {
+        let sub = cx.observe(&live, |_, _, cx| cx.notify());
+        let fonts = cx.background_spawn(async { pages::mono_families() });
+        cx.spawn(async move |this, cx| {
+            let fonts = fonts.await;
+            let _ = this.update(cx, |w, cx| {
+                w.fonts = fonts;
+                cx.notify();
+            });
+        })
+        .detach();
+        Self {
+            live,
+            page: Page::Appearance,
+            query: String::new(),
+            hosts,
+            fonts: Vec::new(),
+            focus: cx.focus_handle(),
+            _sub: sub,
+        }
+    }
+
+    /// Um clique que aplica `edit`.
+    pub(crate) fn on(&self, edit: Edit, cx: &mut Context<Self>) -> OnClick {
+        Box::new(cx.listener(move |this, _: &ClickEvent, _, cx| {
+            let edit = edit.clone();
+            this.live
+                .update(cx, |l, cx| l.edit(|c| apply(&edit, c), cx));
+        }))
+    }
+
+    fn go(&mut self, page: Page, cx: &mut Context<Self>) {
+        if page == Page::Appearance {
+            self.live.update(cx, LiveConfig::reload_themes);
+        }
+        self.page = page;
+        cx.notify();
+    }
+
+    fn on_key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let k = &e.keystroke;
+        let plain = !(k.modifiers.control || k.modifiers.alt || k.modifiers.platform);
+        match k.key.as_str() {
+            "escape" if self.query.is_empty() => window.remove_window(),
+            "escape" => self.query.clear(),
+            "w" if k.modifiers.control => window.remove_window(),
+            _ if self.page != Page::Shortcuts => return,
+            "backspace" => {
+                self.query.pop();
+            }
+            _ if plain => {
+                if let Some(text) = &k.key_char {
+                    self.query.push_str(text);
+                }
+            }
+            _ => return,
+        }
+        cx.stop_propagation();
+        cx.notify();
+    }
+
+    fn nav(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let mut list = div().flex().flex_col().gap(px(2.0)).px(px(8.0));
+        for page in Page::ALL {
+            let on = page == self.page;
+            list = list.child(
+                div()
+                    .id(SharedString::from(page.title()))
+                    .h(px(30.0))
+                    .px(px(10.0))
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .gap(px(10.0))
+                    .rounded(px(theme::PILL_RADIUS))
+                    .when(on, |d| d.bg(theme::color(SELECTED)))
+                    .when(!on, |d| d.hover(|s| s.bg(theme::color(HOVER))))
+                    .on_click(cx.listener(move |this, _, _, cx| this.go(page, cx)))
+                    .child(
+                        div()
+                            .w(px(18.0))
+                            .text_color(theme::color(TEXT_DIM))
+                            .child(page.glyph()),
+                    )
+                    .child(div().flex_1().child(page.title())),
+            );
+        }
+        list
+    }
+
+    fn top_bar(&self, side: Side, window: &Window, cx: &App) -> gpui::Div {
+        let buttons = chrome::window_buttons(side, window, cx);
+        chrome::draggable(
+            div()
+                .h(px(TOP_H))
+                .flex_none()
+                .flex()
+                .flex_row()
+                .items_center(),
+        )
+        .when(side == Side::Right, |d| d.child(div().flex_1()))
+        .children(buttons)
+    }
+}
+
+/// Laranja dos avisos (o mesmo do `blocked`).
+pub(crate) const WARN: u32 = 0xf5_9e0bff;
+
+impl Render for SettingsWindow {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let (outer, inner, corner) = chrome::window_frame(window);
+        let side = div()
+            .w(px(SIDE_W))
+            .h_full()
+            .flex_none()
+            .flex()
+            .flex_col()
+            .child(self.top_bar(Side::Left, window, cx))
+            .child(self.nav(cx));
+        let body: AnyElement = self.page_body(cx);
+        let main = div()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .flex()
+            .flex_col()
+            .bg(rgb(theme::CARD_BG))
+            .rounded_r(px(corner))
+            .child(
+                self.top_bar(Side::Right, window, cx).child(
+                    div()
+                        .absolute()
+                        .left(px(24.0))
+                        .text_size(px(15.0))
+                        .child(self.page.title()),
+                ),
+            )
+            .child(
+                div()
+                    .id("settings-body")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .px(px(24.0))
+                    .pb(px(24.0))
+                    .child(body),
+            );
+        let content = inner
+            .id("settings")
+            .flex()
+            .flex_row()
+            .bg(rgb(WINDOW_BG))
+            .font_family(UI_FONT)
+            .text_size(px(13.0))
+            .text_color(theme::color(theme::TEXT))
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(Self::on_key))
+            .child(side)
+            .child(main);
+        outer.child(content).children(chrome::resize_edges(window))
+    }
+}
+
+/// Traz a janela aberta para a frente; `false` se ela já fechou.
+pub fn raise(handle: WindowHandle<SettingsWindow>, cx: &mut App) -> bool {
+    handle
+        .update(cx, |_, window, _| window.activate_window())
+        .is_ok()
+}
+
+/// Abre a janela; a tarefa devolve o handle (para não abrir duas).
+pub fn open(
+    live: Entity<LiveConfig>,
+    hosts: Vec<HostLine>,
+    cx: &mut App,
+) -> Task<anyhow::Result<WindowHandle<SettingsWindow>>> {
+    let options = WindowOptions {
+        window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
+            None,
+            size(px(780.0), px(560.0)),
+            cx,
+        ))),
+        titlebar: Some(TitlebarOptions {
+            title: Some("Configurações — Exodus".into()),
+            ..Default::default()
+        }),
+        app_id: Some("dev.exodus.Exodus".into()),
+        window_decorations: Some(WindowDecorations::Client),
+        window_min_size: Some(size(px(600.0), px(400.0))),
+        ..Default::default()
+    };
+    cx.open_window(options, move |window, cx| {
+        let view = cx.new(|cx| SettingsWindow::new(live, hosts, cx));
+        let focus = view.read(cx).focus.clone();
+        window.focus(&focus, cx);
+        view
+    })
+}

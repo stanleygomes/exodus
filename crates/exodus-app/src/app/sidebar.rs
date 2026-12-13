@@ -298,7 +298,7 @@ impl Root {
             .items_center()
             .px(px(8.0))
             .gap(px(2.0))
-            .child(chrome::icon_button("settings", "⚙"))
+            .child(self.settings_button(cx))
             .child(div().flex_1())
             .children(reopen)
             .child(chrome::icon_button("search", "⌕").on_click(cx.listener(

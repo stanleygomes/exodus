@@ -9,8 +9,9 @@
 use std::time::Duration;
 
 use exodus_core::agents::{
-    Clock, HistoryEvent, HistoryStore, HistoryWriter, SystemClock, default_history_path,
+    Clock, HistoryEvent, HistoryStore, HistoryWriter, NotifyKind, SystemClock, default_history_path,
 };
+use exodus_core::config::Notifications;
 use gpui::{Context, Task, Window};
 
 use super::Root;
@@ -18,6 +19,14 @@ use crate::notify::{Cmd, Notifier};
 use crate::workspace::agents::{core_key, model_key};
 use crate::workspace::order::{display_name, session_order, tab_order};
 use crate::workspace::{AgentOutput, AgentState, TabKey};
+
+/// `[notifications]` deixa mostrar? Desligado = nada; "só sem foco" não
+/// segura o agente esperando resposta (ele precisa de você de qualquer
+/// jeito).
+fn allowed(cfg: &Notifications, kind: NotifyKind, window_active: bool) -> bool {
+    cfg.enabled
+        && (matches!(kind, NotifyKind::Blocked(_)) || !(cfg.only_unfocused && window_active))
+}
 
 /// Passo da animação do `•••` (e do relógio de quem trabalha).
 pub(super) const DOTS_STEP_MS: i64 = 400;
@@ -59,6 +68,7 @@ impl Root {
 
     /// Depois de mudar o modelo: notificações, contador e histórico.
     pub(super) fn agents_changed(&mut self, cx: &mut Context<Self>) {
+        self.sync_power(cx);
         let out = self.ws.take_agent_output();
         let waiting = self.ws.waiting(&self.prefs).len();
         if out.is_empty() && self.agent.notifier.is_none() && waiting == 0 {
@@ -74,7 +84,15 @@ impl Root {
         for key in withdrawn {
             notifier.send(Cmd::Withdraw(core_key(&key)));
         }
-        for n in notifications {
+        let cfg = self.config.notifications.clone();
+        let shown: Vec<_> = notifications
+            .into_iter()
+            .filter(|n| allowed(&cfg, n.kind, self.window_active))
+            .collect();
+        if !shown.is_empty() {
+            notifier.send(Cmd::Sound(cfg.sound));
+        }
+        for n in shown {
             let place = self.place(&model_key(&n.key));
             self.notifier(cx).send(Cmd::Show(n, place));
         }
@@ -203,5 +221,25 @@ fn open_history() -> Option<HistoryWriter> {
             tracing::warn!(error = %e, "histórico desligado");
             None
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use exodus_core::agents::BlockKind;
+
+    use super::*;
+
+    #[test]
+    fn notificacoes_seguem_o_config() {
+        let mut cfg = Notifications::default();
+        let blocked = NotifyKind::Blocked(BlockKind::Question);
+        assert!(allowed(&cfg, NotifyKind::Done, false));
+        assert!(!allowed(&cfg, NotifyKind::Done, true), "só sem foco");
+        assert!(allowed(&cfg, blocked, true), "esperando avisa sempre");
+        cfg.only_unfocused = false;
+        assert!(allowed(&cfg, NotifyKind::Bell, true));
+        cfg.enabled = false;
+        assert!(!allowed(&cfg, blocked, false));
     }
 }
