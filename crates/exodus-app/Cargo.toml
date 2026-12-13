@@ -79,4 +79,7 @@ assets = [
   ["../../assets/linux/dev.exodus.Exodus.desktop", "usr/share/applications/", "644"],
   ["../../assets/linux/dev.exodus.Exodus.metainfo.xml", "usr/share/metainfo/", "644"],
   ["../../assets/linux/icons/hicolor/scalable/apps/dev.exodus.Exodus.svg", "usr/share/icons/hicolor/scalable/apps/", "644"],
+  # ícones embutidos no binário: atribuição exigida (CC-BY, MIT)
+  ["assets/simple-icons/LICENSE.md", "usr/share/doc/exodus/licenses/simple-icons.md", "644"],
+  ["assets/devicon/LICENSE.md", "usr/share/doc/exodus/licenses/devicon.md", "644"],
 ]

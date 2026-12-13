@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Gera em build/dist/ os três downloads da release, cada um com .sha256:
-#   exodus-<tag>-linux-x86_64.tar.gz   binário + install.sh + assets/linux/
+#   exodus-<tag>-linux-x86_64.tar.gz   binário + install.sh + assets/linux/ + licenses/
 #   exodus-<tag>-linux-amd64.deb       cargo-deb ([package.metadata.deb])
 #   exodus-<tag>-linux-x86_64.AppImage appimagetool, sem libs do sistema
 # A versão do binário vem da tag, sem commit: o Cargo.toml só é ajustado na
@@ -37,6 +37,12 @@ bin=build/stage/exodus
 install -m 0755 "$target/release/exodus" "$bin"
 strip "$bin"
 
+# licenses <pasta>: atribuição dos ícones embutidos no binário (CC-BY, MIT)
+licenses() {
+  install -D -m 0644 crates/exodus-app/assets/simple-icons/LICENSE.md "$1/simple-icons.md"
+  install -D -m 0644 crates/exodus-app/assets/devicon/LICENSE.md "$1/devicon.md"
+}
+
 tarball() {
   local name="exodus-$tag-linux-x86_64" dir="build/stage/exodus-$tag-linux-x86_64"
   mkdir -p "$dir/assets"
@@ -44,6 +50,7 @@ tarball() {
   install -m 0755 bin/install.sh "$dir/install.sh"
   cp -r assets/linux "$dir/assets/"
   cp LICENSE README.md "$dir/"
+  licenses "$dir/licenses"
   tar --owner=0 --group=0 --numeric-owner -C build/stage -czf "build/dist/$name.tar.gz" "$name"
 }
 
@@ -61,6 +68,8 @@ appimage() {
   # o appimagetool só procura o nome antigo (.appdata.xml) para validar
   install -D -m 0644 assets/linux/$app.metainfo.xml "$dir/usr/share/metainfo/$app.appdata.xml"
   install -D -m 0644 "assets/linux/$icon" "$dir/usr/share/$icon"
+  licenses "$dir/usr/share/doc/exodus/licenses"
+  cp LICENSE "$dir/usr/share/doc/exodus/"
   cp "$dir/usr/share/applications/$app.desktop" "$dir/"
   cp "$dir/usr/share/$icon" "$dir/$app.svg"
   ln -s "$app.svg" "$dir/.DirIcon"
