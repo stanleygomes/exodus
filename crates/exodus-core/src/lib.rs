@@ -3,3 +3,7 @@
 //!
 //! Não depende de GPUI nem do motor de terminal: compila rápido e é testada
 //! sozinha. O app (`exodus-app`) só desenha o que esta crate decide.
+
+pub mod agents;
+pub mod detect;
+pub mod sort;
