@@ -78,6 +78,8 @@ pub const fn reason(cfg: &PowerConfig) -> &'static str {
 pub struct Guard<B: InhibitBus> {
     bus: B,
     held: Want,
+    /// Motivo das travas pedidas (o portal não troca: pede de novo).
+    reason: String,
 }
 
 impl<B: InhibitBus> Guard<B> {
@@ -89,6 +91,7 @@ impl<B: InhibitBus> Guard<B> {
                 suspend: false,
                 lid: false,
             },
+            reason: String::new(),
         }
     }
 
@@ -98,7 +101,18 @@ impl<B: InhibitBus> Guard<B> {
     }
 
     /// Leva as travas ao estado `want`. Pedido recusado = continua sem.
+    /// Motivo novo com trava pedida (trocou o modo): solta e pede de novo,
+    /// para o sistema mostrar o motivo certo.
     pub fn set(&mut self, want: Want, reason: &str) {
+        let held = self.held != Want::default();
+        if held && want != Want::default() && reason != self.reason {
+            self.apply(Want::default(), "");
+        }
+        reason.clone_into(&mut self.reason);
+        self.apply(want, reason);
+    }
+
+    fn apply(&mut self, want: Want, reason: &str) {
         self.held.suspend = self.step(Lock::Suspend, self.held.suspend, want.suspend, reason);
         self.held.lid = self.step(Lock::Lid, self.held.lid, want.lid, reason);
     }
@@ -146,22 +160,32 @@ pub type WantSender = Sender<(Want, &'static str)>;
 #[derive(Default)]
 pub struct Power {
     thread: Option<(WantSender, Option<JoinHandle<()>>)>,
-    last: Want,
+    last: (Want, &'static str),
 }
 
 impl Power {
     /// Atualiza (só fala com a thread se mudou; nada pedido = nem sobe).
     pub fn update(&mut self, cfg: &PowerConfig, agent_working: bool) {
-        let want = wanted(cfg, agent_working);
-        if want == self.last {
+        let Some(next) = self.changed(cfg, agent_working) else {
             return;
-        }
-        self.last = want;
+        };
         let (tx, _) = self
             .thread
             .get_or_insert_with(|| spawn(portal::ZbusInhibit::connect));
         // Thread morta (sem barramento) = sem trava, nada a fazer.
-        let _ = tx.send((want, reason(cfg)));
+        let _ = tx.send(next);
+    }
+
+    /// O que mandar à thread, se mudou: as travas ou, com trava pedida, o
+    /// motivo (trocar o modo pede de novo com o motivo novo).
+    fn changed(&mut self, cfg: &PowerConfig, agent_working: bool) -> Option<(Want, &'static str)> {
+        let next = (wanted(cfg, agent_working), reason(cfg));
+        let nothing_held = next.0 == self.last.0 && next.0 == Want::default();
+        if next == self.last || nothing_held {
+            return None;
+        }
+        self.last = next;
+        Some(next)
     }
 
     /// App fechando: solta as travas e espera a thread terminar.
@@ -172,7 +196,7 @@ impl Power {
                 let _ = handle.join();
             }
         }
-        self.last = Want::default();
+        self.last = (Want::default(), "");
     }
 }
 

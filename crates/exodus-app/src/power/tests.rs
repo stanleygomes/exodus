@@ -134,3 +134,36 @@ fn thread_solta_quando_o_canal_fecha() {
         ["acquire Suspend Exodus aberto", "release Suspend"]
     );
 }
+
+#[test]
+fn trocar_o_modo_com_a_trava_pedida_pede_de_novo_com_o_motivo_novo() {
+    let bus = FakeBus::default();
+    let mut guard = Guard::new(bus.clone());
+    let agent = cfg(InhibitSuspend::AgentWorking, false);
+    let always = cfg(InhibitSuspend::Always, false);
+    guard.set(wanted(&agent, true), reason(&agent));
+    guard.set(wanted(&always, true), reason(&always));
+    guard.set(wanted(&always, false), reason(&always));
+    assert_eq!(
+        bus.calls(),
+        [
+            "acquire Suspend Exodus: agente trabalhando",
+            "release Suspend",
+            "acquire Suspend Exodus aberto"
+        ]
+    );
+    assert!(guard.held().suspend);
+}
+
+#[test]
+fn power_so_fala_com_a_thread_quando_trava_ou_motivo_mudam() {
+    let mut power = Power::default();
+    let agent = cfg(InhibitSuspend::AgentWorking, false);
+    let always = cfg(InhibitSuspend::Always, false);
+    assert_eq!(power.changed(&agent, false), None, "nada pedido");
+    assert!(power.changed(&agent, true).is_some());
+    assert_eq!(power.changed(&agent, true), None);
+    let next = power.changed(&always, true).expect("motivo novo");
+    assert_eq!(next.1, "Exodus aberto");
+    assert_eq!(power.changed(&always, false), None);
+}
