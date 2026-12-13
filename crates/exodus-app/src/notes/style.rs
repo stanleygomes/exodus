@@ -5,7 +5,7 @@ use gpui::{
     Div, InteractiveElement, MouseButton, ParentElement, SharedString, Stateful, Styled, div, px,
 };
 
-use crate::app::theme::{ACCENT, CARD_BG, HOVER, TEXT, TEXT_DIM, UI_FONT};
+use crate::app::theme::{ACCENT, CARD_BG, HOVER, TEXT, TEXT_DIM};
 use crate::text_edit::{EditorStyle, rgba_color};
 
 /// Fundo opaco dos campos (um tom acima do cartão).
@@ -32,11 +32,12 @@ pub fn editor(mono: &SharedString) -> EditorStyle {
     }
 }
 
-/// Campo de uma linha (busca, renomear).
+/// Campo de uma linha (busca, renomear), na mesma fonte mono do editor
+/// (a quebra e o cursor medem caractere a caractere).
 #[must_use]
-pub fn field(hint: &'static str) -> EditorStyle {
+pub fn field(mono: &SharedString, hint: &'static str) -> EditorStyle {
     EditorStyle {
-        font_family: UI_FONT.into(),
+        font_family: mono.clone(),
         font_size: 12.5,
         line_height: 18.0,
         padding: 5.0,

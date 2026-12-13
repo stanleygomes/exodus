@@ -133,3 +133,27 @@ fn conflito_manter_a_minha_ou_usar_a_do_disco() {
     assert_eq!(text.as_deref(), Some("# A\n\ndisco 2"));
     assert!(!s.current().unwrap().is_dirty());
 }
+
+#[test]
+fn conflito_nao_se_perde_ao_trocar_voltar_ou_fechar() {
+    let (dir, _, mut s) = state();
+    let a = s.create("A").unwrap();
+    let b = s.create("B").unwrap();
+    s.select(&a).unwrap();
+    let path = dir.path().join(format!("notes/{a}.md"));
+    s.edit("# A\n\nminha");
+    fs::write(&path, "# A\n\ndisco").unwrap();
+    assert_eq!(s.on_disk_change().unwrap(), DiskChange::Conflict);
+    assert!(s.select(&b).is_err(), "trocar com conflito recusa");
+    assert!(s.close().is_err(), "voltar com conflito recusa");
+    assert_eq!(s.current_id(), Some(a.as_str()));
+    drop(s);
+    let rescued = fs::read_dir(dir.path().join("notes"))
+        .unwrap()
+        .filter_map(Result::ok)
+        .map(|e| e.path())
+        .find(|p| p.to_string_lossy().contains("conflito"))
+        .expect("cópia da edição local");
+    assert_eq!(fs::read_to_string(rescued).unwrap(), "# A\n\nminha");
+    assert_eq!(fs::read_to_string(&path).unwrap(), "# A\n\ndisco");
+}

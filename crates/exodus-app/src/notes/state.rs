@@ -94,7 +94,7 @@ impl<C: Clock + Clone> NotesState<C> {
         {
             return Ok(s.content().to_owned());
         }
-        self.flush()?;
+        self.settle()?;
         let session = NoteSession::open(self.store.clone(), id, self.clock.clone())?;
         let text = session.content().to_owned();
         self.session = Some(session);
@@ -103,9 +103,44 @@ impl<C: Clock + Clone> NotesState<C> {
 
     /// Fecha a nota aberta (salva antes).
     pub fn close(&mut self) -> Result<(), NoteError> {
-        self.flush()?;
+        self.settle()?;
         self.session = None;
         Ok(())
+    }
+
+    /// Salva a aberta; com conflito sem resolver, recusa (`Conflict`) e a
+    /// mantém aberta: trocar de nota não pode perder a edição local.
+    fn settle(&mut self) -> Result<(), NoteError> {
+        match self.flush()? {
+            SaveOutcome::Conflict => Err(NoteError::Conflict),
+            _ => Ok(()),
+        }
+    }
+
+    /// Fim do app: salva; com conflito sem resolver, guarda a edição local
+    /// numa nota nova "<id> (conflito)" em vez de perdê-la.
+    pub fn shutdown(&mut self) {
+        let outcome = self.flush();
+        let Some(session) = self.session.take() else {
+            return;
+        };
+        match outcome {
+            Ok(SaveOutcome::Conflict) => self.rescue(&session),
+            Ok(_) => {}
+            Err(e) => tracing::warn!(error = %e, "nota não salvou ao fechar"),
+        }
+    }
+
+    /// Guarda a edição local de uma nota em conflito numa nota nova.
+    fn rescue(&self, session: &NoteSession<C>) {
+        let title = format!("{} (conflito)", session.id());
+        let rescued = self
+            .store
+            .create(&title)
+            .and_then(|n| self.store.write(&n.id, session.content()));
+        if let Err(e) = rescued {
+            tracing::warn!(error = %e, "nota em conflito não foi guardada");
+        }
     }
 
     /// Cria uma nota e a abre; devolve o ID.
@@ -115,6 +150,7 @@ impl<C: Clock + Clone> NotesState<C> {
         } else {
             title
         };
+        self.settle()?;
         let note = self.store.create(title)?;
         self.select(&note.id)?;
         self.refresh()?;
@@ -145,10 +181,10 @@ impl<C: Clock + Clone> NotesState<C> {
 
     /// Manda para a lixeira (`.trash/`); se era a aberta, fecha sem salvar.
     pub fn delete(&mut self, id: &str) -> Result<(), NoteError> {
+        self.store.delete(id)?;
         if self.current_id() == Some(id) {
             self.session = None;
         }
-        self.store.delete(id)?;
         self.refresh()
     }
 
@@ -211,8 +247,6 @@ impl<C: Clock + Clone> NotesState<C> {
 
 impl<C: Clock + Clone> Drop for NotesState<C> {
     fn drop(&mut self) {
-        if let Err(e) = self.flush() {
-            tracing::warn!(error = %e, "nota não salvou ao fechar");
-        }
+        self.shutdown();
     }
 }

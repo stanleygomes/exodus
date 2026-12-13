@@ -58,7 +58,7 @@ impl NotesView {
         let editor_style = style::editor(&mono);
         let editor =
             cx.new(|cx| TextEditor::new("", editor_style, Box::new(Markdown::default()), cx));
-        let search_style = style::field("Buscar notas");
+        let search_style = style::field(&mono, "Buscar notas");
         let search = cx.new(|cx| TextEditor::new("", search_style, Box::new(Plain), cx));
         let (state, error) = match NotesState::open(&dir, SystemClock::new()) {
             Ok(s) => (Some(s), None),
@@ -68,7 +68,7 @@ impl NotesView {
             cx.subscribe(&editor, Self::on_editor),
             cx.subscribe_in(&search, window, Self::on_search),
             cx.on_app_quit(|this: &mut Self, _| {
-                this.flush();
+                this.shutdown();
                 async {}
             }),
         ];
@@ -90,11 +90,11 @@ impl NotesView {
             _watcher: None,
             _subs: subs,
         };
-        view.start_watch(&dir, cx);
+        view.start_watch(&dir, window, cx);
         view
     }
 
-    fn start_watch(&mut self, dir: &std::path::Path, cx: &mut Context<Self>) {
+    fn start_watch(&mut self, dir: &std::path::Path, window: &Window, cx: &mut Context<Self>) {
         let (watcher, rx) = match super::watch::watch(dir) {
             Ok(pair) => pair,
             Err(e) => {
@@ -103,11 +103,11 @@ impl NotesView {
             }
         };
         self._watcher = Some(watcher);
-        self._watch_task = Some(cx.spawn(async move |this, cx| {
+        self._watch_task = Some(cx.spawn_in(window, async move |this, cx| {
             while rx.recv().await.is_ok() {
                 cx.background_executor().timer(DISK_DEBOUNCE).await;
                 let _ = rx.try_recv();
-                if this.update(cx, |v, cx| v.on_disk(cx)).is_err() {
+                if this.update_in(cx, |v, w, cx| v.on_disk(w, cx)).is_err() {
                     break;
                 }
             }
@@ -163,7 +163,10 @@ impl NotesView {
     pub(super) fn back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(state) = self.state.as_mut() {
             let closed = state.close();
-            self.report(closed);
+            if self.report(closed).is_none() {
+                // Conflito sem resolver: fica na nota (o aviso está nela).
+                return cx.notify();
+            }
             let refreshed = self.state.as_mut().map(NotesState::refresh);
             if let Some(r) = refreshed {
                 self.report(r);
@@ -232,7 +235,13 @@ impl NotesView {
                     self.report(r);
                 }
             }
-            EditorEvent::Escape => search.update(cx, |s, cx| s.reset("", cx)),
+            EditorEvent::Escape => {
+                search.update(cx, |s, cx| s.reset("", cx));
+                let r = self.state.as_mut().map(|s| s.set_query(""));
+                if let Some(r) = r {
+                    self.report(r);
+                }
+            }
             EditorEvent::Submit => {
                 if let Some(id) = self.first_note() {
                     self.open_note(&id, window, cx);
@@ -261,7 +270,7 @@ impl NotesView {
         cx.notify();
     }
 
-    fn on_disk(&mut self, cx: &mut Context<Self>) {
+    fn on_disk(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(state) = self.state.as_mut() else {
             return;
         };
@@ -274,7 +283,15 @@ impl NotesView {
                 }
             }
             Some(DiskChange::Conflict) => self.conflict = true,
-            Some(DiskChange::Removed) => self.screen = Screen::List,
+            Some(DiskChange::Removed) => {
+                self.screen = Screen::List;
+                self.rename = None;
+                self.rename_sub = None;
+                self.confirm_delete = false;
+                self.conflict = false;
+                self.preview = None;
+                window.focus(&self.search.focus_handle(cx), cx);
+            }
             _ => {}
         }
         cx.notify();
@@ -285,6 +302,13 @@ impl NotesView {
         if let Some(state) = self.state.as_mut() {
             let flushed = state.flush();
             self.report(flushed);
+        }
+    }
+
+    /// Fim do app: salva, ou guarda a edição em conflito numa nota nova.
+    fn shutdown(&mut self) {
+        if let Some(state) = self.state.as_mut() {
+            state.shutdown();
         }
     }
 }
