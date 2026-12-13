@@ -17,6 +17,7 @@ mod hub;
 pub mod keys;
 mod menu;
 mod pane;
+mod panel;
 mod rows;
 mod search;
 mod settings_link;
@@ -108,6 +109,8 @@ pub struct Root {
     auto_family: SharedString,
     /// Zoom da fonte nesta execução (Ctrl+Shift+= / -).
     zoom: f32,
+    /// Painel direito (Git · Notas), criado no primeiro uso.
+    panel: panel::PanelSlot,
 }
 
 impl Root {
@@ -127,6 +130,7 @@ impl Root {
             ws,
             prefs: SortPrefs::from_config(&config.sessions),
             keymap: Keymap::from_overrides(&config.keybindings),
+            panel: panel::PanelSlot::new(config.panel.width),
             glass: config.appearance.glass == GlassMode::On,
             config,
             hosts: vec![hub::HostConn::new(LOCAL_HOST, endpoint)],
@@ -150,7 +154,7 @@ impl Root {
             window_title: SharedString::default(),
             view_error: None,
             bench,
-            toured: std::env::var("EXODUS_TOUR").map_or(true, |v| v != "1"),
+            toured: std::env::var("EXODUS_TOUR").map_or(true, |v| v != "1" && v != "panel"),
             agent: agents::AgentShell::default(),
             hidden_watch: false,
             corner: 0.0,
@@ -236,7 +240,15 @@ impl Render for Root {
             .rounded_r(px(corner))
             .when(!self.sidebar, |d| d.rounded_l(px(corner)))
             .child(self.main_titlebar(window, cx))
-            .child(self.card(cx));
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .flex()
+                    .flex_row()
+                    .child(self.card(cx))
+                    .children(self.panel_area(window, cx)),
+            );
         let content = inner
             .id("root")
             .flex()
@@ -246,6 +258,14 @@ impl Render for Root {
             .track_focus(&self.focus)
             .key_context("Exodus")
             .capture_key_down(cx.listener(Self::on_capture_key))
+            .when(self.panel.dragging(), |d| {
+                d.cursor(gpui::CursorStyle::ResizeLeftRight)
+                    .on_mouse_move(cx.listener(Self::on_panel_drag))
+                    .on_mouse_up(
+                        gpui::MouseButton::Left,
+                        cx.listener(|r, _, w, cx| r.end_panel_drag(w, cx)),
+                    )
+            })
             .when_some(self.side_pane.as_ref().filter(|_| self.sidebar), |d, p| {
                 d.child(pane::cached(p))
             })

@@ -1,9 +1,12 @@
 //! Busca global (Ctrl+Shift+K): flutuante de vidro com
-//! `exodus_core::search` sobre as abas e sessões de todos os hosts.
-//! Digitar filtra, ↑/↓ escolhe, Enter abre (foca a aba), Esc fecha.
-//! Campo simples, sem IME (texto confirmado pelo teclado).
+//! `exodus_core::search` sobre as abas e sessões de todos os hosts e as
+//! notas (grupo "Notas", lidas da pasta quando a busca abre). Digitar
+//! filtra, ↑/↓ escolhe, Enter abre (foca a aba ou abre a nota no painel),
+//! Esc fecha. Campo simples, sem IME (texto confirmado pelo teclado).
 
-use exodus_core::search::{Hit, Index};
+use std::collections::HashMap;
+
+use exodus_core::search::{Hit, Index, ItemKind};
 use gpui::{
     Context, FocusHandle, InteractiveElement, IntoElement, KeyDownEvent, ParentElement,
     StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
@@ -13,6 +16,7 @@ use super::Root;
 use super::menu::float_panel;
 use super::rows;
 use super::theme::{self, HOVER, SELECTED, TEXT_DIM};
+use crate::notes::index::{NoteInfo, search_items};
 use crate::workspace::TabKey;
 use crate::workspace::find::{self, Target};
 
@@ -24,14 +28,23 @@ pub(super) struct Search {
     query: String,
     index: Index,
     hits: Vec<Hit>,
+    /// Grupo "Notas" (depois das abas na lista e na seleção).
+    notes: Vec<Hit>,
+    note_info: HashMap<String, NoteInfo>,
     selected: usize,
     focus: FocusHandle,
 }
 
 impl Search {
     fn refresh(&mut self) {
-        self.hits = self.index.search(&self.query, LIMIT).tabs_and_sessions;
-        self.selected = self.selected.min(self.hits.len().saturating_sub(1));
+        let results = self.index.search(&self.query, LIMIT);
+        self.hits = results.tabs_and_sessions;
+        self.notes = results.notes;
+        self.selected = self.selected.min(self.total().saturating_sub(1));
+    }
+
+    fn total(&self) -> usize {
+        self.hits.len() + self.notes.len()
     }
 }
 
@@ -42,10 +55,19 @@ impl Root {
             return self.close_search(window, cx);
         }
         self.menu = false;
+        let mut index = find::index(&self.ws);
+        let mut note_info = HashMap::new();
+        if let Some(paths) = self.live.read(cx).store().paths() {
+            let (items, info) = search_items(&paths.notes_dir());
+            index.replace_kind(ItemKind::Note, items);
+            note_info = info;
+        }
         let mut search = Search {
             query: String::new(),
-            index: find::index(&self.ws),
+            index,
             hits: Vec::new(),
+            notes: Vec::new(),
+            note_info,
             selected: 0,
             focus: cx.focus_handle(),
         };
@@ -81,7 +103,7 @@ impl Root {
         match k.key.as_str() {
             "up" => search.selected = search.selected.saturating_sub(1),
             "down" => {
-                search.selected = (search.selected + 1).min(search.hits.len().saturating_sub(1));
+                search.selected = (search.selected + 1).min(search.total().saturating_sub(1));
             }
             "backspace" => {
                 search.query.pop();
@@ -99,6 +121,14 @@ impl Root {
     }
 
     fn open_hit(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let note = self.search.as_ref().and_then(|s| {
+            let n = i.checked_sub(s.hits.len())?;
+            s.notes.get(n).map(|h| h.id.clone())
+        });
+        if let Some(id) = note {
+            self.close_search(window, cx);
+            return self.open_note(&id, window, cx);
+        }
         let target = self
             .search
             .as_ref()
@@ -126,6 +156,24 @@ impl Root {
             .cloned()
     }
 
+    /// Linhas dos resultados: abas e sessões, depois o grupo "Notas".
+    fn result_rows(&self, search: &Search, cx: &mut Context<Self>) -> Vec<gpui::AnyElement> {
+        let mut rows = Vec::new();
+        for (i, hit) in search.hits.iter().enumerate() {
+            let row = self.hit_row(i, hit, i == search.selected, cx);
+            rows.push(row.into_any_element());
+        }
+        if !search.notes.is_empty() {
+            rows.push(group_title("Notas"));
+        }
+        for (n, hit) in search.notes.iter().enumerate() {
+            let i = search.hits.len() + n;
+            let info = search.note_info.get(&hit.id);
+            rows.push(note_row(i, info, i == search.selected, cx));
+        }
+        rows
+    }
+
     /// O flutuante.
     pub(super) fn search_panel(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let Some(search) = &self.search else {
@@ -134,14 +182,11 @@ impl Root {
         let query = if search.query.is_empty() {
             div()
                 .text_color(theme::color(TEXT_DIM))
-                .child("Buscar abas e sessões")
+                .child("Buscar abas, sessões e notas")
         } else {
             div().child(format!("{}▏", search.query))
         };
-        let mut rows = Vec::new();
-        for (i, hit) in search.hits.iter().enumerate() {
-            rows.push(self.hit_row(i, hit, i == search.selected, cx));
-        }
+        let rows = self.result_rows(search, cx);
         let panel = float_panel()
             .w(px(520.0))
             .p(px(6.0))
@@ -158,7 +203,7 @@ impl Root {
             )
             .child(div().h(px(1.0)).bg(theme::color(theme::FLOAT_BORDER)))
             .children(rows)
-            .when(search.hits.is_empty(), |d| {
+            .when(search.total() == 0, |d| {
                 d.child(
                     div()
                         .p(px(10.0))
@@ -238,4 +283,54 @@ impl Root {
                     .child(s)
             }))
     }
+}
+
+fn group_title(text: &'static str) -> gpui::AnyElement {
+    div()
+        .px(px(8.0))
+        .pt(px(8.0))
+        .pb(px(2.0))
+        .text_size(px(11.0))
+        .text_color(theme::color(TEXT_DIM))
+        .child(text)
+        .into_any_element()
+}
+
+fn note_row(
+    i: usize,
+    info: Option<&NoteInfo>,
+    selected: bool,
+    cx: &mut Context<Root>,
+) -> gpui::AnyElement {
+    let title = info.map(|n| n.title.clone()).unwrap_or_default();
+    let preview = info.map(|n| n.preview.clone()).unwrap_or_default();
+    div()
+        .id(("hit", i))
+        .h(px(32.0))
+        .px(px(8.0))
+        .flex()
+        .flex_row()
+        .items_center()
+        .gap(px(8.0))
+        .rounded(px(6.0))
+        .when(selected, |d| d.bg(theme::color(SELECTED)))
+        .hover(|s| s.bg(theme::color(HOVER)))
+        .on_click(cx.listener(move |this, _, window, cx| this.open_hit(i, window, cx)))
+        .child(
+            div()
+                .flex_none()
+                .text_color(theme::color(TEXT_DIM))
+                .child("¶"),
+        )
+        .child(div().flex_none().max_w(px(220.0)).truncate().child(title))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .text_size(px(11.0))
+                .text_color(theme::color(TEXT_DIM))
+                .child(preview),
+        )
+        .into_any_element()
 }

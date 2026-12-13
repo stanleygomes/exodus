@@ -56,6 +56,7 @@ impl Root {
             Action::SessionNew => self.new_session(cx),
             Action::SessionSwitch => self.toggle_search(window, cx),
             Action::SidebarToggle => self.sidebar = !self.sidebar,
+            Action::PanelToggle => self.toggle_panel(window, cx),
             Action::AgentNextWaiting => self.next_waiting(),
             Action::Settings => self.open_settings(cx),
             Action::FontBigger => self.zoom_font(Some(1.0), cx),

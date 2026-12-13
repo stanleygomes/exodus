@@ -23,7 +23,7 @@ mod look;
 pub mod metrics;
 mod paint;
 pub mod paste;
-mod resize;
+pub mod resize;
 mod retry;
 pub mod runs;
 pub mod selection;

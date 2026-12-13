@@ -15,6 +15,7 @@ pub mod connection;
 pub mod glass;
 pub mod notes;
 pub mod notify;
+pub mod panel;
 pub mod power;
 pub mod probe;
 pub mod settings;

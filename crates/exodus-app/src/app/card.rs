@@ -3,7 +3,7 @@
 
 use gpui::{
     Context, InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement, Styled,
-    Window, div, px, rgb,
+    Window, div, prelude::FluentBuilder, px, rgb,
 };
 
 use super::chrome::{self, Side};
@@ -76,7 +76,9 @@ impl Root {
         div()
             .flex_1()
             .min_h_0()
-            .px(px(CARD_MARGIN))
+            .min_w_0()
+            .pl(px(CARD_MARGIN))
+            .when(!self.panel.open, |d| d.pr(px(CARD_MARGIN)))
             .pb(px(CARD_MARGIN))
             .child(
                 div()

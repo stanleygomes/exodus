@@ -1,5 +1,6 @@
 //! Busca global (Ctrl+Shift+K) sobre abas e sessões de todos os hosts,
-//! com `exodus_core::search`. Notas entram no M10.
+//! com `exodus_core::search`. As notas entram na hora em que a busca
+//! abre (`crate::notes::index`).
 
 use exodus_core::search::{Index, Item, TabInfo};
 use exodus_proto::{SessionId, WindowId};

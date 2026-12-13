@@ -1,8 +1,8 @@
 # exodus-app
 
 Binário `exodus`: janela GPUI (0.3, travado) com a casca do Rex (M5):
-barra de título própria, lateral host → sessões → abas e um terminal por
-aba num cartão inset.
+barra de título própria, lateral host → sessões → abas, um terminal por
+aba num cartão inset e o painel direito recolhível (Git · Notas, M10).
 
 ## Rodar
 
@@ -24,7 +24,10 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
 | `src/connection/` | cola proto ↔ term sem UI: escolher sessão/bloco, aplicar o stream no `Term`, tema (texto → `Rgb`) |
 | `src/terminal_view/` | a vista: `link.rs` (stream), `control.rs` (eventos, dono, reconexão), `retry.rs`/`resize.rs` (políticas sem UI, testadas), `element.rs` + `cache.rs` (pintura), `runs.rs`, `input.rs`/`keys.rs`/`ime.rs`/`paste.rs` (entrada), `selection.rs`, `metrics.rs`, `font.rs`, `find/` (busca, Ctrl+Shift+F) |
 | `src/workspace/` | modelo da lateral **sem GPUI** (testado sem janela): `apply.rs` (eventos, views, dados da aba), `icons.rs` (`exodus-core::detect` + `list_dir`), `order.rs` (Manual/Nome/Atividade, arrastar), `find.rs` (busca global), `net.rs` (pedidos de cada efeito e ações com desfazer), `agents.rs` (eventos → `exodus-core::agents`, Ctrl+Shift+J), `elapsed.rs` (textos de tempo) |
-| `src/app/` | a janela: `hub.rs` (um control por host), `tabs.rs` (vistas vivas), `actions.rs` (atalhos e cliques), `chrome.rs` (decoração própria), `sidebar.rs`/`rows.rs`, `card.rs`, `search.rs`, `menu.rs`, `theme.rs` (tokens e regras do vidro), `keys.rs`, `tour.rs`, `agents.rs` (notificações, dock, histórico, relógio), `attention.rs`, `history_tip.rs` |
+| `src/app/` | a janela: `hub.rs` (um control por host), `tabs.rs` (vistas vivas), `actions.rs` (atalhos e cliques), `chrome.rs` (decoração própria), `sidebar.rs`/`rows.rs`, `card.rs`, `panel.rs` (painel: abrir, borda, config), `search.rs`, `menu.rs`, `theme.rs` (tokens e regras do vidro), `keys.rs`, `tour.rs`, `agents.rs` (notificações, dock, histórico, relógio), `attention.rs`, `history_tip.rs` |
+| `src/text_edit/` | editor de texto reutilizável (notas; base do editor do M12): `buffer.rs` (rope), `model.rs` + `history.rs` (seleção, edição, desfazer), `layout.rs` (quebra visual), `highlight.rs` (trait do realce), `keys.rs`; GPUI em `view.rs`, `input.rs`, `ime.rs`, `element.rs` |
+| `src/notes/` | notas globais: `state.rs` (camada sem GPUI sobre `exodus-core::notes`), `markdown.rs` (realce), `preview.rs` (pulldown-cmark → blocos), `watch.rs` (notify), `index.rs` (busca global), vista em `view.rs`/`list.rs`/`page.rs` |
+| `src/panel/` | painel direito: `PanelView` (abas Git · Notas) e `width.rs` (limites, arrasto, decisão do resize) |
 | `src/notify/` | notificações nativas e contador da dock: `center.rs` (lógica atrás da trait `DesktopBus`), `dbus.rs` (zbus) |
 | `src/settings/` | Configurações (M7). Sem GPUI: `store.rs` (config ao vivo), `themes.rs` (embutidos + Ghostty), `look.rs` (fonte/tema/cursor dos terminais), `shortcuts.rs` (tela Atalhos), `edit.rs` (cada controle = um `Edit`). Com GPUI: `live.rs` (entidade + globais), `window.rs` + `window/` (uma página por categoria), `widgets.rs` |
 | `src/power/` | impedir suspensão: `wanted` (Nunca/Agente/Sempre), `Guard` atrás da trait `InhibitBus`, `portal.rs` (zbus: portal `Inhibit` + logind) |
@@ -163,6 +166,42 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   10 px (`chrome::window_frame`); maximizada ou colada, retângulo. Com
   decoração do servidor, nada disso é desenhado.
 
+## Painel direito e notas (M10)
+
+- **Painel:** Ctrl+Shift+E (`panel.toggle`) abre/fecha um cartão igual ao
+  do terminal, à direita, com as abas fixas Git · Notas. Arrastar a borda
+  esquerda muda a largura (220–1200 px, sempre sobram 320 px para o
+  terminal); soltar grava `[panel] width` e trocar de aba grava `[panel]
+  tab` (pela `LiveConfig`, sem eco). Nada é criado antes do primeiro uso: a vista
+  nasce no primeiro Ctrl+Shift+E (ou ao abrir uma nota pela busca) e as
+  notas só quando a aba Notas aparece. A aba Git é um espaço reservado
+  até o M11 (trocar `PanelView::git_body`).
+- **Terminal:** abrir o painel **reduz** o cartão do terminal (não
+  sobrepõe). A grade nova vai ao Rex pelo `terminal.resize` com o
+  debounce de 60 ms que já existia; arrastar a borda manda um pedido só;
+  fechar devolve a mesma grade (`panel/width.rs`, testado). Medido com
+  `EXODUS_TOUR=panel EXODUS_TRACE_FRAMES=1` (abre/fecha 10 vezes): grade
+  93×30 ↔ 49×30, um resize por troca, quadro p99 ≤ 7,6 ms (debug).
+- **Notas** (`~/.config/exodus/notes/*.md`): lista por modificação com
+  título, prévia e "há N min"; busca (título e conteúdo); criar,
+  renomear e apagar (vai para `.trash/` do core). Editor mono opaco com
+  realce leve de Markdown (marcadores apagados, nada escondido) e
+  alternância edição/prévia (títulos, parágrafos, listas, código,
+  citações, links clicáveis). Autosave do core (500 ms) por timer; flush
+  ao trocar de nota, ao voltar à lista, ao sair do app (`on_app_quit`) e
+  ao soltar a vista (`Drop`). Vigia `notify` na pasta: sem edição local
+  recarrega; com edição, aviso "manter a minha / usar a do disco".
+- **Editor** (`text_edit/`): rope (`ropey`), posições em bytes UTF-8,
+  grafemas e palavras (`unicode-segmentation`); seleção com mouse
+  (duplo = palavra, triplo = linha, Shift estende, arrastar rola),
+  copiar/recortar/colar (soltar copia para a primária), desfazer/refazer
+  agrupando digitação, quebra visual, IME com texto em composição
+  sublinhado. Só as linhas visíveis são moldadas. Limite: a quebra
+  refaz o texto todo a cada mudança (bom para notas; o M12 deve refazer
+  só as linhas sujas). A quebra mede caractere a caractere (fonte mono).
+- **Busca global:** grupo "Notas" (`Item::note`, lido da pasta quando a
+  busca abre); Enter abre a nota no painel.
+
 ## Agentes (M6)
 
 - **Estado:** `program_status_changed`/`removed`, `bell` e
@@ -268,6 +307,8 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
 
 ## Pendências conhecidas
 
+- Notas: sem renomear/apagar pela lista (só na nota aberta); prévia sem
+  tabelas nem imagens (viram texto).
 - Lateral: renomear aba/sessão, menu `•••` no hover, animação da
   reordenação em Atividade; visão "Atividade" com todo o histórico. Busca
   sem IME. Configurações: casca só escura (o modo Claro troca o tema do
