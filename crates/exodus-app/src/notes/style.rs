@@ -5,8 +5,9 @@ use gpui::{
     Div, InteractiveElement, MouseButton, ParentElement, SharedString, Stateful, Styled, div, px,
 };
 
+use crate::app::theme::color as ui_color;
 use crate::app::theme::{ACCENT, CARD_BG, HOVER, TEXT, TEXT_DIM};
-use crate::text_edit::{EditorStyle, rgba_color};
+use crate::text_edit::EditorStyle;
 
 /// Fundo opaco dos campos (um tom acima do cartão).
 pub const FIELD_BG: u32 = 0x1c1d_22ff;
@@ -65,8 +66,8 @@ pub fn button(id: impl Into<gpui::ElementId>, label: impl Into<SharedString>) ->
         .flex()
         .items_center()
         .text_size(px(12.0))
-        .text_color(rgba_color(TEXT_DIM))
-        .hover(|s| s.bg(rgba_color(HOVER)).text_color(rgba_color(TEXT)))
+        .text_color(ui_color(TEXT_DIM))
+        .hover(|s| s.bg(ui_color(HOVER)).text_color(ui_color(TEXT)))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .child(label.into())
 }

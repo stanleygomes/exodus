@@ -8,7 +8,6 @@ use gpui::{
 };
 
 use crate::app::theme::{ACCENT, HOVER, TEXT, TEXT_DIM};
-use crate::text_edit::rgba_color;
 
 /// Verde do adicionado.
 pub const ADDED: u32 = 0x4ade_80ff;
@@ -51,10 +50,10 @@ pub const LANES: [u32; 8] = [
     0xa3e6_35ff,
 ];
 
-/// `0xRRGGBBAA` → `Hsla`.
+/// `0xRRGGBBAA` → `Hsla`, no modo (claro/escuro) da casca.
 #[must_use]
 pub fn c(hex: u32) -> Hsla {
-    rgba_color(hex)
+    crate::app::theme::color(hex)
 }
 
 /// Cor da coluna `color` do grafo.

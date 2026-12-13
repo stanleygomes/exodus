@@ -11,7 +11,7 @@ use gpui::{
 
 use super::markdown::DARK;
 use super::preview::{Block, Inline};
-use crate::text_edit::rgba_color;
+use crate::app::theme::color as ui_color;
 
 /// Os blocos, em coluna.
 pub fn render(blocks: &[Block], mono: &SharedString) -> AnyElement {
@@ -27,7 +27,7 @@ pub fn render(blocks: &[Block], mono: &SharedString) -> AnyElement {
     if blocks.is_empty() {
         col = col.child(
             div()
-                .text_color(rgba_color(crate::app::theme::TEXT_DIM))
+                .text_color(ui_color(crate::app::theme::TEXT_DIM))
                 .child("nota vazia"),
         );
     }
@@ -64,7 +64,7 @@ fn block_element(i: usize, block: &Block, mono: &SharedString) -> AnyElement {
                 div()
                     .flex_none()
                     .min_w(px(14.0))
-                    .text_color(rgba_color(DARK.list))
+                    .text_color(ui_color(DARK.list))
                     .child(marker.clone()),
             )
             .child(div().flex_1().min_w_0().child(rich(i, inlines)))
@@ -72,24 +72,24 @@ fn block_element(i: usize, block: &Block, mono: &SharedString) -> AnyElement {
         Block::Code(code) => div()
             .p(px(8.0))
             .rounded(px(6.0))
-            .bg(rgba_color(DARK.code_bg))
+            .bg(ui_color(DARK.code_bg))
             .font_family(mono.clone())
             .text_size(px(12.5))
-            .text_color(rgba_color(DARK.code))
+            .text_color(ui_color(DARK.code))
             .child(code.clone())
             .into_any_element(),
         Block::Quote(inlines) => div()
             .pl(px(10.0))
             .border_l_2()
-            .border_color(rgba_color(DARK.syntax))
-            .text_color(rgba_color(DARK.quote))
+            .border_color(ui_color(DARK.syntax))
+            .text_color(ui_color(DARK.quote))
             .italic()
             .child(rich(i, inlines))
             .into_any_element(),
         Block::Rule => div()
             .h(px(1.0))
             .my(px(4.0))
-            .bg(rgba_color(DARK.syntax))
+            .bg(ui_color(DARK.syntax))
             .into_any_element(),
     }
 }
@@ -137,11 +137,11 @@ fn highlight(inline: &Inline) -> Option<HighlightStyle> {
         style.font_style = Some(FontStyle::Italic);
     }
     if inline.code {
-        style.color = Some(rgba_color(DARK.code));
-        style.background_color = Some(rgba_color(DARK.code_bg));
+        style.color = Some(ui_color(DARK.code));
+        style.background_color = Some(ui_color(DARK.code_bg));
     }
     if inline.link.is_some() {
-        let color = rgba_color(DARK.link);
+        let color = ui_color(DARK.link);
         style.color = Some(color);
         style.underline = Some(UnderlineStyle {
             color: Some(color),

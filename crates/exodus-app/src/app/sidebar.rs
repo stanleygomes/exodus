@@ -5,7 +5,7 @@
 use gpui::{
     AnyElement, AppContext, Context, ElementId, FontWeight, InteractiveElement, IntoElement,
     ParentElement, SharedString, StatefulInteractiveElement, StyleRefinement, Styled, Window, div,
-    prelude::FluentBuilder, px, rgb,
+    prelude::FluentBuilder, px,
 };
 
 use super::chrome::{self, Side};
@@ -44,7 +44,7 @@ impl Root {
                 theme::sidebar_opacity(self.config.appearance.glass_intensity),
             )
         } else {
-            rgb(WINDOW_BG)
+            theme::solid(WINDOW_BG).into()
         };
         let top = chrome::draggable(
             div()

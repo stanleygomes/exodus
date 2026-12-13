@@ -8,7 +8,6 @@ use gpui::{Bounds, PaintQuad, Pixels, Point, SharedString, Window, fill, point, 
 
 use super::element::Prepared;
 use super::highlight::SpanStyle;
-use super::rgba_color;
 use super::view::{LineMark, TextEditor};
 
 /// Largura da faixa da marca do git.
@@ -65,7 +64,7 @@ impl TextEditor {
                 let at = point(x0 + px(width - 12.0), y + px(dy));
                 out.gutter_quads.push(fill(
                     Bounds::new(at, size(px(MARK_W), px(h))),
-                    rgba_color(color),
+                    self.style.paint(color),
                 ));
             }
             let color = if line == current {
@@ -75,7 +74,7 @@ impl TextEditor {
             };
             let label: SharedString = (line + 1).to_string().into();
             let mut run = self.text_run(label.len(), SpanStyle::default(), false);
-            run.color = rgba_color(color);
+            run.color = self.style.paint(color);
             let shaped =
                 window
                     .text_system()
@@ -116,7 +115,7 @@ impl TextEditor {
         let y = top + px(row as f32 * lh);
         let quad = fill(
             Bounds::new(point(bounds.origin.x, y), size(bounds.size.width, px(lh))),
-            rgba_color(code.current_line),
+            self.style.paint(code.current_line),
         );
         out.backgrounds.push(quad);
     }
@@ -182,7 +181,7 @@ impl TextEditor {
             point(origin.x + px(x0), origin.y),
             size(px(x1 - x0), px(self.style.line_height)),
         );
-        Some(fill(bounds, rgba_color(color)))
+        Some(fill(bounds, self.style.paint(color)))
     }
 
     /// Um cursor por seleção.
@@ -199,7 +198,7 @@ impl TextEditor {
                     point(text.origin.x + px(x), y),
                     size(px(2.0), px(self.style.line_height)),
                 );
-                fill(bounds, rgba_color(self.style.caret))
+                fill(bounds, self.style.paint(self.style.caret))
             })
             .collect()
     }

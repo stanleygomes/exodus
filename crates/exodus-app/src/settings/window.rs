@@ -7,7 +7,7 @@ use gpui::{
     AnyElement, App, AppContext, Bounds, ClickEvent, Context, Entity, FocusHandle,
     InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Render, SharedString,
     StatefulInteractiveElement, Styled, Subscription, Task, TitlebarOptions, Window, WindowBounds,
-    WindowDecorations, WindowHandle, WindowOptions, div, prelude::FluentBuilder, px, rgb, size,
+    WindowDecorations, WindowHandle, WindowOptions, div, prelude::FluentBuilder, px, size,
 };
 
 use super::edit::{Edit, apply};
@@ -273,7 +273,7 @@ impl Render for SettingsWindow {
             .h_full()
             .flex()
             .flex_col()
-            .bg(rgb(theme::CARD_BG))
+            .bg(theme::solid(theme::CARD_BG))
             .rounded_r(px(corner))
             .child(
                 self.top_bar(Side::Right, window, cx).child(
@@ -298,7 +298,7 @@ impl Render for SettingsWindow {
             .id("settings")
             .flex()
             .flex_row()
-            .bg(rgb(WINDOW_BG))
+            .bg(theme::solid(WINDOW_BG))
             .font_family(UI_FONT)
             .text_size(px(13.0))
             .text_color(theme::color(theme::TEXT))

@@ -13,10 +13,10 @@ use super::file::{self, FileError, Loaded};
 use super::keys::{EditorKey, resolve};
 use super::tab::{Body, EditorTab, Notice, TabEvent};
 use crate::app::keys::to_key;
+use crate::app::theme::color as ui_color;
 use crate::app::theme::{BORDER, TEXT, TEXT_DIM};
 use crate::notes::style::button;
 use crate::settings::live::active_keymap;
-use crate::text_edit::rgba_color;
 use exodus_core::keymap::EditorAction;
 
 /// Espera depois de um evento do disco (salvar gera vários).
@@ -271,17 +271,17 @@ impl EditorTab {
             .px(px(8.0))
             .py(px(3.0))
             .border_b_1()
-            .border_color(rgba_color(BORDER))
+            .border_color(ui_color(BORDER))
             .text_size(px(12.0))
             .child(
                 div()
                     .flex_1()
                     .min_w_0()
                     .truncate()
-                    .text_color(rgba_color(TEXT))
+                    .text_color(ui_color(TEXT))
                     .child(SharedString::from(format!("{dot}{}", self.path.display()))),
             )
-            .child(div().text_color(rgba_color(TEXT_DIM)).child(status));
+            .child(div().text_color(ui_color(TEXT_DIM)).child(status));
         if ready {
             row = row
                 .child(
@@ -361,9 +361,9 @@ impl EditorTab {
             .gap(px(6.0))
             .px(px(10.0))
             .py(px(4.0))
-            .bg(rgba_color(0xf59e_0b26))
+            .bg(ui_color(0xf59e_0b26))
             .text_size(px(12.0))
-            .text_color(rgba_color(TEXT))
+            .text_color(ui_color(TEXT))
             .child(text)
             .child(div().flex_1())
             .children(buttons.iter().enumerate().map(|(i, &(label, b))| {

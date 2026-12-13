@@ -11,8 +11,8 @@ use gpui::{
 
 use super::style::button;
 use super::view::NotesView;
+use crate::app::theme::color as ui_color;
 use crate::app::theme::{BORDER, HOVER, TEXT_DIM};
-use crate::text_edit::rgba_color;
 use crate::workspace::elapsed;
 
 impl NotesView {
@@ -57,7 +57,7 @@ impl NotesView {
                     ),
             )
             .children(self.error_line())
-            .child(div().h(px(1.0)).bg(rgba_color(BORDER)))
+            .child(div().h(px(1.0)).bg(ui_color(BORDER)))
             .child(
                 div()
                     .id("notes-list")
@@ -70,7 +70,7 @@ impl NotesView {
                             div()
                                 .p(px(14.0))
                                 .text_size(px(12.5))
-                                .text_color(rgba_color(TEXT_DIM))
+                                .text_color(ui_color(TEXT_DIM))
                                 .child(empty),
                         )
                     }),
@@ -97,8 +97,8 @@ impl NotesView {
             .flex_col()
             .gap(px(2.0))
             .border_b_1()
-            .border_color(rgba_color(BORDER))
-            .hover(|s| s.bg(rgba_color(HOVER)))
+            .border_color(ui_color(BORDER))
+            .hover(|s| s.bg(ui_color(HOVER)))
             .on_click(cx.listener(move |v, _, window, cx| v.open_note(&id, window, cx)))
             .child(
                 div()
@@ -117,7 +117,7 @@ impl NotesView {
                         div()
                             .flex_none()
                             .text_size(px(11.0))
-                            .text_color(rgba_color(TEXT_DIM))
+                            .text_color(ui_color(TEXT_DIM))
                             .child(elapsed::ago(age)),
                     ),
             )
@@ -126,7 +126,7 @@ impl NotesView {
                     div()
                         .truncate()
                         .text_size(px(11.5))
-                        .text_color(rgba_color(TEXT_DIM))
+                        .text_color(ui_color(TEXT_DIM))
                         .child(n.preview.clone()),
                 )
             })
@@ -141,7 +141,7 @@ impl NotesView {
                 .px(px(12.0))
                 .pb(px(6.0))
                 .text_size(px(11.5))
-                .text_color(rgba_color(0xf871_71ff))
+                .text_color(ui_color(0xf871_71ff))
                 .child(e)
                 .into_any_element(),
         )

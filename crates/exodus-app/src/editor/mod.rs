@@ -15,6 +15,7 @@ mod diff_pane;
 mod diff_rows;
 pub mod file;
 mod find_bar;
+mod find_bar_view;
 pub mod keys;
 pub mod lang;
 pub mod path_link;

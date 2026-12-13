@@ -46,6 +46,20 @@ pub struct EditorStyle {
     pub code: Option<CodeOptions>,
 }
 
+impl EditorStyle {
+    /// Uma cor do estilo para pintar. No modo código as cores vêm do tema
+    /// do terminal e valem como estão; nos campos e nas notas são tokens
+    /// da casca e seguem o modo claro/escuro (`theme::color`, ao vivo).
+    #[must_use]
+    pub fn paint(&self, rgba_hex: u32) -> gpui::Hsla {
+        if self.code.is_some() {
+            super::rgba_color(rgba_hex)
+        } else {
+            crate::app::theme::color(rgba_hex)
+        }
+    }
+}
+
 /// O que muda no modo editor de código (cores `0xRRGGBBAA`).
 #[derive(Debug, Clone)]
 pub struct CodeOptions {
@@ -314,7 +328,7 @@ impl Render for TextEditor {
             .key_context("TextEditor")
             .track_focus(&self.focus)
             .size_full()
-            .bg(super::rgba_color(self.style.background))
+            .bg(self.style.paint(self.style.background))
             .cursor(gpui::CursorStyle::IBeam)
             .on_key_down(cx.listener(Self::on_key_down))
             .on_mouse_down(gpui::MouseButton::Left, cx.listener(Self::on_mouse_down))

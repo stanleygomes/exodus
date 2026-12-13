@@ -10,9 +10,10 @@ use gpui::{
 use super::preview_view;
 use super::style::{self, button};
 use super::view::{NotesView, Screen};
+use crate::app::theme::color as ui_color;
 use crate::app::theme::{BORDER, TEXT_DIM};
 use crate::text_edit::highlight::Plain;
-use crate::text_edit::{EditorEvent, TextEditor, rgba_color};
+use crate::text_edit::{EditorEvent, TextEditor};
 
 /// Fundo do aviso de conflito (laranja escuro, opaco).
 const CONFLICT_BG: u32 = 0x3a28_10ff;
@@ -151,7 +152,7 @@ impl NotesView {
             .gap(px(6.0))
             .px(px(10.0))
             .py(px(6.0))
-            .bg(rgba_color(CONFLICT_BG))
+            .bg(ui_color(CONFLICT_BG))
             .text_size(px(12.0))
             .child(div().flex_1().child(text))
             .children(buttons)
@@ -200,7 +201,7 @@ impl NotesView {
             .children(self.error_line())
             .children(confirm)
             .children(conflict)
-            .child(div().h(px(1.0)).bg(rgba_color(BORDER)))
+            .child(div().h(px(1.0)).bg(ui_color(BORDER)))
             .child(div().flex_1().min_h_0().child(body))
             .into_any_element()
     }
@@ -212,7 +213,7 @@ impl Render for NotesView {
             (false, _) => div()
                 .p(px(14.0))
                 .text_size(px(12.5))
-                .text_color(rgba_color(TEXT_DIM))
+                .text_color(ui_color(TEXT_DIM))
                 .children(self.error.clone())
                 .into_any_element(),
             (true, Screen::List) => self.list_screen(cx),

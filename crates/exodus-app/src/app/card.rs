@@ -3,7 +3,7 @@
 
 use gpui::{
     Context, InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement, Styled,
-    Window, div, prelude::FluentBuilder, px, rgb,
+    Window, div, prelude::FluentBuilder, px,
 };
 
 use super::chrome::{self, Side};
@@ -89,7 +89,7 @@ impl Root {
                     .border_1()
                     .border_color(theme::color(BORDER))
                     .overflow_hidden()
-                    .bg(rgb(CARD_BG))
+                    .bg(theme::solid(CARD_BG))
                     .child(self.card_header(cx))
                     .child(div().flex_1().min_h_0().child(body)),
             )

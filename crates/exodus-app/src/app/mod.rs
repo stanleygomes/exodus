@@ -36,7 +36,7 @@ use gpui::{
     App, AppContext, Bounds, Context, FocusHandle, InteractiveElement, IntoElement, ParentElement,
     Render, SharedString, Styled, Subscription, TaskExt, TitlebarOptions, Window,
     WindowBackgroundAppearance, WindowBounds, WindowDecorations, WindowOptions, div,
-    prelude::FluentBuilder, px, rgb, size,
+    prelude::FluentBuilder, px, size,
 };
 
 use crate::connection::Pick;
@@ -250,7 +250,7 @@ impl Render for Root {
             .h_full()
             .flex()
             .flex_col()
-            .bg(rgb(WINDOW_BG))
+            .bg(theme::solid(WINDOW_BG))
             .rounded_r(px(corner))
             .when(!self.sidebar, |d| d.rounded_l(px(corner)))
             .child(self.main_titlebar(window, cx))

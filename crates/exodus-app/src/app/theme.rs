@@ -1,9 +1,19 @@
-//! Tokens de cor (DESIGN.md "Tokens", tema escuro) e as regras numéricas
-//! do vidro (DESIGN.md "Vidro"), com o contraste checado em teste.
+//! Tokens de cor (DESIGN.md "Tokens") e as regras numéricas do vidro
+//! (DESIGN.md "Vidro"), com o contraste checado em teste.
+//!
+//! A casca é escrita com os tokens escuros abaixo; no modo claro cada cor
+//! passa por [`resolve`] na hora de pintar ([`color`], [`with_alpha`],
+//! [`solid`]) e vira a equivalente clara (`light.rs`: tabela dos tokens e
+//! das cores de destaque, véu branco → véu preto). Trocar o modo é só
+//! [`set_light`] e redesenhar: nada guarda cor resolvida.
 //!
 //! Quem decide se a lateral fica translúcida é `crate::glass` (modo do
 //! config + protocolo do compositor ou extensão do GNOME); sem vidro,
 //! tudo é sólido.
+
+mod light;
+
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use gpui::{Hsla, Rgba, rgba};
 
@@ -54,6 +64,51 @@ pub const FLOAT_SHADOW_ALPHA: f32 = 0.22;
 /// Tinta dos flutuantes: o fundo do tema um pouco mais claro.
 pub const FLOAT_TINT: u32 = 0x0020_2126;
 
+/// A casca está no modo claro (vale para todas as janelas).
+static LIGHT: AtomicBool = AtomicBool::new(false);
+
+/// Liga ou desliga o modo claro da casca; `true` = mudou (redesenhe).
+pub fn set_light(light: bool) -> bool {
+    LIGHT.swap(light, Ordering::Relaxed) != light
+}
+
+/// Segue o modo do config (Automático = o `color-scheme` do sistema) e
+/// redesenha todas as janelas se mudou.
+pub fn follow_mode(config: &exodus_core::config::Config, system_dark: bool, cx: &mut gpui::App) {
+    let dark = crate::settings::look::is_dark(config.appearance.mode, system_dark);
+    if set_light(!dark) {
+        cx.refresh_windows();
+    }
+}
+
+/// A casca está no modo claro?
+#[must_use]
+pub fn is_light() -> bool {
+    LIGHT.load(Ordering::Relaxed)
+}
+
+/// A cor `0xRRGGBBAA` escrita com os tokens escuros, no modo em uso.
+#[must_use]
+pub fn resolve(rgba_hex: u32) -> u32 {
+    resolve_in(is_light(), rgba_hex)
+}
+
+/// [`resolve`] com o modo dado (testes, prévia).
+#[must_use]
+pub fn resolve_in(light: bool, rgba_hex: u32) -> u32 {
+    if light {
+        light::resolve(rgba_hex)
+    } else {
+        rgba_hex
+    }
+}
+
+/// Fundo opaco `0xRRGGBB` (janela, cartão) no modo em uso.
+#[must_use]
+pub fn solid(rgb: u32) -> Hsla {
+    color((rgb << 8) | 0xFF)
+}
+
 /// Opacidade da lateral para a intensidade do config (0–20 no slider =
 /// 0–10% de transparência), nunca abaixo do mínimo.
 #[must_use]
@@ -65,13 +120,14 @@ pub fn sidebar_opacity(intensity: u8) -> f32 {
 #[must_use]
 pub fn with_alpha(rgb: u32, alpha: f32) -> Rgba {
     let a = (alpha.clamp(0.0, 1.0) * 255.0).round() as u32;
+    let rgb = resolve((rgb << 8) | 0xFF) >> 8;
     rgba((rgb << 8) | a)
 }
 
-/// Cor `0xRRGGBBAA` como `Hsla`.
+/// Cor `0xRRGGBBAA` como `Hsla`, no modo em uso.
 #[must_use]
 pub fn color(rgba_hex: u32) -> Hsla {
-    rgba(rgba_hex).into()
+    rgba(resolve(rgba_hex)).into()
 }
 
 /// `fg` (`0xRRGGBB`) com opacidade `alpha` sobre `bg` (`0xRRGGBB`).
@@ -117,14 +173,15 @@ mod tests {
     const FLOAT_LAYERS: [&[u32]; 3] = [&[], &[SELECTED], &[HOVER]];
 
     /// Fundos no pior caso: vidro na opacidade dada com branco ou preto
-    /// atrás, puro e com cada pilha de camadas por cima.
-    fn worst_cases(tint: u32, opacity: f32, layers: &[&[u32]]) -> Vec<u32> {
+    /// atrás, puro e com cada pilha de camadas por cima, no modo dado.
+    fn worst_cases(light: bool, tint: u32, opacity: f32, layers: &[&[u32]]) -> Vec<u32> {
+        let tint = resolve_in(light, (tint << 8) | 0xFF) >> 8;
         let mut out = Vec::new();
         for behind in [0xFF_FFFF, 0x00_0000] {
             for stack in layers {
                 let mut bg = over(tint, opacity, behind);
                 for layer in *stack {
-                    bg = text_on(*layer, bg);
+                    bg = text_on(resolve_in(light, *layer), bg);
                 }
                 out.push(bg);
             }
@@ -144,14 +201,20 @@ mod tests {
     }
 
     #[test]
-    fn texto_sobre_vidro_passa_4_5_no_pior_caso() {
-        let mut backgrounds = worst_cases(WINDOW_BG, SIDEBAR_MIN_OPACITY, &SIDEBAR_LAYERS);
-        backgrounds.extend(worst_cases(FLOAT_TINT, FLOAT_OPACITY, &FLOAT_LAYERS));
-        backgrounds.push(WINDOW_BG);
-        for bg in backgrounds {
-            for text in [TEXT, TEXT_DIM] {
-                let ratio = contrast(text_on(text, bg), bg);
-                assert!(ratio >= 4.5, "texto {text:08x} sobre {bg:06x}: {ratio:.2}");
+    fn texto_sobre_vidro_passa_4_5_no_pior_caso_nos_dois_modos() {
+        for light in [false, true] {
+            let mut backgrounds =
+                worst_cases(light, WINDOW_BG, SIDEBAR_MIN_OPACITY, &SIDEBAR_LAYERS);
+            backgrounds.extend(worst_cases(light, FLOAT_TINT, FLOAT_OPACITY, &FLOAT_LAYERS));
+            backgrounds.extend(worst_cases(light, CARD_BG, 1.0, &FLOAT_LAYERS));
+            for bg in backgrounds {
+                for text in [TEXT, TEXT_DIM].map(|t| resolve_in(light, t)) {
+                    let ratio = contrast(text_on(text, bg), bg);
+                    assert!(
+                        ratio >= 4.5,
+                        "claro={light} {text:08x} sobre {bg:06x}: {ratio:.2}"
+                    );
+                }
             }
         }
     }

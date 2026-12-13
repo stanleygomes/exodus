@@ -391,6 +391,6 @@ fn message(text: impl Into<SharedString>) -> gpui::Div {
         .justify_center()
         .p(px(24.0))
         .text_size(px(13.0))
-        .text_color(rgba_color(crate::app::theme::TEXT_DIM))
+        .text_color(crate::app::theme::color(crate::app::theme::TEXT_DIM))
         .child(text.into())
 }

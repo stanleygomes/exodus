@@ -17,12 +17,12 @@ use gpui::{
 use super::changes::{self, Changes};
 use super::style;
 use super::tab::{EditorTab, Notice};
+use crate::app::theme::color as ui_color;
 use crate::app::theme::{BORDER, TEXT_DIM};
 use crate::git_panel::diff_model::{DiffDoc, Layout};
 use crate::git_panel::ops::{self, Op};
 use crate::notes::style::button;
 use crate::text_edit::highlight::Span;
-use crate::text_edit::rgba_color;
 
 /// Altura de uma linha do diff.
 pub(super) const ROW_H: f32 = 20.0;
@@ -148,7 +148,7 @@ impl EditorTab {
             .px(px(8.0))
             .py(px(3.0))
             .border_b_1()
-            .border_color(rgba_color(BORDER))
+            .border_color(ui_color(BORDER))
             .child(
                 button("diff-back", "← Editor")
                     .on_click(cx.listener(|t, _, w, cx| t.toggle_diff(w, cx))),
@@ -244,6 +244,6 @@ impl EditorTab {
 fn dim(text: impl Into<SharedString>) -> gpui::Div {
     div()
         .text_size(px(11.5))
-        .text_color(rgba_color(TEXT_DIM))
+        .text_color(ui_color(TEXT_DIM))
         .child(text.into())
 }

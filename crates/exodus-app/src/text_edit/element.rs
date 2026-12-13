@@ -13,7 +13,6 @@ use gpui::{
 };
 
 use super::highlight::{Span, SpanStyle};
-use super::rgba_color;
 use super::view::TextEditor;
 
 /// O elemento; o estado fica na vista.
@@ -316,12 +315,12 @@ impl TextEditor {
     }
 
     pub(super) fn text_run(&self, len: usize, style: SpanStyle, marked: bool) -> TextRun {
-        let color = rgba_color(style.color.unwrap_or(self.style.text));
+        let color = self.style.paint(style.color.unwrap_or(self.style.text));
         TextRun {
             len,
             font: self.font(style),
             color,
-            background_color: style.background.map(rgba_color),
+            background_color: style.background.map(|c| self.style.paint(c)),
             underline: marked.then_some(UnderlineStyle {
                 color: Some(color),
                 thickness: px(1.0),
@@ -339,7 +338,7 @@ impl TextEditor {
             return;
         }
         let mut run = self.text_run(hint.len(), SpanStyle::default(), false);
-        run.color = rgba_color(self.style.placeholder_color);
+        run.color = self.style.paint(self.style.placeholder_color);
         let line = window
             .text_system()
             .shape_line(hint, px(self.style.font_size), &[run], None);

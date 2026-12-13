@@ -65,7 +65,7 @@ impl EditorTab {
                 .px(px(8.0))
                 .items_center()
                 .bg(rgba_color(theme_dim(cx, 0x10)))
-                .text_color(rgba_color(TEXT_DIM))
+                .text_color(crate::app::theme::color(TEXT_DIM))
                 .child(SharedString::from(text.clone()))
                 .into_any_element(),
             Some(Row::Line { hunk, line }) => self
@@ -171,7 +171,7 @@ impl EditorTab {
             div()
                 .w(px(14.0))
                 .flex_none()
-                .text_color(rgba_color(TEXT_DIM))
+                .text_color(crate::app::theme::color(TEXT_DIM))
                 .child(sign)
                 .into_any_element(),
         );
@@ -201,7 +201,7 @@ fn number(n: Option<u32>) -> AnyElement {
         .pr(px(6.0))
         .flex()
         .justify_end()
-        .text_color(rgba_color(TEXT_DIM))
+        .text_color(crate::app::theme::color(TEXT_DIM))
         .child(SharedString::from(
             n.map(|n| n.to_string()).unwrap_or_default(),
         ))

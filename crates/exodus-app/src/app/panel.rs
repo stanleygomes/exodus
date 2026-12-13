@@ -7,7 +7,7 @@
 
 use gpui::{
     AnyElement, AppContext, Context, Entity, InteractiveElement, IntoElement, MouseButton,
-    MouseDownEvent, MouseMoveEvent, ParentElement, Styled, Subscription, Window, div, px, rgb,
+    MouseDownEvent, MouseMoveEvent, ParentElement, Styled, Subscription, Window, div, px,
 };
 
 use super::theme::{self, BORDER, CARD_BG, CARD_MARGIN, CARD_RADIUS};
@@ -124,7 +124,7 @@ impl Root {
             .border_1()
             .border_color(theme::color(BORDER))
             .overflow_hidden()
-            .bg(rgb(CARD_BG))
+            .bg(theme::solid(CARD_BG))
             .child(view.clone());
         Some(
             div()
