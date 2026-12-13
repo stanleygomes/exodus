@@ -229,6 +229,13 @@ da sessão e do host (mesmo recolhidos), para achar rápido o que precisa de voc
 
 ### Git (nível "Source Control" do VS Code)
 
+Escopo (dono, 2026-12-13): **só git local**, completinho e visualmente fácil —
+ver arquivos modificados e o diff, stage/unstage, commit, push/pull, stash e
+histórico com grafo. **Sem PR/MR e sem integração com GitHub/GitLab** (nada
+de login, API ou review): o que o `git` CLI faz no repositório e no remoto.
+Prioridade visual: diff legível e stage de um clique; o resto não pode
+atrapalhar isso.
+
 - **Mudanças**: grupos Conflitos / Staged / Alterações / Não rastreados, com
   contagem; ações por arquivo (abrir diff, stage, unstage, descartar com
   confirmação) e por grupo (stage all, unstage all).
