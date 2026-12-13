@@ -23,8 +23,9 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
 | --- | --- |
 | `src/connection/` | cola proto ↔ term sem UI: escolher sessão/bloco, aplicar o stream no `Term`, tema (texto → `Rgb`) |
 | `src/terminal_view/` | a vista: `link.rs` (stream), `control.rs` (eventos, dono, reconexão), `retry.rs`/`resize.rs` (políticas sem UI, testadas), `element.rs` + `cache.rs` (pintura), `runs.rs`, `input.rs`/`keys.rs`/`ime.rs`/`paste.rs` (entrada), `selection.rs`, `metrics.rs`, `font.rs`, `find/` (busca, Ctrl+Shift+F) |
-| `src/workspace/` | modelo da lateral **sem GPUI** (testado sem janela): `apply.rs` (eventos, views, dados da aba), `icons.rs` (`exodus-core::detect` + `list_dir`), `order.rs` (Manual/Nome/Atividade, arrastar), `find.rs` (busca global), `net.rs` (pedidos de cada efeito e ações com desfazer) |
-| `src/app/` | a janela: `hub.rs` (um control por host), `tabs.rs` (vistas vivas), `actions.rs` (atalhos e cliques), `chrome.rs` (decoração própria), `sidebar.rs`/`rows.rs`, `card.rs`, `search.rs`, `menu.rs`, `theme.rs` (tokens e regras do vidro), `keys.rs`, `tour.rs` |
+| `src/workspace/` | modelo da lateral **sem GPUI** (testado sem janela): `apply.rs` (eventos, views, dados da aba), `icons.rs` (`exodus-core::detect` + `list_dir`), `order.rs` (Manual/Nome/Atividade, arrastar), `find.rs` (busca global), `net.rs` (pedidos de cada efeito e ações com desfazer), `agents.rs` (eventos → `exodus-core::agents`, Ctrl+Shift+J), `elapsed.rs` (textos de tempo) |
+| `src/app/` | a janela: `hub.rs` (um control por host), `tabs.rs` (vistas vivas), `actions.rs` (atalhos e cliques), `chrome.rs` (decoração própria), `sidebar.rs`/`rows.rs`, `card.rs`, `search.rs`, `menu.rs`, `theme.rs` (tokens e regras do vidro), `keys.rs`, `tour.rs`, `agents.rs` (notificações, dock, histórico, relógio), `attention.rs`, `history_tip.rs` |
+| `src/notify/` | notificações nativas e contador da dock: `center.rs` (lógica atrás da trait `DesktopBus`), `dbus.rs` (zbus) |
 | `src/trace.rs` | p50/p99 do quadro (base do M4) |
 
 ## Como desenha (desempenho)
@@ -140,6 +141,36 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   área vazia do topo, bordas de redimensionar próprias. Com decoração do
   servidor, os botões não são desenhados.
 
+## Agentes (M6)
+
+- **Estado:** `program_status_changed`/`removed`, `bell` e
+  `desktop_notification` do bloco vão ao `AgentTracker` do core
+  (`workspace/agents.rs`), que manda no `agent`/`unseen` da aba. Só o
+  registro raiz (id vazio) conta. Estado lido na abertura
+  (`terminal.program_status`) não notifica nem grava `done` velho.
+- **Linha:** `working` = `•••` animado + tempo; `blocked` = selo laranja
+  com o motivo (pergunta/permissão/login), a `msg` no lugar do caminho e
+  "há N min"; `done` = ✓ até ver (foco **com a janela ativa**); `error` =
+  selo vermelho. Relógio só com aba visível trabalhando (400 ms, animação)
+  ou esperando (15 s); senão nenhum timer. Hover: estado e as 5 últimas
+  execuções da aba (lidas do histórico no hover).
+- **Atenção:** contador nos cabeçalhos de host e sessão (sempre, mesmo
+  recolhidos; laranja/vermelho/verde) e "N precisam de você" no topo
+  (clique = a primeira). Ctrl+Shift+J (`agent.next_waiting`) percorre as
+  abas em `blocked` em todos os hosts, na ordem da tela, em volta.
+- **Notificações** (`notify/`): thread própria criada na primeira
+  notificação. Uma por aba (a nova substitui). `blocked` é residente,
+  urgência crítica, sem expirar, e sai com `CloseNotification` quando o
+  agente deixa `blocked` ou a aba fecha. "Abrir" (e o clique) foca a aba e
+  chama `activate_window` (no Wayland sem token de ativação o GNOME pode só
+  avisar "pronto"). Sem barramento = nada. Contador da dock:
+  `com.canonical.Unity.LauncherEntry.Update` (`count` = abas em `blocked`).
+- **Histórico:** `HistoryWriter` aberto na primeira transição
+  (`$XDG_STATE_HOME/exodus/history.db`), `close_stale` ao abrir; a linha
+  leva a pasta (OSC 7 ou a do processo).
+- **Testes:** `tests/agents.rs` escreve OSC 7501/OSC 9 num terminal do
+  server isolado e confere lateral, histórico e o dublê do D-Bus.
+
 ## Pegadinhas do GPUI 0.3
 
 - `IntoElement` já vem implementado para todo `Element`: não implemente.
@@ -168,8 +199,8 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
 
 ## Pendências conhecidas
 
-- Lateral: renomear aba/sessão, menu `•••` no hover, animação do
-  `•••` (trabalhando) e da reordenação em Atividade; configurações (⚙)
+- Lateral: renomear aba/sessão, menu `•••` no hover, animação da
+  reordenação em Atividade; visão "Atividade" com todo o histórico; configurações (⚙)
   é do M7. Busca sem IME. Cantos da janela retos (sem sombra/inset do
   CSD). Só o host local; remoto no M8.
 - Formato de `block.event` `mouse`/`wheel` não está no `llms.txt`; achado
