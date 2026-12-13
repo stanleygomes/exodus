@@ -317,6 +317,6 @@ impl Workspace {
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
-mod tests_sessions;
-#[cfg(test)]
 mod tests_agents;
+#[cfg(test)]
+mod tests_sessions;
