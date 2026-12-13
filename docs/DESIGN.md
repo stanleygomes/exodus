@@ -139,6 +139,48 @@ enquanto o Exodus está aberto (o servidor não guarda passado).
 Abas em `blocked`, `done` não visto ou `error` sobem um indicador no cabeçalho
 da sessão e do host (mesmo recolhidos), para achar rápido o que precisa de você.
 
+## Painel direito (v1: Notas + Git)
+
+- Recolhível (Ctrl+Shift+E), largura ajustável e lembrada; no topo dois ícones
+  fixos: **Git · Notas**. Mesmo cartão inset do terminal, mesma tipografia.
+- O Git segue **a aba ativa** (repositório do `cwd` do terminal, na máquina dele).
+  As Notas são globais.
+
+### Notas
+
+- Globais (sem nota por projeto por enquanto), arquivos `.md` em
+  `~/.config/exodus/notes/` — entram no backup junto com a config.
+- Lista de notas (nome = arquivo; ordenadas por modificação), criar, renomear,
+  apagar, buscar pelo título/conteúdo.
+- Editor de texto com realce leve de Markdown e alternância edição/prévia;
+  salva sozinho (debounce ~500 ms). Arquivo editado fora do app recarrega.
+
+### Git (nível "Source Control" do VS Code)
+
+- **Mudanças**: grupos Conflitos / Staged / Alterações / Não rastreados, com
+  contagem; ações por arquivo (abrir diff, stage, unstage, descartar com
+  confirmação) e por grupo (stage all, unstage all).
+- **Diff**: lado a lado ou unificado, realce de sintaxe, navegar entre trechos;
+  **stage/unstage por trecho e por linha selecionada**.
+- **Commit**: caixa de mensagem (primeira linha com contador de 72), commit,
+  amend; aviso se nada staged.
+- **Sincronizar**: branch atual com ↑/↓ (ahead/behind), fetch, pull, push,
+  publicar branch nova.
+- **Branches**: trocar, criar, apagar, renomear; busca rápida.
+- **Stash**: criar (com mensagem), aplicar, pop, apagar, ver diff.
+- **Histórico**: log com grafo de branches, ver commit (arquivos + diff),
+  copiar hash.
+- **Conflitos**: marcar trechos, aceitar nosso/deles/ambos por trecho, marcar
+  resolvido.
+- **Blame** do arquivo no diff (opcional, se couber).
+
+**Implementação:** comando `git` de verdade (porcelain v2 / `-z`), atrás de um
+`GitRunner` com duas versões: local (processo direto) e remota (comando rodado
+num bloco escondido do Rex na máquina do terminal — **a validar**; se não der, a
+v1 sai com Git só em host local e o remoto vira item seguinte). Nada de libgit2:
+o comportamento fica idêntico ao `git` que o dono já usa (hooks, config,
+credenciais, gitleaks).
+
 ## Configurações (ref: `mac/IMG_8019`, `ios/*`)
 
 Layout macOS: **janela própria com lista de categorias à esquerda e conteúdo à
@@ -152,6 +194,7 @@ Aparência, Terminal, Notificações, Atalhos, Sobre. Detalhe em PLAN.md §7.1.
   lateral.
 - Splits e painéis múltiplos.
 - Popover de abas agrupadas (`mac/IMG_8015`).
+- Painel de arquivos (árvore, criar/apagar/renomear): fora até o dono detalhar.
 - Ícone do app alternativo, canal de update, "Remote Control", Integrations,
   Developer.
 

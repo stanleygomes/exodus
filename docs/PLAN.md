@@ -106,9 +106,10 @@ Medidas na máquina alvo, comparadas com Ghostty/Ptyxis rodando o mesmo conteúd
 7. **Tela de configurações**: base nos prints do Rex iOS, cortada ao mínimo
    (seção 7.1 — aprovada).
 8. **Acabamento**: .desktop, ícone, empacotamento, atalhos.
-9. **Painel direito recolhível** (por último): git completo da pasta da aba, árvore
-   de arquivos (criar, apagar, renomear, buscar). Painéis fixos no binário, sem
-   sistema de plugins na v1. Pasta da aba via OSC 7.
+9. **Painel direito recolhível — entra na v1** (decidido 2026-12-13): **Notas** e
+   **Git**. Arquivos (árvore, criar/apagar/renomear) fica fora até o dono
+   detalhar. Painéis fixos no binário, sem sistema de plugins. Detalhe em
+   [DESIGN.md](DESIGN.md) § Painel direito.
 
 ### 7.1 Configurações — proposta (base: Rex iOS, sem bloat)
 
@@ -148,6 +149,7 @@ editor de tema.
 | Configurações (fonte, tema, atalhos, energia, ordem das sessões) | `~/.config/exodus/config.toml` | sim |
 | Temas importados (formato Ghostty) | `~/.config/exodus/themes/` | sim |
 | Histórico dos agentes | `~/.local/state/exodus/history.db` (SQLite) | opcional |
+| Notas (globais, Markdown) | `~/.config/exodus/notes/*.md` | sim |
 | Cache (detecção de pastas, ícones) | `~/.cache/exodus/` | não |
 
 - **TOML**: padrão do Rust, aceita comentários, sem as pegadinhas do YAML.

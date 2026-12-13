@@ -13,7 +13,7 @@ Regras gerais em [QUALITY.md](QUALITY.md). Resumo:
 ## Ordem
 
 ```
-M0 → (M1 ∥ M2) → M3 → M4 → M5 → (M6 ∥ M7) → M8 → M9
+M0 → (M1 ∥ M2) → M3 → M4 → M5 → (M6 ∥ M7) → M8 → M9 → (M10 ∥ M11)
 ```
 
 M1 e M2 são independentes e podem rodar em paralelo (worktrees separadas). O
@@ -33,8 +33,11 @@ resto é sequencial: cada marco usa o anterior.
 | M7 | **Configurações** (§7.1) + **impedir suspensão** (§7.2): janela própria, salva em `~/.config/exodus/config.toml` (§7.3: TOML, só o que difere do padrão, recarrega ao editar na mão) | teste de ida e volta do arquivo; mudar fonte/tema reflete no terminal aberto; trava de suspensão pedida/solta conforme a opção (D-Bus mockado) | 1 h 30 |
 | M8 | **Várias máquinas**: lista de hosts sincronizada com o Rex casa (`hosts.list/put/remove` + `hosts_changed`, §7.4), local por socket + remoto por HTTPS; status e reconexão | teste com dois servers isolados: host adicionado por outro client aparece sozinho; um server derrubado e religado reconecta; campos desconhecidos preservados no `hosts.put` | 1 h 30 |
 | M9 | **Acabamento**: `.desktop`, ícone (se o logo estiver pronto), `make install` em `~/.local` | `make install` + app aparece no GNOME | 30 min |
+| M10 | **Notas**: painel direito recolhível + notas globais em `~/.config/exodus/notes/` (lista, criar/renomear/apagar, busca, editor com prévia, autosave, recarga externa) | testes de arquivo (criar/renomear/apagar/autosave) em pasta temporária; abrir/fechar painel sem afetar o frame do terminal | 2 h |
+| M11 | **Git** (DESIGN.md § Git): mudanças, diff com stage por trecho/linha, commit/amend, sync, branches, stash, histórico com grafo, conflitos | testes contra repositórios git temporários (incl. conflito e stage parcial); remoto via Rex validado ou registrado como pendência | 5 h+ |
 
-Fora desta noite: painel direito (git, árvore de arquivos), pareamento por QR,
+Provável que M11 (Git completo) passe da noite: segue no dia seguinte.
+Fora da v1: painel de arquivos, pareamento por QR,
 temas extras além de 1 claro + 1 escuro.
 
 ## Riscos conhecidos
