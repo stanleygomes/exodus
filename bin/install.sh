@@ -23,7 +23,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 if [[ -d $here/assets/linux ]]; then root=$here; else root=$(dirname "$here"); fi
 assets=$root/assets/linux
 bin=${EXODUS_BIN:-$root/exodus}
-[[ -x $bin ]] || bin=$root/target/release/exodus
+[[ -x $bin ]] || bin=${CARGO_TARGET_DIR:-$root/target}/release/exodus
 
 bindir=$prefix/bin
 share=$prefix/share
