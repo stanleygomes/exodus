@@ -167,8 +167,10 @@ editor de tema.
   somente leitura; `diagnostics` do servidor aparecem na tela de Hosts.
 - Ao regravar um host, mandar de volta **todos** os campos recebidos, mesmo os
   desconhecidos (regra da API).
-- O `config.toml` guarda só: qual servidor é a casa (padrão: socket local) e uma
-  cópia da última lista conhecida, usada se a casa estiver fora do ar.
+- A casa é o server em que o app conecta (socket local, ou `--endpoint`); o
+  `config.toml` guarda só uma cópia da última lista conhecida, usada se a casa
+  estiver fora do ar. (`[hosts] primary` saiu em 2026-12-13: duplicava o
+  `--endpoint` e mexia em 14 pontos.)
 - Ícone do host: campo `icon` da API (notebook/servidor), compatível com o que
   os outros clients gravam.
 
