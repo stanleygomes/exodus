@@ -91,6 +91,7 @@ impl GitView {
             Ok(s) => s,
             Err(e) => return self.report(&e),
         };
+        tracing::debug!(files = super::groups::total(&snap.status), "git: status");
         self.set_status(snap.status);
         if let Some(stashes) = snap.stashes {
             self.stashes = stashes;

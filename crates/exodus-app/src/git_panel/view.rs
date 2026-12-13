@@ -296,6 +296,7 @@ impl GitView {
                 }
                 match opened {
                     Ok(repo) => {
+                        tracing::debug!(root = %repo.root().display(), "git: repositório");
                         v.repo = Some(repo);
                         v.start_watch(&root, window, cx);
                         v.stale = true;
