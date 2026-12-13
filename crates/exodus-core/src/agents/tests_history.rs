@@ -1,0 +1,161 @@
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU32, Ordering};
+
+use super::*;
+
+struct TempDir(PathBuf);
+
+impl TempDir {
+    fn new() -> Self {
+        static N: AtomicU32 = AtomicU32::new(0);
+        let n = N.fetch_add(1, Ordering::SeqCst);
+        let dir = std::env::temp_dir().join(format!("exodus-hist-{}-{n}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        Self(dir)
+    }
+
+    fn db(&self) -> PathBuf {
+        self.0.join("state/history.db")
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn run(tab: &str, start: i64, end: Option<i64>, state: Phase) -> Run {
+    Run {
+        key: TabKey::new("desktop", "s1", tab),
+        app: Some("claude".into()),
+        started_ms: start,
+        ended_ms: end,
+        state,
+        msg: Some("fim".into()),
+    }
+}
+
+#[test]
+fn running_recent_and_upsert() {
+    let dir = TempDir::new();
+    let mut store = HistoryStore::open(&dir.db()).unwrap();
+    store
+        .apply(&[HistoryEvent::Started(run("a", 100, None, Phase::Working))])
+        .unwrap();
+    store
+        .apply(&[HistoryEvent::Started(run("b", 200, None, Phase::Blocked))])
+        .unwrap();
+    let running = store.running().unwrap();
+    assert_eq!(running.len(), 2);
+    assert_eq!(running[0].key.tab, "b");
+    assert!(store.recent(10).unwrap().is_empty());
+
+    // Finishing updates the same row.
+    store
+        .apply(&[HistoryEvent::Finished(run(
+            "a",
+            100,
+            Some(400),
+            Phase::Done,
+        ))])
+        .unwrap();
+    assert_eq!(store.count().unwrap(), 2);
+    assert_eq!(store.running().unwrap().len(), 1);
+    let recent = store.recent(10).unwrap();
+    assert_eq!(recent.len(), 1);
+    assert_eq!(recent[0], run("a", 100, Some(400), Phase::Done));
+    assert_eq!(recent[0].duration_ms(), Some(300));
+}
+
+#[test]
+fn recent_is_ordered_limited_and_per_tab() {
+    let dir = TempDir::new();
+    let mut store = HistoryStore::open(&dir.db()).unwrap();
+    let events: Vec<_> = (0..5)
+        .map(|i| {
+            let tab = if i % 2 == 0 { "a" } else { "b" };
+            HistoryEvent::Finished(run(tab, i * 10, Some(i * 10 + 5), Phase::Done))
+        })
+        .collect();
+    store.apply(&events).unwrap();
+    let recent = store.recent(3).unwrap();
+    let ends: Vec<_> = recent.iter().map(|r| r.ended_ms.unwrap()).collect();
+    assert_eq!(ends, [45, 35, 25]);
+    let tab_a = store
+        .recent_for_tab(&TabKey::new("desktop", "s1", "a"), 10)
+        .unwrap();
+    assert_eq!(tab_a.len(), 3);
+    assert!(tab_a.iter().all(|r| r.key.tab == "a"));
+}
+
+#[test]
+fn close_stale_ends_runs_left_open() {
+    let dir = TempDir::new();
+    let mut store = HistoryStore::open(&dir.db()).unwrap();
+    store
+        .apply(&[HistoryEvent::Started(run("a", 100, None, Phase::Working))])
+        .unwrap();
+    assert_eq!(store.close_stale(160).unwrap(), 1);
+    assert!(store.running().unwrap().is_empty());
+    let r = &store.recent(1).unwrap()[0];
+    assert_eq!((r.state, r.duration_ms()), (Phase::Idle, Some(60)));
+}
+
+#[test]
+fn writer_writes_in_the_background_and_a_second_connection_reads() {
+    let dir = TempDir::new();
+    let writer = HistoryWriter::spawn(HistoryStore::open(&dir.db()).unwrap()).unwrap();
+    let reader = HistoryStore::open(&dir.db()).unwrap();
+    let events: Vec<_> = (0..600)
+        .map(|i| HistoryEvent::Finished(run("a", i, Some(i + 1), Phase::Done)))
+        .collect();
+    writer.send(events).unwrap();
+    writer.flush().unwrap();
+    assert_eq!(reader.count().unwrap(), 600);
+    assert_eq!(writer.failures(), 0);
+    // Drop flushes what is still queued.
+    writer
+        .send([HistoryEvent::Started(run("z", 9_999, None, Phase::Working))])
+        .unwrap();
+    drop(writer);
+    assert_eq!(reader.running().unwrap().len(), 1);
+}
+
+#[test]
+fn tracker_events_land_in_the_history() {
+    let dir = TempDir::new();
+    let writer = HistoryWriter::spawn(HistoryStore::open(&dir.db()).unwrap()).unwrap();
+    let clock = ManualClock::new(1_000);
+    let mut tracker = AgentTracker::new(clock.clone());
+    let key = TabKey::new("desktop", "s1", "a");
+    let report = |state: &str| StatusReport {
+        state: state.into(),
+        app: Some("claude".into()),
+        ..StatusReport::default()
+    };
+    writer
+        .send(tracker.on_status_changed(&key, &report("working")).history)
+        .unwrap();
+    writer.flush().unwrap();
+    let store = HistoryStore::open(&dir.db()).unwrap();
+    assert_eq!(store.running().unwrap().len(), 1);
+    clock.advance(2_000);
+    writer
+        .send(tracker.on_status_changed(&key, &report("done")).history)
+        .unwrap();
+    writer.flush().unwrap();
+    assert!(store.running().unwrap().is_empty());
+    let r = &store.recent(1).unwrap()[0];
+    assert_eq!(
+        (r.key.clone(), r.duration_ms(), r.state),
+        (key, Some(2_000), Phase::Done)
+    );
+}
+
+#[test]
+fn default_path_ends_with_the_documented_file() {
+    if let Some(p) = default_history_path() {
+        assert!(p.ends_with("exodus/history.db"));
+    }
+}
