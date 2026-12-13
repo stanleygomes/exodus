@@ -57,7 +57,14 @@ impl Repo {
     pub fn discard_file(&self, change: &FileChange) -> Result<(), GitError> {
         let path = change.path.as_str();
         if change.kind == ChangeKind::Untracked {
-            self.run(&["clean", "-f", "-q", "--", path]).map(|_| ())
+            // A folder shows up as `dir/` when untracked files are not
+            // listed one by one (`status.showUntrackedFiles=normal`).
+            let mut args = vec!["clean", "-f", "-q"];
+            if path.ends_with('/') {
+                args.push("-d");
+            }
+            args.extend(["--", path]);
+            self.run(&args).map(|_| ())
         } else {
             self.run(&["restore", "--worktree", "--", path]).map(|_| ())
         }

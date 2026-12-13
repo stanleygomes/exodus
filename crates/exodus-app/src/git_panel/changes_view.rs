@@ -19,6 +19,10 @@ use super::ui::{self, ROW_H, badge, button, c, dim};
 use super::view::GitView;
 use crate::app::theme::{BORDER, HOVER, TEXT, TEXT_DIM};
 
+/// Dica quando o config do usuário esconde os não rastreados.
+const UNTRACKED_HIDDEN: &str =
+    "Arquivos não rastreados ocultos (status.showUntrackedFiles=no no seu git config).";
+
 /// Uma linha da lista: cabeçalho do grupo ou arquivo.
 #[derive(Debug, Clone, Copy)]
 enum ListRow {
@@ -158,12 +162,16 @@ impl GitView {
             .size_full()
             .into_any_element()
         };
+        let hidden = self.status.as_ref().is_some_and(|s| s.untracked_hidden);
         div()
             .size_full()
             .flex()
             .flex_col()
             .child(self.commit_box(cx))
             .child(div().flex_1().min_h_0().child(list))
+            .when(hidden, |d| {
+                d.child(div().flex_none().p(px(8.0)).child(dim(UNTRACKED_HIDDEN)))
+            })
             .into_any_element()
     }
 

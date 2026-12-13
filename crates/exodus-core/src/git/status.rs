@@ -87,8 +87,12 @@ pub struct Status {
     pub staged: Vec<FileChange>,
     /// Changes in the work tree not yet staged.
     pub changes: Vec<FileChange>,
-    /// Files git does not know (listed one by one, not by folder).
+    /// Files git does not know: one by one by default; by folder (`dir/`)
+    /// when the user set `status.showUntrackedFiles=normal`.
     pub untracked: Vec<FileChange>,
+    /// True when `status.showUntrackedFiles=no` hides untracked files
+    /// (the UI says so instead of showing an empty group).
+    pub untracked_hidden: bool,
 }
 
 impl Status {
@@ -203,16 +207,47 @@ pub fn parse_status(raw: &[u8]) -> Result<Status, GitError> {
     Ok(status)
 }
 
+/// How untracked files are listed, from `status.showUntrackedFiles`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Untracked {
+    No,
+    Normal,
+    All,
+}
+
+impl Untracked {
+    /// Git's reading of the setting; unset means one by one (`all`),
+    /// the panel's own default.
+    fn from_config(value: Option<&str>) -> Self {
+        match value.map(|v| v.trim().to_ascii_lowercase()).as_deref() {
+            None | Some("all") => Self::All,
+            Some("no" | "false" | "off" | "0") => Self::No,
+            Some(_) => Self::Normal,
+        }
+    }
+
+    const fn flag(self) -> &'static str {
+        match self {
+            Self::No => "--untracked-files=no",
+            Self::Normal => "--untracked-files=normal",
+            Self::All => "--untracked-files=all",
+        }
+    }
+}
+
 impl Repo {
     /// Current status: conflicts, staged, changes, untracked, branch.
+    ///
+    /// Respects the user's `status.showUntrackedFiles` (a huge folder of
+    /// build output can be hidden on purpose); when it is unset the files
+    /// are listed one by one.
     pub fn status(&self) -> Result<Status, GitError> {
-        let args = [
-            "status",
-            "--porcelain=v2",
-            "--branch",
-            "-z",
-            "--untracked-files=all",
-        ];
-        parse_status(&self.run(&args)?.stdout)
+        let config = self.run_raw(&["config", "--get", "status.showUntrackedFiles"], None)?;
+        let value = config.success().then(|| config.stdout_string());
+        let mode = Untracked::from_config(value.as_deref());
+        let args = ["status", "--porcelain=v2", "--branch", "-z", mode.flag()];
+        let mut status = parse_status(&self.run(&args)?.stdout)?;
+        status.untracked_hidden = mode == Untracked::No;
+        Ok(status)
     }
 }

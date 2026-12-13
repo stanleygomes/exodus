@@ -189,7 +189,11 @@ fn whole_file_stage_unstage_discard(config: Config) {
     assert_eq!(sb.repo.status().expect("st").staged.len(), 1);
     // Unstage works before the first commit too.
     sb.repo.unstage_all().expect("unstage");
-    assert_eq!(sb.repo.status().expect("st").untracked.len(), 1);
+    let st = sb.repo.status().expect("st");
+    // The hostile config hides untracked files, and says so.
+    let hidden = config == Config::Hostile;
+    assert_eq!(st.untracked.len(), usize::from(!hidden));
+    assert_eq!(st.untracked_hidden, hidden);
     sb.commit_all("init");
     sb.write("a.txt", "changed\n");
     sb.write("u.txt", "u\n");

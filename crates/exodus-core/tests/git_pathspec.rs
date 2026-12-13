@@ -91,3 +91,28 @@ fn twenty_thousand_paths_stage_and_unstage_in_one_go() {
     sb.repo.unstage_paths(&refs).expect("unstage all of them");
     assert!(sb.git(&["diff", "--cached", "--name-only"]).is_empty());
 }
+
+#[test]
+fn status_respects_show_untracked_files() {
+    require_git!();
+    let sb = common::init();
+    sb.commit_file("keep.txt", "k\n", "base");
+    sb.write("out/a.txt", "a\n");
+    sb.write("out/b.txt", "b\n");
+    let all = sb.repo.status().expect("status");
+    assert_eq!(all.untracked.len(), 2, "unset = one by one");
+    assert!(!all.untracked_hidden);
+    sb.git(&["config", "status.showUntrackedFiles", "normal"]);
+    let normal = sb.repo.status().expect("status");
+    let paths: Vec<&str> = normal.untracked.iter().map(|c| c.path.as_str()).collect();
+    assert_eq!(paths, ["out/"]);
+    // Discarding the folder entry removes the folder.
+    sb.repo
+        .discard_file(&normal.untracked[0])
+        .expect("clean folder");
+    assert!(!sb.path().join("out").exists());
+    sb.write("n.txt", "n\n");
+    sb.git(&["config", "status.showUntrackedFiles", "no"]);
+    let hidden = sb.repo.status().expect("status");
+    assert!(hidden.untracked.is_empty() && hidden.untracked_hidden);
+}
