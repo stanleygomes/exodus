@@ -1,8 +1,8 @@
 # exodus-app
 
-Binário `exodus`: janela GPUI (0.3, travado) com um terminal do Rex. M3 =
-um terminal só; a lateral e as abas (M5) entram em `app/` sem mexer no
-terminal.
+Binário `exodus`: janela GPUI (0.3, travado) com a casca do Rex (M5):
+barra de título própria, lateral host → sessões → abas e um terminal por
+aba num cartão inset.
 
 ## Rodar
 
@@ -14,7 +14,7 @@ exodus --endpoint unix:///abs/rex.sock --session <id|rótulo>
 ```
 
 Sem `--session`: a primeira sessão; sem nenhuma, cria `exodus` com o shell
-de login. Log: `EXODUS_LOG=debug`. Tempo de pintura por quadro:
+de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LOG=debug`. Tempo de pintura por quadro:
 `EXODUS_TRACE_FRAMES=1` (p50/p99/max no log a cada 2 s).
 
 ## Estrutura
@@ -23,7 +23,8 @@ de login. Log: `EXODUS_LOG=debug`. Tempo de pintura por quadro:
 | --- | --- |
 | `src/connection/` | cola proto ↔ term sem UI: escolher sessão/bloco, aplicar o stream no `Term`, tema (texto → `Rgb`) |
 | `src/terminal_view/` | a vista: `link.rs` (stream), `control.rs` (eventos, dono, reconexão), `retry.rs`/`resize.rs` (políticas sem UI, testadas), `element.rs` + `cache.rs` (pintura), `runs.rs`, `input.rs`/`keys.rs`/`ime.rs`/`paste.rs` (entrada), `selection.rs`, `metrics.rs`, `font.rs` |
-| `src/app/` | janela: fundo, cartão inset, cabeçalho com título e estado |
+| `src/workspace/` | modelo da lateral **sem GPUI** (testado sem janela): `apply.rs` (eventos, views, dados da aba), `icons.rs` (`exodus-core::detect` + `list_dir`), `order.rs` (Manual/Nome/Atividade, arrastar), `find.rs` (busca global), `net.rs` (pedidos de cada efeito e ações com desfazer) |
+| `src/app/` | a janela: `hub.rs` (um control por host), `tabs.rs` (vistas vivas), `actions.rs` (atalhos e cliques), `chrome.rs` (decoração própria), `sidebar.rs`/`rows.rs`, `card.rs`, `search.rs`, `menu.rs`, `theme.rs` (tokens e regras do vidro), `keys.rs`, `tour.rs` |
 | `src/trace.rs` | p50/p99 do quadro (base do M4) |
 
 ## Como desenha (desempenho)
@@ -76,7 +77,45 @@ de login. Log: `EXODUS_LOG=debug`. Tempo de pintura por quadro:
 - `Gap`/`Overflow` do control: relê `session.view`, título e processo.
 - Motor do terminal não iniciou: o erro aparece no cartão (o app fica).
 
-## Pegadinhas do GPUI 0.3 (para o M5)
+## Casca (M5)
+
+- **Dados ao vivo:** um control por host assina tudo (`session.attach_all`
+  com `event_scope: all`) e anexa cada sessão (fechar/destruir exige estar
+  anexado: 409 `conflict`). Eventos → `Workspace::apply_event` → efeitos
+  (`session.view`, `terminal.process/pwd/title/program_status`,
+  `list_dir`) → `apply_outcome`. Um `session.view` por sessão de cada vez.
+  Mudança de outro client aparece pelo evento; nada de polling.
+- **Terminais:** a vista usa o control da casca (`TerminalView::new_shared`,
+  `terminal_view/hub.rs`); a casca repassa os eventos da sessão e a
+  reconexão. Vista criada na primeira visita; ficam vivas as 8 mais
+  recentes (`tabs::MAX_LIVE_TERMINALS`; cada `Term` com histórico custa
+  ~11 MB), a que sai solta o `Term` e volta com snapshot. Aba escondida
+  fica fora da árvore: não desenha e o `notify` dela não redesenha a
+  janela (só a ativa é observada). Troca medida no log: `troca de aba us=`.
+  `EXODUS_TOUR=1` visita todas as abas e loga RSS e vistas vivas.
+- **Atalhos:** `exodus-core::keymap` (com `[keybindings]` do config) num
+  `capture_key_down` da raiz, antes do terminal: nova aba, fechar
+  (desfazível: `undoable` + `client.undo_close`), reabrir (sem tecla
+  padrão no keymap; botão ↺ no rodapé), nova sessão, próxima/anterior,
+  Alt+1..9, busca (Ctrl+Shift+K), lateral (Ctrl+Shift+B). Copiar/colar,
+  buscar e fonte continuam no terminal.
+- **Ordem:** abas na ordem do server (`move_window`), sessões no
+  `[sessions] order` do `config.toml`; Nome/Atividade são vista e
+  arrastar com eles ativos vira Manual. O Rex 1.0.1 tem `session.move`
+  (ordem de sessões no server), não usado: o plano manda no config.
+- **Ícones:** `exodus-core::detect` com `list_dir` (cache por host e
+  pasta). Desenho: sigla na cor da marca (`workspace::icons::glyph` e
+  `app::rows::badge`, o ponto de troca para os SVGs do Simple Icons).
+- **Vidro:** `theme::glass_available` (hoje só `glass = "on"`; Automático
+  = sólido até o M7) pede `WindowBackgroundAppearance::Blurred` e pinta a
+  lateral a 88% (mínimo 80%); terminal sempre opaco; flutuantes com vidro
+  desenhado a 90%. Contraste ≥ 4,5:1 no pior caso testado em `theme.rs`.
+- **Janela:** `WindowDecorations::Client`; botões pelo `cx.button_layout()`
+  (o GPUI lê o `button-layout` do portal), arrastar/duplo clique/menu na
+  área vazia do topo, bordas de redimensionar próprias. Com decoração do
+  servidor, os botões não são desenhados.
+
+## Pegadinhas do GPUI 0.3
 
 - `IntoElement` já vem implementado para todo `Element`: não implemente.
 - Pintar precisa de `&mut App`, então não dá para ler a entidade e pintar
@@ -90,10 +129,24 @@ de login. Log: `EXODUS_LOG=debug`. Tempo de pintura por quadro:
   handler se o evento propagar: `cx.stop_propagation()` no `on_key_down`.
 - Tarefa que fica com dados prontos no canal nunca devolve a vez ao
   executor: precisa de um `yield_now` entre lotes.
+- Método que recebe `&mut Context` e devolve `impl IntoElement` prende o
+  empréstimo (edição 2024): use `-> impl IntoElement + use<>`.
+- `cx.notify()` de entidade fora da árvore não redesenha a janela, mas
+  avisa quem a observa: observe só a vista visível.
+- `on_click` em `Stateful<Div>` precisa do trait
+  `StatefulInteractiveElement`; `BoxShadow` tem o campo `inset`;
+  `Keystroke::parse` quer `&'static str`.
+- Botão dentro da área de arrastar: `on_mouse_down` com
+  `cx.stop_propagation()`, senão o clique vira `start_window_move`.
+- Ação vinda de tarefa (sem `Window`): guarde a aba em `want` e ative no
+  próximo `render`.
 
 ## Pendências conhecidas
 
-- Barra de título própria (client-side decorations): ainda a do sistema.
+- Lateral: renomear aba/sessão, menu `•••` no hover, animação do
+  `•••` (trabalhando) e da reordenação em Atividade; configurações (⚙)
+  é do M7. Busca sem IME. Cantos da janela retos (sem sombra/inset do
+  CSD). Só o host local; remoto no M8.
 - Formato de `block.event` `mouse`/`wheel` não está no `llms.txt`; achado
   testando (rex 1.0.1): `{action: press|release|motion, button: left|right|
   middle, x, y (células, 0 = canto), mods}` e `{delta_x, delta_y,
