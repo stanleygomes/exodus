@@ -1,0 +1,281 @@
+//! Elemento do GPUI que pinta a grade: fundos (um retângulo por trecho de
+//! mesma cor), texto (uma linha moldada por linha da grade, do cache) e
+//! cursor. Ideia própria; nada copiado do terminal do Zed (GPL).
+
+use std::time::Instant;
+
+use exodus_term::{CursorShape, Rgb};
+use gpui::{
+    App, Bounds, Element, ElementId, ElementInputHandler, Entity, GlobalElementId,
+    InspectorElementId, LayoutId, Pixels, Point, Style, TextAlign, TextRun, Window, fill, outline,
+    point, px, relative, size,
+};
+
+use super::TerminalView;
+pub use super::cache::{RenderCache, hsla};
+use super::font::{LINE_HEIGHT, TermFont};
+use super::metrics::{CellSize, PADDING};
+
+/// O elemento; o estado fica na vista.
+pub struct TerminalElement {
+    view: Entity<TerminalView>,
+}
+
+impl TerminalElement {
+    /// Elemento que pinta `view`.
+    #[must_use]
+    pub const fn new(view: Entity<TerminalView>) -> Self {
+        Self { view }
+    }
+}
+
+/// O que o prepaint deixa para o paint.
+pub struct Prepared {
+    started: Instant,
+    cell: CellSize,
+}
+
+impl Element for TerminalElement {
+    type RequestLayoutState = ();
+    type PrepaintState = Prepared;
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        let mut style = Style::default();
+        style.size.width = relative(1.).into();
+        style.size.height = relative(1.).into();
+        (window.request_layout(style, [], cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Prepared {
+        let started = Instant::now();
+        let cell = self.view.update(cx, |v, cx| v.prepare(bounds, window, cx));
+        Prepared { started, cell }
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _: &mut (),
+        prepared: &mut Prepared,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let focus = self.view.read(cx).focus.clone();
+        window.handle_input(
+            &focus,
+            ElementInputHandler::new(bounds, self.view.clone()),
+            cx,
+        );
+        let focused = focus.is_focused(window);
+        let cell = prepared.cell;
+        // O cache sai da vista durante a pintura (a pintura precisa de `cx`).
+        let (painter, font) = self
+            .view
+            .update(cx, |v, _| (std::mem::take(&mut v.cache), v.font.clone()));
+        let grid = Grid {
+            cache: &painter,
+            font: &font,
+            cell,
+        };
+        window.with_content_mask(Some(gpui::ContentMask { bounds }), |window| {
+            grid.paint(focused, window, cx);
+        });
+        self.view.update(cx, |v, _| v.cache = painter);
+        let elapsed = prepared.started.elapsed();
+        self.view.update(cx, |v, _| v.stats.record(elapsed));
+    }
+}
+
+impl TerminalView {
+    /// Mede a célula, calcula a grade que cabe e molda as linhas sujas.
+    fn prepare(
+        &mut self,
+        bounds: Bounds<Pixels>,
+        window: &mut Window,
+        cx: &mut gpui::Context<Self>,
+    ) -> CellSize {
+        let cell = self.measure_cell(window);
+        self.scale = window.scale_factor();
+        let origin = bounds.origin + point(px(PADDING), px(PADDING));
+        self.cache.set_origin(origin);
+        let avail_w = f32::from(bounds.size.width) - 2.0 * PADDING;
+        let avail_h = f32::from(bounds.size.height) - 2.0 * PADDING;
+        let fit = cell.grid_for(avail_w, avail_h);
+        if self.fit != Some(fit) {
+            self.fit = Some(fit);
+            self.request_resize(cx);
+        }
+        match self.term.frame() {
+            Ok(frame) => self.cache.sync(frame, &self.font, cell, window),
+            Err(e) => tracing::warn!(error = %e, "quadro do terminal falhou"),
+        }
+        cell
+    }
+
+    fn measure_cell(&mut self, window: &Window) -> CellSize {
+        if let Some(cell) = self.cell {
+            return cell;
+        }
+        let ts = window.text_system();
+        let id = ts.resolve_font(&self.font.font(false, false));
+        let size = px(self.font.size);
+        let width = ts
+            .advance(id, size, 'M')
+            .map_or(self.font.size * 0.6, |a| f32::from(a.width));
+        let cell = CellSize {
+            width,
+            height: (self.font.size * LINE_HEIGHT).round(),
+        };
+        tracing::debug!(?cell, "célula medida");
+        self.cell = Some(cell);
+        cell
+    }
+}
+
+/// O que a pintura lê.
+struct Grid<'a> {
+    cache: &'a RenderCache,
+    font: &'a TermFont,
+    cell: CellSize,
+}
+
+impl Grid<'_> {
+    fn paint(&self, focused: bool, window: &mut Window, cx: &mut App) {
+        let cell = self.cell;
+        let Some(origin) = self.cache.origin() else {
+            return;
+        };
+        let line_h = px(cell.height);
+        for (y, (line, bgs)) in self.cache.rows().enumerate() {
+            #[allow(clippy::cast_precision_loss)]
+            let top = origin.y + line_h * (y as f32);
+            for bg in bgs {
+                let left = origin.x + px(cell.width * f32::from(bg.col));
+                let w = px(cell.width * f32::from(bg.len));
+                window.paint_quad(fill(
+                    Bounds::new(point(left, top), size(w, line_h)),
+                    hsla(bg.color),
+                ));
+            }
+            let _ = line.paint(
+                point(origin.x, top),
+                line_h,
+                TextAlign::Left,
+                None,
+                window,
+                cx,
+            );
+        }
+        self.paint_cursor(origin, focused, window, cx);
+    }
+
+    fn paint_cursor(
+        &self,
+        origin: Point<Pixels>,
+        focused: bool,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let cell = self.cell;
+        let cursor = self.cache.cursor();
+        let (Some((col, row)), true) = (cursor.pos, cursor.visible) else {
+            return;
+        };
+        let color = cursor.color.unwrap_or(self.cache.foreground());
+        let at = origin
+            + point(
+                px(cell.width * f32::from(col)),
+                px(cell.height * f32::from(row)),
+            );
+        let full = size(px(cell.width), px(cell.height));
+        let shape = if focused {
+            cursor.shape
+        } else {
+            CursorShape::BlockHollow
+        };
+        match shape {
+            CursorShape::Block => {
+                window.paint_quad(fill(Bounds::new(at, full), hsla(color)));
+                self.paint_char_over(col, row, at, self.cache.background_rgb(), window, cx);
+            }
+            CursorShape::BlockHollow => {
+                window.paint_quad(outline(
+                    Bounds::new(at, full),
+                    hsla(color),
+                    gpui::BorderStyle::Solid,
+                ));
+            }
+            CursorShape::Bar => {
+                window.paint_quad(fill(
+                    Bounds::new(at, size(px(2.0), full.height)),
+                    hsla(color),
+                ));
+            }
+            CursorShape::Underline => {
+                let y = at.y + full.height - px(2.0);
+                window.paint_quad(fill(
+                    Bounds::new(point(at.x, y), size(full.width, px(2.0))),
+                    hsla(color),
+                ));
+            }
+        }
+    }
+
+    /// Redesenha o caractere sob o cursor de bloco na cor do fundo.
+    fn paint_char_over(
+        &self,
+        col: u16,
+        row: u16,
+        at: Point<Pixels>,
+        color: Rgb,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let Some(ch) = self
+            .cache
+            .cell_char(col, row)
+            .filter(|c| !c.is_whitespace())
+        else {
+            return;
+        };
+        let cell = self.cell;
+        let text: gpui::SharedString = ch.to_string().into();
+        let run = TextRun {
+            len: text.len(),
+            font: self.font.font(false, false),
+            color: hsla(color),
+            background_color: None,
+            underline: None,
+            strikethrough: None,
+        };
+        let line =
+            window
+                .text_system()
+                .shape_line(text, px(self.font.size), &[run], Some(px(cell.width)));
+        let _ = line.paint(at, px(cell.height), TextAlign::Left, None, window, cx);
+    }
+}

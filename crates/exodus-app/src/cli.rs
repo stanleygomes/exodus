@@ -1,0 +1,92 @@
+//! Linha de comando: `exodus [--endpoint <endereço>] [--session <id|rótulo>]`.
+
+use anyhow::{Context, Result, bail};
+use exodus_proto::Endpoint;
+
+/// Opções do binário.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Args {
+    /// Onde está o Rex. `None` = socket local padrão.
+    pub endpoint: Option<String>,
+    /// Sessão (ID ou rótulo). `None` = a primeira; sem nenhuma, cria uma.
+    pub session: Option<String>,
+}
+
+/// Ajuda curta.
+pub const USAGE: &str = "uso: exodus [--endpoint unix:///caminho/rex.sock] [--session <id|rótulo>]";
+
+impl Args {
+    /// Lê os argumentos (sem o nome do programa).
+    pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Self> {
+        let mut out = Self {
+            endpoint: None,
+            session: None,
+        };
+        let mut it = args.into_iter();
+        while let Some(arg) = it.next() {
+            let (flag, inline) = match arg.split_once('=') {
+                Some((f, v)) => (f.to_owned(), Some(v.to_owned())),
+                None => (arg, None),
+            };
+            let mut value = || inline.clone().or_else(|| it.next());
+            match flag.as_str() {
+                "--endpoint" | "-e" => {
+                    out.endpoint = Some(value().context("--endpoint sem valor")?)
+                }
+                "--session" | "-s" => out.session = Some(value().context("--session sem valor")?),
+                "--help" | "-h" => bail!("{USAGE}"),
+                other => bail!("opção desconhecida: {other}\n{USAGE}"),
+            }
+        }
+        Ok(out)
+    }
+
+    /// Resolve o endereço do Rex.
+    pub fn endpoint(&self) -> Result<Endpoint> {
+        match &self.endpoint {
+            None => Endpoint::default_local().context("não achei o socket local do Rex"),
+            Some(addr) => parse_endpoint(addr),
+        }
+    }
+}
+
+/// `unix:///abs/rex.sock` ou um caminho absoluto puro.
+pub fn parse_endpoint(addr: &str) -> Result<Endpoint> {
+    if let Some(path) = addr.strip_prefix("unix://") {
+        if !path.starts_with('/') {
+            bail!("endereço unix precisa de caminho absoluto: {addr}");
+        }
+        return Ok(Endpoint::Unix(path.into()));
+    }
+    if addr.starts_with('/') {
+        return Ok(Endpoint::Unix(addr.into()));
+    }
+    if addr.starts_with("https://") {
+        return Ok(Endpoint::Https(addr.to_owned()));
+    }
+    bail!("endereço não suportado: {addr} (use unix:///caminho/rex.sock)")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse(v: &[&str]) -> Result<Args> {
+        Args::parse(v.iter().map(|s| (*s).to_owned()))
+    }
+
+    #[test]
+    fn le_endpoint_e_sessao() {
+        let a = parse(&["--endpoint", "unix:///tmp/r.sock", "--session=dev"]).unwrap();
+        assert_eq!(a.endpoint.as_deref(), Some("unix:///tmp/r.sock"));
+        assert_eq!(a.session.as_deref(), Some("dev"));
+        assert_eq!(a.endpoint().unwrap(), Endpoint::Unix("/tmp/r.sock".into()));
+    }
+
+    #[test]
+    fn recusa_opcao_desconhecida_e_unix_relativo() {
+        assert!(parse(&["--nada"]).is_err());
+        assert!(parse(&["--session"]).is_err());
+        assert!(parse_endpoint("unix:rex.sock").is_err());
+    }
+}
