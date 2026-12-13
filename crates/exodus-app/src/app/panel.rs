@@ -141,6 +141,8 @@ impl Root {
         cx.stop_propagation();
         self.panel.width = self.panel_width(window);
         self.panel.drag = Some((f32::from(e.position.x), self.panel.width));
+        // A raiz só passa a ouvir o mouse no próximo desenho.
+        cx.notify();
     }
 
     /// Mouse andando com a borda presa.
