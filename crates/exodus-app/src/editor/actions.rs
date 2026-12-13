@@ -279,7 +279,10 @@ impl EditorTab {
                     .min_w_0()
                     .truncate()
                     .text_color(ui_color(TEXT))
-                    .child(SharedString::from(format!("{dot}{}", self.path.display()))),
+                    .child(SharedString::from(format!(
+                        "{dot}{}",
+                        crate::path_text::shorten_local(&self.path.to_string_lossy(), 2)
+                    ))),
             )
             .child(div().text_color(ui_color(TEXT_DIM)).child(status));
         if ready {

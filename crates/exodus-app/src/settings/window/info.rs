@@ -19,7 +19,9 @@ impl SettingsWindow {
             .read(cx)
             .store()
             .paths()
-            .map_or_else(String::new, |p| p.config_file().display().to_string());
+            .map_or_else(String::new, |p| {
+                crate::path_text::shorten_local(&p.config_file().to_string_lossy(), 2)
+            });
         let open = small_button(
             "open-repo",
             "Abrir",

@@ -224,7 +224,10 @@ impl Render for GitView {
             Place::NoRepo(None) => Self::empty("Nenhum terminal", "Abra uma aba de terminal."),
             Place::NoRepo(Some(dir)) => Self::empty(
                 "Esta pasta não é um repositório git",
-                format!("{dir}\nRode `git init` ou entre num repositório."),
+                format!(
+                    "{}\nRode `git init` ou entre num repositório.",
+                    crate::path_text::shorten_local(dir, 2)
+                ),
             ),
             Place::Repo(_) if self.repo.is_none() => Self::empty("Abrindo…", ""),
             Place::Repo(_) => {

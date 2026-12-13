@@ -179,21 +179,9 @@ fn waiting_line(tab: &Tab, now_ms: i64) -> Option<Div> {
 /// tamanho pequeno).
 const ORANGE_TEXT: u32 = 0xfbbf_24e6;
 
-/// Caminho com o meio trocado por `…` quando tem mais de duas partes
-/// (`~/projects/exodus-demo` → `~/…/exodus-demo`): o fim é o que diz
-/// onde a aba está, e a lateral é estreita.
-#[must_use]
-pub(crate) fn compact_path(path: &str) -> String {
-    let parts: Vec<&str> = path.split('/').filter(|p| !p.is_empty()).collect();
-    let rooted = path.starts_with('/');
-    let keep = if rooted { 2 } else { 3 };
-    match parts.as_slice() {
-        [first, .., last] if parts.len() >= keep => {
-            let head = if rooted { "" } else { first };
-            format!("{head}/…/{last}")
-        }
-        _ => path.to_owned(),
-    }
+/// Caminho da linha: o fim (`~/…/exodus-demo`), a lateral é estreita.
+fn compact_path(path: &str) -> String {
+    crate::path_text::shorten(path, None, 1)
 }
 
 /// Conteúdo da linha da aba (sem interação; quem chama põe clique,
@@ -289,20 +277,5 @@ impl Render for Ghost {
             .text_color(theme::color(TEXT))
             .font_family(theme::UI_FONT)
             .child(self.0.clone())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::compact_path;
-
-    #[test]
-    fn caminho_longo_corta_no_meio() {
-        assert_eq!(compact_path("~/projects/exodus-demo"), "~/…/exodus-demo");
-        assert_eq!(compact_path("~/projects"), "~/projects");
-        assert_eq!(compact_path("~"), "~");
-        assert_eq!(compact_path("/tmp/a/exodus-demo"), "/…/exodus-demo");
-        assert_eq!(compact_path("/srv"), "/srv");
-        assert_eq!(compact_path(""), "");
     }
 }

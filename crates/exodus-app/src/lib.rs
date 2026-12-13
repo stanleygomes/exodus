@@ -25,6 +25,7 @@ pub mod icons;
 pub mod notes;
 pub mod notify;
 pub mod panel;
+pub mod path_text;
 pub mod power;
 pub mod probe;
 pub mod settings;
