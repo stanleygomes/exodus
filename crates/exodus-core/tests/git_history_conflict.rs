@@ -244,3 +244,90 @@ fn blame_attributes_lines_to_commits() {
     assert_eq!(lines[2].author, "Exodus Test");
     assert!(lines[0].timestamp > 0);
 }
+
+/// Asserts the lane invariants for every pair of adjacent rows.
+fn assert_connected(rows: &[GraphCommit]) {
+    for pair in rows.windows(2) {
+        let bottom: BTreeSet<usize> = pair[0]
+            .graph
+            .edges
+            .iter()
+            .filter(|e| e.kind != EdgeKind::In)
+            .map(|e| e.to)
+            .collect();
+        let top: BTreeSet<usize> = pair[1]
+            .graph
+            .edges
+            .iter()
+            .filter(|e| e.kind != EdgeKind::Out)
+            .map(|e| e.from)
+            .collect();
+        assert_eq!(
+            bottom, top,
+            "{} -> {}",
+            pair[0].commit.subject, pair[1].commit.subject
+        );
+    }
+    for row in rows {
+        let outs = row
+            .graph
+            .edges
+            .iter()
+            .filter(|e| e.kind == EdgeKind::Out)
+            .count();
+        assert_eq!(outs, row.commit.parents.len(), "{}", row.commit.subject);
+        let max = row
+            .graph
+            .edges
+            .iter()
+            .flat_map(|e| [e.from, e.to])
+            .max()
+            .unwrap_or(0);
+        assert!(row.graph.columns > max.max(row.graph.column));
+    }
+}
+
+#[test]
+fn graph_with_many_branches_and_an_octopus_merge_stays_consistent() {
+    require_git!();
+    let sb = common::init();
+    sb.commit_file("a.txt", "1\n", "base");
+    for name in ["b1", "b2", "b3"] {
+        sb.git(&["switch", "-q", "-c", name, "main"]);
+        sb.commit_file(&format!("{name}.txt"), "x\n", &format!("{name} one"));
+        sb.commit_file(&format!("{name}.txt"), "y\n", &format!("{name} two"));
+    }
+    sb.git(&["switch", "-q", "main"]);
+    sb.commit_file("m.txt", "m\n", "main work");
+    sb.git(&["merge", "-q", "--no-ff", "-m", "merge b1", "b1"]);
+    sb.git(&["merge", "-q", "--no-ff", "-m", "octopus", "b2", "b3"]);
+    sb.commit_file("m2.txt", "m\n", "after octopus");
+    let big = all_pages(&sb, 100);
+    assert_eq!(big.len(), 11);
+    assert_connected(&big);
+    let octo = big
+        .iter()
+        .find(|r| r.commit.subject == "octopus")
+        .expect("octopus");
+    assert_eq!(octo.commit.parents.len(), 3);
+    assert!(octo.graph.columns >= 3);
+    for size in [1, 2, 3, 7] {
+        assert_eq!(big, all_pages(&sb, size), "page size {size}");
+    }
+}
+
+#[test]
+fn graph_follows_only_head_when_all_is_off() {
+    require_git!();
+    let sb = merged_history();
+    sb.git(&["switch", "-q", "-c", "side", "HEAD~1"]);
+    sb.commit_file("s.txt", "s\n", "side only");
+    sb.git(&["switch", "-q", "main"]);
+    let mut cursor = LogCursor::new();
+    let head_only = sb.repo.log_page(&mut cursor, 100, false).expect("page");
+    assert!(head_only.iter().all(|r| r.commit.subject != "side only"));
+    assert_connected(&head_only);
+    let with_all = all_pages(&sb, 100);
+    assert!(with_all.iter().any(|r| r.commit.subject == "side only"));
+    assert_connected(&with_all);
+}
