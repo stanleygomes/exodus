@@ -65,6 +65,7 @@ pub fn editor_tab(window: WindowId, path: &str, home: Option<&str>) -> Tab {
             path: exodus_core::detect::short_path(&dir, home),
             source: Source::Terminal,
         },
+        panes: Vec::new(),
     }
 }
 

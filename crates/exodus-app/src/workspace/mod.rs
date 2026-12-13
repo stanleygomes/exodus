@@ -24,6 +24,7 @@ pub mod find;
 pub mod icons;
 pub mod net;
 pub mod order;
+mod panes;
 pub mod requests;
 mod view;
 
@@ -130,6 +131,10 @@ pub struct Tab {
     pub agent_info: AgentInfo,
     /// Ícone, nome e caminho da linha.
     pub detection: Detection,
+    /// Os outros painéis da janela (splits feitos em outro client), na
+    /// ordem do layout: cada um com o que se sabe do bloco dele (o ícone
+    /// empilhado da lateral). Vazio = um painel só.
+    pub panes: Vec<Self>,
 }
 
 /// Uma sessão.
@@ -342,5 +347,7 @@ mod tests;
 mod tests_agents;
 #[cfg(test)]
 mod tests_editors;
+#[cfg(test)]
+mod tests_panes;
 #[cfg(test)]
 mod tests_sessions;

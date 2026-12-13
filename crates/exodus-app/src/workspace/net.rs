@@ -135,7 +135,7 @@ impl Workspace {
 impl Workspace {
     fn apply_info(&mut self, info: &BlockInfo) -> Vec<Effect> {
         let Some(key) = self.tab_of_block(&info.host, &info.session, &info.block) else {
-            return Vec::new();
+            return self.pane_info(info);
         };
         let mut fx = Vec::new();
         if let Ok(p) = &info.process {
@@ -162,6 +162,19 @@ pub fn close_window(
 ) -> impl Future<Output = Result<()>> + Send + use<> {
     let payload = json!({ "session_id": session, "window_id": window, "undoable": true });
     let fut = control.request("session.close_window", payload);
+    async move { fut.await.map(|_| ()) }
+}
+
+/// `session.focus_block`: o painel `block` passa a ser o focado da
+/// janela (e ela a ativa). Vale para todos os clients; a view nova chega
+/// como `session_view_changed`.
+pub fn focus_block(
+    control: &Control,
+    session: &SessionId,
+    block: &BlockId,
+) -> impl Future<Output = Result<()>> + Send + use<> {
+    let payload = json!({ "session_id": session, "block_id": block });
+    let fut = control.request("session.focus_block", payload);
     async move { fut.await.map(|_| ()) }
 }
 

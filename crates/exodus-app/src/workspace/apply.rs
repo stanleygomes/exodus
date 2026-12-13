@@ -199,7 +199,7 @@ impl Workspace {
         {
             return match self.tab_of_block(host, id, block_id) {
                 Some(key) => self.block_event(&key, event),
-                None => Vec::new(),
+                None => self.pane_event(host, id, block_id, event),
             };
         }
         let Some(session) = self.session_mut(host, id) else {
@@ -355,7 +355,9 @@ impl Workspace {
             .filter(|k| k.host == host)
             .filter(|k| self.tab(k).is_some_and(|t| tab_cwd(t) == Some(path)))
             .collect();
-        keys.iter().flat_map(|k| self.redetect(k)).collect()
+        let mut fx: Vec<Effect> = keys.iter().flat_map(|k| self.redetect(k)).collect();
+        fx.extend(self.redetect_panes_in(host, path));
+        fx
     }
 
     fn redetect(&mut self, key: &TabKey) -> Vec<Effect> {

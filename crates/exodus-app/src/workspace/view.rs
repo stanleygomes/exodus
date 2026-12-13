@@ -1,7 +1,7 @@
 //! Aplicar uma view do Rex às abas de uma sessão, mantendo o que já se
 //! sabia de cada aba e as abas locais (editor).
 
-use exodus_proto::{BlockId, SessionSummary, SessionView, WindowView};
+use exodus_proto::{BlockId, SessionId, SessionSummary, SessionView, WindowView};
 
 use super::icons::IconState;
 use super::{Effect, Session, Tab, TabKind};
@@ -25,6 +25,7 @@ fn new_tab(window: &WindowView, block: Option<BlockId>, icons: &mut IconState, h
         last_activity_ms: None,
         agent_info: super::AgentInfo::default(),
         detection: placeholder_detection(),
+        panes: Vec::new(),
     };
     tab.detection = icons.detect(host, &tab).0;
     tab
@@ -81,28 +82,99 @@ pub(super) fn rebuild_tabs(
             .iter()
             .position(|t| t.window == *id)
             .map(|i| old.remove(i));
-        let tab = match reused {
+        let (mut tab, pool) = match reused {
             Some(mut t) if t.block == block => {
                 t.label.clone_from(&window.label);
-                t
+                let pool = std::mem::take(&mut t.panes);
+                (t, pool)
             }
-            _ => {
-                if let Some(b) = &block {
-                    effects.push(Effect::FetchInfo {
-                        host: host.to_owned(),
-                        session: session.id.clone(),
-                        block: b.clone(),
-                    });
+            other => {
+                let mut pool = Vec::new();
+                if let Some(mut t) = other {
+                    // O foco mudou de painel: a aba de antes vira painel.
+                    pool.append(&mut t.panes);
+                    pool.push(t);
                 }
-                new_tab(window, block, icons, host)
+                if let Some(b) = &block {
+                    effects.push(fetch_info(host, &session.id, b));
+                }
+                let promoted = pool
+                    .iter()
+                    .position(|p| p.block == block)
+                    .map(|i| pool.remove(i));
+                let tab = promoted.map_or_else(
+                    || new_tab(window, block.clone(), icons, host),
+                    |mut p| {
+                        p.label.clone_from(&window.label);
+                        p
+                    },
+                );
+                (tab, pool)
             }
         };
+        let ctx = PaneCtx {
+            window,
+            icons,
+            host,
+            session: &session.id,
+        };
+        sync_panes(&mut tab, pool, ctx, &mut effects);
         session.tabs.push(tab);
     }
     for (pos, tab) in locals {
         session.tabs.insert(pos.min(session.tabs.len()), tab);
     }
     effects
+}
+
+fn fetch_info(host: &str, session: &SessionId, block: &BlockId) -> Effect {
+    Effect::FetchInfo {
+        host: host.to_owned(),
+        session: session.clone(),
+        block: block.clone(),
+    }
+}
+
+/// Onde os painéis de uma janela nascem.
+struct PaneCtx<'a> {
+    window: &'a WindowView,
+    icons: &'a mut IconState,
+    host: &'a str,
+    session: &'a SessionId,
+}
+
+/// Os outros blocos da janela (fora o focado), na ordem do layout.
+fn other_blocks(window: &WindowView, focused: Option<&BlockId>) -> Vec<BlockId> {
+    window
+        .layers
+        .iter()
+        .flat_map(|l| l.blocks.iter())
+        .filter_map(|b| b.block_id.clone())
+        .filter(|b| Some(b) != focused)
+        .collect()
+}
+
+/// Põe os painéis da aba em dia com a janela: o que já se sabia de cada
+/// bloco (`pool`) fica; bloco novo nasce e pede os dados dele.
+fn sync_panes(tab: &mut Tab, mut pool: Vec<Tab>, ctx: PaneCtx<'_>, effects: &mut Vec<Effect>) {
+    let blocks = other_blocks(ctx.window, tab.block.as_ref());
+    tab.panes = blocks
+        .into_iter()
+        .map(|b| {
+            let known = pool
+                .iter()
+                .position(|p| p.block.as_ref() == Some(&b))
+                .map(|i| pool.remove(i));
+            known.unwrap_or_else(|| {
+                effects.push(fetch_info(ctx.host, ctx.session, &b));
+                new_tab(ctx.window, Some(b), ctx.icons, ctx.host)
+            })
+        })
+        .map(|mut p| {
+            p.panes.clear();
+            p
+        })
+        .collect();
 }
 
 /// Tira as abas locais (editor), que não estão na view do Rex, com a
