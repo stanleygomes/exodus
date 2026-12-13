@@ -152,8 +152,7 @@ impl Root {
             tab: false,
             label: s.label.clone().into(),
         };
-        let (h2, h3) = (host.id.clone(), host.id.clone());
-        let (s2, s3) = (s.id.clone(), s.id.clone());
+        let (h2, s2) = (host.id.clone(), s.id.clone());
         let target = DropTarget {
             host: host.id.clone(),
             session: s.id.clone(),
@@ -180,6 +179,7 @@ impl Root {
                 st.bg(theme::color(0x3b82_f633))
             }))
             .on_drop(cx.listener(move |this, d: &Dragged, _, cx| this.drop_on(d, &target, pos, cx)))
+            .on_press(Self::session_toggle(host, s, cx))
             .child(div().flex_1().truncate().child(s.label.to_lowercase()))
             .children(self.session_attention(host, s))
             .child(
@@ -195,13 +195,23 @@ impl Root {
                     .when(!s.collapsed, |d| {
                         d.invisible().group_hover(group, |st| st.visible())
                     })
-                    .on_press(cx.listener(move |this, _, _, cx| {
-                        this.ws.toggle_session(&h3, &s3);
-                        cx.notify();
-                    })),
+                    .on_press(Self::session_toggle(host, s, cx)),
             );
         let tabs = self.tab_group(host, s, cx);
         div().child(header).children(tabs).into_any_element()
+    }
+
+    /// Recolhe/abre a sessão (clique no cabeçalho ou no `⌄`).
+    fn session_toggle(
+        host: &Host,
+        s: &Session,
+        cx: &mut Context<Self>,
+    ) -> impl Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App) + 'static {
+        let (h, s) = (host.id.clone(), s.id.clone());
+        cx.listener(move |this, _, _, cx| {
+            this.ws.toggle_session(&h, &s);
+            cx.notify();
+        })
     }
 
     /// O cartão com as abas da sessão (nada se recolhida ou vazia).
