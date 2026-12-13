@@ -23,12 +23,6 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  ZIG_VERSION: 0.17.1
-  # AppImage: ferramenta e runtime estático fixos (com sha256)
-  APPIMAGETOOL_VERSION: 1.9.1
-  APPIMAGETOOL_SHA256: ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
-  APPIMAGE_RUNTIME_VERSION: "20251108"
-  APPIMAGE_RUNTIME_SHA256: 2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
 
 jobs:
   release:
@@ -57,56 +51,7 @@ jobs:
   linux:
     needs: release
     if: ${{ needs.release.outputs.tag != '' }}
-    # glibc mais antiga suportada (Ubuntu 22.04): binário do 24.04 não roda nela
-    runs-on: ubuntu-22.04
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ needs.release.outputs.tag }}
-      - name: Bibliotecas do sistema (GPUI)
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            clang libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
-            libvulkan-dev libfontconfig-dev libfreetype-dev libssl-dev \
-            libdbus-1-dev libx11-xcb-dev libxcb1-dev
-      - name: Zig
-        run: |
-          curl -fsSL "https://ziglang.org/download/${ZIG_VERSION}/zig-x86_64-linux-${ZIG_VERSION}.tar.xz" -o zig.tar.xz
-          mkdir -p "$HOME/.local/zig"
-          tar -xJf zig.tar.xz -C "$HOME/.local/zig" --strip-components=1
-          echo "$HOME/.local/zig" >> "$GITHUB_PATH"
-      - name: Rust (rust-toolchain.toml)
-        run: rustup show active-toolchain || rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
-      - name: cargo-deb
-        uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-deb
-      - name: appimagetool
-        run: |
-          base=https://github.com/AppImage
-          curl -fsSL -o "$RUNNER_TEMP/appimagetool" \
-            "$base/appimagetool/releases/download/$APPIMAGETOOL_VERSION/appimagetool-x86_64.AppImage"
-          curl -fsSL -o "$RUNNER_TEMP/runtime-x86_64" \
-            "$base/type2-runtime/releases/download/$APPIMAGE_RUNTIME_VERSION/runtime-x86_64"
-          echo "$APPIMAGETOOL_SHA256  $RUNNER_TEMP/appimagetool" | sha256sum -c -
-          echo "$APPIMAGE_RUNTIME_SHA256  $RUNNER_TEMP/runtime-x86_64" | sha256sum -c -
-          chmod +x "$RUNNER_TEMP/appimagetool"
-      - name: Pacotes (.tar.gz, .deb, AppImage)
-        env:
-          APPIMAGETOOL: ${{ runner.temp }}/appimagetool
-          APPIMAGE_RUNTIME: ${{ runner.temp }}/runtime-x86_64
-        run: bin/package.sh "${{ needs.release.outputs.tag }}"
-      - name: Conferir pacotes
-        run: |
-          dpkg-deb -c build/dist/*.deb
-          prefix=$(mktemp -d)
-          tar -xzf build/dist/*.tar.gz -C "$RUNNER_TEMP"
-          "$RUNNER_TEMP"/exodus-*/install.sh --prefix "$prefix"
-          "$RUNNER_TEMP"/exodus-*/install.sh --prefix "$prefix" --uninstall
-      - name: Anexar na release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ needs.release.outputs.tag }}" build/dist/* --clobber
+    uses: ./.github/workflows/package.yml
+    with:
+      tag: ${{ needs.release.outputs.tag }}
+      upload: true
