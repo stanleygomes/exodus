@@ -290,6 +290,7 @@ impl GitView {
             let id = SharedString::from(format!("git-hunk-{hunk}-{action:?}"));
             button(id, action_label(action, true))
                 .h(px(18.0))
+                .font_family(crate::app::theme::UI_FONT)
                 .on_click(cx.listener(move |v, _, _, cx| v.apply_picks(action, Some(hunk), cx)))
         });
         row.items_center()
