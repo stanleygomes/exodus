@@ -1390,6 +1390,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "exodus-core"
+version = "0.0.1"
+
+[[package]]
 name = "exodus-proto"
 version = "0.0.1"
 dependencies = [

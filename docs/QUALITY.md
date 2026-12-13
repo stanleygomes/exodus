@@ -16,14 +16,16 @@ exodus/
 ├── crates/
 │   ├── exodus-proto/     # protocolo Rex: control + data. Sem UI, sem GPU.
 │   ├── exodus-term/      # libghostty-vt: build (Zig) + FFI + API segura
+│   ├── exodus-core/      # lógica sem UI: config, atalhos, detecção, agentes, hosts, notas, git
 │   └── exodus-app/       # GPUI: janela, lateral, terminal, configurações
 ├── bench/                # benchmarks de desempenho (§6 do PLAN)
 ├── tests/fixtures/       # tráfego gravado do Rex (Fase 0) para testes offline
 └── docs/
 ```
 
-**Dependências só descem:** `app → term, proto`. `proto` e `term` não se
-conhecem e não sabem que existe UI. Checado por teste (`cargo metadata`).
+**Dependências só descem:** `app → core, term, proto`; `core → proto`.
+`proto` e `term` não se conhecem; nenhum dos três sabe que existe UI (`core`
+não usa GPUI: compila e testa rápido). Checado por teste (`cargo metadata`).
 
 ## Checagens automáticas (`make check` = CI)
 

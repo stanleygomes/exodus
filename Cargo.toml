@@ -1,6 +1,11 @@
 [workspace]
 resolver = "3"
-members = ["crates/exodus-proto", "crates/exodus-term", "crates/exodus-app"]
+members = [
+  "crates/exodus-proto",
+  "crates/exodus-term",
+  "crates/exodus-core",
+  "crates/exodus-app",
+]
 
 [workspace.package]
 version = "0.0.1"

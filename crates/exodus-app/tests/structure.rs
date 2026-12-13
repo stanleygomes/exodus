@@ -1,6 +1,7 @@
 //! Regras de estrutura do QUALITY.md checadas por máquina:
 //! arquivo `.rs` com no máximo 400 linhas e dependências que só descem
-//! (`app -> term, proto`; `proto` e `term` não se conhecem).
+//! (`app -> core, term, proto`; `core -> proto`; `proto` e `term` não se
+//! conhecem; `core` não vê GPUI nem o motor de terminal).
 
 // Crate só de teste: falhar com panic é o comportamento esperado aqui, e o
 // `allow-*-in-tests` do clippy não cobre as funções auxiliares.
@@ -79,12 +80,22 @@ fn workspace_deps() -> Vec<(String, Vec<String>)> {
 fn dependencias_so_descem() {
     let packages = workspace_deps();
     let names: Vec<&str> = packages.iter().map(|(n, _)| n.as_str()).collect();
-    for expected in ["exodus-proto", "exodus-term", "exodus-app"] {
+    for expected in ["exodus-proto", "exodus-term", "exodus-core", "exodus-app"] {
         assert!(names.contains(&expected), "falta o pacote {expected}");
     }
     let banned: &[(&str, &[&str])] = &[
-        ("exodus-proto", &["exodus-term", "exodus-app"]),
-        ("exodus-term", &["exodus-proto", "exodus-app"]),
+        (
+            "exodus-proto",
+            &["exodus-term", "exodus-core", "exodus-app"],
+        ),
+        (
+            "exodus-term",
+            &["exodus-proto", "exodus-core", "exodus-app"],
+        ),
+        (
+            "exodus-core",
+            &["exodus-term", "exodus-app", "gpui", "gpui_platform"],
+        ),
     ];
     for (crate_name, forbidden) in banned {
         let (_, deps) = packages.iter().find(|(n, _)| n == crate_name).unwrap();
