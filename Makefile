@@ -36,7 +36,7 @@ bench: ## benchmarks (placeholder até o M3)
 release-preview: ## mostra a próxima versão e o changelog (não publica)
 	bin/release.sh
 
-package: ## gera o .tar.gz local: make package TAG=v0.1.0
+package: ## gera .deb, .tar.gz e AppImage em build/dist: make package TAG=v0.1.0
 	bin/package.sh $(TAG)
 
 .PHONY: install uninstall
