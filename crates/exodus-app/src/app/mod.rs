@@ -7,6 +7,7 @@
 mod actions;
 mod agents;
 mod attention;
+mod badge;
 mod card;
 pub(crate) mod chrome;
 mod confirm;

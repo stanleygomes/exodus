@@ -9,7 +9,7 @@ use gpui::{
 
 use super::chrome::{self, Side};
 use super::theme::{self, BORDER, CARD_BG, CARD_MARGIN, CARD_RADIUS, TEXT_DIM};
-use super::{Root, TITLEBAR_H, rows};
+use super::{Root, TITLEBAR_H};
 use crate::terminal_view::Status;
 use crate::workspace::order::display_name;
 
@@ -76,7 +76,7 @@ impl Root {
             .items_center()
             .gap(px(8.0))
             .text_size(px(14.0))
-            .children(tab.map(|t| rows::sized_badge(&t.detection, false, 18.0)))
+            .children(tab.map(|t| super::badge::sized_badge(&t.detection, false, 18.0)))
             .child(
                 div()
                     .min_w_0()

@@ -186,6 +186,8 @@ pub(crate) mod icon {
     pub(crate) const GEAR: &[u8] = ui!("gear");
     /// Nota.
     pub(crate) const NOTE: &[u8] = ui!("note");
+    /// `>_` do terminal genérico (traço, como no Rex).
+    pub(crate) const PROMPT: &[u8] = ui!("prompt");
 }
 
 /// Botão quadrado com um ícone SVG (`size` px, ícone de `glyph` px); a

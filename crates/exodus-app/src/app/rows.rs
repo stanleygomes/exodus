@@ -2,66 +2,18 @@
 //! arredondado na cor da marca), a linha `ícone · nome · caminho`, o
 //! cabeçalho da sessão e o do host.
 
-use exodus_core::detect::Detection;
 use gpui::{
-    AnyElement, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, Render,
-    SharedString, Styled, div, prelude::FluentBuilder, px, rgb, svg,
+    Div, FontWeight, InteractiveElement, IntoElement, ParentElement, Render, SharedString, Styled,
+    div, prelude::FluentBuilder, px,
 };
 
 use exodus_core::agents::BlockKind;
 
 use super::agents::DOTS_STEP_MS;
-use super::theme::{self, ACCENT, TEXT, TEXT_DIM};
+use super::theme::{self, TEXT, TEXT_DIM};
 use crate::notify::center::block_reason;
-use crate::workspace::icons::{badge_color, glyph};
 use crate::workspace::order::display_name;
 use crate::workspace::{AgentState, Tab, TabKind, elapsed};
-
-/// O ícone da aba: o glifo do Simple Icons (ou a sigla, sem SVG) na cor
-/// da marca.
-pub(super) fn badge(d: &Detection, dot: bool) -> AnyElement {
-    sized_badge(d, dot, 22.0)
-}
-
-/// [`badge`] com o lado `side` em px (o glifo acompanha).
-pub(super) fn sized_badge(d: &Detection, dot: bool, side: f32) -> AnyElement {
-    let g = glyph(d.icon, badge_color(d.icon, d.color, theme::is_light()));
-    let mark = match crate::icons::svg(d.icon) {
-        Some(bytes) => svg()
-            .data(bytes)
-            .size(px((side * 0.6).round()))
-            .text_color(rgb(g.fg))
-            .into_any_element(),
-        None => div().child(g.text).into_any_element(),
-    };
-    div()
-        .relative()
-        .flex_none()
-        .size(px(side))
-        .rounded(px((side * 0.27).round()))
-        .bg(rgb(g.bg))
-        .border_1()
-        .border_color(theme::color(0xffff_ff1a))
-        .flex()
-        .items_center()
-        .justify_center()
-        .text_size(px((side * 0.45).round()))
-        .font_weight(FontWeight::BOLD)
-        .text_color(rgb(g.fg))
-        .child(mark)
-        .when(dot, |d| {
-            d.child(
-                div()
-                    .absolute()
-                    .top(px(-3.0))
-                    .right(px(-3.0))
-                    .size(px(7.0))
-                    .rounded_full()
-                    .bg(theme::color(ACCENT)),
-            )
-        })
-        .into_any_element()
-}
 
 /// Laranja de `blocked`, verde de `done`, vermelho de `error`.
 pub(super) const ORANGE: u32 = 0xf59e_0bff;
@@ -231,7 +183,7 @@ pub(super) fn tab_line(tab: &Tab, now_ms: i64, hover_group: SharedString) -> Div
         .gap(px(10.0))
         .min_w_0()
         .flex_1()
-        .child(badge(&tab.detection, tab.unseen))
+        .child(super::badge::tab_badge(tab))
         .child(
             div()
                 .flex_1()
