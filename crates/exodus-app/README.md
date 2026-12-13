@@ -106,6 +106,9 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
 - Queda do control: reconecta com o `reconnect_token`, reanexa e reabre;
   teclas digitadas no meio ficam numa fila (256) e vão no reanexo.
 - `Gap`/`Overflow` do control: relê `session.view`, título e processo.
+  Na casca, reconectar ou perder eventos relê a lista de sessões e os
+  dados de todas as abas com bloco (processo, pasta, título e
+  `program_status`): agente que mudou durante a queda não fica preso.
 - Motor do terminal não iniciou: o erro aparece no cartão (o app fica).
 
 ## Casca (M5)
@@ -260,8 +263,9 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
 - **Estado:** `program_status_changed`/`removed`, `bell` e
   `desktop_notification` do bloco vão ao `AgentTracker` do core
   (`workspace/agents.rs`), que manda no `agent`/`unseen` da aba. Só o
-  registro raiz (id vazio) conta. Estado lido na abertura
-  (`terminal.program_status`) não notifica nem grava `done` velho.
+  registro raiz (id vazio) conta. Estado lido na abertura ou na
+  releitura (`terminal.program_status`) não notifica nem grava `done`
+  velho, mas retira a notificação de quem saiu de `blocked`.
 - **Linha:** `working` = `•••` animado + tempo; `blocked` = selo laranja
   com o motivo (pergunta/permissão/login), a `msg` no lugar do caminho e
   "há N min"; `done` = ✓ até ver (foco **com a janela ativa**); `error` =
@@ -280,11 +284,21 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   chama `activate_window` (no Wayland sem token de ativação o GNOME pode só
   avisar "pronto"). Sem barramento = nada. Contador da dock:
   `com.canonical.Unity.LauncherEntry.Update` (`count` = abas em `blocked`).
-- **Histórico:** `HistoryWriter` aberto na primeira transição
-  (`$XDG_STATE_HOME/exodus/history.db`), `close_stale` ao abrir; a linha
-  leva a pasta (OSC 7 ou a do processo).
+  `blocked` e `error` notificam mesmo com a janela focada. Bell/OSC 9
+  numa aba em `blocked` não substitui a residente, mas o "Abrir" dela
+  também foca a aba. O que mandar sai de `notify::commands` (o `Root` e
+  os testes usam o mesmo).
+- **Histórico:** `HistoryWriter::open` na primeira transição
+  (`$XDG_STATE_HOME/exodus/history.db`): o SQLite abre e roda o
+  `close_stale` na thread do escritor, fora da UI. O primeiro estado
+  lido de cada aba vai como `Resumed`: agente que já trabalhava quando o
+  app abriu continua a execução que a sessão anterior deixou aberta (a
+  linha é reaberta; outro agente na aba = execução nova). A linha leva a
+  pasta (OSC 7 ou a do processo).
 - **Testes:** `tests/agents.rs` escreve OSC 7501/OSC 9 num terminal do
-  server isolado e confere lateral, histórico e o dublê do D-Bus.
+  server isolado e confere lateral, histórico e o dublê do D-Bus; outro
+  derruba o control com o agente em `blocked` e confere que a releitura
+  corrige estado, notificação e contador.
 
 ## Pegadinhas do GPUI 0.3
 
@@ -316,9 +330,13 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
 
 - **Config ao vivo:** `LiveConfig` (entidade) lê o `config.toml` uma vez
   na abertura, regrava o `keybindings.reference.toml` (só se mudou) e
-  segue o `ConfigWatcher`. Toda gravação (janela, ordenação da lateral)
-  passa pelo `ConfigWatcher::save`: só o que difere do padrão,
-  comentários e campos desconhecidos ficam, sem eco. Cada evento chega à
+  segue o `ConfigWatcher`. Toda gravação (janela, painel, ordenação da
+  lateral, lista de hosts) passa pelo `ConfigWatcher::save` só com as
+  seções que mudaram, sobre o arquivo relido do disco: edição à mão em
+  outra seção sobrevive (e ainda é avisada), só o que difere do padrão
+  vai, comentários, campos desconhecidos e valores inválidos escritos à
+  mão ficam (salvo se o app mudou aquele campo), sem eco. `config.toml`
+  symlink: grava no alvo e o link fica. Cada evento chega à
   casca por seção (`app/settings_link.rs`): `[terminal]`/`[appearance]`
   → `TerminalView::set_look` em todos os terminais abertos (o novo lê o
   global `ActiveLook`); `[keybindings]` → global `ActiveKeymap` (casca,
@@ -346,13 +364,17 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   mudança dos agentes). Suspensão + ociosidade pelo portal
   `org.freedesktop.portal.Inhibit` (`Request.Close` solta); tampa pelo
   logind (`handle-lid-switch`, desligada por padrão, só junto da
-  suspensão). Fechar o app solta tudo (`on_app_quit`; o barramento
+  suspensão). Trocar o modo com a trava ativa pede de novo com o motivo
+  novo. Fechar o app solta tudo (`on_app_quit`; o barramento
   também solta as travas de quem saiu). Testes com dublê.
 - **Vidro Automático:** translúcido só com `ext_background_effect_manager_v1`
   ou `org_kde_kwin_blur_manager` nos globais do Wayland, ou com uma
   extensão do GNOME que desfoca janelas ativa (`liquid-glass@…`,
   `blur-my-shell@…`, achadas pelo começo do UUID em `ListExtensions` de
-  `org.gnome.Shell`, acompanhando `ExtensionStateChanged`). Ligado força;
+  `org.gnome.Shell`, acompanhando `ExtensionStateChanged`). A Blur my
+  Shell só conta com o desfoque de apps ligado (`gsettings` com a pasta
+  `schemas/` dela: `org.gnome.shell.extensions.blur-my-shell.applications
+  blur`); sem conseguir ler, não conta. Ligado força;
   Desligado nunca. O nome `org.gnome.Shell.Extensions` é o app Extensões
   (ativável): não chame lá.
 - **Notificações:** `[notifications]` decide (desligado = nada; "só sem
@@ -360,8 +382,9 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
 
 ## Várias máquinas (M8)
 
-- **Lista:** vem do Rex principal, que é sempre o local (PLAN §7.4;
-  `[hosts] primary` remoto ainda não é seguido). Na conexão do local:
+- **Lista:** vem do Rex principal, que é o server em que o app conecta
+  (`--endpoint`; padrão o socket local). `[hosts] primary` não existe:
+  a chave vira aviso e fica no arquivo como está. Na conexão do local:
   `server.status` (o `host_id` desta máquina, cuja entrada na lista não
   vira remoto) e `hosts.list`; `hosts_changed` com hash diferente relê.
   A lista vai para o cache `[hosts]` pelo `LiveConfig` (`ConfigWatcher`)
