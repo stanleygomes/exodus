@@ -26,9 +26,9 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
 | `src/fleet/` | várias máquinas **sem GPUI**: `book.rs` (lista do Rex principal, plano de conexões, edição com releitura no conflito), `endpoints.rs` (`endpoints` → `https://`, o primeiro que responder), `link.rs` (erro → texto humano, espera da próxima tentativa) |
 | `src/connection/` | cola proto ↔ term sem UI: escolher sessão/bloco, aplicar o stream no `Term`, tema (texto → `Rgb`) |
 | `src/terminal_view/` | a vista: `link.rs` (stream), `control.rs` (eventos, dono, reconexão), `retry.rs`/`resize.rs` (políticas sem UI, testadas), `element.rs` + `cache.rs` (pintura), `runs.rs`, `input.rs`/`keys.rs`/`ime.rs`/`paste.rs` (entrada; `ime.rs` também pinta o preedit), `blink.rs` (timer do pisca), `selection.rs`, `metrics.rs`, `font.rs`, `find/` (busca, Ctrl+Shift+F) |
-| `src/workspace/` | modelo da lateral **sem GPUI** (testado sem janela): `apply.rs` (eventos, views, dados da aba), `icons.rs` (`exodus-core::detect` + `list_dir`), `order.rs` (Manual/Nome/Atividade, arrastar), `find.rs` (busca global), `net.rs` (pedidos de cada efeito e ações com desfazer), `agents.rs` (eventos → `exodus-core::agents`, Ctrl+Shift+J), `elapsed.rs` (textos de tempo) |
-| `src/app/` | a janela: `hub.rs` (um control por host), `fleet.rs` (lista de hosts, remotos, tela Hosts), `tabs.rs` (vistas vivas), `editors.rs` (abas de editor na casca), `path_open.rs` (caminho clicado no terminal), `actions.rs` (atalhos e cliques), `chrome.rs` (decoração própria), `sidebar.rs`/`rows.rs`, `card.rs`, `panel.rs` (painel: abrir, borda, config), `search.rs`, `menu.rs`, `theme.rs` + `theme/light.rs` (tokens, regras do vidro, modo claro), `keys.rs`, `tour.rs`, `agents.rs` (notificações, dock, histórico, relógio), `attention.rs`, `history_tip.rs` |
-| `src/text_edit/` | editor de texto reutilizável (notas e o editor de arquivos). Sem GPUI: `buffer.rs` (rope, diário de trocas), `model.rs` + `history.rs` (várias seleções, transações, desfazer), `edit.rs`, `ops.rs` (comentar, mover/duplicar linha, recuo, Ctrl+D, ir para linha), `search.rs`, `layout.rs` (quebra **incremental por linha**), `highlight.rs` (trait do realce), `keys.rs`. GPUI: `view.rs`, `commands.rs`, `input.rs`, `ime.rs`, `element.rs`, `gutter.rs` (números e marcas do git), `blink.rs` (pisca do cursor) |
+| `src/workspace/` | modelo da lateral **sem GPUI** (testado sem janela): `apply.rs` (eventos, views, dados da aba), `icons.rs` (`exodus-core::detect` + `list_dir`), `order.rs` (Manual/Nome/Atividade, arrastar), `view.rs` (view do Rex → abas), `panes.rs` (painéis de abas com splits), `editors.rs` (abas locais), `requests.rs` (fila por sessão), `find.rs` (busca global), `net.rs` (pedidos de cada efeito e ações com desfazer), `agents.rs` (eventos → `exodus-core::agents`, Ctrl+Shift+J), `elapsed.rs` (textos de tempo) |
+| `src/app/` | a janela: `hub.rs` (um control por host), `fleet.rs` (lista de hosts, remotos, tela Hosts), `tabs.rs` (vistas vivas), `editors.rs` (abas de editor na casca), `path_open.rs` (caminho clicado no terminal), `actions.rs` (atalhos e cliques), `chrome.rs` (decoração própria), `sidebar.rs`/`rows.rs`/`pane.rs`, `badge.rs` (ícone da aba, empilhado com splits), `pane_menu.rs` (menu dos painéis), `drag.rs`, `card.rs`, `hidden.rs` (aba escondida que pesa), `confirm.rs`/`quit.rs`, `settings_link.rs`, `panel.rs` (painel: abrir, borda, config), `search.rs`, `menu.rs`, `theme.rs` + `theme/light.rs` (tokens, regras do vidro, modo claro), `keys.rs`, `tour.rs`, `agents.rs` (notificações, dock, histórico, relógio), `attention.rs`, `history_tip.rs` |
+| `src/text_edit/` | editor de texto reutilizável (notas e o editor de arquivos). Sem GPUI: `buffer.rs` (rope, diário de trocas), `model.rs` + `history.rs` (várias seleções, transações, desfazer), `edit.rs`, `ops.rs` (comentar, mover/duplicar linha, recuo, Ctrl+D, ir para linha), `search.rs`, `measure.rs` (larguras: mono por caractere, proporcional pela linha moldada), `layout.rs` (quebra **incremental por linha**), `highlight.rs` (trait do realce), `keys.rs`. GPUI: `view.rs`, `commands.rs`, `input.rs`, `ime.rs`, `element.rs`, `gutter.rs` (números e marcas do git), `blink.rs` (pisca do cursor) |
 | `src/editor/` | abas de editor (M12). Sem GPUI: `lang.rs` (linguagem pelo nome/shebang), `syntax/` (tree-sitter: gramáticas sob demanda, captura → cor do tema, realce incremental), `file.rs` (ler/gravar, binário, grande, mudança de fora), `saved.rs` (lista salva), `path_link.rs` (caminhos na tela do terminal), `keys.rs` (mapa `editor.*` → comando), `changes.rs` (diff e marcas do git). GPUI: `tab.rs` (a aba), `actions.rs` (salvar, vigiar, avisos), `find_bar.rs` (Ctrl+F/H/G), `diff_pane.rs` + `diff_rows.rs` ("ver mudanças"), `style.rs` |
 | `src/notes/` | notas globais: `state.rs` (camada sem GPUI sobre `exodus-core::notes`), `markdown.rs` (realce), `preview.rs` (pulldown-cmark → blocos), `watch.rs` (notify), `index.rs` (busca global), vista em `view.rs`/`list.rs`/`page.rs` |
 | `src/git_panel/` | aba Git (M11). Sem GPUI: `target.rs` (repositório da aba focada), `groups.rs`, `diff_model.rs` + `words.rs` (linhas, seleção, palavras alteradas), `ops.rs` (cada mudança como dado), `snapshot.rs`, `history.rs`, `branches.rs`, `message.rs` (contador de 72), `human.rs` (erros em português), `watch.rs`; testes em `tests.rs`. GPUI: `view.rs`, `tasks.rs` (git em thread de fundo), `render.rs` e um `*_view.rs` por tela |
@@ -37,7 +37,7 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
 | `src/settings/` | Configurações (M7). Sem GPUI: `store.rs` (config ao vivo), `themes.rs` (embutidos + Ghostty), `look.rs` (fonte/tema/cursor dos terminais), `shortcuts.rs` (tela Atalhos), `import.rs` (prévia do "Importar do VS Code"), `edit.rs` (cada controle = um `Edit`), `host_form.rs` (linhas e formulário da tela Hosts). Com GPUI: `hosts.rs` (ponte casca ↔ tela Hosts), `live.rs` (entidade + globais), `window.rs` + `window/` (uma página por categoria), `widgets.rs` |
 | `src/power/` | impedir suspensão: `wanted` (Nunca/Agente/Sempre), `Guard` atrás da trait `InhibitBus`, `portal.rs` (zbus: portal `Inhibit` + logind) |
 | `src/glass/` | vidro Automático: `wayland.rs` (globais do compositor), `gnome.rs` (extensões pelo D-Bus do Shell), `translucent` |
-| `src/icons.rs` | glifos do Simple Icons (`assets/simple-icons/`, licenças no `LICENSE.md` de lá) por id do `exodus-core::detect` |
+| `src/icons.rs` | glifos do Simple Icons (`assets/simple-icons/`) e do Devicon (`assets/devicon/`) por id do `exodus-core::detect`; licenças no `LICENSE.md` de cada pasta, que vai junto nos pacotes |
 | `src/blink.rs` | fase do cursor piscante (terminal e editor), sem GPUI |
 | `src/trace.rs` | p50/p99 do quadro (base do M4) |
 
@@ -168,11 +168,22 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   aviso). Nome/Atividade são vista; arrastar com eles ativos vira Manual.
 - **Ícones:** `exodus-core::detect` com `list_dir` (cache por host e
   pasta; `pwd`/`process_changed` relê a pasta, a velha vale até a nova
-  chegar; listagem que falhou não fica). Desenho (`app::rows::badge`): glifo SVG do Simple Icons
-  16.41 (`crate::icons`, embutido; o GPUI rasteriza só o que aparece) em
-  branco ou preto sobre a cor da marca; sem SVG (marca fora do Simple
-  Icons, licença share-alike ou `>_`), a sigla de `workspace::icons::glyph`.
-  Cores do core conferidas com o pacote oficial (teste `icons.rs`).
+  chegar; listagem que falhou não fica). Desenho (`app::badge`): glifo SVG
+  do Simple Icons 16.41 ou, onde ele é share-alike ou não tem a marca, do
+  Devicon 2.18 (`crate::icons`, embutido; o GPUI rasteriza só o que
+  aparece) em branco ou preto sobre a cor da marca, com gradiente e borda
+  de 1 px; terminal genérico = `>_` verde em SVG (`assets/ui/prompt.svg`);
+  sem SVG, a sigla de `workspace::icons::glyph`. Cores do core conferidas
+  com o pacote oficial (teste `icons.rs`).
+- **Abas com splits** (feitos no Mac/iPhone): a aba mostra só o bloco
+  focado; os outros blocos da janela viram painéis (`workspace/panes.rs`)
+  com processo, pasta, título e ícone próprios, seguidos pelos eventos do
+  Rex. O ícone da aba fica empilhado (o focado na frente, até dois
+  cartões atrás). Clicar nele (ou no `⌄` do hover) abre o menu dos painéis
+  (`app/pane_menu.rs`); escolher um manda `session.focus_block` e a view
+  nova troca o bloco da aba, igual nos outros clients. Para testar num
+  server isolado: `rex window focus` recebe a posição da janela a partir
+  de 1, não o ID.
 - **Vidro:** `glass::translucent` (modo do config + suporte detectado,
   ver Configurações) troca o fundo da janela entre
   `WindowBackgroundAppearance::Blurred` e `Opaque` na hora e pinta a
@@ -225,7 +236,11 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   agrupando digitação, quebra visual, IME com texto em composição
   sublinhado. Só as linhas visíveis são moldadas. A quebra é incremental:
   cada mudança refaz só as linhas lógicas tocadas (o diário de trocas do
-  modelo diz quais). Mede caractere a caractere (fonte mono).
+  modelo diz quais). Medida (`measure.rs`): fonte mono soma caractere a
+  caractere (ASCII nem mede); proporcional (os campos em Inter, com
+  kerning) molda a linha lógica inteira pelo GPUI e guarda o x de cada
+  caractere num cache refeito só nas linhas tocadas (0,15–0,7 ms por
+  tecla num campo, debug).
 - **Busca global:** grupo "Notas" (`Item::note`, lido da pasta numa
   thread de fundo quando a busca abre, 64 KB por nota; o flutuante
   aparece na hora com as abas); Enter abre a nota no painel.
@@ -591,18 +606,19 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
 - Lateral: renomear aba/sessão, menu `•••` no hover, animação da
   reordenação em Atividade; visão "Atividade" com todo o histórico. Busca
   sem IME. Configurações: sem versão do Rex por host no Sobre, busca dos
-  atalhos sem IME. Cantos da janela retos (sem sombra/inset do
-  CSD).
+  atalhos sem IME.
 - Formato de `block.event` `mouse`/`wheel` não está no `llms.txt`; achado
   testando (rex 1.0.1): `{action: press|release|motion, button: left|right|
   middle, x, y (células, 0 = canto), mods}` e `{delta_x, delta_y,
   delta_mode: pixel|line|page, x, y, mods}`. Campo desconhecido é ignorado
   em silêncio. O botão esquerdo só chega ao programa se o client for dono
   do bloco (direito e roda chegam sempre). Teste: `tests/connection.rs`.
+- Agente em `blocked` num painel não focado (split) não destaca a aba
+  nem conta na atenção: estado de agente e avisos seguem só o painel
+  focado.
 - O pisca segue só o `cursor_blink` do config (o pedido de pisca do
-  programa por DECSCUSR é ignorado). Sem SVG: Codex, Antigravity, Grok,
-  Amp, Aider, Crush, Goose, Droid, Kiro, ssh (fora do Simple Icons) e
-  Rust, PHP, Ruby, R, Zig, Neovim (CC-BY-SA).
+  programa por DECSCUSR é ignorado). Sem SVG (fora do Simple Icons e do
+  Devicon): Grok, Amp, Aider, Crush, Goose, Droid, Kiro e ssh.
 - Duplo clique não atravessa linha quebrada (o `Frame` não diz se a linha
   continua na próxima).
 - Layout de teclado não-US: código físico aproximado (ver Entrada).
