@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>dev.exodus.Exodus</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Exodus</name>
+  <summary>Native Linux client for Rex Server terminal sessions</summary>
+  <developer id="dev.exodus">
+    <name>Exodus contributors</name>
+  </developer>
+  <description>
+    <p>
+      Exodus is a fast, minimal terminal controller for the Rex Server.
+      Machines, sessions and tabs live in a sidebar, one terminal per tab,
+      sharing the same sessions as other Rex clients.
+    </p>
+    <p>An independent project, not affiliated with Superlogical.</p>
+  </description>
+  <url type="homepage">https://github.com/stanleygomes/exodus</url>
+  <launchable type="desktop-id">dev.exodus.Exodus.desktop</launchable>
+  <provides>
+    <binary>exodus</binary>
+  </provides>
+  <categories>
+    <category>System</category>
+    <category>TerminalEmulator</category>
+  </categories>
+  <content_rating type="oars-1.1"/>
+</component>

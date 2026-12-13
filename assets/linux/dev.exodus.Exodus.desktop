@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Exodus
+GenericName=Terminal Client
+Comment=Native Linux client for Rex Server terminal sessions
+Exec=exodus
+TryExec=exodus
+Icon=dev.exodus.Exodus
+Terminal=false
+Categories=System;TerminalEmulator;
+Keywords=terminal;shell;rex;ssh;session;
+StartupNotify=true
+StartupWMClass=dev.exodus.Exodus
