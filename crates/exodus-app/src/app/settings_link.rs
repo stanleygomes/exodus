@@ -2,7 +2,8 @@
 //! vira mudança na hora, por seção (fonte e tema nos terminais abertos,
 //! atalhos no mapa ativo, vidro no fundo da janela, energia na trava),
 //! a janela de Configurações (Ctrl+, e ⚙) e a trava de suspensão
-//! seguindo os agentes em `working`.
+//! seguindo os agentes em `working`. "Editar atalhos" e "Abrir
+//! config.toml" chegam como `ConfigEvent::OpenFile` e viram aba de editor.
 
 use std::sync::Arc;
 
@@ -73,7 +74,12 @@ impl Root {
             ConfigEvent::Scheme => self.apply_look(cx),
             ConfigEvent::Glass => self.apply_glass(window, cx),
             ConfigEvent::Warnings => {}
+            ConfigEvent::OpenFile { path, line } => {
+                window.activate_window();
+                self.open_editor(path.clone(), Some((*line, 1)), None, window, cx);
+            }
         }
+        self.sync_config_notice(cx);
         cx.notify();
     }
 

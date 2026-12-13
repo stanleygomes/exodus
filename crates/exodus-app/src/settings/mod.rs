@@ -6,6 +6,7 @@
 //! - [`themes`]: temas embutidos e os do Ghostty em `themes/`;
 //! - [`look`]: fonte, cursor e tema que vão para os terminais;
 //! - [`shortcuts`]: a lista da tela Atalhos;
+//! - [`import`]: a prévia do "Importar do VS Code";
 //! - [`edit`]: cada controle da janela como uma mudança no config;
 //! - [`host_form`]: linhas e formulário da tela Hosts.
 //!
@@ -16,6 +17,7 @@
 pub mod edit;
 pub mod host_form;
 pub mod hosts;
+pub mod import;
 pub mod live;
 pub mod look;
 pub mod shortcuts;

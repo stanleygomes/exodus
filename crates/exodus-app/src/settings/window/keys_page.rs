@@ -1,6 +1,8 @@
 //! Atalhos (PLAN §7.5): lista completa agrupada, busca (digitar com a
 //! página aberta), marca de personalizado, conflito/entrada inválida e
-//! "copiar como TOML" por linha. Mudar é pelo `[keybindings]`.
+//! "copiar como TOML" por linha. Mudar é pelo `[keybindings]`: "Editar
+//! atalhos" abre o `config.toml` numa aba do editor, na seção; "Importar
+//! do VS Code" abre a prévia (`import_page`).
 
 use gpui::{
     AnyElement, ClickEvent, ClipboardItem, Context, ElementId, IntoElement, ParentElement, Styled,
@@ -9,28 +11,32 @@ use gpui::{
 
 use super::{SettingsWindow, WARN};
 use crate::app::theme::{self, ACCENT, TEXT_DIM};
+use crate::settings::live::LiveConfig;
 use crate::settings::shortcuts::{Group, Row, filter, issue_text, rows};
 use crate::settings::widgets::{card, dim, row, section, small_button};
 
 impl SettingsWindow {
     pub(super) fn shortcuts_page(&self, cx: &mut Context<Self>) -> AnyElement {
+        let actions = self.key_actions(cx);
         let store = self.live.read(cx).store();
-        let all = rows(store.keymap());
         let issues: Vec<String> = store.issues().iter().map(issue_text).collect();
-        let shown = filter(&all, &self.query);
-        let mut page = div()
-            .flex()
-            .flex_col()
-            .child(div().pt(px(10.0)).child(search_box(&self.query)))
-            .child(div().pt(px(6.0)).child(dim(
-                "Para mudar, copie a linha para o [keybindings] do config.toml \
-                 (\"none\" libera a tecla). Todos os padrões: keybindings.reference.toml",
-            )));
+        let mut page = div().flex().flex_col().child(actions);
         if !issues.is_empty() {
             page = page
                 .child(section("Problemas no [keybindings]"))
                 .child(card(issues.into_iter().map(|t| warn_row(&t)).collect()));
         }
+        if self.import.is_some() {
+            return page.child(self.import_panel(cx)).into_any_element();
+        }
+        let all = rows(self.live.read(cx).store().keymap());
+        let shown = filter(&all, &self.query);
+        page = page
+            .child(div().pt(px(10.0)).child(search_box(&self.query)))
+            .child(div().pt(px(6.0)).child(dim(
+                "Para mudar, edite o [keybindings] do config.toml (\"none\" libera a \
+                 tecla); salvar aplica na hora. Todos os padrões: keybindings.reference.toml",
+            )));
         for group in Group::ALL {
             let mine: Vec<&Row> = shown.iter().copied().filter(|r| r.group == group).collect();
             if mine.is_empty() {
@@ -43,6 +49,33 @@ impl SettingsWindow {
             page = page.child(div().pt(px(16.0)).child(dim("nenhum atalho encontrado")));
         }
         page.into_any_element()
+    }
+
+    /// "Editar atalhos" e "Importar do VS Code" (e o resultado da última
+    /// importação).
+    fn key_actions(&self, cx: &mut Context<Self>) -> AnyElement {
+        let edit = small_button(
+            "edit-keys",
+            "Editar atalhos",
+            Box::new(cx.listener(|this, _: &ClickEvent, _, cx| {
+                this.live.update(cx, LiveConfig::open_keybindings);
+            })),
+        );
+        let import = small_button(
+            "import-vscode",
+            "Importar do VS Code",
+            Box::new(cx.listener(|this, _: &ClickEvent, _, cx| this.start_import(cx))),
+        );
+        div()
+            .pt(px(10.0))
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(px(8.0))
+            .child(edit)
+            .when(self.import.is_none(), |d| d.child(import))
+            .children(self.import_done.clone().map(dim))
+            .into_any_element()
     }
 
     fn key_row(&self, r: &Row, cx: &mut Context<Self>) -> AnyElement {

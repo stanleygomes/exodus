@@ -21,6 +21,7 @@ use crate::app::theme::{self, HOVER, SELECTED, TEXT_DIM, UI_FONT, WINDOW_BG};
 mod appearance;
 mod general;
 mod hosts_page;
+mod import_page;
 mod info;
 mod keys_page;
 mod pages;
@@ -95,6 +96,10 @@ pub struct SettingsWindow {
     page: Page,
     /// Busca da tela Atalhos.
     query: String,
+    /// "Importar do VS Code" aberto (a prévia).
+    import: Option<super::import::ImportState>,
+    /// Resultado da última importação.
+    import_done: Option<String>,
     hosts: Entity<HostDirectory>,
     /// Formulário da tela Hosts (adicionar/renomear) aberto.
     form: Option<HostForm>,
@@ -128,6 +133,8 @@ impl SettingsWindow {
             live,
             page: Page::Appearance,
             query: String::new(),
+            import: None,
+            import_done: None,
             seen_done: hosts.read(cx).done(),
             hosts,
             form: None,
@@ -209,6 +216,25 @@ impl SettingsWindow {
         list
     }
 
+    /// Rodapé da lista: "Abrir config.toml" numa aba do editor.
+    fn footer(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        div()
+            .id("open-config")
+            .m(px(8.0))
+            .h(px(28.0))
+            .px(px(10.0))
+            .flex()
+            .items_center()
+            .rounded(px(theme::PILL_RADIUS))
+            .text_size(px(12.0))
+            .text_color(theme::color(TEXT_DIM))
+            .hover(|s| s.bg(theme::color(HOVER)))
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.live.update(cx, LiveConfig::open_config_file);
+            }))
+            .child("Abrir config.toml")
+    }
+
     fn top_bar(&self, side: Side, window: &Window, cx: &App) -> gpui::Div {
         let buttons = chrome::window_buttons(side, window, cx);
         chrome::draggable(
@@ -237,7 +263,9 @@ impl Render for SettingsWindow {
             .flex()
             .flex_col()
             .child(self.top_bar(Side::Left, window, cx))
-            .child(self.nav(cx));
+            .child(self.nav(cx))
+            .child(div().flex_1())
+            .child(self.footer(cx));
         let body: AnyElement = self.page_body(cx);
         let main = div()
             .flex_1()

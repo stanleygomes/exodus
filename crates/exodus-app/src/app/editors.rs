@@ -6,13 +6,14 @@
 //! que não foi salvo.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use gpui::{AppContext, Context, Entity, Subscription, Window};
+use gpui::{AppContext, Context, Entity, SharedString, Subscription, Window};
 
 use super::{LOCAL_HOST, Root};
 use crate::editor::saved::{self, SavedTab};
 use crate::editor::tab::{EditorTab, TabEvent};
+use crate::settings::shortcuts::file_notice;
 use crate::workspace::TabKey;
 use crate::workspace::editors::{editor_id, editor_number, editor_tab};
 
@@ -150,6 +151,7 @@ impl Root {
         );
         self.editors.subs.insert(key.clone(), sub);
         self.editors.views.insert(key.clone(), view.clone());
+        self.sync_config_notice(cx);
         Some(view)
     }
 
@@ -188,6 +190,28 @@ impl Root {
         self.model_changed(cx);
     }
 
+    /// Aba com o `config.toml` aberto: os problemas do `[keybindings]`
+    /// (tecla inválida, ação desconhecida, conflito) e TOML quebrado
+    /// aparecem como aviso nela; resolvidos, o aviso some.
+    pub(super) fn sync_config_notice(&self, cx: &mut Context<Self>) {
+        let store = self.live.read(cx).store();
+        let Some(file) = store.paths().map(exodus_core::config::Paths::config_file) else {
+            return;
+        };
+        let notice = file_notice(store.issues(), store.warnings()).map(SharedString::from);
+        let same = |p: &Path| same_file(p, &file);
+        let views: Vec<Entity<EditorTab>> = self
+            .editors
+            .views
+            .values()
+            .filter(|v| same(v.read(cx).path()))
+            .cloned()
+            .collect();
+        for view in views {
+            view.update(cx, |t, cx| t.set_config_notice(notice.clone(), cx));
+        }
+    }
+
     /// Grava a lista das abas (com a linha do cursor de cada uma).
     pub(super) fn persist_editors(&mut self, cx: &mut Context<Self>) {
         let Some(file) = self.editors.file.clone() else {
@@ -204,4 +228,13 @@ impl Root {
         }
         self.editors.saved = list;
     }
+}
+
+/// O mesmo arquivo (links e `..` resolvidos quando ele existe).
+fn same_file(a: &Path, b: &Path) -> bool {
+    a == b
+        || matches!(
+            (std::fs::canonicalize(a), std::fs::canonicalize(b)),
+            (Ok(x), Ok(y)) if x == y
+        )
 }

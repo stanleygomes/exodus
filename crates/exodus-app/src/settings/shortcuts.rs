@@ -2,6 +2,7 @@
 //! agrupadas, com busca, marca de personalizado, conflito e a linha TOML
 //! para copiar. Edição só pelo `[keybindings]` do `config.toml` na v1.
 
+use exodus_core::config::{Warning, WarningKind};
 use exodus_core::keymap::{Action, EditorAction, Issue, Key, Keymap};
 
 /// Grupo da lista.
@@ -241,6 +242,23 @@ pub fn issue_text(issue: &Issue) -> String {
                 names.join(" e ")
             )
         }
+    }
+}
+
+/// O aviso da aba do editor com o `config.toml` aberto: os problemas do
+/// `[keybindings]` e o TOML quebrado; `None` = nada a avisar.
+#[must_use]
+pub fn file_notice(issues: &[Issue], warnings: &[Warning]) -> Option<String> {
+    let mut lines: Vec<String> = warnings
+        .iter()
+        .filter(|w| matches!(w.kind, WarningKind::Syntax(_)) || w.path.starts_with("keybindings"))
+        .map(ToString::to_string)
+        .collect();
+    lines.extend(issues.iter().map(issue_text));
+    match lines.len() {
+        0 => None,
+        1 => lines.pop(),
+        n => Some(format!("{n} problemas: {}", lines.join(" · "))),
     }
 }
 

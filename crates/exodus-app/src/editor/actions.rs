@@ -265,7 +265,7 @@ impl EditorTab {
                     ("Cancelar", Press::Dismiss),
                 ],
             ),
-            Notice::Info(t) => (t.clone(), &[("OK", Press::Dismiss)]),
+            Notice::Info(t) | Notice::Config(t) => (t.clone(), &[("OK", Press::Dismiss)]),
         };
         let bar = div()
             .flex()

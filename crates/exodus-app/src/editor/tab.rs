@@ -50,6 +50,8 @@ pub enum Notice {
     AskClose,
     /// Um erro ou informação.
     Info(SharedString),
+    /// Problema no `config.toml` aberto (atalho inválido, conflito...).
+    Config(SharedString),
 }
 
 /// A aba de editor de um arquivo.
@@ -111,6 +113,21 @@ impl EditorTab {
             tab.load(window, cx);
         }
         tab
+    }
+
+    /// Mostra (ou tira) o aviso do `config.toml`; não cobre um aviso que
+    /// pede decisão (mudou no disco, fechar sem salvar).
+    pub fn set_config_notice(&mut self, text: Option<SharedString>, cx: &mut Context<Self>) {
+        let replaceable = matches!(
+            self.notice,
+            None | Some(Notice::Info(_) | Notice::Config(_))
+        );
+        match text {
+            Some(t) if replaceable => self.notice = Some(Notice::Config(t)),
+            None if matches!(self.notice, Some(Notice::Config(_))) => self.notice = None,
+            _ => return,
+        }
+        cx.notify();
     }
 
     /// O caminho do arquivo.

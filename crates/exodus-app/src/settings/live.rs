@@ -6,10 +6,12 @@
 //! Os terminais leem o mapa de atalhos e o visual dos globais
 //! [`ActiveKeymap`] e [`ActiveLook`] (sem precisar da casca).
 
+use std::path::PathBuf;
 use std::sync::{Arc, LazyLock};
 
 use exodus_core::config::{Config, ConfigChange, Paths, Section};
 use exodus_core::keymap::Keymap;
+use exodus_core::keymap::import::{ensure_keybindings_section, keybindings_line};
 use gpui::{App, Context, EventEmitter, Global, Task};
 
 use super::look::Look;
@@ -28,6 +30,14 @@ pub enum ConfigEvent {
     Scheme,
     /// O suporte a desfoque mudou (extensão ligada/desligada).
     Glass,
+    /// Abrir um arquivo numa aba do editor ("Editar atalhos", "Abrir
+    /// config.toml"), na linha (1 = a primeira).
+    OpenFile {
+        /// O arquivo.
+        path: PathBuf,
+        /// A linha.
+        line: u32,
+    },
 }
 
 /// Mapa de atalhos em uso (global do GPUI).
@@ -140,6 +150,41 @@ impl LiveConfig {
             cx.emit(ConfigEvent::Sections(sections));
             cx.notify();
         }
+    }
+
+    /// "Editar atalhos": garante a seção `[keybindings]` (criada vazia, com
+    /// o comentário do arquivo de referência) e pede a aba do editor nela.
+    /// TOML quebrado à mão não é tocado: abre na seção, se achar, para
+    /// consertar.
+    pub fn open_keybindings(&mut self, cx: &mut Context<Self>) {
+        let Some(paths) = self.store.paths() else {
+            return;
+        };
+        let path = paths.config_file();
+        let line = ensure_keybindings_section(paths).unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "[keybindings] não criada");
+            std::fs::read_to_string(&path)
+                .ok()
+                .and_then(|t| keybindings_line(&t))
+                .unwrap_or(1)
+        });
+        cx.emit(ConfigEvent::OpenFile { path, line });
+    }
+
+    /// "Abrir config.toml" (criado vazio se não existe).
+    pub fn open_config_file(&mut self, cx: &mut Context<Self>) {
+        let Some(paths) = self.store.paths() else {
+            return;
+        };
+        let path = paths.config_file();
+        if !path.exists() {
+            let created = std::fs::create_dir_all(paths.config_dir())
+                .and_then(|()| std::fs::write(&path, ""));
+            if let Err(e) = created {
+                tracing::warn!(error = %e, "config.toml não criado");
+            }
+        }
+        cx.emit(ConfigEvent::OpenFile { path, line: 1 });
     }
 
     /// Relê `themes/` (ao abrir a tela Aparência).
