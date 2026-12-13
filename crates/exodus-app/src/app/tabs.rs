@@ -300,7 +300,9 @@ impl Root {
         if self.active.is_none() && self.want.is_none() {
             self.want = self.initial_tab();
         }
-        if let Some(active) = self.active.clone() {
+        if self.window_active
+            && let Some(active) = self.active.clone()
+        {
             self.ws.mark_seen(&active);
         }
         cx.notify();

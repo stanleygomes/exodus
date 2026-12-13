@@ -64,6 +64,10 @@ pub struct Root {
     /// Fechamentos que dá para desfazer nesta execução.
     closed: usize,
     active_sub: Option<Subscription>,
+    /// A janela tem o foco do sistema (só então a aba ativa conta como
+    /// vista).
+    window_active: bool,
+    activation_sub: Option<Subscription>,
     sidebar: bool,
     search: Option<search::Search>,
     /// Confirmação de fechar a sessão aberta.
@@ -114,6 +118,8 @@ impl Root {
             created_default: false,
             closed: 0,
             active_sub: None,
+            window_active: true,
+            activation_sub: None,
             sidebar: true,
             search: None,
             confirm: None,
@@ -127,6 +133,20 @@ impl Root {
         };
         root.connect_host(LOCAL_HOST, None, cx);
         root
+    }
+
+    /// Acompanha o foco da janela: "não visto" só some com ela ativa.
+    fn watch_activation(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.window_active = window.is_window_active();
+        self.activation_sub = Some(cx.observe_window_activation(window, |r, window, cx| {
+            r.window_active = window.is_window_active();
+            if r.window_active
+                && let Some(active) = r.active.clone()
+            {
+                r.ws.mark_seen(&active);
+                cx.notify();
+            }
+        }));
     }
 
     fn sync_window_title(&mut self, window: &mut Window) {
@@ -218,6 +238,7 @@ pub fn open_window(endpoint: exodus_proto::Endpoint, pick: Pick, font: TermFont,
     };
     let opened = cx.open_window(options, move |window, cx| {
         let root = cx.new(|cx| Root::new(endpoint, &pick, font, cx));
+        root.update(cx, |r, cx| r.watch_activation(window, cx));
         let focus = root.read(cx).focus.clone();
         window.focus(&focus, cx);
         root
