@@ -1,15 +1,10 @@
 //! Teclas da busca: o atalho que abre (ação `terminal.find` do mapa de
 //! atalhos do `exodus-core`) e o que cada tecla faz com a barra aberta.
 
-use std::sync::LazyLock;
-
 use exodus_core::keymap::{Action, Keymap};
 use gpui::Keystroke;
 
 use crate::app::keys::to_key;
-
-/// Mapa padrão (o M7 troca pelo do `config.toml`).
-static KEYMAP: LazyLock<Keymap> = LazyLock::new(Keymap::defaults);
 
 /// O que uma tecla faz com a barra aberta.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -34,10 +29,10 @@ pub enum FindKey {
     Ignore,
 }
 
-/// `true` se a tecla é o atalho de buscar no terminal.
+/// `true` se a tecla é o atalho de buscar no terminal (mapa em uso).
 #[must_use]
-pub fn is_find(k: &Keystroke) -> bool {
-    to_key(k).is_some_and(|key| KEYMAP.lookup(&key) == Some(Action::TerminalFind))
+pub fn is_find(keymap: &Keymap, k: &Keystroke) -> bool {
+    to_key(k).is_some_and(|key| keymap.lookup(&key) == Some(Action::TerminalFind))
 }
 
 /// O que `k` faz com a barra aberta.
@@ -87,9 +82,10 @@ mod tests {
 
     #[test]
     fn ctrl_shift_f_abre() {
-        assert!(is_find(&ks("f", None, ctrl_shift())));
-        assert!(!is_find(&ks("f", Some("f"), Modifiers::none())));
-        assert!(!is_find(&ks("f", None, Modifiers::control())));
+        let map = exodus_core::keymap::Keymap::defaults();
+        assert!(is_find(&map, &ks("f", None, ctrl_shift())));
+        assert!(!is_find(&map, &ks("f", Some("f"), Modifiers::none())));
+        assert!(!is_find(&map, &ks("f", None, Modifiers::control())));
     }
 
     #[test]

@@ -5,6 +5,7 @@
 //! a conversão assume a posição das teclas no layout US, que é o que o
 //! servidor usa para casar atalhos; o texto digitado vai em `text`.
 
+use exodus_core::keymap::{Action, Keymap};
 use exodus_proto::KeyInput;
 use gpui::Keystroke;
 
@@ -17,16 +18,13 @@ pub enum Shortcut {
     Paste,
 }
 
-/// Atalho do app, se a tecla for um.
+/// Atalho do app, se a tecla for um (pelo mapa em uso: `copy`/`paste`,
+/// padrão Ctrl+Shift+C/V).
 #[must_use]
-pub fn shortcut(k: &Keystroke) -> Option<Shortcut> {
-    let m = &k.modifiers;
-    if !(m.control && m.shift) || m.alt || m.platform {
-        return None;
-    }
-    match k.key.as_str() {
-        "c" => Some(Shortcut::Copy),
-        "v" => Some(Shortcut::Paste),
+pub fn shortcut(keymap: &Keymap, k: &Keystroke) -> Option<Shortcut> {
+    match keymap.lookup(&crate::app::keys::to_key(k)?)? {
+        Action::Copy => Some(Shortcut::Copy),
+        Action::Paste => Some(Shortcut::Paste),
         _ => None,
     }
 }
@@ -275,8 +273,12 @@ mod tests {
             shift: true,
             ..Modifiers::none()
         };
-        assert_eq!(shortcut(&ks("c", None, cs)), Some(Shortcut::Copy));
-        assert_eq!(shortcut(&ks("v", None, cs)), Some(Shortcut::Paste));
-        assert_eq!(shortcut(&ks("c", None, Modifiers::control())), None);
+        let map = Keymap::defaults();
+        assert_eq!(shortcut(&map, &ks("c", None, cs)), Some(Shortcut::Copy));
+        assert_eq!(shortcut(&map, &ks("v", None, cs)), Some(Shortcut::Paste));
+        assert_eq!(shortcut(&map, &ks("c", None, Modifiers::control())), None);
+        let raw = [("ctrl+shift+c".to_owned(), "none".to_owned())].into();
+        let freed = Keymap::from_overrides(&raw);
+        assert_eq!(shortcut(&freed, &ks("c", None, cs)), None, "none libera");
     }
 }

@@ -19,6 +19,7 @@ pub mod input_payloads {
 }
 pub mod keys;
 mod link;
+mod look;
 pub mod metrics;
 mod paint;
 pub mod paste;
@@ -125,6 +126,8 @@ pub struct TerminalView {
     shared: Option<Target>,
     /// Barra de busca (Ctrl+Shift+F).
     find: find::Find,
+    /// Tema do config (o do client vence o que vem no stream).
+    theme: Option<exodus_term::Theme>,
 }
 
 impl TerminalView {
@@ -167,7 +170,7 @@ impl TerminalView {
             this.take_ownership(cx);
         });
         let blur_sub = cx.on_blur(&focus, window, |this, _, _| this.focused = false);
-        let view = Self {
+        let mut view = Self {
             term,
             link: None,
             endpoint,
@@ -200,7 +203,9 @@ impl TerminalView {
             scale: 1.0,
             shared: None,
             find: find::Find::default(),
+            theme: None,
         };
+        view.adopt_active_look(cx);
         activation.detach();
         focus_sub.detach();
         blur_sub.detach();
@@ -257,7 +262,11 @@ impl TerminalView {
     fn apply_one(&mut self, event: DataEvent, cx: &mut Context<Self>) -> bool {
         match apply(&mut self.term, event) {
             Ok(Applied::Exit(code)) => self.status = Status::Exited(code),
-            Ok(Applied::Snapshot) => self.status = Status::Live,
+            Ok(Applied::Snapshot) => {
+                self.status = Status::Live;
+                self.reapply_theme(Applied::Snapshot);
+            }
+            Ok(Applied::Theme) => self.reapply_theme(Applied::Theme),
             Ok(Applied::Resync) => return false,
             Ok(Applied::Size { .. }) => self.after_server_resize(cx),
             Ok(_) => {}

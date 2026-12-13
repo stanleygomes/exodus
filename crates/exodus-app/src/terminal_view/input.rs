@@ -19,7 +19,8 @@ impl TerminalView {
         if self.find_key(e, cx) {
             return;
         }
-        match keys::shortcut(&e.keystroke) {
+        let keymap = crate::settings::live::active_keymap(cx);
+        match keys::shortcut(&keymap, &e.keystroke) {
             Some(Shortcut::Copy) => return self.copy(cx),
             Some(Shortcut::Paste) => return self.paste(cx),
             None => {}

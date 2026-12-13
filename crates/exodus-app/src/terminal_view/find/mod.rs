@@ -52,7 +52,7 @@ impl Find {
 impl TerminalView {
     /// Trata a tecla se for da busca; `true` = consumida.
     pub(super) fn find_key(&mut self, e: &KeyDownEvent, cx: &mut Context<Self>) -> bool {
-        if keys::is_find(&e.keystroke) {
+        if keys::is_find(&crate::settings::live::active_keymap(cx), &e.keystroke) {
             self.open_find(cx);
             return true;
         }

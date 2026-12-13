@@ -1,0 +1,223 @@
+//! O config como entidade do GPUI: a casca e a janela de Configurações
+//! observam a mesma [`LiveConfig`]. Mudanças (do arquivo, da janela, do
+//! modo claro/escuro do sistema ou do suporte a vidro) saem como
+//! [`ConfigEvent`]; a casca aplica por seção.
+//!
+//! Os terminais leem o mapa de atalhos e o visual dos globais
+//! [`ActiveKeymap`] e [`ActiveLook`] (sem precisar da casca).
+
+use std::sync::{Arc, LazyLock};
+
+use exodus_core::config::{Config, ConfigChange, Paths, Section};
+use exodus_core::keymap::Keymap;
+use gpui::{App, Context, EventEmitter, Global, Task};
+
+use super::look::Look;
+use super::store::Store;
+use super::themes::Catalog;
+use crate::glass::{self, Support};
+
+/// O que mudou.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ConfigEvent {
+    /// Seções do `config.toml` (edição à mão ou pela janela).
+    Sections(Vec<Section>),
+    /// Só os avisos mudaram (TOML quebrado à mão, por exemplo).
+    Warnings,
+    /// O sistema trocou entre claro e escuro (modo Automático).
+    Scheme,
+    /// O suporte a desfoque mudou (extensão ligada/desligada).
+    Glass,
+}
+
+/// Mapa de atalhos em uso (global do GPUI).
+pub struct ActiveKeymap(pub Arc<Keymap>);
+
+impl Global for ActiveKeymap {}
+
+/// Visual dos terminais em uso (global do GPUI).
+pub struct ActiveLook(pub Look);
+
+impl Global for ActiveLook {}
+
+static DEFAULT_KEYMAP: LazyLock<Arc<Keymap>> = LazyLock::new(|| Arc::new(Keymap::defaults()));
+
+/// O mapa em uso; sem casca (testes, benchmark), o padrão.
+#[must_use]
+pub fn active_keymap(cx: &App) -> Arc<Keymap> {
+    cx.try_global::<ActiveKeymap>()
+        .map_or_else(|| Arc::clone(&DEFAULT_KEYMAP), |k| Arc::clone(&k.0))
+}
+
+/// O config ao vivo.
+pub struct LiveConfig {
+    store: Store,
+    catalog: Catalog,
+    system_dark: bool,
+    glass: Support,
+    _tasks: Vec<Task<()>>,
+}
+
+impl EventEmitter<ConfigEvent> for LiveConfig {}
+
+impl LiveConfig {
+    /// Lê o config, vigia o arquivo e detecta o vidro. `system_dark` = o
+    /// modo do sistema agora (`window.appearance()`).
+    pub fn new(paths: Option<Paths>, system_dark: bool, cx: &mut Context<Self>) -> Self {
+        let (store, changes) = Store::open(paths);
+        let catalog = store
+            .paths()
+            .map_or_else(Catalog::default, |p| Catalog::load(&p.themes_dir()));
+        let mut tasks = vec![follow_glass(cx)];
+        tasks.extend(changes.map(|rx| follow_file(rx, cx)));
+        Self {
+            store,
+            catalog,
+            system_dark,
+            glass: Support::default(),
+            _tasks: tasks,
+        }
+    }
+
+    /// Sem arquivo nem detecção (testes, benchmark).
+    #[must_use]
+    pub fn detached(config: Config) -> Self {
+        Self {
+            store: Store::in_memory(config, None),
+            catalog: Catalog::default(),
+            system_dark: true,
+            glass: Support::default(),
+            _tasks: Vec::new(),
+        }
+    }
+
+    /// O config em uso.
+    #[must_use]
+    pub const fn config(&self) -> &Config {
+        self.store.config()
+    }
+
+    /// Avisos, atalhos e caminhos.
+    #[must_use]
+    pub const fn store(&self) -> &Store {
+        &self.store
+    }
+
+    /// Temas disponíveis.
+    #[must_use]
+    pub const fn catalog(&self) -> &Catalog {
+        &self.catalog
+    }
+
+    /// Quem desfoca o fundo.
+    #[must_use]
+    pub const fn glass_support(&self) -> &Support {
+        &self.glass
+    }
+
+    /// A lateral fica translúcida agora?
+    #[must_use]
+    pub const fn translucent(&self) -> bool {
+        glass::translucent(self.store.config().appearance.glass, &self.glass)
+    }
+
+    /// O visual dos terminais agora.
+    #[must_use]
+    pub fn look(&self) -> Look {
+        Look::resolve(self.store.config(), self.system_dark, &self.catalog)
+    }
+
+    /// O sistema está no modo escuro?
+    #[must_use]
+    pub const fn system_dark(&self) -> bool {
+        self.system_dark
+    }
+
+    /// Edição da janela de Configurações (grava pelo vigia).
+    pub fn edit(&mut self, change: impl FnOnce(&mut Config), cx: &mut Context<Self>) {
+        let sections = self.store.edit(change);
+        if !sections.is_empty() || self.store.save_error().is_some() {
+            cx.emit(ConfigEvent::Sections(sections));
+            cx.notify();
+        }
+    }
+
+    /// Relê `themes/` (ao abrir a tela Aparência).
+    pub fn reload_themes(&mut self, cx: &mut Context<Self>) {
+        let Some(paths) = self.store.paths() else {
+            return;
+        };
+        let catalog = Catalog::load(&paths.themes_dir());
+        if catalog != self.catalog {
+            self.catalog = catalog;
+            cx.emit(ConfigEvent::Sections(vec![Section::Appearance]));
+            cx.notify();
+        }
+    }
+
+    /// O sistema trocou de modo.
+    pub fn set_system_dark(&mut self, dark: bool, cx: &mut Context<Self>) {
+        if dark != self.system_dark {
+            self.system_dark = dark;
+            cx.emit(ConfigEvent::Scheme);
+            cx.notify();
+        }
+    }
+
+    fn external(&mut self, change: ConfigChange, cx: &mut Context<Self>) {
+        let sections = self.store.external(change);
+        cx.emit(if sections.is_empty() {
+            ConfigEvent::Warnings
+        } else {
+            ConfigEvent::Sections(sections)
+        });
+        cx.notify();
+    }
+
+    fn set_glass(&mut self, support: Support, cx: &mut Context<Self>) {
+        if support != self.glass {
+            self.glass = support;
+            cx.emit(ConfigEvent::Glass);
+            cx.notify();
+        }
+    }
+}
+
+/// Edições à mão: o vigia manda por um canal síncrono; uma thread repassa
+/// para um canal assíncrono que a UI espera.
+fn follow_file(
+    rx: std::sync::mpsc::Receiver<ConfigChange>,
+    cx: &mut Context<LiveConfig>,
+) -> Task<()> {
+    let (tx, arx) = async_channel::unbounded();
+    let spawned = std::thread::Builder::new()
+        .name("exodus-config".into())
+        .spawn(move || {
+            for change in rx {
+                if tx.send_blocking(change).is_err() {
+                    return;
+                }
+            }
+        });
+    if let Err(e) = spawned {
+        tracing::warn!(error = %e, "thread do config não subiu");
+    }
+    cx.spawn(async move |this, cx| {
+        while let Ok(change) = arx.recv().await {
+            if this.update(cx, |l, cx| l.external(change, cx)).is_err() {
+                return;
+            }
+        }
+    })
+}
+
+fn follow_glass(cx: &mut Context<LiveConfig>) -> Task<()> {
+    let rx = glass::watch();
+    cx.spawn(async move |this, cx| {
+        while let Ok(support) = rx.recv().await {
+            if this.update(cx, |l, cx| l.set_glass(support, cx)).is_err() {
+                return;
+            }
+        }
+    })
+}

@@ -7,7 +7,7 @@
 
 use std::collections::HashMap;
 
-use exodus_term::{CellFlags, Cursor, Frame, Rgb, Row};
+use exodus_term::{CellFlags, Cursor, CursorShape, Frame, Rgb, Row};
 use gpui::{
     FontId, GlyphId, Hsla, Pixels, Point, Rgba, ShapedLine, SharedString, TextRun, Window, point,
     px,
@@ -104,6 +104,10 @@ pub struct RenderCache {
     foreground: Rgb,
     font: Option<(SharedString, u32, u32)>,
     cursor: Cursor,
+    /// Refazer todas as linhas no próximo quadro (tema trocado).
+    stale: bool,
+    /// Formato do cursor quando o programa não pede outro (config).
+    default_shape: Option<CursorShape>,
 }
 
 /// Converte para a cor do GPUI.
@@ -170,6 +174,16 @@ impl RenderCache {
             .any(|r| r.chars.iter().collect::<String>().contains(needle))
     }
 
+    /// O tema mudou: todas as linhas são refeitas no próximo quadro.
+    pub fn invalidate(&mut self) {
+        self.stale = true;
+    }
+
+    /// Formato do cursor do config (vale quando o programa não pede outro).
+    pub fn set_default_shape(&mut self, shape: CursorShape) {
+        self.default_shape = Some(shape);
+    }
+
     /// Sincroniza com o quadro: refaz só o que mudou.
     pub fn sync(&mut self, frame: &Frame, font: &TermFont, cell: CellSize, window: &Window) {
         let key = (
@@ -181,7 +195,8 @@ impl RenderCache {
         if font_changed {
             self.glyphs.clear();
         }
-        let full = frame.is_full_redraw()
+        let full = std::mem::take(&mut self.stale)
+            || frame.is_full_redraw()
             || font_changed
             || self.rows.len() != frame.rows().len()
             || self.background != frame.background();
@@ -189,6 +204,9 @@ impl RenderCache {
         self.background = frame.background();
         self.foreground = frame.foreground();
         self.cursor = frame.cursor();
+        if let (Some(shape), CursorShape::Block) = (self.default_shape, self.cursor.shape) {
+            self.cursor.shape = shape;
+        }
         self.rows
             .resize_with(frame.rows().len(), CachedRow::default);
         if full {
