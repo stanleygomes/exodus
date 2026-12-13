@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use exodus_core::git::{GitError, PatchAction, Repo};
+use exodus_core::git::{GitError, PatchAction, Repo, StashEntry};
 use gpui::{AppContext, Context};
 
 use super::diff_model::{DiffDoc, DiffSource};
@@ -94,7 +94,7 @@ impl GitView {
         tracing::debug!(files = super::groups::total(&snap.status), "git: status");
         self.set_status(snap.status);
         if let Some(stashes) = snap.stashes {
-            self.stashes = stashes;
+            self.set_stashes(stashes);
         }
         if let Some(branches) = snap.branches {
             self.branches = branches;
@@ -297,6 +297,19 @@ impl GitView {
         self.run_op(op, cx);
     }
 
+    /// Troca a lista de stashes; se mudou, fecha uma confirmação de
+    /// stash aberta (ela citava a posição da lista antiga).
+    pub(super) fn set_stashes(&mut self, stashes: Vec<StashEntry>) {
+        let stale = self
+            .confirm
+            .as_ref()
+            .is_some_and(|c| closes_confirm(&self.stashes, &stashes, &c.op));
+        if stale {
+            self.confirm = None;
+        }
+        self.stashes = stashes;
+    }
+
     /// Pede confirmação antes de `op`.
     pub(super) fn ask(&mut self, text: &str, yes: &'static str, op: Op, cx: &mut Context<Self>) {
         self.confirm = Some(super::view::Confirm {
@@ -306,6 +319,11 @@ impl GitView {
         });
         cx.notify();
     }
+}
+
+/// Uma confirmação de `op` deixa de valer com a lista `old` → `new`.
+pub(super) fn closes_confirm(old: &[StashEntry], new: &[StashEntry], op: &Op) -> bool {
+    old != new && matches!(op, Op::StashDrop(_) | Op::StashPop(_))
 }
 
 /// O botão que acompanha o erro, se houver.

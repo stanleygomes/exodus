@@ -1,6 +1,7 @@
 //! Stash: list, create, apply, pop, drop and view.
 
-use super::diff::{FileDiff, parse_diff};
+use super::diff::FileDiff;
+use super::diff_parse::parse_diff_bytes;
 use super::error::GitError;
 use super::repo::Repo;
 
@@ -67,19 +68,39 @@ impl Repo {
         Ok(())
     }
 
-    /// Applies a stash keeping it in the list.
-    pub fn stash_apply(&self, index: usize) -> Result<(), GitError> {
-        self.run(&["stash", "apply", &reference(index)]).map(|_| ())
+    /// Applies the stash `hash` keeping it in the list. `index` is where
+    /// the caller saw it; see [`locate_stash`](Self::locate_stash).
+    pub fn stash_apply(&self, index: usize, hash: &str) -> Result<(), GitError> {
+        let at = self.locate_stash(index, hash)?;
+        self.run(&["stash", "apply", &reference(at)]).map(|_| ())
     }
 
-    /// Applies a stash and drops it.
-    pub fn stash_pop(&self, index: usize) -> Result<(), GitError> {
-        self.run(&["stash", "pop", &reference(index)]).map(|_| ())
+    /// Applies the stash `hash` and drops it.
+    pub fn stash_pop(&self, index: usize, hash: &str) -> Result<(), GitError> {
+        let at = self.locate_stash(index, hash)?;
+        self.run(&["stash", "pop", &reference(at)]).map(|_| ())
     }
 
-    /// Deletes a stash.
-    pub fn stash_drop(&self, index: usize) -> Result<(), GitError> {
-        self.run(&["stash", "drop", &reference(index)]).map(|_| ())
+    /// Deletes the stash `hash`.
+    pub fn stash_drop(&self, index: usize, hash: &str) -> Result<(), GitError> {
+        let at = self.locate_stash(index, hash)?;
+        self.run(&["stash", "drop", &reference(at)]).map(|_| ())
+    }
+
+    /// Where the stash `hash` is now. Positions shift when a stash is
+    /// pushed or dropped elsewhere (a terminal, another window), so
+    /// `stash@{index}` is checked first and the list searched after;
+    /// a stash that is gone is [`GitError::Stale`], never another one.
+    pub fn locate_stash(&self, index: usize, hash: &str) -> Result<usize, GitError> {
+        let out = self.run_raw(&["rev-parse", "--verify", "-q", &reference(index)], None)?;
+        if out.success() && out.stdout_string().trim() == hash {
+            return Ok(index);
+        }
+        self.stashes()?
+            .into_iter()
+            .find(|s| s.hash == hash)
+            .map(|s| s.index)
+            .ok_or_else(|| GitError::Stale(format!("stash {hash} no longer exists")))
     }
 
     /// Diff of a stash, untracked files included.
@@ -106,6 +127,6 @@ impl Repo {
             "--no-textconv",
             &stash,
         ];
-        Ok(parse_diff(&self.run(&args)?.stdout_string()))
+        Ok(parse_diff_bytes(&self.run(&args)?.stdout))
     }
 }

@@ -81,16 +81,51 @@ fn stash_push_list_diff_apply_pop_drop() {
         paths.contains(&"a.txt") && paths.contains(&"new.txt"),
         "{paths:?}"
     );
-    sb.repo.stash_apply(0).expect("apply");
+    let hash = list[0].hash.clone();
+    sb.repo.stash_apply(0, &hash).expect("apply");
     assert_eq!(sb.read("a.txt"), "changed\n");
     assert_eq!(sb.repo.stashes().expect("list").len(), 1);
     sb.git(&["checkout", "--", "a.txt"]);
     sb.git(&["clean", "-fq"]);
-    sb.repo.stash_pop(0).expect("pop");
+    sb.repo.stash_pop(0, &hash).expect("pop");
     assert!(sb.repo.stashes().expect("list").is_empty());
     sb.repo.stash_push(None, false).expect("push again");
-    sb.repo.stash_drop(0).expect("drop");
+    let hash = sb.repo.stashes().expect("list")[0].hash.clone();
+    sb.repo.stash_drop(0, &hash).expect("drop");
     assert!(sb.repo.stashes().expect("list").is_empty());
+}
+
+#[test]
+fn stash_actions_follow_the_hash_not_the_position() {
+    require_git!();
+    let sb = common::init();
+    sb.commit_file("a.txt", "a\n", "init");
+    for msg in ["first", "second"] {
+        sb.write("a.txt", &format!("{msg}\n"));
+        sb.repo.stash_push(Some(msg), false).expect("push");
+    }
+    // The panel shows the list: {0} = second, {1} = first.
+    let seen = sb.repo.stashes().expect("list");
+    let second = seen[0].clone();
+    // Meanwhile a terminal pushes another stash: second is now {1}.
+    sb.write("a.txt", "third\n");
+    sb.git(&["stash", "push", "-q", "-m", "third"]);
+    sb.repo
+        .stash_drop(second.index, &second.hash)
+        .expect("drops second");
+    let left: Vec<String> = sb
+        .repo
+        .stashes()
+        .expect("list")
+        .iter()
+        .map(|s| s.message.clone())
+        .collect();
+    assert!(left.len() == 2 && left[0].contains("third") && left[1].contains("first"));
+    // A stash that vanished is an error, and nothing else is touched.
+    let r = sb.repo.stash_pop(0, &second.hash);
+    assert!(matches!(r, Err(GitError::Stale(_))), "{r:?}");
+    assert_eq!(sb.repo.stashes().expect("list").len(), 2);
+    assert_eq!(sb.read("a.txt"), "a\n");
 }
 
 /// A bare remote plus two clones, with `main` published from `one`.

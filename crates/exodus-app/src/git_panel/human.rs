@@ -86,6 +86,12 @@ pub fn explain(err: &GitError) -> Problem {
             d.as_str(),
             Offer::Nothing,
         ),
+        GitError::Stale(d) => (
+            "O repositório mudou enquanto a tela mostrava o estado antigo; nada foi \
+             feito. Confira a lista atualizada e tente de novo.",
+            d.as_str(),
+            Offer::Nothing,
+        ),
         other => return generic(other),
     };
     Problem {

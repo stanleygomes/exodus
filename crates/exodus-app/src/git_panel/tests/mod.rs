@@ -313,11 +313,15 @@ fn stash_com_mensagem_e_nao_rastreados() {
     assert!(list[0].message.contains("wip ui"));
     let files = sb.repo.stash_diff(0).unwrap();
     assert!(files.iter().any(|f| f.path() == "a.txt"));
-    run(&sb.repo, &Op::StashApply(0)).unwrap();
+    let at = |s: &exodus_core::git::StashEntry| super::ops::StashRef {
+        index: s.index,
+        hash: s.hash.clone(),
+    };
+    run(&sb.repo, &Op::StashApply(at(&list[0]))).unwrap();
     assert_eq!(sb.read("a.txt"), "changed\n");
     sb.git(&["checkout", "--", "a.txt"]);
     sb.git(&["clean", "-fq"]);
-    run(&sb.repo, &Op::StashPop(0)).unwrap();
+    run(&sb.repo, &Op::StashPop(at(&list[0]))).unwrap();
     assert_eq!(sb.read("new.txt"), "n\n");
     run(
         &sb.repo,
@@ -327,7 +331,8 @@ fn stash_com_mensagem_e_nao_rastreados() {
         },
     )
     .unwrap();
-    run(&sb.repo, &Op::StashDrop(0)).unwrap();
+    let list = sb.repo.stashes().unwrap();
+    run(&sb.repo, &Op::StashDrop(at(&list[0]))).unwrap();
     assert!(sb.repo.stashes().unwrap().is_empty());
 }
 

@@ -36,6 +36,10 @@ pub enum GitError {
     /// (binary, renamed, new or deleted): act on the whole file.
     #[error("only the whole file can be changed: {0}")]
     WholeFileOnly(String),
+    /// The repository changed since the caller read it (for example the
+    /// stash list moved), so the action was not taken.
+    #[error("the repository changed, nothing was done: {0}")]
+    Stale(String),
     /// Git printed something the parsers did not expect.
     #[error("unexpected git output: {0}")]
     Parse(String),

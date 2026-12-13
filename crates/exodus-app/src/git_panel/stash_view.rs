@@ -10,7 +10,7 @@ use gpui::{
 
 use super::diff_model::DiffSource;
 use super::history::{now, relative};
-use super::ops::Op;
+use super::ops::{Op, StashRef};
 use super::ui::{self, ROW_H, button, c, dim};
 use super::view::GitView;
 use crate::app::theme::{BORDER, HOVER};
@@ -128,25 +128,36 @@ impl GitView {
             .child(dim(format!("{{{i}}}")))
             .child(ui::label(SharedString::from(s.message.clone())))
             .child(dim(relative(s.timestamp, now)))
-            .child(ui::hover_actions(id, self.stash_actions(i, cx)))
+            .child(ui::hover_actions(id, self.stash_actions(s, cx)))
             .into_any_element()
     }
 
-    fn stash_actions(&self, i: usize, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    fn stash_actions(&self, s: &StashEntry, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let i = s.index;
+        let at = StashRef {
+            index: i,
+            hash: s.hash.clone(),
+        };
         let btn = |what: &str, label: &'static str| {
             button(SharedString::from(format!("git-stash-{what}-{i}")), label)
         };
+        let (apply, pop, drop) = (at.clone(), at.clone(), at);
+        let message = s.message.clone();
         vec![
             btn("apply", "Aplicar")
-                .on_click(cx.listener(move |v, _, _, cx| v.run_op(Op::StashApply(i), cx)))
+                .on_click(cx.listener(move |v, _, _, cx| {
+                    v.run_op(Op::StashApply(apply.clone()), cx);
+                }))
                 .into_any_element(),
             btn("pop", "Pop")
-                .on_click(cx.listener(move |v, _, _, cx| v.run_op(Op::StashPop(i), cx)))
+                .on_click(cx.listener(move |v, _, _, cx| v.run_op(Op::StashPop(pop.clone()), cx)))
                 .into_any_element(),
             btn("drop", "Apagar")
                 .on_click(cx.listener(move |v, _, _, cx| {
-                    let q = format!("Apagar o stash {{{i}}}? Não dá para desfazer.");
-                    v.ask(&q, "Apagar", Op::StashDrop(i), cx);
+                    let q = format!(
+                        "Apagar o stash {{{i}}} \u{201c}{message}\u{201d}? Não dá para desfazer."
+                    );
+                    v.ask(&q, "Apagar", Op::StashDrop(drop.clone()), cx);
                 }))
                 .into_any_element(),
         ]

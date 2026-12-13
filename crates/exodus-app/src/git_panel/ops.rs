@@ -9,6 +9,17 @@ use exodus_core::git::{FileChange, FileDiff, GitError, PatchAction, PullMode, Re
 /// `None` = o trecho inteiro.
 pub type Picks = Vec<(usize, Option<Vec<usize>>)>;
 
+/// Um stash como a lista mostrou: a posição muda se alguém guardar ou
+/// apagar outro stash (num terminal), o hash não. O core confere o hash
+/// antes de agir e recusa se o stash sumiu.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StashRef {
+    /// Posição vista (`stash@{i}`).
+    pub index: usize,
+    /// Commit do stash.
+    pub hash: String,
+}
+
 /// Uma mudança pedida pelo painel.
 #[derive(Debug, Clone)]
 pub enum Op {
@@ -71,11 +82,11 @@ pub enum Op {
         untracked: bool,
     },
     /// Aplica o stash e o mantém.
-    StashApply(usize),
+    StashApply(StashRef),
     /// Aplica e remove.
-    StashPop(usize),
+    StashPop(StashRef),
     /// Remove sem aplicar.
-    StashDrop(usize),
+    StashDrop(StashRef),
     /// Resolve uma região de conflito.
     ResolveRegion {
         /// Arquivo.
@@ -143,9 +154,9 @@ pub fn run(repo: &Repo, op: &Op) -> Result<(), GitError> {
             let msg = Some(message.trim()).filter(|m| !m.is_empty());
             repo.stash_push(msg, *untracked)
         }
-        Op::StashApply(i) => repo.stash_apply(*i),
-        Op::StashPop(i) => repo.stash_pop(*i),
-        Op::StashDrop(i) => repo.stash_drop(*i),
+        Op::StashApply(s) => repo.stash_apply(s.index, &s.hash),
+        Op::StashPop(s) => repo.stash_pop(s.index, &s.hash),
+        Op::StashDrop(s) => repo.stash_drop(s.index, &s.hash),
         Op::ResolveRegion { path, index, how } => repo.resolve_region(path, *index, *how),
         Op::ResolveAll { path, how } => resolve_all(repo, path, *how),
         Op::MarkResolved(path) => repo.mark_resolved(path),
