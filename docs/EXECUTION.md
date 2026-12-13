@@ -41,14 +41,15 @@ Provável que M11 (Git completo) passe da noite: segue no dia seguinte.
 Fora da v1: painel de arquivos, pareamento por QR,
 temas extras além de 1 claro + 1 escuro.
 
-## Quem executa (decidido 2026-12-13, para economizar tokens)
+## Quem executa (revisto 2026-12-13: a cota de IA sobra)
 
-- **Opus**: coordena (briefs, conferência, relatório), executa o **M3** e faz a
-  revisão independente do fim do **M5** e do **M11**.
-- **Sonnet**: executa M4, M5, M6, M7, M8, M9, M10 e M11, e as demais revisões.
-- M1 e M2 já começaram no Opus e terminam nele.
-- Um agente por vez (CPU no limite com builds em paralelo), `nice -n 15` e
-  `CARGO_BUILD_JOBS=3`.
+- **Opus em tudo** a partir de agora: execução dos marcos, revisões e
+  coordenação. Os agentes Sonnet já lançados (M4 e lógica da `exodus-core`)
+  terminam; tudo que for lançado depois é Opus.
+- Paralelo liberado (o dono não está usando a máquina): lógica sem UI em
+  `exodus-core` roda junto; tela em sequência até a lateral (M5) existir, depois
+  até 2 agentes em áreas separadas do app. Cada agente no seu worktree,
+  `nice -n 15` e `CARGO_BUILD_JOBS` de 2 a 3.
 
 ## Riscos conhecidos
 
