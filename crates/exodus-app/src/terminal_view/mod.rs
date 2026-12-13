@@ -91,6 +91,9 @@ pub struct TerminalView {
     focus: FocusHandle,
     stats: FrameStats,
     probe: Probe,
+    /// Tempo de thread da UI gasto aplicando lotes desde o último
+    /// [`TerminalView::take_busy`].
+    busy: std::time::Duration,
     /// Sobe a cada stream novo: tarefa de stream antigo para sozinha.
     generation: u64,
     /// Falhas seguidas do stream (recuo e desistência).
@@ -181,6 +184,7 @@ impl TerminalView {
             focus,
             stats: FrameStats::default(),
             probe: Probe::default(),
+            busy: std::time::Duration::ZERO,
             generation: 0,
             backoff: Backoff::default(),
             connect_task: None,
@@ -215,6 +219,12 @@ impl TerminalView {
         self.term.alt_screen().unwrap_or(false)
     }
 
+    /// Tempo de UI gasto aplicando o stream desde a última chamada (a
+    /// casca solta a vista escondida que gasta demais).
+    pub fn take_busy(&mut self) -> std::time::Duration {
+        std::mem::take(&mut self.busy)
+    }
+
     /// Estado da conexão.
     #[must_use]
     pub const fn status(&self) -> &Status {
@@ -237,6 +247,7 @@ impl TerminalView {
         self.pull_term_events();
         self.find_on_output(cx);
         self.probe.batch_applied();
+        self.busy += started.elapsed();
         tracing::trace!(events, us = started.elapsed().as_micros(), "lote aplicado");
         cx.notify();
         ok

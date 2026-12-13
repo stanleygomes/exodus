@@ -11,6 +11,7 @@ mod card;
 mod chrome;
 mod confirm;
 mod drag;
+mod hidden;
 mod history_tip;
 mod hub;
 pub mod keys;
@@ -91,6 +92,8 @@ pub struct Root {
     toured: bool,
     /// Notificações, dock, histórico e relógio dos agentes.
     agent: agents::AgentShell,
+    /// A checagem de abas escondidas inundando está ligada (`hidden`).
+    hidden_watch: bool,
 }
 
 impl Root {
@@ -139,6 +142,7 @@ impl Root {
             bench,
             toured: std::env::var("EXODUS_TOUR").map_or(true, |v| v != "1"),
             agent: agents::AgentShell::default(),
+            hidden_watch: false,
         };
         root.connect_host(LOCAL_HOST, None, cx);
         let weak = cx.entity().downgrade();

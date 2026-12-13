@@ -125,6 +125,7 @@ impl Root {
         self.active = Some(key.clone());
         window.focus(&view.focus_handle(cx), cx);
         self.ws.mark_seen(key);
+        self.watch_hidden(cx);
         let live = self.views.len();
         cx.on_next_frame(window, move |_, _, _| {
             let us = started.elapsed().as_micros();
