@@ -1,6 +1,6 @@
 //! Keybindings: stable actions, a toolkit-independent key type, the default
 //! map, the effective map (defaults + `[keybindings]`) and the generated
-//! reference file.
+//! reference file, and the import from VS Code ([`import`]).
 //!
 //! Rules for the effective map:
 //! - the file only lists differences; `none` frees a default key;
@@ -13,6 +13,7 @@
 mod action;
 mod defaults;
 mod editor;
+pub mod import;
 mod key;
 mod reference;
 
