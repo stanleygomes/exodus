@@ -107,7 +107,7 @@ impl Render for Root {
 
 /// Abre a janela com um terminal. Erro ao abrir fica no log.
 pub fn open_window(endpoint: exodus_proto::Endpoint, pick: Pick, font: TermFont, cx: &mut App) {
-    let bounds = Bounds::centered(None, size(px(1000.0), px(640.0)), cx);
+    let bounds = Bounds::centered(None, window_size(), cx);
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         titlebar: Some(TitlebarOptions {
@@ -130,6 +130,9 @@ pub fn open_window(endpoint: exodus_proto::Endpoint, pick: Pick, font: TermFont,
         });
         if let Ok(t) = &terminal {
             window.focus(&t.focus_handle(cx), cx);
+            if let Some(cfg) = crate::bench::Config::from_env() {
+                crate::bench::start(cfg, t, window.window_handle(), cx);
+            }
         }
         root
     });
@@ -151,5 +154,13 @@ fn new_terminal(
             tracing::error!(error = %e, "terminal não criou");
             Err(format!("{e:#}").into())
         }
+    }
+}
+
+/// Tamanho inicial; no modo benchmark, o da grade alvo (ultrawide).
+fn window_size() -> gpui::Size<gpui::Pixels> {
+    match crate::bench::Config::from_env() {
+        Some(_) => crate::bench::window_size(),
+        None => size(px(1000.0), px(640.0)),
     }
 }

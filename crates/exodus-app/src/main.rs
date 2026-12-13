@@ -29,7 +29,7 @@ fn main() -> anyhow::Result<()> {
         session: args.session.clone(),
         shell_options: None,
     };
-    let font = TermFont::detect(DEFAULT_SIZE);
+    let font = TermFont::detect(exodus_app::bench::font_size().unwrap_or(DEFAULT_SIZE));
     gpui_platform::application().run(move |cx: &mut App| {
         exodus_app::app::open_window(endpoint, pick, font, cx);
         cx.activate(true);

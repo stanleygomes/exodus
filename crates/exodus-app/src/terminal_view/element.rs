@@ -2,7 +2,7 @@
 //! mesma cor), texto (uma linha moldada por linha da grade, do cache) e
 //! cursor. Ideia própria; nada copiado do terminal do Zed (GPL).
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use exodus_term::{CursorShape, Rgb};
 use gpui::{
@@ -32,6 +32,7 @@ impl TerminalElement {
 /// O que o prepaint deixa para o paint.
 pub struct Prepared {
     started: Instant,
+    shaped: Duration,
     cell: CellSize,
 }
 
@@ -71,7 +72,11 @@ impl Element for TerminalElement {
     ) -> Prepared {
         let started = Instant::now();
         let cell = self.view.update(cx, |v, cx| v.prepare(bounds, window, cx));
-        Prepared { started, cell }
+        Prepared {
+            started,
+            shaped: started.elapsed(),
+            cell,
+        }
     }
 
     fn paint(
@@ -105,8 +110,12 @@ impl Element for TerminalElement {
             grid.paint(focused, window, cx);
         });
         self.view.update(cx, |v, _| v.cache = painter);
-        let elapsed = prepared.started.elapsed();
-        self.view.update(cx, |v, _| v.stats.record(elapsed));
+        let (elapsed, shaped) = (prepared.started.elapsed(), prepared.shaped);
+        self.view.update(cx, |v, _| {
+            v.stats.record(elapsed);
+            let live = v.status == super::Status::Live;
+            v.probe.frame_painted(elapsed, shaped, live);
+        });
     }
 }
 
@@ -169,27 +178,7 @@ impl Grid<'_> {
         let Some(origin) = self.cache.origin() else {
             return;
         };
-        let line_h = px(cell.height);
-        for (y, (line, bgs)) in self.cache.rows().enumerate() {
-            #[allow(clippy::cast_precision_loss)]
-            let top = origin.y + line_h * (y as f32);
-            for bg in bgs {
-                let left = origin.x + px(cell.width * f32::from(bg.col));
-                let w = px(cell.width * f32::from(bg.len));
-                window.paint_quad(fill(
-                    Bounds::new(point(left, top), size(w, line_h)),
-                    hsla(bg.color),
-                ));
-            }
-            let _ = line.paint(
-                point(origin.x, top),
-                line_h,
-                TextAlign::Left,
-                None,
-                window,
-                cx,
-            );
-        }
+        super::paint::paint_rows(self.cache, self.font, cell, origin, window, cx);
         self.paint_cursor(origin, focused, window, cx);
     }
 

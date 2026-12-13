@@ -29,6 +29,7 @@ impl TerminalView {
 
     /// Manda uma tecla; volta ao fim da tela e limpa a seleção.
     pub(super) fn send_key(&mut self, key: &exodus_proto::KeyInput, cx: &mut Context<Self>) {
+        self.probe.key_sent();
         self.dispatch_key(key, cx);
         self.term.scroll_to_bottom();
         if self.drag.take().is_some() || self.has_selection() {

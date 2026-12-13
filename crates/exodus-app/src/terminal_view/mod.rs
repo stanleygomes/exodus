@@ -4,6 +4,7 @@
 //! do `exodus-proto` (tarefas em `link.rs`); a tela só redesenha quando o
 //! terminal mudou (`cx.notify`), então parado não gasta CPU.
 
+mod bench_hooks;
 mod cache;
 mod control;
 mod element;
@@ -20,6 +21,7 @@ pub mod metrics;
 pub mod paste;
 mod resize;
 mod retry;
+mod paint;
 pub mod runs;
 pub mod selection;
 
@@ -31,6 +33,7 @@ use gpui::{
 };
 
 use crate::connection::{Applied, Pick, Target, apply};
+use crate::probe::Probe;
 use crate::trace::FrameStats;
 use element::{RenderCache, TerminalElement};
 use font::TermFont;
@@ -85,6 +88,7 @@ pub struct TerminalView {
     drag: Option<Drag>,
     focus: FocusHandle,
     stats: FrameStats,
+    probe: Probe,
     /// Sobe a cada stream novo: tarefa de stream antigo para sozinha.
     generation: u64,
     /// Falhas seguidas do stream (recuo e desistência).
@@ -155,6 +159,7 @@ impl TerminalView {
             drag: None,
             focus,
             stats: FrameStats::default(),
+            probe: Probe::default(),
             generation: 0,
             backoff: Backoff::default(),
             connect_task: None,
@@ -202,6 +207,7 @@ impl TerminalView {
             }
         }
         self.pull_term_events();
+        self.probe.batch_applied();
         tracing::trace!(events, us = started.elapsed().as_micros(), "lote aplicado");
         cx.notify();
         ok

@@ -1,26 +1,96 @@
-//! Cache do desenho: uma linha moldada por linha da grade. Só as linhas
-//! sujas (`Frame::dirty_rows`) são refeitas; o resto é reaproveitado.
+//! Cache do desenho. Terminal é grade monoespaçada: em vez de moldar uma
+//! linha inteira (caro, e refeito toda vez que o texto muda), cada célula
+//! vira um glifo já resolvido por (caractere, estilo) e a cor é aplicada na
+//! pintura. Só o que o ligamento ou a fonte de reserva exigem (grafemas
+//! compostos, emoji, caractere sem glifo próprio) cai no `shape_line`.
+//! Só as linhas sujas (`Frame::dirty_rows`) são refeitas.
+
+use std::collections::HashMap;
 
 use exodus_term::{CellFlags, Cursor, Frame, Rgb, Row};
 use gpui::{
-    Hsla, Pixels, Point, Rgba, ShapedLine, SharedString, StrikethroughStyle, TextRun,
-    UnderlineStyle, Window, px,
+    FontId, GlyphId, Hsla, Pixels, Point, Rgba, ShapedLine, SharedString, TextRun, Window, point,
+    px,
 };
 
 use super::font::TermFont;
 use super::metrics::CellSize;
-use super::runs::{BgRun, Palette, RowText};
+use super::runs::{BgRun, DecoRun, PaintCell, Palette, RowText};
 use super::selection::WIDE_SPACER;
 
 /// Fundo da seleção (azul do destaque, escurecido).
 pub const SELECTION: Rgb = Rgb::new(0x26, 0x4f, 0x78);
 
+/// Glifo resolvido: fonte, id e onde fica a origem dele na célula.
+#[derive(Debug, Clone, Copy)]
+pub struct Glyph {
+    /// Fonte (pode ser a de reserva do caractere).
+    pub font: FontId,
+    /// Id do glifo.
+    pub id: GlyphId,
+    /// Deslocamento da origem (linha de base) em relação ao canto da célula.
+    pub at: Point<Pixels>,
+}
+
+/// Glifo numa coluna, com a cor já convertida.
+#[derive(Debug, Clone, Copy)]
+pub struct Placed {
+    /// Coluna.
+    pub col: u16,
+    /// Glifo.
+    pub glyph: Glyph,
+    /// Cor do texto.
+    pub color: Hsla,
+}
+
 /// Uma linha pronta para pintar.
 #[derive(Default)]
-struct CachedRow {
-    line: ShapedLine,
-    bgs: Vec<BgRun>,
+pub struct CachedRow {
+    /// Glifos simples.
+    pub glyphs: Vec<Placed>,
+    /// Células moldadas à parte (coluna, linha moldada).
+    pub specials: Vec<(u16, ShapedLine)>,
+    /// Fundos (cor já convertida).
+    pub bgs: Vec<(BgRun, Hsla)>,
+    /// Sublinhados e tachados.
+    pub decos: Vec<DecoRun>,
     chars: Vec<char>,
+}
+
+/// Resolução de glifos por (caractere, negrito, itálico).
+#[derive(Default)]
+struct GlyphTable {
+    ascii: Vec<Option<Option<Glyph>>>,
+    other: HashMap<(char, u8), Option<Glyph>>,
+}
+
+impl GlyphTable {
+    fn clear(&mut self) {
+        self.ascii.clear();
+        self.ascii.resize(128 * 4, None);
+        self.other.clear();
+    }
+
+    fn get(&self, ch: char, style: u8) -> Option<Option<Glyph>> {
+        if ch.is_ascii() {
+            self.ascii
+                .get(usize::from(style) * 128 + ch as usize)
+                .copied()
+                .flatten()
+        } else {
+            self.other.get(&(ch, style)).copied()
+        }
+    }
+
+    fn put(&mut self, ch: char, style: u8, glyph: Option<Glyph>) {
+        if ch.is_ascii() {
+            if let Some(slot) = self.ascii.get_mut(usize::from(style) * 128 + ch as usize) {
+                *slot = Some(glyph);
+            }
+        } else {
+            self.other.insert((ch, style), glyph);
+        }
+    }
 }
 
 /// O que a vista guarda entre quadros.
@@ -28,11 +98,11 @@ struct CachedRow {
 pub struct RenderCache {
     rows: Vec<CachedRow>,
     scratch: RowText,
-    runs: Vec<TextRun>,
+    glyphs: GlyphTable,
     origin: Option<Point<Pixels>>,
     background: Rgb,
     foreground: Rgb,
-    font: Option<(SharedString, u32)>,
+    font: Option<(SharedString, u32, u32)>,
     cursor: Cursor,
 }
 
@@ -92,10 +162,25 @@ impl RenderCache {
             .unwrap_or_default()
     }
 
-    /// Sincroniza com o quadro: molda de novo só o que mudou.
+    /// `true` se `needle` aparece numa linha (só para os benchmarks).
+    #[must_use]
+    pub fn contains(&self, needle: &str) -> bool {
+        self.rows
+            .iter()
+            .any(|r| r.chars.iter().collect::<String>().contains(needle))
+    }
+
+    /// Sincroniza com o quadro: refaz só o que mudou.
     pub fn sync(&mut self, frame: &Frame, font: &TermFont, cell: CellSize, window: &Window) {
-        let key = (font.family.clone(), font.size.to_bits());
+        let key = (
+            font.family.clone(),
+            font.size.to_bits(),
+            cell.height.to_bits(),
+        );
         let font_changed = self.font.as_ref() != Some(&key);
+        if font_changed {
+            self.glyphs.clear();
+        }
         let full = frame.is_full_redraw()
             || font_changed
             || self.rows.len() != frame.rows().len()
@@ -108,54 +193,56 @@ impl RenderCache {
             .resize_with(frame.rows().len(), CachedRow::default);
         if full {
             for y in 0..frame.rows().len() {
-                self.shape_row(y, &frame.rows()[y], font, cell, window);
+                self.build_row(y, &frame.rows()[y], font, cell, window);
             }
         } else {
             for &y in frame.dirty_rows() {
                 let y = usize::from(y);
                 if let Some(row) = frame.rows().get(y) {
-                    self.shape_row(y, row, font, cell, window);
+                    self.build_row(y, row, font, cell, window);
                 }
             }
         }
     }
 
-    fn shape_row(&mut self, y: usize, row: &Row, font: &TermFont, cell: CellSize, window: &Window) {
-        self.scratch.rebuild(
+    fn build_row(&mut self, y: usize, row: &Row, font: &TermFont, cell: CellSize, window: &Window) {
+        let mut scratch = std::mem::take(&mut self.scratch);
+        scratch.rebuild(
             row,
             Palette {
                 selection: SELECTION,
             },
         );
-        self.runs.clear();
-        for &(len, s) in &self.scratch.runs {
-            let color = hsla(s.fg);
-            self.runs.push(TextRun {
-                len,
-                font: font.font(s.bold, s.italic),
-                color,
-                background_color: None,
-                underline: s.underline.then_some(UnderlineStyle {
-                    thickness: px(1.0),
-                    color: Some(color),
-                    wavy: false,
-                }),
-                strikethrough: s.strike.then_some(StrikethroughStyle {
-                    thickness: px(1.0),
-                    color: Some(color),
-                }),
-            });
-        }
-        let text = SharedString::from(self.scratch.text.clone());
-        let line =
-            window
-                .text_system()
-                .shape_line(text, px(font.size), &self.runs, Some(px(cell.width)));
-        let Some(out) = self.rows.get_mut(y) else {
+        let Some(mut out) = self.rows.get_mut(y).map(std::mem::take) else {
+            self.scratch = scratch;
             return;
         };
-        out.line = line;
-        out.bgs.clone_from(&self.scratch.bgs);
+        out.glyphs.clear();
+        out.specials.clear();
+        let mut last: Option<(Rgb, Hsla)> = None;
+        for c in &scratch.cells {
+            let rgb = c.style.fg;
+            let color = match last {
+                Some((prev, h)) if prev == rgb => h,
+                _ => hsla(rgb),
+            };
+            last = Some((rgb, color));
+            match self.glyph_for(c, font, cell, window) {
+                Some(glyph) => out.glyphs.push(Placed {
+                    col: c.col,
+                    glyph,
+                    color,
+                }),
+                None => out
+                    .specials
+                    .push((c.col, shape_special(c, color, font, cell, window))),
+            }
+        }
+        out.bgs.clear();
+        out.bgs
+            .extend(scratch.bgs.iter().map(|b| (*b, hsla(b.color))));
+        out.decos.clone_from(&scratch.decos);
+        self.scratch = scratch;
         out.chars.clear();
         out.chars.extend(row.cells().iter().map(|c| {
             if c.flags.contains(CellFlags::SPACER) {
@@ -164,11 +251,34 @@ impl RenderCache {
                 c.ch
             }
         }));
+        if let Some(slot) = self.rows.get_mut(y) {
+            *slot = out;
+        }
     }
 
-    /// Linhas para pintar: (linha moldada, fundos).
-    pub fn rows(&self) -> impl Iterator<Item = (&ShapedLine, &[BgRun])> {
-        self.rows.iter().map(|r| (&r.line, r.bgs.as_slice()))
+    /// Glifo simples da célula; `None` = precisa de `shape_line`.
+    fn glyph_for(
+        &mut self,
+        c: &PaintCell,
+        font: &TermFont,
+        cell: CellSize,
+        window: &Window,
+    ) -> Option<Glyph> {
+        if c.cluster.is_some() {
+            return None;
+        }
+        let style = u8::from(c.style.bold) | (u8::from(c.style.italic) << 1);
+        if let Some(found) = self.glyphs.get(c.ch, style) {
+            return found;
+        }
+        let found = resolve_glyph(c.ch, c.style.bold, c.style.italic, font, cell, window);
+        self.glyphs.put(c.ch, style, found);
+        found
+    }
+
+    /// Linhas para pintar, de cima para baixo.
+    pub fn rows(&self) -> impl Iterator<Item = &CachedRow> {
+        self.rows.iter()
     }
 
     /// Células que o caractere em (`col`, `row`) ocupa: 2 se for largo.
@@ -190,4 +300,63 @@ impl RenderCache {
             .get(usize::from(col))
             .copied()
     }
+}
+
+/// Molda um caractere sozinho e, se der um glifo só (sem emoji), guarda.
+fn resolve_glyph(
+    ch: char,
+    bold: bool,
+    italic: bool,
+    font: &TermFont,
+    cell: CellSize,
+    window: &Window,
+) -> Option<Glyph> {
+    let text = SharedString::from(ch.to_string());
+    let run = TextRun {
+        len: text.len(),
+        font: font.font(bold, italic),
+        color: gpui::black(),
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    };
+    let line = window
+        .text_system()
+        .shape_line(text, px(font.size), &[run], Some(px(cell.width)));
+    let [shaped] = line.runs.as_slice() else {
+        return None;
+    };
+    let mut glyphs = shaped.glyphs.iter();
+    let g = glyphs.next()?;
+    if g.is_emoji || glyphs.next().is_some() {
+        return None;
+    }
+    let pad = (px(cell.height) - line.ascent - line.descent) / 2.0;
+    Some(Glyph {
+        font: shaped.font_id,
+        id: g.id,
+        at: point(g.position.x, pad + line.ascent + g.position.y),
+    })
+}
+
+/// Célula que não cabe no caminho rápido: molda o grafema com a cor dela.
+fn shape_special(
+    c: &PaintCell,
+    color: Hsla,
+    font: &TermFont,
+    cell: CellSize,
+    window: &Window,
+) -> ShapedLine {
+    let text = SharedString::from(c.cluster.clone().unwrap_or_else(|| c.ch.to_string()));
+    let run = TextRun {
+        len: text.len(),
+        font: font.font(c.style.bold, c.style.italic),
+        color,
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    };
+    window
+        .text_system()
+        .shape_line(text, px(font.size), &[run], Some(px(cell.width)))
 }

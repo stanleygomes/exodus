@@ -1,7 +1,6 @@
-//! Uma linha da grade → texto + trechos de estilo + trechos de fundo.
+//! Uma linha da grade → células com glifo + sublinhados + trechos de fundo.
 //!
-//! Células vizinhas com o mesmo estilo viram um trecho só (menos `TextRun`
-//! para o GPUI moldar) e fundos iguais viram um retângulo só.
+//! Fundos iguais e vizinhos viram um retângulo só; espaços não geram glifo.
 
 use exodus_term::{CellFlags, Rgb, Row};
 
@@ -31,13 +30,39 @@ pub struct BgRun {
     pub color: Rgb,
 }
 
-/// Linha pronta para moldar: um caractere (ou grafema) por coluna.
+/// Célula com algo a desenhar (vazias ficam de fora).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PaintCell {
+    /// Coluna.
+    pub col: u16,
+    /// Primeiro caractere.
+    pub ch: char,
+    /// Grafema inteiro quando é um cluster (senão `None`).
+    pub cluster: Option<String>,
+    /// Estilo.
+    pub style: TextStyle,
+}
+
+/// Sublinhado ou tachado: `len` colunas a partir de `col`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DecoRun {
+    /// Primeira coluna.
+    pub col: u16,
+    /// Quantas colunas.
+    pub len: u16,
+    /// Cor.
+    pub color: Rgb,
+    /// `true` = tachado; `false` = sublinhado.
+    pub strike: bool,
+}
+
+/// Uma linha da grade pronta para desenhar, uma entrada por coluna útil.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RowText {
-    /// Texto; célula vazia ou metade de caractere largo = espaço.
-    pub text: String,
-    /// (bytes, estilo), cobrindo `text` inteiro.
-    pub runs: Vec<(usize, TextStyle)>,
+    /// Células com glifo (espaços e vazias não entram).
+    pub cells: Vec<PaintCell>,
+    /// Sublinhados e tachados.
+    pub decos: Vec<DecoRun>,
     /// Fundos diferentes do padrão.
     pub bgs: Vec<BgRun>,
 }
@@ -52,21 +77,31 @@ pub struct Palette {
 impl RowText {
     /// Refaz a partir de `row`, reaproveitando os buffers.
     pub fn rebuild(&mut self, row: &Row, palette: Palette) {
-        self.text.clear();
-        self.runs.clear();
+        self.cells.clear();
+        self.decos.clear();
         self.bgs.clear();
         for (col, cell) in row.cells().iter().enumerate() {
             let col = u16::try_from(col).unwrap_or(u16::MAX);
-            let start = self.text.len();
             let f = cell.flags;
-            if f.contains(CellFlags::SPACER) || f.contains(CellFlags::INVISIBLE) {
-                self.text.push(' ');
-            } else if cell.is_cluster() {
-                self.text.push_str(row.cluster(cell));
-            } else {
-                self.text.push(if cell.ch == '\0' { ' ' } else { cell.ch });
+            let style = style_of(cell.fg, cell.bg, f);
+            let blank = f.contains(CellFlags::SPACER)
+                || f.contains(CellFlags::INVISIBLE)
+                || cell.ch == '\0'
+                || cell.ch == ' ';
+            if !blank {
+                self.cells.push(PaintCell {
+                    col,
+                    ch: cell.ch,
+                    cluster: cell.is_cluster().then(|| row.cluster(cell).to_owned()),
+                    style,
+                });
             }
-            self.push_run(self.text.len() - start, style_of(cell.fg, cell.bg, f));
+            if style.underline {
+                self.push_deco(col, style.fg, false);
+            }
+            if style.strike {
+                self.push_deco(col, style.fg, true);
+            }
             let bg = if f.contains(CellFlags::SELECTED) {
                 Some(palette.selection)
             } else {
@@ -78,10 +113,15 @@ impl RowText {
         }
     }
 
-    fn push_run(&mut self, len: usize, style: TextStyle) {
-        match self.runs.last_mut() {
-            Some((n, s)) if *s == style => *n += len,
-            _ => self.runs.push((len, style)),
+    fn push_deco(&mut self, col: u16, color: Rgb, strike: bool) {
+        match self.decos.iter_mut().rev().find(|d| d.strike == strike) {
+            Some(d) if d.color == color && d.col + d.len == col => d.len += 1,
+            _ => self.decos.push(DecoRun {
+                col,
+                len: 1,
+                color,
+                strike,
+            }),
         }
     }
 
@@ -137,14 +177,31 @@ mod tests {
     }
 
     #[test]
-    fn junta_trechos_de_mesmo_estilo() {
-        let r = row_of(b"ab\x1b[1mcd\x1b[0mef", None);
-        assert_eq!(r.text.trim_end(), "abcdef");
-        assert_eq!(r.text.chars().count(), 12);
-        let lens: Vec<usize> = r.runs.iter().map(|(n, _)| *n).collect();
-        assert_eq!(lens, vec![2, 2, 8]);
-        assert!(r.runs[1].1.bold && !r.runs[0].1.bold);
-        assert!(r.bgs.is_empty());
+    fn so_celulas_com_glifo_e_estilo_por_celula() {
+        let r = row_of(b"ab \x1b[1mcd\x1b[0m", None);
+        let seen: Vec<(u16, char, bool)> = r
+            .cells
+            .iter()
+            .map(|c| (c.col, c.ch, c.style.bold))
+            .collect();
+        assert_eq!(
+            seen,
+            vec![
+                (0, 'a', false),
+                (1, 'b', false),
+                (3, 'c', true),
+                (4, 'd', true)
+            ]
+        );
+        assert!(r.bgs.is_empty() && r.decos.is_empty());
+    }
+
+    #[test]
+    fn sublinhado_vira_um_trecho_inclusive_no_espaco() {
+        let r = row_of(b"\x1b[4mab \x1b[0m\x1b[9mx", None);
+        let spans: Vec<(u16, u16, bool)> =
+            r.decos.iter().map(|d| (d.col, d.len, d.strike)).collect();
+        assert_eq!(spans, vec![(0, 3, false), (3, 1, true)]);
     }
 
     #[test]
@@ -159,7 +216,10 @@ mod tests {
     fn largo_ocupa_duas_colunas_e_selecao_pinta_fundo() {
         let r = row_of("a中b".as_bytes(), Some((0, 3)));
         // 'a', '中', espaço do espaçador, 'b': uma posição por coluna.
-        assert!(r.text.starts_with("a中 b"));
+        assert_eq!(
+            r.cells.iter().map(|c| (c.col, c.ch)).collect::<Vec<_>>(),
+            vec![(0, 'a'), (1, '中'), (3, 'b')]
+        );
         assert_eq!(
             r.bgs[0],
             BgRun {
