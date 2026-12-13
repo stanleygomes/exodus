@@ -38,11 +38,12 @@ pub const CARD_MARGIN: f32 = 8.0;
 /// Fonte da interface.
 pub const UI_FONT: &str = "Inter";
 
-/// Opacidade padrão da lateral sobre o vidro (88%).
-pub const SIDEBAR_OPACITY: f32 = 0.88;
-/// Opacidade mínima permitida da lateral (80%).
-pub const SIDEBAR_MIN_OPACITY: f32 = 0.80;
-/// Opacidade dos flutuantes (busca, menus): dentro de 85–92%.
+/// Opacidade padrão da lateral sobre o vidro (94%, intensidade 12).
+pub const SIDEBAR_OPACITY: f32 = 0.94;
+/// Opacidade mínima permitida da lateral (90%): abaixo disso o texto
+/// secundário sobre aba selecionada não passa 4,5:1 com branco atrás.
+pub const SIDEBAR_MIN_OPACITY: f32 = 0.90;
+/// Opacidade dos flutuantes (busca, menus): dentro de 90–92%.
 pub const FLOAT_OPACITY: f32 = 0.90;
 /// Borda dos flutuantes (branco 8%, dentro de 6–10%).
 pub const FLOAT_BORDER: u32 = 0xffff_ff14;
@@ -63,11 +64,11 @@ pub fn glass_available(cfg: &Config) -> bool {
     cfg.appearance.glass == GlassMode::On
 }
 
-/// Opacidade da lateral para a intensidade do config (0–20% de
-/// transparência), nunca abaixo do mínimo.
+/// Opacidade da lateral para a intensidade do config (0–20 no slider =
+/// 0–10% de transparência), nunca abaixo do mínimo.
 #[must_use]
 pub fn sidebar_opacity(intensity: u8) -> f32 {
-    (1.0 - f32::from(intensity.min(20)) / 100.0).max(SIDEBAR_MIN_OPACITY)
+    (1.0 - f32::from(intensity.min(20)) / 200.0).max(SIDEBAR_MIN_OPACITY)
 }
 
 /// `0xRRGGBB` com opacidade `alpha` (0–1).
@@ -113,13 +114,32 @@ mod tests {
         over(text >> 8, (text & 0xFF) as f32 / 255.0, bg)
     }
 
-    /// Fundo da lateral no pior caso: vidro na opacidade mínima com branco
-    /// ou preto atrás.
-    fn worst_cases(tint: u32, opacity: f32) -> [u32; 2] {
-        [
-            over(tint, opacity, 0xFF_FFFF),
-            over(tint, opacity, 0x00_0000),
-        ]
+    /// Camadas da lateral sobre o vidro: cartão da sessão, seleção e
+    /// hover (seleção e hover não se somam: o hover troca o fundo).
+    const SIDEBAR_LAYERS: [&[u32]; 5] = [
+        &[],
+        &[GROUP_BG],
+        &[GROUP_BG, SELECTED],
+        &[GROUP_BG, HOVER],
+        &[SELECTED],
+    ];
+    /// Camadas dos flutuantes (linha selecionada ou com hover).
+    const FLOAT_LAYERS: [&[u32]; 3] = [&[], &[SELECTED], &[HOVER]];
+
+    /// Fundos no pior caso: vidro na opacidade dada com branco ou preto
+    /// atrás, puro e com cada pilha de camadas por cima.
+    fn worst_cases(tint: u32, opacity: f32, layers: &[&[u32]]) -> Vec<u32> {
+        let mut out = Vec::new();
+        for behind in [0xFF_FFFF, 0x00_0000] {
+            for stack in layers {
+                let mut bg = over(tint, opacity, behind);
+                for layer in *stack {
+                    bg = text_on(*layer, bg);
+                }
+                out.push(bg);
+            }
+        }
+        out
     }
 
     #[test]
@@ -128,15 +148,15 @@ mod tests {
         assert!((sidebar_opacity(20) - SIDEBAR_MIN_OPACITY).abs() < 1e-6);
         assert!((sidebar_opacity(200) - SIDEBAR_MIN_OPACITY).abs() < 1e-6);
         assert!((sidebar_opacity(0) - 1.0).abs() < 1e-6);
-        assert!((0.85..=0.92).contains(&FLOAT_OPACITY));
+        assert!((0.90..=0.92).contains(&FLOAT_OPACITY));
         assert!(FLOAT_SHADOW_ALPHA <= 0.25 && (16.0..=24.0).contains(&FLOAT_SHADOW_BLUR));
         assert!((FLOAT_SHINE & 0xFF) as f32 / 255.0 <= 0.12 + 1e-3);
     }
 
     #[test]
     fn texto_sobre_vidro_passa_4_5_no_pior_caso() {
-        let mut backgrounds = worst_cases(WINDOW_BG, SIDEBAR_MIN_OPACITY).to_vec();
-        backgrounds.extend(worst_cases(FLOAT_TINT, 0.85));
+        let mut backgrounds = worst_cases(WINDOW_BG, SIDEBAR_MIN_OPACITY, &SIDEBAR_LAYERS);
+        backgrounds.extend(worst_cases(FLOAT_TINT, FLOAT_OPACITY, &FLOAT_LAYERS));
         backgrounds.push(WINDOW_BG);
         for bg in backgrounds {
             for text in [TEXT, TEXT_DIM] {

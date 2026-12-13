@@ -133,7 +133,7 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   `app::rows::badge`, o ponto de troca para os SVGs do Simple Icons).
 - **Vidro:** `theme::glass_available` (hoje só `glass = "on"`; Automático
   = sólido até o M7) pede `WindowBackgroundAppearance::Blurred` e pinta a
-  lateral a 88% (mínimo 80%); terminal sempre opaco; flutuantes com vidro
+  lateral a 94% (mínimo 90%); terminal sempre opaco; flutuantes com vidro
   desenhado a 90%. Contraste ≥ 4,5:1 no pior caso testado em `theme.rs`.
 - **Janela:** `WindowDecorations::Client`; botões pelo `cx.button_layout()`
   (o GPUI lê o `button-layout` do portal), arrastar/duplo clique/menu na

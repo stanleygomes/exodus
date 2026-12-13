@@ -51,9 +51,9 @@ O vidro é **acabamento**, não efeito. Na dúvida, mais opaco.
 
 | Regra | Valor |
 | --- | --- |
-| Opacidade da lateral (padrão) | **88 %** (12 % deixa passar o fundo desfocado) |
-| Opacidade mínima permitida (slider no máximo) | **80 %** — nunca abaixo |
-| Flutuantes (busca, menus, popovers, avisos) | 85–92 %, tinta do tema por cima |
+| Opacidade da lateral (padrão) | **94 %** (6 % deixa passar o fundo desfocado; intensidade 12 de 20) |
+| Opacidade mínima permitida (slider no máximo) | **90 %** — nunca abaixo (é o mínimo em que texto secundário sobre aba selecionada passa 4,5:1 com branco atrás) |
+| Flutuantes (busca, menus, popovers, avisos) | 90–92 %, tinta do tema por cima (abaixo de 90 % a linha selecionada não passa 4,5:1) |
 | Cartão do terminal, campos de texto, editor de notas, diff | **100 % opaco, sempre** |
 | Texto sobre vidro | contraste ≥ 4,5:1 contra o **pior caso** (fundo branco e fundo preto atrás); se não passa, sobe a opacidade, não muda a cor do texto |
 | Desfoque | forte o bastante para o fundo virar só cor (nada legível atrás); sem desfoque disponível → sólido, nunca transparente cru |
