@@ -68,7 +68,9 @@ fn log_row(
     let graph = gc.graph.clone();
     div()
         .id(("git-log-row", i))
+        .w_full()
         .h(px(LOG_ROW_H))
+        .pl(px(4.0))
         .flex()
         .items_center()
         .gap(px(6.0))

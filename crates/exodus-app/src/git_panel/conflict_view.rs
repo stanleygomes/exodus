@@ -81,6 +81,7 @@ impl GitView {
     }
 
     fn conflict_header(&self, path: &str, open: usize, cx: &mut Context<Self>) -> AnyElement {
+        let title = Self::conflict_title(path, open, cx);
         let path = path.to_owned();
         let p = path.clone();
         let resolved = open == 0;
@@ -96,14 +97,42 @@ impl GitView {
                 );
             }))
         };
+        let actions = div()
+            .flex()
+            .items_center()
+            .gap(px(4.0))
+            .child(all(Resolution::Ours, "Tudo nosso", "git-cf-ours"))
+            .child(all(Resolution::Theirs, "Tudo deles", "git-cf-theirs"))
+            .child(div().flex_1())
+            .child(
+                ui::primary("git-cf-done", "Marcar como resolvido", resolved).on_click(
+                    cx.listener(move |v, _, _, cx| v.run_op(Op::MarkResolved(p.clone()), cx)),
+                ),
+            );
         div()
             .flex_none()
             .flex()
-            .items_center()
+            .flex_col()
             .gap(px(4.0))
             .p(px(6.0))
             .border_b_1()
             .border_color(c(BORDER))
+            .child(title)
+            .child(actions)
+            .into_any_element()
+    }
+
+    /// Primeira linha do cabeçalho: voltar, o arquivo e quantos faltam.
+    fn conflict_title(path: &str, open: usize, cx: &mut Context<Self>) -> gpui::Div {
+        let count = match open {
+            1 => "1 conflito aberto".to_owned(),
+            n => format!("{n} conflitos abertos"),
+        };
+        // Duas linhas: numa só, os quatro botões não cabem no painel.
+        div()
+            .flex()
+            .items_center()
+            .gap(px(4.0))
             .child(
                 button("git-cf-back", "←").on_click(cx.listener(|v, _, _, cx| {
                     v.screen = Screen::Main;
@@ -114,19 +143,13 @@ impl GitView {
             .child(
                 div()
                     .flex_1()
+                    .min_w_0()
+                    .truncate()
                     .text_size(px(12.5))
                     .text_color(c(TEXT))
-                    .child(SharedString::from(path.clone())),
+                    .child(SharedString::from(path.to_owned())),
             )
-            .child(dim(format!("{open} abertas")))
-            .child(all(Resolution::Ours, "Tudo nosso", "git-cf-ours"))
-            .child(all(Resolution::Theirs, "Tudo deles", "git-cf-theirs"))
-            .child(
-                ui::primary("git-cf-done", "Marcar como resolvido", resolved).on_click(
-                    cx.listener(move |v, _, _, cx| v.run_op(Op::MarkResolved(p.clone()), cx)),
-                ),
-            )
-            .into_any_element()
+            .child(dim(count))
     }
 
     fn region_block(
