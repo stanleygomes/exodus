@@ -19,6 +19,8 @@ pub enum Problem {
     Down,
     /// O nome não resolve (Tailscale desligado, MagicDNS fora).
     Unresolved,
+    /// Endereço `*.ts.net` numa máquina sem Tailscale instalado.
+    NoTailscale,
     /// Client e server sem revisão de API em comum.
     Incompatible,
     /// Endereço que não dá para usar (`https://` com caminho, esquema
@@ -40,6 +42,9 @@ impl Problem {
             | Error::Io(_)
             | Error::Disconnected
             | Error::Closed { .. } => Self::Down,
+            Error::Dns { host, .. } if is_tailnet(host) && !tailscale_installed() => {
+                Self::NoTailscale
+            }
             Error::Dns { .. } => Self::Unresolved,
             Error::Incompatible(_) => Self::Incompatible,
             Error::InvalidUrl(why) => Self::BadAddress(why.clone()),
@@ -55,6 +60,7 @@ impl Problem {
             Self::Certificate => "certificado inválido".to_owned(),
             Self::Down => "host fora do ar".to_owned(),
             Self::Unresolved => "endereço não encontrado (Tailscale ligado?)".to_owned(),
+            Self::NoTailscale => "Tailscale não instalado nesta máquina".to_owned(),
             Self::Incompatible => "versão incompatível".to_owned(),
             Self::BadAddress(why) => format!("endereço inválido: {why}"),
             Self::Other(why) => why.clone(),
@@ -81,10 +87,29 @@ impl Problem {
             Self::Certificate => 4,
             Self::Other(_) => 3,
             Self::Down => 2,
-            Self::Unresolved => 1,
+            Self::Unresolved | Self::NoTailscale => 1,
             Self::BadAddress(_) => 0,
         }
     }
+}
+
+/// Nome do MagicDNS do Tailscale (`*.ts.net`).
+fn is_tailnet(host: &str) -> bool {
+    let host = host.trim_end_matches('.').to_ascii_lowercase();
+    host.ends_with(".ts.net")
+}
+
+/// Há Tailscale nesta máquina: o socket do daemon ou o binário no PATH.
+fn tailscale_installed() -> bool {
+    let socket = [
+        "/var/run/tailscale/tailscaled.sock",
+        "/run/tailscale/tailscaled.sock",
+    ];
+    if socket.iter().any(|p| std::path::Path::new(p).exists()) {
+        return true;
+    }
+    std::env::var_os("PATH")
+        .is_some_and(|path| std::env::split_paths(&path).any(|dir| dir.join("tailscale").is_file()))
 }
 
 /// Espera entre tentativas para problema que dura.
@@ -198,6 +223,27 @@ mod tests {
             source: std::io::Error::other("x"),
         };
         assert_eq!(Problem::from_error(&dns), Problem::Unresolved);
+    }
+
+    #[test]
+    fn ts_net_sem_tailscale_diz_que_falta_instalar() {
+        assert!(is_tailnet("rex.example.ts.net"));
+        assert!(is_tailnet("REX.Example.TS.NET."));
+        assert!(!is_tailnet("example.com"));
+        let dns = Error::Dns {
+            host: "rex.example.ts.net".into(),
+            source: std::io::Error::other("x"),
+        };
+        let want = if tailscale_installed() {
+            Problem::Unresolved
+        } else {
+            Problem::NoTailscale
+        };
+        assert_eq!(Problem::from_error(&dns), want);
+        assert_eq!(
+            Problem::NoTailscale.human(),
+            "Tailscale não instalado nesta máquina"
+        );
     }
 
     #[test]

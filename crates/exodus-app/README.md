@@ -566,7 +566,8 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   "offline" + "host fora do ar · nova tentativa em N s" (2, 4, 8, 16, 30,
   60 s); erro = vermelho, nova tentativa a cada 60 s: "sem permissão no
   tailnet" (401/403), "certificado inválido", "versão incompatível",
-  "endereço não encontrado (Tailscale ligado?)" (DNS). Queda depois de
+  "endereço não encontrado (Tailscale ligado?)" (DNS), ou "Tailscale não
+  instalado nesta máquina" (`*.ts.net` sem Tailscale). Queda depois de
   conectado: reconecta com o `reconnect_token` como o local.
 - **Igual ao local:** sessões, abas, ícones (`list_dir` no host da aba),
   agentes e atenção, Ctrl+Shift+J e a busca global percorrem todos os
