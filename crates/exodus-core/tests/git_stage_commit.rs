@@ -4,6 +4,38 @@
 
 mod common;
 
+use common::Config;
+
+/// Runs `$body(config)` once with no git config and once with a hostile
+/// one (`diff.noprefix`, `diff.external`, colors, textconv...).
+macro_rules! both_configs {
+    ($($name:ident),* $(,)?) => {$(
+        mod $name {
+            use super::*;
+
+            #[test]
+            fn clean() {
+                require_git!();
+                super::$name(Config::Clean);
+            }
+
+            #[test]
+            fn hostile() {
+                require_git!();
+                super::$name(Config::Hostile);
+            }
+        }
+    )*};
+}
+
+both_configs!(
+    stage_one_hunk_leaves_the_other_unstaged,
+    stage_selected_lines_only,
+    unstage_selected_lines_and_hunk,
+    discard_hunk_and_lines_in_work_tree,
+    whole_file_stage_unstage_discard,
+);
+
 use exodus_core::git::{
     ChangeKind, FileChange, GitError, LineKind, MESSAGE_LIMIT, PatchAction, check_message,
     line_fits, line_length,
@@ -23,8 +55,8 @@ fn edited() -> String {
     s
 }
 
-fn setup() -> common::Sandbox {
-    let sb = common::init();
+fn setup(config: Config) -> common::Sandbox {
+    let sb = common::init_with(config);
     sb.commit_file("f.txt", &common::numbered(30), "init");
     sb.write("f.txt", &edited());
     sb
@@ -37,10 +69,8 @@ fn index_of(lines: &[exodus_core::git::DiffLine], kind: LineKind, text: &str) ->
         .expect("line")
 }
 
-#[test]
-fn stage_one_hunk_leaves_the_other_unstaged() {
-    require_git!();
-    let sb = setup();
+fn stage_one_hunk_leaves_the_other_unstaged(config: Config) {
+    let sb = setup(config);
     let file = sb
         .repo
         .diff_unstaged(Some("f.txt"))
@@ -50,18 +80,16 @@ fn stage_one_hunk_leaves_the_other_unstaged() {
     sb.repo
         .apply_selection(&file, 1, None, PatchAction::Stage)
         .expect("stage");
-    let cached = sb.git(&["diff", "--cached"]);
+    let cached = sb.cached(&[]);
     assert!(cached.contains("+twenty-eight"));
     assert!(!cached.contains("+three") && !cached.contains("+extra"));
     let rest = sb.repo.diff_unstaged(None).expect("diff");
     assert_eq!(rest[0].hunks.len(), 1);
-    assert!(sb.git(&["diff"]).contains("+extra"));
+    assert!(sb.unstaged().contains("+extra"));
 }
 
-#[test]
-fn stage_selected_lines_only() {
-    require_git!();
-    let sb = setup();
+fn stage_selected_lines_only(config: Config) {
+    let sb = setup(config);
     let file = sb.repo.diff_unstaged(None).expect("diff").remove(0);
     let lines = &file.hunks[0].lines;
     // Stage only the added "extra" line; the "three" change stays out.
@@ -69,7 +97,7 @@ fn stage_selected_lines_only() {
     sb.repo
         .apply_selection(&file, 0, Some(&pick), PatchAction::Stage)
         .expect("stage");
-    let cached = sb.git(&["diff", "--cached", "-U0"]);
+    let cached = sb.cached(&["-U0"]);
     let changes: Vec<&str> = cached
         .lines()
         .filter(|l| l.starts_with(['+', '-']) && !l.starts_with("+++") && !l.starts_with("---"))
@@ -81,23 +109,21 @@ fn stage_selected_lines_only() {
     sb.repo
         .apply_selection(&file, 0, Some(&pick), PatchAction::Stage)
         .expect("stage");
-    let cached = sb.git(&["diff", "--cached", "-U0"]);
+    let cached = sb.cached(&["-U0"]);
     assert!(cached.contains("-line 3") && cached.contains("+extra") && !cached.contains("+three"));
     // The work tree is untouched.
     assert_eq!(sb.read("f.txt"), edited());
 }
 
-#[test]
-fn unstage_selected_lines_and_hunk() {
-    require_git!();
-    let sb = setup();
+fn unstage_selected_lines_and_hunk(config: Config) {
+    let sb = setup(config);
     sb.git(&["add", "f.txt"]);
     let staged = sb.repo.diff_staged(None).expect("diff").remove(0);
     let pick = [index_of(&staged.hunks[0].lines, LineKind::Added, "extra")];
     sb.repo
         .apply_selection(&staged, 0, Some(&pick), PatchAction::Unstage)
         .expect("unstage");
-    let cached = sb.git(&["diff", "--cached"]);
+    let cached = sb.cached(&[]);
     assert!(
         !cached.contains("+extra") && cached.contains("+three") && cached.contains("+twenty-eight")
     );
@@ -105,15 +131,13 @@ fn unstage_selected_lines_and_hunk() {
     sb.repo
         .apply_selection(&staged, 1, None, PatchAction::Unstage)
         .expect("unstage hunk");
-    let cached = sb.git(&["diff", "--cached"]);
+    let cached = sb.cached(&[]);
     assert!(!cached.contains("twenty-eight") && cached.contains("+three"));
     assert_eq!(sb.read("f.txt"), edited());
 }
 
-#[test]
-fn discard_hunk_and_lines_in_work_tree() {
-    require_git!();
-    let sb = setup();
+fn discard_hunk_and_lines_in_work_tree(config: Config) {
+    let sb = setup(config);
     let file = sb.repo.diff_unstaged(None).expect("diff").remove(0);
     sb.repo
         .apply_selection(&file, 1, None, PatchAction::Discard)
@@ -131,7 +155,7 @@ fn discard_hunk_and_lines_in_work_tree() {
 #[test]
 fn selection_errors_are_typed() {
     require_git!();
-    let sb = setup();
+    let sb = setup(Config::Clean);
     let file = sb.repo.diff_unstaged(None).expect("diff").remove(0);
     let ctx = file.hunks[0]
         .lines
@@ -149,7 +173,7 @@ fn selection_errors_are_typed() {
 #[test]
 fn stale_patch_is_rejected_by_git() {
     require_git!();
-    let sb = setup();
+    let sb = setup(Config::Clean);
     let file = sb.repo.diff_unstaged(None).expect("diff").remove(0);
     // The index moves under the diff the UI is still showing.
     sb.write("f.txt", &common::numbered_with(30, &[(3, "zzz")]));
@@ -158,10 +182,8 @@ fn stale_patch_is_rejected_by_git() {
     assert!(r.is_err());
 }
 
-#[test]
-fn whole_file_stage_unstage_discard() {
-    require_git!();
-    let sb = common::init();
+fn whole_file_stage_unstage_discard(config: Config) {
+    let sb = common::init_with(config);
     sb.write("a.txt", "a\n");
     sb.repo.stage_paths(&["a.txt"]).expect("stage");
     assert_eq!(sb.repo.status().expect("st").staged.len(), 1);

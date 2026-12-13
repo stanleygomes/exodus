@@ -297,6 +297,18 @@ pub fn parse_diff(text: &str) -> Vec<FileDiff> {
     files
 }
 
+/// Flags that pin the diff format against the user's config: fixed
+/// `a/` `b/` prefixes (beats `diff.noprefix`, `diff.mnemonicPrefix`,
+/// `diff.srcPrefix`), raw content (no textconv) and no external tool or
+/// color. Patches built from this output apply to the right file.
+pub(super) const PLAIN_DIFF: [&str; 5] = [
+    "--no-color",
+    "--no-ext-diff",
+    "--no-textconv",
+    "--src-prefix=a/",
+    "--dst-prefix=b/",
+];
+
 impl Repo {
     /// Unstaged changes (index to work tree), optionally for one path.
     pub fn diff_unstaged(&self, path: Option<&str>) -> Result<Vec<FileDiff>, GitError> {
@@ -310,7 +322,9 @@ impl Repo {
 
     /// The whole content of an untracked file as an "added" diff.
     pub fn diff_untracked(&self, path: &str) -> Result<Option<FileDiff>, GitError> {
-        let args = ["diff", "--no-color", "--no-index", "--", "/dev/null", path];
+        let mut args = vec!["diff", "--no-index"];
+        args.extend(PLAIN_DIFF);
+        args.extend(["--", "/dev/null", path]);
         let out = self.run_raw(&args, None)?;
         // `--no-index` exits 1 when the files differ.
         if out.code > 1 {
@@ -321,20 +335,16 @@ impl Repo {
 
     /// Files and diff of one commit (merges show the first-parent diff).
     pub fn show_commit(&self, rev: &str) -> Result<Vec<FileDiff>, GitError> {
-        let args = [
-            "show",
-            "--no-color",
-            "--no-ext-diff",
-            "-M",
-            "--format=",
-            rev,
-        ];
+        let mut args = vec!["show"];
+        args.extend(PLAIN_DIFF);
+        args.extend(["-M", "--format=", rev]);
         Ok(parse_diff(&self.run(&args)?.stdout_string()))
     }
 
     fn diff_with(&self, base: &[&str], path: Option<&str>) -> Result<Vec<FileDiff>, GitError> {
         let mut args = base.to_vec();
-        args.extend(["--no-color", "--no-ext-diff", "-M"]);
+        args.extend(PLAIN_DIFF);
+        args.push("-M");
         if let Some(p) = path {
             args.extend(["--", p]);
         }

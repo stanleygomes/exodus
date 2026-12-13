@@ -28,9 +28,14 @@ macro_rules! require_git {
 
 /// A runner that never reads the user's global or system git config.
 pub fn runner() -> Arc<LocalRunner> {
+    runner_with_global("/dev/null")
+}
+
+/// A runner whose "global" git config is the file at `global`.
+pub fn runner_with_global(global: &str) -> Arc<LocalRunner> {
     Arc::new(
         LocalRunner::new()
-            .with_env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .with_env("GIT_CONFIG_GLOBAL", global)
             .with_env("GIT_CONFIG_NOSYSTEM", "1")
             .with_config("user.name=Exodus Test")
             .with_config("user.email=test@example.com")
@@ -44,18 +49,54 @@ pub fn runner() -> Arc<LocalRunner> {
 pub struct Sandbox {
     pub dir: TempDir,
     pub repo: Repo,
+    /// Holds the hostile global config, when there is one.
+    pub config: Option<TempDir>,
 }
+
+/// Which global git config the sandbox runs with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Config {
+    /// None at all (`/dev/null`).
+    Clean,
+    /// Every setting known to change diff output or paths, as a user
+    /// with an exotic `~/.gitconfig` would have.
+    Hostile,
+}
+
+/// Settings that break naive diff parsing and patch building.
+const HOSTILE: &str = "[diff]\n\tnoprefix = true\n\tmnemonicPrefix = true\n\
+\tsrcPrefix = x/\n\tdstPrefix = y/\n\texternal = echo EXTERNAL\n\
+[color]\n\tui = always\n\tdiff = always\n\tstatus = always\n\
+[status]\n\tshowUntrackedFiles = no\n\
+[diff \"up\"]\n\ttextconv = tr a-z A-Z\n\
+[apply]\n\twhitespace = fix\n";
 
 /// `git init` on branch `main` in a fresh temporary folder.
 pub fn init() -> Sandbox {
+    init_with(Config::Clean)
+}
+
+/// Like [`init`] with the chosen global config.
+pub fn init_with(config: Config) -> Sandbox {
     let dir = TempDir::new().expect("tempdir");
-    let r = runner();
+    let (r, config) = match config {
+        Config::Clean => (runner(), None),
+        Config::Hostile => {
+            let cfg = TempDir::new().expect("config dir");
+            let attrs = cfg.path().join("attributes");
+            std::fs::write(&attrs, "* diff=up\n").expect("attributes");
+            let text = format!("{HOSTILE}[core]\n\tattributesFile = {}\n", attrs.display());
+            let file = cfg.path().join("gitconfig");
+            std::fs::write(&file, text).expect("gitconfig");
+            (runner_with_global(&file.display().to_string()), Some(cfg))
+        }
+    };
     let out = r
         .run(dir.path(), &["init", "-q", "-b", "main"], None)
         .expect("git init");
     assert!(out.success(), "{}", out.stderr);
     let repo = Repo::open(r, dir.path()).expect("open repo");
-    Sandbox { dir, repo }
+    Sandbox { dir, repo, config }
 }
 
 impl Sandbox {
@@ -78,6 +119,38 @@ impl Sandbox {
     /// Runs git and panics on failure; returns stdout.
     pub fn git(&self, args: &[&str]) -> String {
         self.repo.run(args).expect("git command").stdout_string()
+    }
+
+    /// The staged diff, immune to any config (plain `a/` `b/` text).
+    pub fn cached(&self, extra: &[&str]) -> String {
+        let mut args = vec![
+            "diff",
+            "--cached",
+            "--no-color",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--src-prefix=a/",
+            "--dst-prefix=b/",
+        ];
+        args.extend_from_slice(extra);
+        self.git(&args)
+    }
+
+    /// The unstaged diff, immune to any config.
+    pub fn unstaged(&self) -> String {
+        self.git(&[
+            "diff",
+            "--no-color",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--src-prefix=a/",
+            "--dst-prefix=b/",
+        ])
+    }
+
+    /// Raw content of `rel` in the index.
+    pub fn index_blob(&self, rel: &str) -> String {
+        self.git(&["cat-file", "blob", &format!(":{rel}")])
     }
 
     /// Stages everything and commits.

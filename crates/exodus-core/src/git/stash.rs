@@ -84,13 +84,27 @@ impl Repo {
 
     /// Diff of a stash, untracked files included.
     pub fn stash_diff(&self, index: usize) -> Result<Vec<FileDiff>, GitError> {
+        // `stash show` mangles `--src-prefix` on its untracked part (git
+        // 2.53 prints `ludenew` for `b/new`), so the prefixes are pinned
+        // through config overrides instead of flags.
+        let stash = reference(index);
         let args = [
+            "-c",
+            "diff.noprefix=false",
+            "-c",
+            "diff.mnemonicPrefix=false",
+            "-c",
+            "diff.srcPrefix=a/",
+            "-c",
+            "diff.dstPrefix=b/",
             "stash",
             "show",
             "-p",
             "--include-untracked",
             "--no-color",
-            &reference(index),
+            "--no-ext-diff",
+            "--no-textconv",
+            &stash,
         ];
         Ok(parse_diff(&self.run(&args)?.stdout_string()))
     }

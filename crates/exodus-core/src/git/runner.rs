@@ -95,7 +95,7 @@ impl LocalRunner {
         for var in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"] {
             cmd.env_remove(var);
         }
-        let pathspecs = if args.first() == Some(&"stash") {
+        let pathspecs = if subcommand(args) == Some("stash") {
             "GIT_NOGLOB_PATHSPECS"
         } else {
             "GIT_LITERAL_PATHSPECS"
@@ -109,6 +109,19 @@ impl LocalRunner {
         cmd.envs(self.env.iter().map(|(k, v)| (k, v)));
         cmd
     }
+}
+
+/// The git subcommand in `args`, skipping leading `-c key=value` pairs.
+fn subcommand<'a>(args: &[&'a str]) -> Option<&'a str> {
+    let mut rest = args.iter();
+    while let Some(arg) = rest.next() {
+        if *arg == "-c" {
+            rest.next();
+        } else {
+            return Some(arg);
+        }
+    }
+    None
 }
 
 impl GitRunner for LocalRunner {
