@@ -1,0 +1,59 @@
+# Execução noturna — marcos e critérios
+
+Regras gerais em [QUALITY.md](QUALITY.md). Resumo:
+
+- `make check` verde antes de todo commit; push no `main` a cada marco (CI roda).
+- Testes de integração só contra um rex server **isolado** (socket e estado
+  próprios). O Rex do dono não é tocado, nem para listar sessões.
+- Cada marco tem um tempo máximo. Estourou ou travou: registra no relatório,
+  deixa o código num estado que compila e segue para o próximo marco que não
+  depende dele.
+- Fim de cada marco: revisão por agente independente → corrige → commit.
+
+## Ordem
+
+```
+M0 → (M1 ∥ M2) → M3 → M4 → M5 → (M6 ∥ M7) → M8 → M9
+```
+
+M1 e M2 são independentes e podem rodar em paralelo (worktrees separadas). O
+resto é sequencial: cada marco usa o anterior.
+
+## Marcos
+
+| # | Marco | Pronto quando (verificável) | Tempo máx. |
+| --- | --- | --- | --- |
+| M0 | **Esqueleto**: workspace com 3 crates, `rust-toolchain.toml`, lints, `Makefile`, CI no GitHub Actions, `AGENTS.md` | `make check` verde local e no CI | 45 min |
+| M1 | **Motor (spike de risco)**: `exodus-term` compila a libghostty-vt (Zig, Ghostty em commit fixo) e expõe API segura | teste restaura um snapshot real (`GHOSTSNP`, gravado de um server isolado) e o texto da tela bate com `rex capture`. **Falhou → plano B** (`alacritty_terminal`), anotado no relatório | 2 h |
+| M2 | **Protocolo**: `exodus-proto` com control (hello, request/response, eventos com `seq`) e data stream (ticket, snapshot, bytes, mensagens de tamanho), reconexão | testes contra server isolado: criar sessão, digitar `echo oi`, ler `oi`; dois clients veem os mesmos bytes; queda e retomada sem perder byte | 2 h |
+| M3 | **Terminal na tela**: janela GPUI desenhando a grade, input por `client.key`, paste, resize + `own_block` no foco, seleção e cópia | `make run` abre um terminal funcional num server isolado; teste mede o frame | 2 h |
+| M4 | **Benchmarks** (§6 do PLAN): vazão, frame p99, tecla→frame, CPU parado, RAM com 20 abas, abertura | `make bench` gera tabela com números vs metas; meta estourada vira item do relatório (não bloqueia o resto) | 1 h |
+| M5 | **Casca**: lateral host → sessões → abas, nova/fechar/reabrir aba, arrastar para reordenar, Ctrl+Shift+K, ícone de agente vs terminal, título | testes de estado da lateral contra server isolado (criar/fechar/mover aparece na hora; mudança feita por outro client também) | 2 h |
+| M6 | **Notificações**: bell → notificação nativa (D-Bus), ponto azul na aba, clique foca a aba | teste: bell no server isolado gera chamada D-Bus (mock) e marca a aba | 45 min |
+| M7 | **Configurações** (§7.1): janela própria, salva em `~/.config/exodus/config.toml` | teste de ida e volta do arquivo; mudar fonte/tema reflete no terminal aberto | 1 h 30 |
+| M8 | **Várias máquinas**: lista de hosts, local por socket + remoto por HTTPS; status e reconexão | teste com dois servers isolados ao mesmo tempo, um derrubado e religado | 1 h 30 |
+| M9 | **Acabamento**: `.desktop`, ícone (se o logo estiver pronto), `make install` em `~/.local` | `make install` + app aparece no GNOME | 30 min |
+
+Fora desta noite: painel direito (git, árvore de arquivos), pareamento por QR,
+temas extras além de 1 claro + 1 escuro.
+
+## Riscos conhecidos
+
+- **M1 é o ponto crítico.** Se a libghostty-vt não ler o snapshot do Rex, o plano
+  B funciona, mas pode perder ou duplicar um pedaço de saída na hora de conectar.
+- **API do GPUI instável**: versão travada; problema de compatibilidade vira
+  item do relatório, não upgrade no meio da noite.
+- **Visual**: o app abre janelas na sessão gráfica do dono durante a noite
+  (servers isolados, nada de sessões reais). A validação visual final é do dono,
+  de manhã.
+
+## Relatório da manhã (`docs/REPORT.md`)
+
+1. Resumo em 5 linhas: o que dá pra usar agora.
+2. Como rodar (`make run`), e como apontar pro Rex real.
+3. Tabela de marcos: ✅ / ⚠️ parcial / ❌, com o motivo.
+4. Desempenho: tabela de números vs metas.
+5. `make check` e CI: resultado.
+6. Decisões tomadas sozinho durante a noite (com o porquê) — para o dono
+   aprovar ou reverter.
+7. Próximos passos sugeridos.

@@ -132,6 +132,7 @@ editor de tema.
 
 ## 8. Execução noturna (regras)
 
+- Marcos, ordem e critérios: [EXECUTION.md](EXECUTION.md)
 - Padrões de código e organização: [QUALITY.md](QUALITY.md) — `make check` verde
   é condição de todo commit.
 - Testes de integração sobem um rex server **próprio** (outro socket e estado,

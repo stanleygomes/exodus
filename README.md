@@ -11,6 +11,7 @@ terminal por aba; as mesmas sessões que aparecem no Rex do Mac e do iPhone.
 - [Plano](docs/PLAN.md)
 - [Design](docs/DESIGN.md)
 - [Qualidade e organização](docs/QUALITY.md)
+- [Execução (marcos)](docs/EXECUTION.md)
 - [Protocolo do Rex (Fase 0)](docs/phase0/SPEC.md)
 
 Licença: [MIT](LICENSE).
