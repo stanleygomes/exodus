@@ -6,8 +6,13 @@ runtime async. Referência do protocolo: `docs/phase0/SPEC.md`.
 ## API
 
 - `Endpoint::Unix(path)` / `Endpoint::default_local()`; `Endpoint::Https(url)`
-  existe mas devolve `Error::Unsupported` até o M8 (entra como outro
-  `Connector`, sem mexer no resto).
+  (`https://host[:porta]`, ex. `https://rex.example.ts.net`) com TLS (rustls)
+  e as raízes da Mozilla (`webpki-roots`; o certificado do Tailscale é Let's
+  Encrypt); `Endpoint::HttpsWithCa { url, ca_der }` confia só numa CA (privada
+  ou de teste). Mesmo cliente WebSocket, mesmos `/api/control` e `/api/data`,
+  mesma reconexão. Erros tipados: `InvalidUrl`, `Dns`, `Refused`,
+  `TimedOut`, `Tls`, `Unauthorized { status: 401|403, message }` (fora do
+  tailnet/ACL) e `Incompatible` (close 1008 `no common API revision`).
 - `Control::connect` / `connect_async` / `connect_with_token`: hello com
   `api_revision` 31, welcome, `reconnect_token`, `resumed`.
 - `Control::request(method, payload)` genérico + helpers tipados (`bootstrap`,
@@ -56,15 +61,20 @@ executor) só faz `.await`. Motivos:
 - Poucas conexões (1 control por máquina + 1 data por terminal visível):
   thread por conexão custa pouco.
 
-Para TLS (M8) o `Connector` precisa entregar leitura e escrita separadas
-(ex.: rustls com lock curto ou socket não bloqueante).
+TLS: a sessão rustls fica num mutex que só é segurado para cifrar/decifrar
+em memória; a leitura espera o socket **sem** o lock, então a escrita (tecla)
+nunca espera atrás dela. Timeouts: 10 s para conectar, para o handshake TLS e
+para o upgrade HTTP; depois, 300 s de silêncio total (o server manda ping a
+cada 120 s) derrubam a conexão e cai na reconexão normal. Escrita: 5 s.
 
 ## Dependências
 
 `async-channel` (canais sem runtime), `serde`/`serde_json` (JSON),
 `base64` (ticket e chave WebSocket), `sha1_smol` (`Sec-WebSocket-Accept`),
-`getrandom` (máscara e chave), `bytes` (`Output`), `thiserror`, `tracing`.
-Teste: `pollster` (`block_on`).
+`getrandom` (máscara e chave), `bytes` (`Output`), `thiserror`, `tracing`,
+`rustls` (TLS; provider aws-lc-rs, o padrão dele, porque o de ring está
+obsoleto desde 0.23.48 e o aws-lc já compila no build da ghostty-vt) e
+`webpki-roots` (raízes). Teste: `pollster` (`block_on`), `rcgen` (CA de teste).
 
 ## Testes
 
@@ -75,6 +85,10 @@ Teste: `pollster` (`block_on`).
   --config <tmp>/init.lua --restore=false --exit-empty` e encerra no fim. Sem
   `rex` = falha (nunca usa o server do dono). `REX_BIN` troca o binário. No CI
   o rex vem de `scripts/proto-install-rex.sh`.
+- Remoto: `tests/remote.rs` põe na frente do server isolado um proxy TLS
+  do próprio teste (CA descartável do `rcgen`, `https://localhost:<porta>`)
+  e roda control, data, queda com retomada no byte exato, token de
+  reconexão e os erros tipados. O Rex não tem listener TLS próprio.
 - Obs.: `--listen unix:<path>` (sem `//`) é recusado pelo rex 1.0.1; use
   `unix://<path absoluto>`.
 
@@ -86,3 +100,49 @@ não testado), `id`, `kind`, `progress`, `app`, e `msg`/`title` **em base64**. E
 `printf '\033]7501;state=working:app=cargo:msg=aGk=\007'`. OSC 9
 (`\033]9;texto\007`) e 777 (`\033]777;notify;T;B\007`) viram
 `desktop_notification`.
+
+## Remoto: Tailscale e pareamento (verificado no rex 1.0.1)
+
+**Como o server aceita remoto** (`rex server run --help` + `/llms.txt`):
+
+- Não existe listener TLS no Rex. TCP puro (`--extra-listen 127.0.0.1:P`)
+  só sobe com `--allow-anonymous` (todo mundo com acesso total): não usar.
+- `--tailscale`: nó tsnet embutido, HTTPS na 443 com certificado Let's
+  Encrypt em `https://<hostname>.<tailnet>.ts.net` (padrão `rex`). Liga em
+  runtime com `server.tailscale.enable`; estado e URL em `server.status` e no
+  evento `tailscale_status_changed` (`https.state` = `available`, `https.url`).
+- `--extra-listen tailnet://:PORTA` ou `tailnet-serve`: usa o tailscaled da
+  máquina.
+- Autenticação remota: identidade Tailscale (WhoIs), sem token nem senha.
+  Padrão: só o dono do nó; `--tailscale-allow-tailnet-members` /
+  `--tailnet-allow-identified` abrem para o tailnet (ACL). Quem não passa
+  recebe **403** com `{"error": "..."}` em toda requisição
+  (`Error::Unauthorized`). `client.identity` diz `kind: tailscale`,
+  `transport: tailscale`.
+
+**Pareamento (`server.pairing.*`)**, testado num server isolado:
+
+- `open {name}` devolve um link `rex://pair?a=…&n=<nome>&t=<token único>`
+  (vira QR), válido 5 min e para um só aparelho. O aparelho pede, os dois
+  mostram um código de 6 dígitos e o dono confirma com `confirm {device_id}`
+  (ou `reject`). `remove` despareia; `close` fecha a janela. Não há evento:
+  é preciso consultar `server.status` (`pairing.request`, `pairing.devices`).
+- Todos os `server.pairing.*` (e o campo `pairing` do `server.status`) só
+  funcionam pelo **socket Unix local**; por TCP/Tailscale dão 403.
+- O transporte **não é HTTPS**: ao abrir, o server sobe um túnel WireGuard
+  próprio (wgengine/magicsock do Tailscale embutidos no binário) que passa
+  por relays da Superlogical (`relays.superlogical.com`, lista em JSON),
+  com chave própria e chave pré-compartilhada. O aparelho é identificado
+  por `nodekey:<64 hex>`; `kind: paired_device`, `transport: pairing`. O
+  `a=` do link é um blob binário com o endereço do túnel.
+- Dispensa estar no tailnet, mas o client precisa falar esse túnel
+  (WireGuard + DERP + disco + o pedido de pareamento), e esse protocolo
+  **não está documentado** no `/llms.txt`.
+- `rex server tailscale pair` é outra coisa: um QR só com o endereço do
+  tailnet, sem segredo nenhum; o outro aparelho precisa estar no tailnet.
+
+**Recomendação: tailnet na v1.** Já funciona com o que existe (os hosts do
+dono já estão no Tailscale), é HTTPS documentado e está implementado aqui.
+Pareamento fica para depois da v1 e só se a Superlogical documentar o
+protocolo do túnel; implementar exigiria engenharia reversa e uma pilha
+WireGuard/DERP inteira.
