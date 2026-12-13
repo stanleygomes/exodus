@@ -223,6 +223,17 @@ impl Root {
             return GitTarget::default();
         };
         let tab = self.ws.tab(key);
+        // Aba de editor (arquivo desta máquina): o repositório do arquivo.
+        if let Some(crate::workspace::TabKind::Editor { path, .. }) = tab.map(|t| &t.kind) {
+            let dir = std::path::Path::new(path)
+                .parent()
+                .map(|d| d.to_string_lossy().into_owned());
+            return GitTarget {
+                remote: false,
+                dir,
+                process: None,
+            };
+        }
         let process = tab.and_then(|t| t.process.as_ref());
         let local = self
             .hosts
