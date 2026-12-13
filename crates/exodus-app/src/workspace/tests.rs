@@ -374,3 +374,39 @@ fn arrastar_aba_aplica_a_ordem_antes_do_server() {
         .collect();
     assert_eq!(now, ["window:2", "window:1"]);
 }
+
+#[test]
+fn eco_da_acao_local_e_releitura_depois_de_gap() {
+    let mut ws = Workspace::new();
+    ws.add_host(H, "desktop");
+    let summary = |id: &str| SessionSummary {
+        session_id: SessionId(id.into()),
+        label: id.into(),
+    };
+    let id = |s: &str| SessionId(s.into());
+    ws.set_sessions(H, &[summary("a"), summary("b"), summary("c")]);
+    let ids = |ws: &Workspace| -> Vec<String> {
+        ws.host(H)
+            .unwrap()
+            .sessions
+            .iter()
+            .map(|s| s.id.to_string())
+            .collect()
+    };
+    // Arraste aplicado na hora; o eco do server (`session_moved`) não
+    // move de novo.
+    ws.move_session(H, &id("c"), Some(&id("a")));
+    assert_eq!(ids(&ws), ["c", "a", "b"]);
+    let echo = Event::SessionMoved {
+        session_id: id("c"),
+        before_session_id: Some(id("a")),
+    };
+    assert!(ws.apply_event(H, &echo).is_empty());
+    assert_eq!(ids(&ws), ["c", "a", "b"]);
+    // Eventos perdidos (`Gap`): a lista relida manda, pedindo attach de
+    // cada sessão (as novas também).
+    let fx = ws.set_sessions(H, &[summary("b"), summary("d"), summary("c")]);
+    assert_eq!(ids(&ws), ["b", "d", "c"]);
+    assert_eq!(fx.len(), 3);
+    assert!(fx.iter().all(|e| matches!(e, Effect::Attach { .. })));
+}

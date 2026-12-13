@@ -18,6 +18,7 @@ pub mod find;
 pub mod icons;
 pub mod net;
 pub mod order;
+pub mod requests;
 mod view;
 
 use exodus_core::detect::{Detection, ForegroundProcess};

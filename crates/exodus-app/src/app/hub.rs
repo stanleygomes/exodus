@@ -7,7 +7,6 @@
 //! Por enquanto só o host local (socket unix); o modelo aceita vários e o
 //! remoto entra no M8.
 
-use std::collections::HashSet;
 use std::time::Duration;
 
 use exodus_proto::{Control, ControlEvent, Endpoint, Event, EventMsg, EventScope, SessionId};
@@ -16,6 +15,7 @@ use gpui::{AsyncApp, Context, Task, WeakEntity};
 use super::Root;
 use crate::connection;
 use crate::workspace::net::{self, Outcome};
+use crate::workspace::requests::{Kind, Next, Requests, Ticket};
 use crate::workspace::{Effect, HostStatus, TabKey};
 
 /// Uma máquina e sua conexão.
@@ -25,9 +25,8 @@ pub(super) struct HostConn {
     pub control: Option<Control>,
     connect: Option<Task<()>>,
     events: Option<Task<()>>,
-    /// `session.view` em andamento, e sessões que mudaram durante.
-    inflight: HashSet<SessionId>,
-    dirty: HashSet<SessionId>,
+    /// `session.attach`/`session.view` em andamento e na espera.
+    requests: Requests,
 }
 
 impl HostConn {
@@ -38,8 +37,7 @@ impl HostConn {
             control: None,
             connect: None,
             events: None,
-            inflight: HashSet::new(),
-            dirty: HashSet::new(),
+            requests: Requests::default(),
         }
     }
 }
@@ -105,8 +103,7 @@ impl Root {
         let Some(i) = self.host_index(id) else { return };
         tracing::info!(host = %id, "host conectado");
         self.hosts[i].control = Some(control.clone());
-        self.hosts[i].inflight.clear();
-        self.hosts[i].dirty.clear();
+        self.hosts[i].requests.reset();
         self.ws.set_status(id, HostStatus::Online);
         let rx = control.events();
         let host = id.to_owned();
@@ -213,8 +210,8 @@ impl Root {
         }
     }
 
-    /// Roda um pedido do modelo. `session.view` vai um por sessão de cada
-    /// vez: uma mudança no meio pede outro no fim.
+    /// Roda um pedido do modelo. `session.attach`/`session.view` passam
+    /// pela fila do host ([`Requests`]): um por sessão de cada vez.
     fn run_effect(&mut self, effect: Effect, cx: &mut Context<Self>) {
         let host = match &effect {
             Effect::Attach { host, .. }
@@ -231,35 +228,67 @@ impl Root {
             }
             return;
         };
-        if let Effect::Attach { session, .. } | Effect::FetchView { session, .. } = &effect
-            && !self.hosts[i].inflight.insert(session.clone())
-        {
-            self.hosts[i].dirty.insert(session.clone());
-            return;
+        let ticket = match &effect {
+            Effect::Attach { session, .. } => self.hosts[i].requests.start(session, Kind::Attach),
+            Effect::FetchView { session, .. } => self.hosts[i].requests.start(session, Kind::View),
+            _ => None,
+        };
+        if ticket.is_none() && matches!(effect, Effect::Attach { .. } | Effect::FetchView { .. }) {
+            return; // espera o pedido em andamento
         }
         let fut = net::request(&control, effect);
         cx.spawn(async move |this, cx| {
             let outcome = fut.await;
-            let _ = this.update(cx, |r, cx| r.outcome_arrived(&host, outcome, cx));
+            let _ = this.update(cx, |r, cx| r.outcome_arrived(&host, ticket, outcome, cx));
         })
         .detach();
     }
 
-    fn outcome_arrived(&mut self, host: &str, outcome: Outcome, cx: &mut Context<Self>) {
-        let session = match &outcome {
-            Outcome::View { session, .. } => Some(session.clone()),
-            _ => None,
+    fn outcome_arrived(
+        &mut self,
+        host: &str,
+        ticket: Option<Ticket>,
+        outcome: Outcome,
+        cx: &mut Context<Self>,
+    ) {
+        let next = match (&ticket, self.host_index(host), &outcome) {
+            (Some(t), Some(i), Outcome::View { view, .. }) => {
+                self.hosts[i].requests.finish(t, view.is_ok())
+            }
+            _ => Next::Apply,
         };
+        if next == Next::Stale {
+            return;
+        }
         let fx = self.ws.apply_outcome(outcome);
         self.run_effects(fx, cx);
-        if let (Some(session), Some(i)) = (session, self.host_index(host)) {
-            self.hosts[i].inflight.remove(&session);
-            if self.hosts[i].dirty.remove(&session) {
-                let host = host.to_owned();
-                self.run_effect(Effect::FetchView { host, session }, cx);
-            }
+        if let Some(t) = ticket {
+            self.after_view(host, t.session, next, cx);
         }
         self.model_changed(cx);
+    }
+
+    /// Depois de uma view: manda o pedido que esperava, ou refaz o
+    /// `Attach` que falhou (se a sessão ainda existe).
+    fn after_view(&mut self, host: &str, session: SessionId, next: Next, cx: &mut Context<Self>) {
+        let host = host.to_owned();
+        match next {
+            Next::ApplyThen(Kind::Attach) => self.run_effect(Effect::Attach { host, session }, cx),
+            Next::ApplyThen(Kind::View) => self.run_effect(Effect::FetchView { host, session }, cx),
+            Next::RetryAttach(n) => {
+                tracing::warn!(host, attempt = n, "attach falhou: tentando de novo");
+                cx.spawn(async move |this, cx| {
+                    cx.background_executor().timer(backoff(n)).await;
+                    let _ = this.update(cx, |r, cx| {
+                        if r.ws.session(&host, &session).is_some() {
+                            r.run_effect(Effect::Attach { host, session }, cx);
+                        }
+                    });
+                })
+                .detach();
+            }
+            Next::Apply | Next::Stale => {}
+        }
     }
 
     /// A aba existe no modelo e tem bloco?
