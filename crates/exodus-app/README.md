@@ -27,7 +27,7 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
 | `src/connection/` | cola proto ↔ term sem UI: escolher sessão/bloco, aplicar o stream no `Term`, tema (texto → `Rgb`) |
 | `src/terminal_view/` | a vista: `link.rs` (stream), `control.rs` (eventos, dono, reconexão), `retry.rs`/`resize.rs` (políticas sem UI, testadas), `element.rs` + `cache.rs` (pintura), `runs.rs`, `input.rs`/`keys.rs`/`ime.rs`/`paste.rs` (entrada; `ime.rs` também pinta o preedit), `blink.rs` (timer do pisca), `selection.rs`, `metrics.rs`, `font.rs`, `find/` (busca, Ctrl+Shift+F) |
 | `src/workspace/` | modelo da lateral **sem GPUI** (testado sem janela): `apply.rs` (eventos, views, dados da aba), `icons.rs` (`exodus-core::detect` + `list_dir`), `order.rs` (Manual/Nome/Atividade, arrastar), `view.rs` (view do Rex → abas), `panes.rs` (painéis de abas com splits), `editors.rs` (abas locais), `requests.rs` (fila por sessão), `find.rs` (busca global), `net.rs` (pedidos de cada efeito e ações com desfazer), `agents.rs` (eventos → `exodus-core::agents`, Ctrl+Shift+J), `elapsed.rs` (textos de tempo) |
-| `src/app/` | a janela: `hub.rs` (um control por host), `fleet.rs` (lista de hosts, remotos, tela Hosts), `tabs.rs` (vistas vivas), `editors.rs` (abas de editor na casca), `path_open.rs` (caminho clicado no terminal), `actions.rs` (atalhos e cliques), `chrome.rs` (decoração própria), `sidebar.rs`/`rows.rs`/`pane.rs`, `badge.rs` (ícone da aba, empilhado com splits), `pane_menu.rs` (menu dos painéis), `drag.rs`, `card.rs`, `hidden.rs` (aba escondida que pesa), `confirm.rs`/`quit.rs`, `settings_link.rs`, `panel.rs` (painel: abrir, borda, config), `search.rs`, `menu.rs`, `theme.rs` + `theme/light.rs` (tokens, regras do vidro, modo claro), `keys.rs`, `tour.rs`, `agents.rs` (notificações, dock, histórico, relógio), `attention.rs`, `history_tip.rs` |
+| `src/app/` | a janela: `hub.rs` (um control por host), `fleet.rs` (lista de hosts, remotos, tela Hosts), `tabs.rs` (vistas vivas), `editors.rs` (abas de editor na casca), `path_open.rs` (caminho clicado no terminal), `actions.rs` (atalhos e cliques), `chrome.rs` (decoração própria), `sidebar.rs`/`rows.rs`/`pane.rs`, `tabstrip.rs` + `strip_tip.rs` (barra de abas), `badge.rs` (ícone da aba, empilhado com splits), `pane_menu.rs` (menu dos painéis), `drag.rs`, `card.rs`, `hidden.rs` (aba escondida que pesa), `confirm.rs`/`quit.rs`, `settings_link.rs`, `panel.rs` (painel: abrir, borda, config), `search.rs`, `menu.rs`, `theme.rs` + `theme/light.rs` (tokens, regras do vidro, modo claro), `keys.rs`, `tour.rs`, `agents.rs` (notificações, dock, histórico, relógio), `attention.rs`, `history_tip.rs` |
 | `src/text_edit/` | editor de texto reutilizável (notas e o editor de arquivos). Sem GPUI: `buffer.rs` (rope, diário de trocas), `model.rs` + `history.rs` (várias seleções, transações, desfazer), `edit.rs`, `ops.rs` (comentar, mover/duplicar linha, recuo, Ctrl+D, ir para linha), `search.rs`, `measure.rs` (larguras: mono por caractere, proporcional pela linha moldada), `layout.rs` (quebra **incremental por linha**), `highlight.rs` (trait do realce), `keys.rs`. GPUI: `view.rs`, `commands.rs`, `input.rs`, `ime.rs`, `element.rs`, `gutter.rs` (números e marcas do git), `blink.rs` (pisca do cursor) |
 | `src/editor/` | abas de editor (M12). Sem GPUI: `lang.rs` (linguagem pelo nome/shebang), `syntax/` (tree-sitter: gramáticas sob demanda, captura → cor do tema, realce incremental), `file.rs` (ler/gravar, binário, grande, mudança de fora), `saved.rs` (lista salva), `path_link.rs` (caminhos na tela do terminal), `keys.rs` (mapa `editor.*` → comando), `changes.rs` (diff e marcas do git). GPUI: `tab.rs` (a aba), `actions.rs` (salvar, vigiar, avisos), `find_bar.rs` (Ctrl+F/H/G), `diff_pane.rs` + `diff_rows.rs` ("ver mudanças"), `style.rs` |
 | `src/notes/` | notas globais: `state.rs` (camada sem GPUI sobre `exodus-core::notes`), `markdown.rs` (realce), `preview.rs` (pulldown-cmark → blocos), `watch.rs` (notify), `index.rs` (busca global), vista em `view.rs`/`list.rs`/`page.rs` |
@@ -157,8 +157,8 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   confirmação (`app/confirm.rs`) e manda `session.destroy` com
   `undoable`; o Rex guarda a sessão inteira (tudo rodando) ~1 min e o
   `client.undo_close` a devolve com o mesmo ID (testado contra o server
-  isolado). O × do cartão fica do lado oposto ao × da janela e só aparece
-  com o mouse no cabeçalho.
+  isolado). Fechar fica na lateral, nas pílulas e no atalho; a barra
+  com a lateral aberta não tem ×.
 - **Abas de editor (M12):** `TabKind::Editor` (abas locais, ID
   `local:editor:N`, que nunca vão ao Rex e sobrevivem às views). Abertura
   leve: janela, lateral, conexão e a aba focada; nada pesado no caminho.
@@ -173,7 +173,7 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   do Simple Icons 16.41 ou, onde ele é share-alike ou não tem a marca, do
   Devicon 2.18 (`crate::icons`, embutido; o GPUI rasteriza só o que
   aparece) em branco ou preto sobre a cor da marca, com gradiente e borda
-  de 1 px; terminal genérico = `>_` verde em SVG (`assets/ui/prompt.svg`);
+  de 1 px, quadrado travado (mín. = máx.) e cantos de 22%; terminal genérico = `>_` verde em SVG (`assets/ui/prompt.svg`);
   sem SVG, a sigla de `workspace::icons::glyph`. Cores do core conferidas
   com o pacote oficial (teste `icons.rs`).
 - **Abas com splits** (feitos no Mac/iPhone): a aba mostra só o bloco
@@ -191,6 +191,24 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   lateral a 94% (mínimo 90%); terminal sempre opaco; flutuantes com vidro
   desenhado a 90%. Contraste ≥ 4,5:1 no pior caso testado em `theme.rs`,
   nos dois modos.
+- **Barra de título** (`app/card.rs`): lateral aberta = `sessão › nome
+  — título`; recolhida (Ctrl+Shift+B) = abrir lateral, as abas da sessão
+  atual como pílulas (`app/tabstrip.rs`), `+` e, nos dois modos, o botão
+  do painel (aceso aberto, dica "Painel (Ctrl+Shift+E)"). Pílula: 32 px,
+  largura do conteúdo entre 132 e 240 px; clique troca, × no hover e
+  botão do meio fecham (`close_tab`), arrastar reordena (`Dragged` da
+  lateral, `move_window`), marcas de `rows::state_marks`, ícone cinza
+  quando inativa. Sem espaço, a fila rola (roda vertical vira
+  horizontal) e `follow_strip` rola até a ativa quando ela muda, então
+  aba nova aparece na hora. A pílula segura o `mouse_down` esquerdo (o
+  clique e o arrasto dela rodam antes) para a barra não mover a janela.
+  Hover = `app/strip_tip.rs` (nome, tempo do agente e os painéis com
+  caminho e estado).
+- **Nome da aba:** rótulo dado à janela; senão, com agente ou programa
+  no primeiro plano, o título do terminal (OSC 0/2) e o ícone diz quem é
+  (`order::titled`); senão processo/shell + caminho. Título de shell
+  parado não conta (só copia a pasta). A linha mostra só `•••`; o tempo
+  vai para a dica.
 - **Janela:** `WindowDecorations::Client`; botões pelo `cx.button_layout()`
   (o GPUI lê o `button-layout` do portal), arrastar/duplo clique/menu na
   área vazia do topo, bordas de redimensionar próprias. Solta: faixa de
@@ -402,7 +420,7 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   registro raiz (id vazio) conta. Estado lido na abertura ou na
   releitura (`terminal.program_status`) não notifica nem grava `done`
   velho, mas retira a notificação de quem saiu de `blocked`.
-- **Linha:** `working` = `•••` animado + tempo; `blocked` = selo laranja
+- **Linha:** `working` = `•••` animado (o tempo só na dica); `blocked` = selo laranja
   com o motivo (pergunta/permissão/login), a `msg` no lugar do caminho e
   "há N min"; `done` = ✓ até ver (foco **com a janela ativa**); `error` =
   selo vermelho. Relógio só com aba visível trabalhando (400 ms, animação)
@@ -579,6 +597,11 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   adicionar (nome + endereços com vírgula), renomear e remover (com
   confirmação). Validação local igual à do server (`HostSync::resolve`);
   declarados no config do Rex = somente leitura; `diagnostics` aparecem.
+  "Esta máquina" também tem Renomear: o Rex 1.0.1 não tem rótulo para o
+  próprio server (`server.status` não traz, `home.label` vem vazio e não
+  há método), então o nome vai em `[hosts] this_machine_label` do
+  `config.toml` (só a seção); vazio = hostname. Lateral, busca e tela
+  Hosts usam ele (`Root::rename_local`).
   Edição = `hosts.put`/`hosts.remove` no Rex local; no `conflict` relê a
   lista e resolve a mesma edição uma vez (nome em uso de verdade vira
   erro na tela).

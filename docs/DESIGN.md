@@ -10,14 +10,37 @@ Seguir o **espírito** (layout, ritmo, sobriedade), desenhado por nós: nada de 
 - **Área do terminal = cartão inset**: margem ~8 px da borda da janela, cantos
   arredondados (~10 px), borda de 1 px sutil. É o que dá a cara "Apple".
 - **Barra de título faz o papel do cabeçalho do cartão** (QA visual,
-  2026-12-13): ícone + `sessão › nome — título` + "fechar" no hover, e os
-  botões da janela. Um cabeçalho dentro do cartão repetia a mesma linha e
+  2026-12-13): ícone + `sessão › nome — título` e os botões da janela. Sem
+  × ao lado do título (dono, 2026-12-13: parecia solto; fechar fica na
+  lateral, nas pílulas e no Ctrl+Shift+W). Um cabeçalho dentro do cartão repetia a mesma linha e
   roubava 30 px do terminal; o `mockup-v1.html` já fazia assim. No Rex o
   cabeçalho fica dentro do cartão porque os botões do macOS estão na lateral.
 - **Barra de título própria** (client-side decorations): botões de janela na
   posição do `button-layout` do GNOME (hoje à direita), desenhados no estilo do
   app; ícones: recolher lateral, `+` nova aba. Sem tecla Command: atalhos em
   Ctrl+Shift (PLAN.md §9).
+- **Botão do painel** (dono, 2026-12-13): à direita, antes dos botões da
+  janela, nos dois modos da barra: ícone "sidebar right" (SVG nosso, mesmo
+  traço), dica "Painel (Ctrl+Shift+E)", aceso com o painel aberto.
+- **Lateral recolhida = barra de abas** (dono, 2026-12-13; ref:
+  `mac/IMG_8012`, `IMG_8014`). Com a lateral aberta a barra fica como
+  acima. Recolhida (Ctrl+Shift+B), a barra mostra: abrir lateral, as abas
+  da **sessão atual** como pílulas, `+` (Ctrl+Shift+T), painel e os botões
+  da janela.
+  - Pílula de 32 px, texto de 15 px, ícone de 18 px + nome + caminho
+    apagado (sem caminho quando o nome é o título); largura do conteúdo
+    entre 132 e 240 px. A ativa tem fundo destacado e ícone colorido; as
+    outras, ícone cinza e texto apagado.
+  - Clique troca; × no hover e botão do meio fecham (as mesmas regras e
+    confirmação da lateral); arrastar reordena (a ordem do server, igual à
+    da lateral). Marcas de estado: `•••`, selo de espera, ✓, erro; ícone
+    empilhado e ponto de aviso como na lateral.
+  - Hover abre o balão: nome da aba, há quanto tempo o agente está no
+    estado, e os painéis (ícone, título, caminho `~/…`, estado à direita:
+    Trabalhando/Esperando/Pronto/Erro).
+  - Não coube: a fila rola (roda do mouse) e a ativa sempre fica à vista;
+    aba nova aparece e é focada na hora. Área vazia da barra arrasta a
+    janela, duplo clique maximiza. Ctrl+Shift+PgUp/PgDn e Alt+N seguem.
 - Terminal com respiro interno generoso (~12 px), fonte mono, sem barra de rolagem
   visível até rolar.
 - **Vidro (decidido 2026-12-13)**: ver seção "Vidro" abaixo. O cartão do
@@ -122,6 +145,9 @@ Desligado, e intensidade da transparência.
     Arrastar enquanto um deles está ativo troca para Manual a partir da ordem
     que está na tela.
 - Hosts: sempre na ordem manual (arrastar).
+- **Nome desta máquina** (dono, 2026-12-13): o hostname, a menos que o dono
+  renomeie em Configurações › Hosts (`[hosts] this_machine_label`; o Rex não
+  tem rótulo para o próprio server, e o apelido do iPhone fica no aparelho).
 - Clicar no cabeçalho do host ou da sessão recolhe/abre.
 - **Host fora do ar** (dono, 2026-12-13): etiqueta "offline"/"erro" no
   cabeçalho; embaixo, o porquê em **até 2 linhas** (o texto inteiro na dica)
@@ -134,7 +160,11 @@ Desligado, e intensidade da transparência.
 ## Linha da aba: ícone + rótulo (ref: `ios/IMG_8022`, `mac/IMG_8018`)
 
 Formato da linha: **ícone · nome · caminho apagado** (`Antigravity ~/…/solomon`,
-`zsh ~/…/gmb`). Caminho sempre com `~` no lugar do home e cortado **no meio**,
+`zsh ~/…/gmb`). **Nome como no Rex** (dono, 2026-12-13): quando o
+programa (agente ou runtime) pôs um título no terminal (OSC 0/2), o título
+é o nome e o ícone diz quem é ("Contexto rex-linux-client" com o ícone do
+Claude), sem caminho; título de shell parado não conta. Nome dado à janela
+vence os dois. Caminho sempre com `~` no lugar do home e cortado **no meio**,
 guardando o fim (`~/…/exodus-demo`): a mesma regra vale no editor, no Git e na
 busca (`path_text.rs`). Num agente com título, o título no lugar do caminho.
 O rótulo automático do Rex (`Window 698ce153`) nunca aparece: vale o nome do
@@ -178,7 +208,8 @@ nossos (traço de 1,5 px, grade de 16), nunca glifo de fonte.
 
 - Glifos do **Simple Icons** (simpleicons.org, SVG CC0) em **branco**, sobre
   **fundo na cor da marca** (o próprio Simple Icons fornece o hex), num
-  quadradinho arredondado (squircle) como no iOS. Agentes: logo em cores sobre
+  quadradinho arredondado (squircle) como no iOS: 1:1 exato (lado travado),
+  cantos de ~22%, glifo centralizado sem esticar. Agentes: logo em cores sobre
   branco, como o Antigravity no print, quando a marca é colorida.
 - Embutidos no binário (SVG → atlas na GPU), mapa `tecnologia → (svg, cor)` num
   arquivo de dados único, fácil de estender.
@@ -186,7 +217,8 @@ nossos (traço de 1,5 px, grade de 16), nunca glifo de fonte.
 
 ### Estados da linha
 
-- `•••` animado = **agente trabalhando** (`program_status` = `working`; ver seção Agentes).
+- `•••` animado = **agente trabalhando** (só os pontos, como no Rex; o
+  tempo fica na dica) (`program_status` = `working`; ver seção Agentes).
 - Ícone empilhado (cartões atrás) = a aba tem mais de um painel (splits feitos
   em outro client); o Linux mostra só o focado. Cartões do mesmo tamanho,
   mais escuros, deslocados 3 px para cima e para a direita (a borda só de
@@ -225,7 +257,7 @@ e o Claude Code faz isso nativamente (verificado ao vivo: `state: working`,
 
 | Estado (`state`) | Visual | Notifica? |
 | --- | --- | --- |
-| `working` | `•••` animado + tempo decorrido ("12 min") | não |
+| `working` | `•••` animado (tempo decorrido só na dica) | não |
 | `blocked` (`permission`/`question`/`auth`) | selo laranja "precisa de você" | **sim** |
 | `done` | ✓ verde até você focar a aba | **sim** (se a janela não está focada) |
 | `error` | selo vermelho | **sim** |
