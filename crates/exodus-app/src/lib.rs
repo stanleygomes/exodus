@@ -13,6 +13,7 @@ pub mod bench;
 pub mod cli;
 pub mod connection;
 pub mod glass;
+pub mod notes;
 pub mod notify;
 pub mod power;
 pub mod probe;

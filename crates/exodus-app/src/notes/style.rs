@@ -1,0 +1,69 @@
+//! Aparência das notas: estilos do editor e dos campos (sempre opacos) e
+//! um botão de texto pequeno.
+
+use gpui::{
+    Div, InteractiveElement, MouseButton, ParentElement, SharedString, Stateful, Styled, div, px,
+};
+
+use crate::app::theme::{ACCENT, CARD_BG, HOVER, TEXT, TEXT_DIM, UI_FONT};
+use crate::text_edit::{EditorStyle, rgba_color};
+
+/// Fundo opaco dos campos (um tom acima do cartão).
+pub const FIELD_BG: u32 = 0x1c1d_22ff;
+/// Seleção no editor (azul do destaque a 33%).
+const SELECTION: u32 = 0x3b82_f655;
+
+/// O editor da nota: mono, opaco (regra do vidro), Tab = 2 espaços.
+#[must_use]
+pub fn editor(mono: &SharedString) -> EditorStyle {
+    EditorStyle {
+        font_family: mono.clone(),
+        font_size: 13.0,
+        line_height: 20.0,
+        padding: 12.0,
+        background: (CARD_BG << 8) | 0xff,
+        text: TEXT,
+        caret: ACCENT,
+        selection: SELECTION,
+        placeholder: Some("Escreva em Markdown…".into()),
+        placeholder_color: TEXT_DIM,
+        indent: "  ",
+        single_line: false,
+    }
+}
+
+/// Campo de uma linha (busca, renomear).
+#[must_use]
+pub fn field(hint: &'static str) -> EditorStyle {
+    EditorStyle {
+        font_family: UI_FONT.into(),
+        font_size: 12.5,
+        line_height: 18.0,
+        padding: 5.0,
+        background: FIELD_BG,
+        text: TEXT,
+        caret: ACCENT,
+        selection: SELECTION,
+        placeholder: Some(hint.into()),
+        placeholder_color: TEXT_DIM,
+        indent: "",
+        single_line: true,
+    }
+}
+
+/// Botão de texto pequeno.
+pub fn button(id: impl Into<gpui::ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
+    div()
+        .id(id)
+        .flex_none()
+        .h(px(24.0))
+        .px(px(7.0))
+        .rounded(px(6.0))
+        .flex()
+        .items_center()
+        .text_size(px(12.0))
+        .text_color(rgba_color(TEXT_DIM))
+        .hover(|s| s.bg(rgba_color(HOVER)).text_color(rgba_color(TEXT)))
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .child(label.into())
+}

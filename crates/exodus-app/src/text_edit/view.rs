@@ -37,6 +37,8 @@ pub struct EditorStyle {
     pub placeholder_color: u32,
     /// O que o Tab insere.
     pub indent: &'static str,
+    /// Campo de uma linha: Enter avisa `Submit` e colar junta as linhas.
+    pub single_line: bool,
 }
 
 /// O que o editor avisa a quem o usa.
@@ -46,6 +48,8 @@ pub enum EditorEvent {
     Changed,
     /// Esc com o foco no editor.
     Escape,
+    /// Enter num campo de uma linha.
+    Submit,
 }
 
 /// Unidade da seleção com o mouse (clique simples, duplo, triplo).
@@ -131,6 +135,11 @@ impl TextEditor {
         cx.notify();
     }
 
+    /// Seleciona o texto todo.
+    pub fn select_all_text(&mut self) {
+        self.model.select_all();
+    }
+
     /// Põe o foco no editor.
     pub fn focus(&self, window: &mut Window, cx: &mut App) {
         window.focus(&self.focus, cx);
@@ -145,8 +154,10 @@ impl TextEditor {
         if !self.navigate(cmd) {
             self.edit(cmd, cx);
         }
-        if cmd == Command::Escape {
-            cx.emit(EditorEvent::Escape);
+        match cmd {
+            Command::Escape => cx.emit(EditorEvent::Escape),
+            Command::Newline if self.style.single_line => cx.emit(EditorEvent::Submit),
+            _ => {}
         }
         self.after_change(version, window, cx);
     }
@@ -196,8 +207,8 @@ impl TextEditor {
         match cmd {
             Command::Backspace { word } => self.model.backspace(word),
             Command::Delete { word } => self.model.delete(word),
-            Command::Newline => self.model.paste("\n"),
-            Command::Indent => self.model.insert(self.style.indent),
+            Command::Newline if !self.style.single_line => self.model.paste("\n"),
+            Command::Indent if !self.style.single_line => self.model.insert(self.style.indent),
             Command::SelectAll => self.model.select_all(),
             Command::Copy => self.copy(cx),
             Command::Cut => {
@@ -206,7 +217,10 @@ impl TextEditor {
                 }
             }
             Command::Paste => {
-                if let Some(text) = cx.read_from_clipboard().and_then(|c| c.text()) {
+                if let Some(mut text) = cx.read_from_clipboard().and_then(|c| c.text()) {
+                    if self.style.single_line {
+                        text = text.replace(['\r', '\n'], " ");
+                    }
                     self.model.paste(&text);
                 }
             }
