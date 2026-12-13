@@ -90,6 +90,16 @@ choice_enum! {
     }
 }
 
+choice_enum! {
+    /// Tab shown in the right panel.
+    PanelTab {
+        /// Source control.
+        Git = "git",
+        /// Global notes.
+        Notes = "notes",
+    }
+}
+
 /// `[appearance]`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Appearance {
@@ -154,6 +164,15 @@ pub struct Sessions {
     pub sort_tabs: SortMode,
 }
 
+/// `[panel]`: the right panel (Git and notes).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Panel {
+    /// Width in logical pixels.
+    pub width: u16,
+    /// Tab shown when the panel opens.
+    pub tab: PanelTab,
+}
+
 /// The whole `config.toml`.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Config {
@@ -171,6 +190,8 @@ pub struct Config {
     pub hosts: HostCache,
     /// Session ordering.
     pub sessions: Sessions,
+    /// Right panel width and tab.
+    pub panel: Panel,
     /// Raw `[keybindings]` (`key -> action`); `keymap` interprets it.
     pub keybindings: BTreeMap<String, String>,
 }
@@ -230,6 +251,22 @@ impl Default for Sessions {
         Self {
             sort_sessions: SortMode::Manual,
             sort_tabs: SortMode::Manual,
+        }
+    }
+}
+
+impl Panel {
+    /// Narrowest panel width.
+    pub const MIN_WIDTH: u16 = 220;
+    /// Widest panel width.
+    pub const MAX_WIDTH: u16 = 1200;
+}
+
+impl Default for Panel {
+    fn default() -> Self {
+        Self {
+            width: 360,
+            tab: PanelTab::Notes,
         }
     }
 }

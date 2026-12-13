@@ -86,7 +86,7 @@ impl Root {
             Section::Keybindings => self.apply_keymap(cx),
             Section::Sessions => self.prefs = SortPrefs::from_config(&self.config.sessions),
             Section::Power => self.sync_power(cx),
-            Section::Tabs | Section::Notifications | Section::Hosts => {}
+            Section::Tabs | Section::Notifications | Section::Hosts | Section::Panel => {}
         }
     }
 

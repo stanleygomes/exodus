@@ -26,8 +26,8 @@ use toml_edit::{DocumentMut, Item};
 
 pub use fields::Choice;
 pub use model::{
-    Appearance, CloseLastTab, Config, CursorStyle, GlassMode, InhibitSuspend, Notifications, Power,
-    Sessions, SortMode, Tabs, Terminal, ThemeMode,
+    Appearance, CloseLastTab, Config, CursorStyle, GlassMode, InhibitSuspend, Notifications, Panel,
+    PanelTab, Power, Sessions, SortMode, Tabs, Terminal, ThemeMode,
 };
 pub use paths::Paths;
 pub use warning::{Warning, WarningKind};
@@ -54,13 +54,15 @@ pub enum Section {
     Hosts,
     /// `[sessions]`.
     Sessions,
+    /// `[panel]`.
+    Panel,
     /// `[keybindings]`.
     Keybindings,
 }
 
 impl Section {
     /// Every section, in file order.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Appearance,
         Self::Terminal,
         Self::Tabs,
@@ -68,6 +70,7 @@ impl Section {
         Self::Notifications,
         Self::Hosts,
         Self::Sessions,
+        Self::Panel,
         Self::Keybindings,
     ];
 }
@@ -103,7 +106,7 @@ pub struct Loaded {
     pub warnings: Vec<Warning>,
 }
 
-const KNOWN: [&str; 8] = [
+const KNOWN: [&str; 9] = [
     "appearance",
     "terminal",
     "tabs",
@@ -111,6 +114,7 @@ const KNOWN: [&str; 8] = [
     "notifications",
     "hosts",
     "sessions",
+    "panel",
     "keybindings",
 ];
 
@@ -129,6 +133,7 @@ impl Config {
             notifications: read_section(&doc, &mut warnings),
             hosts: read_section(&doc, &mut warnings),
             sessions: read_section(&doc, &mut warnings),
+            panel: read_section(&doc, &mut warnings),
             keybindings: read_keybindings(&doc, &mut warnings),
         };
         for (key, _) in doc.iter().filter(|(k, _)| !KNOWN.contains(k)) {
@@ -168,6 +173,7 @@ impl Config {
             ),
             (Section::Hosts, self.hosts == other.hosts),
             (Section::Sessions, self.sessions == other.sessions),
+            (Section::Panel, self.panel == other.panel),
             (Section::Keybindings, self.keybindings == other.keybindings),
         ];
         checks

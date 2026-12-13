@@ -54,6 +54,7 @@ impl Config {
             Section::Notifications => write_section(doc, &self.notifications),
             Section::Hosts => write_section(doc, &self.hosts),
             Section::Sessions => write_section(doc, &self.sessions),
+            Section::Panel => write_section(doc, &self.panel),
             Section::Keybindings => write_keybindings(doc, self),
         }
     }

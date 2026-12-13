@@ -1,7 +1,7 @@
 //! Reading and writing of each `[section]` of the config.
 
 use super::fields::{Reader, Writer};
-use super::model::{Appearance, Notifications, Power, Sessions, Tabs, Terminal};
+use super::model::{Appearance, Notifications, Panel, Power, Sessions, Tabs, Terminal};
 
 /// A `[section]` of the config file.
 pub(super) trait FileSection: Sized + Default {
@@ -132,5 +132,24 @@ impl FileSection for Sessions {
         let d = Self::default();
         w.choice("sort_sessions", self.sort_sessions, d.sort_sessions);
         w.choice("sort_tabs", self.sort_tabs, d.sort_tabs);
+    }
+}
+
+impl FileSection for Panel {
+    const NAME: &'static str = "panel";
+
+    fn read(r: &mut Reader<'_>) -> Self {
+        let d = Self::default();
+        let range = i64::from(Self::MIN_WIDTH)..=i64::from(Self::MAX_WIDTH);
+        Self {
+            width: u16::try_from(r.int("width", i64::from(d.width), range)).unwrap_or(d.width),
+            tab: r.choice("tab", d.tab),
+        }
+    }
+
+    fn write(&self, w: &mut Writer<'_>) {
+        let d = Self::default();
+        w.int("width", i64::from(self.width), i64::from(d.width));
+        w.choice("tab", self.tab, d.tab);
     }
 }

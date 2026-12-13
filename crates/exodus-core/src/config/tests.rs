@@ -313,3 +313,20 @@ fn old_sessions_order_is_ignored_with_a_warning() {
         .unwrap();
     assert!(saved.contains("order = [\"b\", \"a\"]"), "{saved}");
 }
+
+#[test]
+fn panel_section_round_trips_and_clamps_width() {
+    let mut config = Config::default();
+    config.panel.width = 480;
+    config.panel.tab = super::PanelTab::Git;
+    let text = config.render_section("", Section::Panel).unwrap();
+    assert!(
+        text.contains("[panel]") && text.contains("width = 480"),
+        "{text}"
+    );
+    assert!(text.contains("tab = \"git\""), "{text}");
+    assert_eq!(Config::parse(&text).unwrap().config.panel, config.panel);
+    let loaded = Config::parse("[panel]\nwidth = 5\n").unwrap();
+    assert_eq!(loaded.config.panel.width, super::Panel::default().width);
+    assert_eq!(loaded.warnings.len(), 1);
+}
