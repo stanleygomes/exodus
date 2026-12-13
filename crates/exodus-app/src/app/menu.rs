@@ -63,7 +63,14 @@ impl Root {
                 this.menu = false;
                 cx.notify();
             }))
-            .child(div().absolute().left(px(8.0)).bottom(px(40.0)).child(panel))
+            // Alinhado à direita da lateral, logo acima do botão `≡`.
+            .child(
+                div()
+                    .absolute()
+                    .left(px(super::SIDEBAR_W - 208.0))
+                    .bottom(px(40.0))
+                    .child(panel),
+            )
     }
 
     fn sort_group(&self, sessions: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
