@@ -6,6 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 publish.workspace = true
+description = "Native Linux client for the Rex Personal Server"
 
 [lib]
 path = "src/lib.rs"
