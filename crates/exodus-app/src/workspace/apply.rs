@@ -239,7 +239,20 @@ impl Workspace {
             }
             _ => return Vec::new(),
         }
+        if matches!(
+            event,
+            BlockEvent::ProcessChanged(_) | BlockEvent::PwdChanged(_)
+        ) && let Some(dir) = tab_cwd(tab).map(str::to_owned)
+        {
+            // Um comando pode ter criado ou apagado o arquivo que dá o ícone.
+            self.icons.invalidate(&key.host, &dir);
+        }
         self.redetect(key)
+    }
+
+    /// O `ListDir` não saiu (host sem conexão): libera o pedido.
+    pub fn list_dropped(&mut self, host: &str, path: &str) {
+        self.icons.dropped(host, path);
     }
 
     /// Resposta de `terminal.process` do bloco da aba.
@@ -281,8 +294,17 @@ impl Workspace {
 
     /// Resposta de `terminal.list_dir`: guarda e detecta de novo as abas
     /// do host paradas nessa pasta.
-    pub fn apply_listing(&mut self, host: &str, path: &str, items: Vec<DirItem>) -> Vec<Effect> {
+    pub fn apply_listing(
+        &mut self,
+        host: &str,
+        path: &str,
+        items: Option<Vec<DirItem>>,
+    ) -> Vec<Effect> {
+        let ok = items.is_some();
         self.icons.store(host, path, items);
+        if !ok {
+            return Vec::new();
+        }
         let keys: Vec<TabKey> = self
             .all_tabs()
             .into_iter()

@@ -34,8 +34,8 @@ pub enum Outcome {
         host: String,
         /// Pasta.
         path: String,
-        /// Itens (vazio se falhou).
-        items: Vec<exodus_core::detect::DirItem>,
+        /// Itens (`None` se falhou: não vai ao cache).
+        items: Option<Vec<exodus_core::detect::DirItem>>,
     },
 }
 
@@ -92,7 +92,7 @@ pub fn request(control: &Control, effect: Effect) -> impl Future<Output = Outcom
                 path,
             } => {
                 let listing = control.list_dir(&session, &block, &path, true).await;
-                let items = listing.map(|l| dir_items(&l)).unwrap_or_default();
+                let items = listing.ok().and_then(|l| dir_items(&l));
                 Outcome::Listing { host, path, items }
             }
         }

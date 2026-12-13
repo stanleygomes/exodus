@@ -26,19 +26,23 @@ pub(super) struct IconState {
     detector: Detector,
     listings: HashMap<(String, String), Vec<DirItem>>,
     requested: HashSet<(String, String)>,
+    /// Listagens velhas: ainda servem (sem piscar o ícone), mas pedem outra.
+    stale: HashSet<(String, String)>,
 }
 
-/// Lê o cache e anota a pasta que faltou.
+/// Lê o cache e anota a pasta que faltou (ou está velha).
 struct CacheLister<'a> {
     host: &'a str,
     listings: &'a HashMap<(String, String), Vec<DirItem>>,
+    stale: &'a HashSet<(String, String)>,
     missing: RefCell<Option<String>>,
 }
 
 impl DirLister for CacheLister<'_> {
     fn list(&self, path: &str) -> Option<Vec<DirItem>> {
-        let hit = self.listings.get(&(self.host.to_owned(), path.to_owned()));
-        if hit.is_none() {
+        let key = (self.host.to_owned(), path.to_owned());
+        let hit = self.listings.get(&key);
+        if hit.is_none() || self.stale.contains(&key) {
             *self.missing.borrow_mut() = Some(path.to_owned());
         }
         hit.cloned()
@@ -59,6 +63,7 @@ impl IconState {
         let lister = CacheLister {
             host,
             listings: &self.listings,
+            stale: &self.stale,
             missing: RefCell::new(None),
         };
         let detection = self.detector.detect(&input, &lister);
@@ -67,21 +72,43 @@ impl IconState {
         (detection, wanted)
     }
 
-    /// Guarda a listagem de `path` (vazia se falhou: não pede de novo).
-    pub(super) fn store(&mut self, host: &str, path: &str, items: Vec<DirItem>) {
+    /// Guarda a listagem de `path`; `None` (falhou) não fica no cache e
+    /// a pasta pode ser pedida de novo no próximo evento da aba.
+    pub(super) fn store(&mut self, host: &str, path: &str, items: Option<Vec<DirItem>>) {
         let key = (host.to_owned(), path.to_owned());
         self.requested.remove(&key);
-        self.listings.insert(key, items);
+        if let Some(items) = items {
+            self.detector.invalidate(host, path);
+            self.stale.remove(&key);
+            self.listings.insert(key, items);
+        }
+    }
+
+    /// Marca a listagem de `path` como velha (o processo ou a pasta da aba
+    /// mudou: um comando pode ter criado o arquivo que dá o ícone). Ela
+    /// continua valendo até a nova chegar.
+    pub(super) fn invalidate(&mut self, host: &str, path: &str) {
+        let key = (host.to_owned(), path.to_owned());
+        if self.listings.contains_key(&key) {
+            // O detector também guarda o resultado da pasta.
+            self.detector.invalidate(host, path);
+            self.stale.insert(key);
+        }
+    }
+
+    /// O pedido de `path` não saiu (sem conexão): pode pedir de novo.
+    pub(super) fn dropped(&mut self, host: &str, path: &str) {
+        self.requested.remove(&(host.to_owned(), path.to_owned()));
     }
 }
 
-/// Itens de um `terminal.list_dir` (`status` diferente de `ok` = vazio).
+/// Itens de um `terminal.list_dir` (`status` diferente de `ok` = `None`).
 #[must_use]
-pub fn dir_items(listing: &DirListing) -> Vec<DirItem> {
+pub fn dir_items(listing: &DirListing) -> Option<Vec<DirItem>> {
     if listing.status != "ok" {
-        return Vec::new();
+        return None;
     }
-    listing
+    let items = listing
         .entries
         .iter()
         .map(|e| {
@@ -91,7 +118,8 @@ pub fn dir_items(listing: &DirListing) -> Vec<DirItem> {
                 DirItem::dir(&e.name)
             }
         })
-        .collect()
+        .collect();
+    Some(items)
 }
 
 /// Processo do Rex → entrada da detecção.

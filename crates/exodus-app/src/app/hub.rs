@@ -222,10 +222,13 @@ impl Root {
             | Effect::FetchInfo { host, .. }
             | Effect::ListDir { host, .. } => host.clone(),
         };
-        let Some(i) = self.host_index(&host) else {
-            return;
-        };
-        let Some(control) = self.hosts[i].control.clone() else {
+        let control = self
+            .host_index(&host)
+            .and_then(|i| self.hosts[i].control.clone());
+        let (Some(i), Some(control)) = (self.host_index(&host), control) else {
+            if let Effect::ListDir { path, .. } = &effect {
+                self.ws.list_dropped(&host, path);
+            }
             return;
         };
         if let Effect::Attach { session, .. } | Effect::FetchView { session, .. } = &effect

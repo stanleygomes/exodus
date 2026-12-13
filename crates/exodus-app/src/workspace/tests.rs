@@ -135,12 +135,46 @@ fn processo_e_pasta_mudam_o_icone() {
     assert!(matches!(&fx[..], [Effect::ListDir { path, .. }] if path == "/srv/my crate"));
     assert_eq!(ws.tab(&key("window:1")).unwrap().detection.icon, "terminal");
     let items = vec![exodus_core::detect::DirItem::file("Cargo.toml")];
-    ws.apply_listing(H, "/srv/my crate", items);
+    ws.apply_listing(H, "/srv/my crate", Some(items));
     let tab = ws.tab(&key("window:1")).unwrap();
     assert_eq!(
         (tab.detection.icon, tab.detection.title.as_str()),
         ("lang.rust", "zsh")
     );
+}
+
+#[test]
+fn icone_da_pasta_atualiza_e_falha_nao_fica_no_cache() {
+    use exodus_core::detect::DirItem;
+    let mut ws = ws_with(&[("window:1", "block:1")]);
+    let zsh = |generation: u64| {
+        block_event(
+            "block:1",
+            "process_changed",
+            json!({"generation": generation,
+            "foreground": {"pid": 8, "name": "zsh", "cwd": "/srv/x"}}),
+        )
+    };
+    let list = |fx: &[Effect]| matches!(fx, [Effect::ListDir { path, .. }] if path == "/srv/x");
+    assert!(list(&ws.apply_event(H, &zsh(1))));
+    // Falhou: nada no cache e o próximo evento pede de novo.
+    assert!(ws.apply_listing(H, "/srv/x", None).is_empty());
+    assert!(list(&ws.apply_event(H, &zsh(2))));
+    ws.apply_listing(H, "/srv/x", Some(vec![]));
+    assert_eq!(ws.tab(&key("window:1")).unwrap().detection.icon, "terminal");
+    // `cargo init` rodou: o processo mudou, a pasta é relida (o ícone
+    // velho vale até a resposta) e vira Rust.
+    assert!(list(&ws.apply_event(H, &zsh(3))));
+    assert_eq!(ws.tab(&key("window:1")).unwrap().detection.icon, "terminal");
+    ws.apply_listing(H, "/srv/x", Some(vec![DirItem::file("Cargo.toml")]));
+    assert_eq!(
+        ws.tab(&key("window:1")).unwrap().detection.icon,
+        "lang.rust"
+    );
+    // Pedido que não saiu (sem conexão) é liberado.
+    assert!(list(&ws.apply_event(H, &zsh(4))));
+    ws.list_dropped(H, "/srv/x");
+    assert!(list(&ws.apply_event(H, &zsh(5))));
 }
 
 #[test]
