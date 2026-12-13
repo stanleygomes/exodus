@@ -69,12 +69,15 @@ fn colagem_grande_chega_inteira_e_na_ordem() {
     let (control, target, stream, mut term) = ready(&server);
     let out = std::env::temp_dir().join(format!("exodus-paste-{}", std::process::id()));
     let text: String = (0..120_000).map(|i| format!("ação {i}\n")).collect();
+    // `PRONTO` só sai depois do `stty raw -echo`: colar antes disso cai na
+    // linha em modo canônico, com eco (foi o que falhou no CI lento).
     let cmd = format!(
-        "stty raw -echo; head -c {} > '{}'; stty sane; echo FIM\n",
+        "stty raw -echo; printf 'PRONTO\\r\\n'; head -c {} > '{}'; stty sane; echo FIM\n",
         text.len(),
         out.display()
     );
     block_on(control.write(&target.session, &target.block, &cmd)).unwrap();
+    pump(&stream, &mut term, |t| has_line(t, "PRONTO"), false);
     // Uma colagem só passa do limite de mensagem do control.
     assert!(paste(&control, &target, &text).is_err());
     let parts = chunks(&text, CHUNK_JSON_BYTES);
