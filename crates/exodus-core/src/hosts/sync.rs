@@ -1,28 +1,28 @@
-//! Cached host list and translation of local edits into server calls.
+//! Cached host list, its hash, and translation of local edits into calls.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::{Host, HostDiff, HostError, diff};
+use super::edit::{check_fields, check_list, validate};
+use super::{
+    Host, HostDiff, HostEdit, HostError, HostList, HostOp, HostsChanged, PutResult, RemoveResult,
+    diff,
+};
 
-/// What `config.toml` stores: which server is "home" and the last list.
+/// What `config.toml` stores: the main server, the last list and its hash.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct HostCache {
-    /// Endpoint of the main server; `None` = the local socket (default).
+    /// Endpoint of the main server ("home"); `None` = the local socket.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub home: Option<String>,
-    /// Last list received from the main server, for when it is offline.
+    pub primary: Option<String>,
+    /// Last known list, for when the main server is offline.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hosts: Vec<Host>,
-}
-
-/// A call to send to the main server.
-#[derive(Debug, Clone, PartialEq)]
-pub enum HostOp {
-    /// `hosts.put` with the full host, unknown fields included.
-    Put(Host),
-    /// `hosts.remove` for this host ID.
-    Remove(String),
+    /// Hash of `hosts` as the server reported it in `hosts.list`. `None` =
+    /// unknown (never listed, or patched locally after a put/remove), so
+    /// the next `hosts_changed` triggers a fresh `hosts.list`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hash: Option<String>,
 }
 
 /// The cached list plus the rules to change it.
@@ -47,32 +47,74 @@ impl HostSync {
         &self.cache.hosts
     }
 
-    /// Adopts a list from the server (`hosts.list` result) and says what changed.
-    pub fn apply_remote(&mut self, remote: Vec<Host>) -> HostDiff {
-        let changes = diff(&self.cache.hosts, &remote);
-        self.cache.hosts = remote;
+    /// Last list hash known to match [`HostSync::hosts`].
+    pub fn hash(&self) -> Option<&str> {
+        self.cache.hash.as_deref()
+    }
+
+    /// Adopts a `hosts.list` result (list and hash) and says what changed.
+    pub fn apply_list(&mut self, list: HostList) -> HostDiff {
+        let changes = diff(&self.cache.hosts, &list.hosts);
+        self.cache.hosts = list.hosts;
+        self.cache.hash = Some(list.hash);
         changes
     }
 
-    /// Adopts a `hosts_changed` payload: a host array, or `{"hosts": [...]}`.
-    pub fn apply_changed(&mut self, payload: &Value) -> Result<HostDiff, HostError> {
-        let list = payload.get("hosts").unwrap_or(payload);
-        let hosts: Vec<Host> = serde_json::from_value(list.clone())?;
-        Ok(self.apply_remote(hosts))
+    /// Reads a `hosts_changed` payload; true = call `hosts.list` and
+    /// [`HostSync::apply_list`]. False when the hash is the one cached.
+    pub fn on_hosts_changed(&self, payload: &Value) -> Result<bool, HostError> {
+        let event = HostsChanged::deserialize(payload)?;
+        Ok(self.hash() != Some(event.hash.as_str()))
+    }
+
+    /// Patches the cache with the host a `hosts.put` stored.
+    ///
+    /// The returned hash may cover changes from other clients this cache
+    /// has not seen, so it is not adopted: the hash becomes unknown and the
+    /// `hosts_changed` that follows makes the app list again.
+    pub fn apply_put(&mut self, result: PutResult) {
+        let host = result.host;
+        match self.cache.hosts.iter_mut().find(|h| h.id == host.id) {
+            Some(slot) => *slot = host,
+            None => self.cache.hosts.push(host),
+        }
+        self.cache.hash = None;
+    }
+
+    /// Patches the cache after `hosts.remove` (same hash rule as `apply_put`).
+    pub fn apply_remove(&mut self, id: &str, result: &RemoveResult) {
+        let before = self.cache.hosts.len();
+        self.cache.hosts.retain(|h| h.id != id);
+        if result.removed || self.cache.hosts.len() != before {
+            self.cache.hash = None;
+        }
+    }
+
+    /// Turns an edit into a call, checked against the cached list.
+    ///
+    /// Conflict handling: if the server answers `conflict`, list again,
+    /// [`HostSync::apply_list`], and resolve the same edit once more. A
+    /// rename then applies to the fresh host, and a label that is really
+    /// taken fails here with [`HostError::LabelTaken`] instead of looping.
+    pub fn resolve(&self, edit: &HostEdit) -> Result<HostOp, HostError> {
+        match edit {
+            HostEdit::Put(host) => self.put(host.clone()),
+            HostEdit::Rename { id, label } => self.rename(id, label),
+            HostEdit::Remove(id) => self.remove(id),
+        }
     }
 
     /// Calls needed to turn the cached list into `desired`.
     ///
-    /// Puts come first (in `desired` order), then removes. Read-only hosts
-    /// cannot be changed or removed.
+    /// Puts come first (in `desired` order), then removes. Declared hosts
+    /// (PLAN 7.4: read-only in the UI) cannot be changed or removed.
     pub fn plan(&self, desired: &[Host]) -> Result<Vec<HostOp>, HostError> {
+        check_list(desired)?;
         let changes = diff(&self.cache.hosts, desired);
         let mut ops = Vec::new();
-        for host in changes.added {
-            ops.push(HostOp::Put(host));
-        }
-        for host in changes.changed {
+        for host in changes.added.into_iter().chain(changes.changed) {
             self.ensure_editable(&host.id)?;
+            check_fields(&host)?;
             ops.push(HostOp::Put(host));
         }
         for host in changes.removed {
@@ -82,25 +124,25 @@ impl HostSync {
         Ok(ops)
     }
 
-    /// `put` for a new or edited host.
+    /// `hosts.put` for a new or edited host.
     pub fn put(&self, host: Host) -> Result<HostOp, HostError> {
         self.ensure_editable(&host.id)?;
+        validate(&host, &self.cache.hosts)?;
         Ok(HostOp::Put(host))
     }
 
-    /// `remove` for a cached host.
+    /// `hosts.remove` for a cached host.
     pub fn remove(&self, id: &str) -> Result<HostOp, HostError> {
         self.find(id)?;
         self.ensure_editable(id)?;
         Ok(HostOp::Remove(id.to_owned()))
     }
 
-    /// `put` of the cached host with a new name; every other field is kept.
-    pub fn rename(&self, id: &str, name: &str) -> Result<HostOp, HostError> {
+    /// `hosts.put` of the cached host with a new `label`; all else is kept.
+    pub fn rename(&self, id: &str, label: &str) -> Result<HostOp, HostError> {
         let mut host = self.find(id)?.clone();
-        self.ensure_editable(id)?;
-        host.name = name.to_owned();
-        Ok(HostOp::Put(host))
+        host.label = label.to_owned();
+        self.put(host)
     }
 
     fn find(&self, id: &str) -> Result<&Host, HostError> {
@@ -112,8 +154,13 @@ impl HostSync {
     }
 
     fn ensure_editable(&self, id: &str) -> Result<(), HostError> {
-        match self.cache.hosts.iter().find(|h| h.id == id) {
-            Some(h) if h.is_read_only() => Err(HostError::ReadOnly(id.to_owned())),
+        match self
+            .cache
+            .hosts
+            .iter()
+            .find(|h| !id.is_empty() && h.id == id)
+        {
+            Some(h) if h.is_declared() => Err(HostError::ReadOnly(id.to_owned())),
             _ => Ok(()),
         }
     }
@@ -121,3 +168,6 @@ impl HostSync {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod rex_tests;

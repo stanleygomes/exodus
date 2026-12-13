@@ -1,0 +1,28 @@
+{
+  "hosts": [
+    {
+      "id": "host:6f1c1d4e-2b7a-5c39-8e0f-3a9b7c5d1e2f",
+      "label": "attic",
+      "endpoints": ["attic.example.ts.net"],
+      "source": "init.lua:4"
+    },
+    {
+      "id": "host:0199abcd-1234-7abc-8def-0123456789ab",
+      "label": "studio",
+      "endpoints": ["studio.example.ts.net", "192.168.1.20:7297"],
+      "icon": "server",
+      "host_id": "0e9d6c1f-4a3b-4a52-9c85-2f6d3f6f2f10",
+      "added_from": "laptop",
+      "updated_at": "2026-10-03T12:00:00Z",
+      "future": {"k": [1, 2]}
+    }
+  ],
+  "hash": "9f2c4e1a0b3d5f7e9a1c3e5f7b9d1f3a5c7e9b1d3f5a7c9e1b3d5f7a9c1e3f5b",
+  "diagnostics": [
+    {
+      "severity": "warning",
+      "source": "init.lua:9",
+      "message": "duplicate label"
+    }
+  ]
+}
