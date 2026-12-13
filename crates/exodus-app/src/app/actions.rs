@@ -9,13 +9,13 @@ use exodus_core::config::CloseLastTab;
 use exodus_core::keymap::Action;
 use exodus_core::sort::SortMode;
 use exodus_proto::{SessionId, shell_layout};
-use gpui::{AppContext, Context, KeyDownEvent, Window};
+use gpui::{Context, KeyDownEvent, Window};
 
 use super::{Root, keys};
 use crate::connection::NEW_SESSION_LABEL;
-use crate::workspace::TabKey;
 use crate::workspace::net::{close_window, destroy_session, move_session, undo_close};
 use crate::workspace::order::{plan_session_drop, plan_tab_drop};
+use crate::workspace::{Effect, TabKey};
 
 /// Onde se pode soltar algo na lateral.
 #[derive(Debug, Clone)]
@@ -321,15 +321,24 @@ impl Root {
             self.save_config();
         }
         let id = d.session.clone();
+        // A ordem nova já na tela (sem pular de volta à do server até o
+        // evento chegar); se um move falhar, relê a sessão.
+        self.ws.reorder_tabs(&d.host, &id, &plan.order);
         let futs: Vec<_> = plan
             .moves
             .iter()
             .map(|(w, before)| control.move_window(&id, w, before.as_ref()))
             .collect();
-        cx.background_spawn(async move {
+        let host = d.host.clone();
+        cx.spawn(async move |this, cx| {
             for fut in futs {
                 if let Err(e) = fut.await {
-                    tracing::warn!(error = %e, "move_window falhou");
+                    tracing::warn!(error = %e, "move_window falhou: relendo a sessão");
+                    let _ = this.update(cx, |r, cx| {
+                        let session = id.clone();
+                        r.run_effects(vec![Effect::FetchView { host, session }], cx);
+                    });
+                    return;
                 }
             }
         })

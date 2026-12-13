@@ -215,6 +215,20 @@ impl Workspace {
         self.host(host)?.sessions.iter().find(|s| s.id == *id)
     }
 
+    /// Põe as abas da sessão na ordem `order` (arraste aplicado antes da
+    /// resposta do server; a próxima view manda de novo). Abas fora da
+    /// lista ficam no fim.
+    pub fn reorder_tabs(&mut self, host: &str, id: &SessionId, order: &[WindowId]) {
+        if let Some(s) = self.session_mut(host, id) {
+            s.tabs.sort_by_key(|t| {
+                order
+                    .iter()
+                    .position(|w| *w == t.window)
+                    .unwrap_or(usize::MAX)
+            });
+        }
+    }
+
     fn session_mut(&mut self, host: &str, id: &SessionId) -> Option<&mut Session> {
         self.host_mut(host)?
             .sessions

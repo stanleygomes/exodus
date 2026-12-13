@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use exodus_app::connection;
 use exodus_app::workspace::net::{self, close_window, undo_close};
-use exodus_app::workspace::order::{plan_tab_drop, tab_order};
+use exodus_app::workspace::order::plan_tab_drop;
 use exodus_app::workspace::{Effect, Session, Workspace};
 use exodus_core::sort::SortMode;
 use exodus_proto::{Control, ControlEvent, EventScope, SessionId, shell_layout};
@@ -161,10 +161,10 @@ fn criar_fechar_reabrir_e_arrastar_pela_lateral() {
     side.until("ordem arrastada", |ws| {
         ws.session(H, &id).is_some_and(|s| labels(s) == want)
     });
-    assert_eq!(
-        tab_order(side.session(&id).unwrap(), SortMode::Manual),
-        vec![0, 1]
-    );
+    // A aba reaberta (a segunda) foi para o topo, no server.
+    let first = &side.session(&id).unwrap().tabs[0];
+    assert_eq!(Some(&first.window), back.as_ref().map(|(_, w)| w));
+    assert_ne!(first.window, created.initial_windows[0].window_id);
 }
 
 #[test]

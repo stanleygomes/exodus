@@ -358,3 +358,19 @@ fn salvar_a_ordenacao_preserva_edicoes_a_mao_no_config() {
     let loaded = Config::parse(&text).unwrap().config;
     assert_eq!(SortPrefs::from_config(&loaded.sessions), prefs);
 }
+
+#[test]
+fn arrastar_aba_aplica_a_ordem_antes_do_server() {
+    let mut ws = ws_with(&[("window:1", "block:1"), ("window:2", "block:2")]);
+    ws.apply_title(&key("window:1"), "zeta");
+    ws.apply_title(&key("window:2"), "alpha");
+    let drop = plan_tab_drop(session(&ws), SortMode::Manual, 1, 0).unwrap();
+    let id = SessionId("session:a".into());
+    ws.reorder_tabs(H, &id, &drop.order);
+    let now: Vec<&str> = session(&ws)
+        .tabs
+        .iter()
+        .map(|t| t.window.as_str())
+        .collect();
+    assert_eq!(now, ["window:2", "window:1"]);
+}
