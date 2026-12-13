@@ -197,7 +197,7 @@ impl TerminalView {
 
     fn session_gone(&mut self, e: &anyhow::Error, cx: &mut Context<Self>) {
         tracing::error!(error = %e, "sessão sumiu: sem reconexão");
-        self.set_status(Status::Closed(format!("{e:#}")), cx);
+        self.set_status(Status::Closed(crate::fleet::link::human_error(e)), cx);
     }
 
     /// Manda `key` agora, ou guarda se o control está voltando.

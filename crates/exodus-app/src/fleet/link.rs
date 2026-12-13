@@ -133,9 +133,47 @@ impl Retry {
     }
 }
 
+/// Texto em português para um erro de conexão de qualquer camada (o
+/// `Display` do proto é em inglês): sessão sumida, problema conhecido ou,
+/// em último caso, o detalhe técnico depois de "erro do Rex".
+#[must_use]
+pub fn human_error(e: &anyhow::Error) -> String {
+    if let Some(gone) = e
+        .chain()
+        .find_map(|c| c.downcast_ref::<crate::connection::Gone>())
+    {
+        return gone.to_string();
+    }
+    if crate::connection::is_gone(e) {
+        return "a sessão ou o terminal não existe mais".to_owned();
+    }
+    match e.chain().find_map(|c| c.downcast_ref::<Error>()) {
+        Some(err) => match Problem::from_error(err) {
+            Problem::Other(why) => format!("erro do Rex ({why})"),
+            known => known.human(),
+        },
+        None => format!("{e:#}"),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn erro_de_qualquer_camada_vira_texto_humano() {
+        let refused = anyhow::Error::new(Error::Refused("/tmp/rex.sock".into())).context("x");
+        assert_eq!(human_error(&refused), "host fora do ar");
+        let lost = anyhow::Error::new(Error::Disconnected);
+        assert_eq!(human_error(&lost), "host fora do ar");
+        let gone = anyhow::Error::new(crate::connection::Gone("a sessão não tem terminal".into()));
+        assert_eq!(human_error(&gone), "a sessão não tem terminal");
+        let other = anyhow::Error::new(Error::Protocol("bad frame".into()));
+        assert_eq!(
+            human_error(&other),
+            "erro do Rex (protocol error: bad frame)"
+        );
+    }
 
     #[test]
     fn erros_do_proto_viram_texto_humano() {

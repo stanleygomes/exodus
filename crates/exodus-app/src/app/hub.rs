@@ -142,7 +142,7 @@ impl Root {
                     }
                     Err(e) => {
                         tracing::warn!(error = %e, attempt, host = %id, "host sem conexão");
-                        let why = format!("{e:#}");
+                        let why = crate::fleet::link::human_error(&e);
                         let alive = this.update(cx, |r, cx| {
                             r.set_host_status(&id, HostStatus::Offline(why), cx);
                         });

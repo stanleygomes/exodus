@@ -40,7 +40,7 @@ impl TerminalView {
                 }
                 Err(e) => {
                     tracing::error!(error = %e, "não conectou ao Rex");
-                    let msg = format!("sem conexão: {e:#}");
+                    let msg = format!("sem conexão: {}", crate::fleet::link::human_error(&e));
                     let _ = this.update(cx, |v, cx| v.set_status(Status::Closed(msg), cx));
                 }
             }
@@ -204,7 +204,7 @@ fn open_failure(e: &anyhow::Error) -> Failure {
     tracing::warn!(error = %e, "stream não abriu");
     Failure {
         lived: Duration::ZERO,
-        why: format!("stream não abriu: {e:#}"),
+        why: format!("stream não abriu: {}", crate::fleet::link::human_error(e)),
         gone: is_gone(e),
     }
 }
