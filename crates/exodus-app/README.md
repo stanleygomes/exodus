@@ -139,7 +139,8 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   ~11 MB), a que sai solta o `Term` e volta com snapshot. Aba escondida
   fica fora da árvore e não desenha, mas aplica o stream na thread da UI:
   a que passa de 150 ms/s (`yes` tomava ~70% da thread) é solta e volta
-  com snapshot (`app/hidden.rs`). A lateral é uma vista em cache
+  com snapshot (`app/hidden.rs`). A checagem (1 s) só roda enquanto
+  alguma escondida recebe saída; o primeiro lote depois disso a religa. A lateral é uma vista em cache
   (`app/pane.rs`): os lotes do terminal não a refazem. Troca medida no
   log: `troca de aba us=`.
   `EXODUS_TOUR=1` visita todas as abas e loga RSS e vistas vivas.
@@ -278,7 +279,8 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   simbólico grava no destino). Atributos estendidos (xattr/ACL) não são
   copiados (precisaria de dependência).
   Antes de gravar confere o carimbo (data, tamanho, hash): mudou no disco
-  → "Sobrescrever / Recarregar / Cancelar". Vigia (`notify`) a pasta:
+  → "Sobrescrever / Recarregar / Cancelar". Vigia (`notify`) a pasta
+  (só evento do próprio arquivo conta):
   espera o disco sossegar (150 ms, no máximo 1 s com escrita sem parar),
   confere e relê numa tarefa de fundo; sem edição local troca o texto sem
   histórico (log não enche a memória); com edição, avisa. Fechar com ● pergunta
