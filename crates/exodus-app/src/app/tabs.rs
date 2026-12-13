@@ -305,6 +305,7 @@ impl Root {
         {
             self.ws.mark_seen(&active);
         }
+        self.agents_changed(cx);
         cx.notify();
     }
 

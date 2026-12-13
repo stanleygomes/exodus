@@ -103,6 +103,7 @@ const fn is_shell(action: Action) -> bool {
             | Action::SessionNew
             | Action::SessionSwitch
             | Action::SidebarToggle
+            | Action::AgentNextWaiting
     )
 }
 

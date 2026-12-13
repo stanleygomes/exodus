@@ -5,6 +5,8 @@
 //! desenho (`chrome`, `sidebar`, `rows`, `card`, `search`, `menu`).
 
 mod actions;
+mod agents;
+mod attention;
 mod card;
 mod chrome;
 mod confirm;
@@ -82,6 +84,8 @@ pub struct Root {
     bench: Option<crate::bench::Config>,
     /// Já começou o passeio do `EXODUS_TOUR`.
     toured: bool,
+    /// Notificações, dock, histórico e relógio dos agentes.
+    agent: agents::AgentShell,
 }
 
 impl Root {
@@ -131,6 +135,7 @@ impl Root {
             view_error: None,
             bench: crate::bench::Config::from_env(),
             toured: false,
+            agent: agents::AgentShell::default(),
         };
         root.connect_host(LOCAL_HOST, None, cx);
         root
@@ -184,6 +189,7 @@ impl Render for Root {
         }
         self.sync_window_title(window);
         self.focus_confirm(window, cx);
+        self.agents_frame(window, cx);
         self.maybe_tour(window, cx);
         let main = div()
             .flex_1()

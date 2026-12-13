@@ -56,6 +56,7 @@ impl Root {
             Action::SessionNew => self.new_session(cx),
             Action::SessionSwitch => self.toggle_search(window, cx),
             Action::SidebarToggle => self.sidebar = !self.sidebar,
+            Action::AgentNextWaiting => self.next_waiting(),
             _ => {}
         }
         if let Some(key) = self.want.take() {
