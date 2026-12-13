@@ -1,6 +1,7 @@
 //! Background writer: events go through a channel to one thread that writes
 //! them to SQLite in batches, so the UI thread never waits on the disk.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Sender, channel};
@@ -28,13 +29,36 @@ pub struct HistoryWriter {
 
 impl HistoryWriter {
     /// Moves `store` to a new thread.
-    pub fn spawn(mut store: HistoryStore) -> Result<Self, HistoryError> {
+    pub fn spawn(store: HistoryStore) -> Result<Self, HistoryError> {
+        Self::spawn_with(move || Ok(store))
+    }
+
+    /// Opens the database at `path` on the writer thread (the caller never
+    /// waits on the disk) and closes the runs the last session left open
+    /// ([`HistoryStore::close_stale`] at `now_ms`). If it cannot be opened
+    /// the thread ends and [`HistoryWriter::send`] fails from then on.
+    pub fn open(path: PathBuf, now_ms: i64) -> Result<Self, HistoryError> {
+        Self::spawn_with(move || {
+            let mut store = HistoryStore::open(&path)?;
+            store.close_stale(now_ms)?;
+            Ok(store)
+        })
+    }
+
+    fn spawn_with<F>(make: F) -> Result<Self, HistoryError>
+    where
+        F: FnOnce() -> Result<HistoryStore, HistoryError> + Send + 'static,
+    {
         let (tx, rx) = channel::<Msg>();
         let failures = Arc::new(AtomicU64::new(0));
         let failed = Arc::clone(&failures);
         let handle = std::thread::Builder::new()
             .name("exodus-history".into())
             .spawn(move || {
+                let Ok(mut store) = make() else {
+                    failed.fetch_add(1, Ordering::Relaxed);
+                    return;
+                };
                 while let Ok(first) = rx.recv() {
                     let (mut events, mut waiters) = (Vec::new(), Vec::new());
                     let mut next = Some(first);

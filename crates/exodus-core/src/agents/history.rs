@@ -2,7 +2,13 @@
 //!
 //! One row per run, keyed by `(host, session, tab, started_ms)`, so starting
 //! and finishing a run are the same upsert and a lost "start" is harmless.
+//!
+//! Runs left open by the previous session are closed on open
+//! ([`HistoryStore::close_stale`]) but remembered: if the app then finds
+//! the same agent still running in that tab ([`HistoryEvent::Resumed`]),
+//! the row is reopened and the run goes on in it instead of being split.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use rusqlite::{Connection, OptionalExtension, Row, params};
@@ -68,6 +74,10 @@ pub fn default_history_path() -> Option<PathBuf> {
 #[derive(Debug)]
 pub struct HistoryStore {
     conn: Connection,
+    /// Runs closed by [`HistoryStore::close_stale`], by tab.
+    stale: HashMap<TabKey, Run>,
+    /// Resumed runs: tab -> (start seen now, start of the reopened row).
+    resumed: HashMap<TabKey, (i64, i64)>,
 }
 
 impl HistoryStore {
@@ -83,16 +93,25 @@ impl HistoryStore {
         conn.busy_timeout(std::time::Duration::from_secs(2))?;
         conn.execute_batch(SCHEMA)?;
         add_cwd_column(&conn)?;
-        Ok(Self { conn })
+        Ok(Self {
+            conn,
+            stale: HashMap::new(),
+            resumed: HashMap::new(),
+        })
     }
 
     /// Records a batch of events in one transaction.
     pub fn apply(&mut self, events: &[HistoryEvent]) -> Result<(), HistoryError> {
-        let tx = self.conn.transaction()?;
+        let Self {
+            conn,
+            stale,
+            resumed,
+        } = self;
+        let tx = conn.transaction()?;
         {
             let mut stmt = tx.prepare_cached(UPSERT)?;
             for event in events {
-                let (HistoryEvent::Started(run) | HistoryEvent::Finished(run)) = event;
+                let run = continued(event, stale, resumed);
                 stmt.execute(params![
                     run.key.host,
                     run.key.session,
@@ -110,9 +129,13 @@ impl HistoryStore {
         Ok(tx.commit()?)
     }
 
-    /// Closes runs left open by a crash (the app only records while open).
+    /// Closes runs left open by the last session (the app only records
+    /// while open) and remembers them for [`HistoryEvent::Resumed`].
     /// Returns how many were closed.
-    pub fn close_stale(&self, now_ms: i64) -> Result<usize, HistoryError> {
+    pub fn close_stale(&mut self, now_ms: i64) -> Result<usize, HistoryError> {
+        for run in self.running()? {
+            self.stale.entry(run.key.clone()).or_insert(run);
+        }
         let sql = "UPDATE runs SET ended_ms = ?1, state = 'idle',
                    duration_ms = MAX(?1 - started_ms, 0) WHERE ended_ms IS NULL";
         Ok(self.conn.execute(sql, [now_ms])?)
@@ -166,6 +189,34 @@ impl HistoryStore {
         let rows = stmt.query_map(args, row_to_run)?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
+}
+
+/// The run to write for `event`: a resumed run takes the start of the
+/// row the last session left open (same tab, same agent), and so do the
+/// later events of that run.
+fn continued(
+    event: &HistoryEvent,
+    stale: &mut HashMap<TabKey, Run>,
+    resumed: &mut HashMap<TabKey, (i64, i64)>,
+) -> Run {
+    let mut run = event.run().clone();
+    // Any event of the tab settles it: only its first one may resume.
+    let old = stale.remove(&run.key);
+    if matches!(event, HistoryEvent::Resumed(_))
+        && let Some(old) = old
+        && (old.app.is_none() || run.app.is_none() || old.app == run.app)
+    {
+        resumed.insert(run.key.clone(), (run.started_ms, old.started_ms));
+    }
+    if let Some(&(seen, old)) = resumed.get(&run.key)
+        && seen == run.started_ms
+    {
+        run.started_ms = old;
+        if matches!(event, HistoryEvent::Finished(_)) {
+            resumed.remove(&run.key);
+        }
+    }
+    run
 }
 
 fn row_to_run(row: &Row<'_>) -> rusqlite::Result<Run> {

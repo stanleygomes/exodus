@@ -140,6 +140,20 @@ pub enum HistoryEvent {
     Started(Run),
     /// A run ended (or its data changed).
     Finished(Run),
+    /// A run found already in progress when the app opened (or after a
+    /// reconnect). If the last session of the app left an open run of
+    /// the same agent in that tab, the history continues that row
+    /// instead of starting a new one.
+    Resumed(Run),
+}
+
+impl HistoryEvent {
+    /// The run the event is about.
+    pub fn run(&self) -> &Run {
+        match self {
+            Self::Started(run) | Self::Finished(run) | Self::Resumed(run) => run,
+        }
+    }
 }
 
 /// Why a notification fires.

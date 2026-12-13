@@ -203,3 +203,73 @@ fn old_database_gets_the_cwd_column() {
     drop(store);
     assert!(HistoryStore::open(&dir.db()).is_ok());
 }
+
+#[test]
+fn resumed_run_continues_the_row_the_last_session_left_open() {
+    let dir = TempDir::new();
+    let mut store = HistoryStore::open(&dir.db()).unwrap();
+    store
+        .apply(&[HistoryEvent::Started(run("a", 100, None, Phase::Working))])
+        .unwrap();
+    drop(store);
+    // The app opens again at 500 and finds the agent still working.
+    let writer = HistoryWriter::open(dir.db(), 500).unwrap();
+    writer
+        .send([HistoryEvent::Resumed(run("a", 500, None, Phase::Working))])
+        .unwrap();
+    writer.flush().unwrap();
+    let reader = HistoryStore::open(&dir.db()).unwrap();
+    let running = reader.running().unwrap();
+    assert_eq!(running.len(), 1, "reopened, not split");
+    assert_eq!(running[0].started_ms, 100);
+    writer
+        .send([HistoryEvent::Finished(run(
+            "a",
+            500,
+            Some(900),
+            Phase::Done,
+        ))])
+        .unwrap();
+    writer.flush().unwrap();
+    assert_eq!(reader.count().unwrap(), 1);
+    let r = &reader.recent(1).unwrap()[0];
+    assert_eq!((r.state, r.started_ms), (Phase::Done, 100));
+    assert_eq!(r.duration_ms(), Some(800));
+}
+
+#[test]
+fn stale_run_of_another_agent_or_never_resumed_stays_closed() {
+    let dir = TempDir::new();
+    let mut store = HistoryStore::open(&dir.db()).unwrap();
+    let mut other = run("a", 100, None, Phase::Working);
+    other.app = Some("codex".into());
+    store
+        .apply(&[
+            HistoryEvent::Started(other),
+            HistoryEvent::Started(run("b", 100, None, Phase::Working)),
+        ])
+        .unwrap();
+    assert_eq!(store.close_stale(500).unwrap(), 2);
+    store
+        .apply(&[HistoryEvent::Resumed(run("a", 500, None, Phase::Working))])
+        .unwrap();
+    let running = store.running().unwrap();
+    assert_eq!(running.len(), 1);
+    assert_eq!(running[0].started_ms, 500, "another agent: a new run");
+    assert_eq!(store.count().unwrap(), 3, "tab b stays closed");
+}
+
+#[test]
+fn writer_that_cannot_open_refuses_events() {
+    let dir = TempDir::new();
+    std::fs::create_dir_all(dir.db()).unwrap();
+    let writer = HistoryWriter::open(dir.db(), 0).unwrap();
+    // The thread gave up: sending fails sooner or later.
+    let failed = (0..100).any(|_| {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        writer
+            .send([HistoryEvent::Started(run("a", 1, None, Phase::Working))])
+            .is_err()
+    });
+    assert!(failed);
+}
