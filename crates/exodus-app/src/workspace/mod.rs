@@ -280,9 +280,11 @@ impl Workspace {
         out
     }
 
-    /// A aba foi vista (focada, janela ativa): apaga o ponto azul e o ✓.
+    /// A aba ganhou o foco: com a janela ativa conta como vista (apaga o
+    /// ponto azul e o ✓); com a janela inativa, só quando ela voltar.
     pub fn mark_seen(&mut self, key: &TabKey) {
-        self.set_focus(Some(key), true);
+        let active = self.agents.window_active();
+        self.set_focus(Some(key), active);
     }
 
     /// A aba focada e se a janela está ativa: aba focada em janela ativa

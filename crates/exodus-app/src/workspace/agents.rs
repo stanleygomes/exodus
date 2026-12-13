@@ -76,6 +76,7 @@ pub(super) struct Agents {
     /// Abas que o rastreador conhece (para esquecer as que fecharam).
     known: HashSet<TabKey>,
     out: AgentOutput,
+    window_active: bool,
 }
 
 impl Default for Agents {
@@ -134,7 +135,12 @@ impl Agents {
             clock,
             known: HashSet::new(),
             out: AgentOutput::default(),
+            window_active: true,
         }
+    }
+
+    pub(super) fn window_active(&self) -> bool {
+        self.window_active
     }
 
     pub(super) fn now_ms(&self) -> i64 {
@@ -222,6 +228,7 @@ impl Agents {
 
     /// Foco e janela ativa (o que conta como "visto").
     pub(super) fn set_focus(&mut self, key: Option<&TabKey>, window_active: bool) {
+        self.window_active = window_active;
         self.tracker.set_window_active(window_active);
         self.tracker.set_focus(key.map(core_key));
     }
