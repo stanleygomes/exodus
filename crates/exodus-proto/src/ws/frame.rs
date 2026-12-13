@@ -5,6 +5,7 @@ use std::io::{Read, Write};
 use crate::error::{Error, Result};
 
 const OP_CONT: u8 = 0x0;
+const MAX_CONTROL_PAYLOAD: usize = 125;
 /// Text frame opcode.
 pub const OP_TEXT: u8 = 0x1;
 /// Binary frame opcode.
@@ -61,6 +62,9 @@ pub fn write_frame(w: &mut dyn Write, opcode: u8, payload: &[u8]) -> Result<()> 
 pub struct FrameReader<R> {
     inner: R,
     max_message: usize,
+    /// Fragments of the message being assembled; survives control frames.
+    buf: Vec<u8>,
+    first_op: Option<u8>,
 }
 
 struct Header {
@@ -73,13 +77,19 @@ struct Header {
 impl<R: Read> FrameReader<R> {
     /// Wraps a reader; messages above `max_message` bytes are a protocol error.
     pub fn new(inner: R, max_message: usize) -> Self {
-        Self { inner, max_message }
+        Self {
+            inner,
+            max_message,
+            buf: Vec::new(),
+            first_op: None,
+        }
     }
 
     /// Reads the next complete message.
+    ///
+    /// Control frames may arrive between the fragments of a data message
+    /// (RFC 6455 section 5.4); the partial message is kept for the next call.
     pub fn read_message(&mut self) -> Result<Message> {
-        let mut buf = Vec::new();
-        let mut first_op = None;
         loop {
             let h = self.read_header()?;
             let mut payload = vec![0u8; h.len];
@@ -90,27 +100,42 @@ impl<R: Read> FrameReader<R> {
                     .enumerate()
                     .for_each(|(i, b)| *b ^= mask[i % 4]);
             }
-            match h.opcode {
-                OP_PING => return Ok(Message::Ping(payload)),
-                OP_PONG => continue,
-                OP_CLOSE => return Ok(parse_close(&payload)),
-                OP_CONT if first_op.is_none() => {
-                    return Err(Error::Protocol("continuation without start".into()));
+            if h.opcode >= OP_CLOSE {
+                if !h.fin || h.len > MAX_CONTROL_PAYLOAD {
+                    return Err(Error::Protocol("invalid control frame".into()));
                 }
-                OP_CONT => {}
-                op if first_op.is_some() => {
-                    return Err(Error::Protocol(format!("opcode {op} inside fragments")));
+                match h.opcode {
+                    OP_PING => return Ok(Message::Ping(payload)),
+                    OP_CLOSE => return Ok(parse_close(&payload)),
+                    _ => continue,
                 }
-                op => first_op = Some(op),
             }
-            if buf.len() + payload.len() > self.max_message {
-                return Err(Error::Protocol("message exceeds size limit".into()));
-            }
-            buf.extend_from_slice(&payload);
-            if h.fin {
-                return finish(first_op.unwrap_or(OP_BINARY), buf);
+            if let Some(msg) = self.push_fragment(h.opcode, h.fin, &payload)? {
+                return Ok(msg);
             }
         }
+    }
+
+    fn push_fragment(&mut self, opcode: u8, fin: bool, payload: &[u8]) -> Result<Option<Message>> {
+        match (opcode, self.first_op) {
+            (OP_CONT, None) => {
+                return Err(Error::Protocol("continuation without start".into()));
+            }
+            (OP_CONT, Some(_)) => {}
+            (op, Some(_)) => {
+                return Err(Error::Protocol(format!("opcode {op} inside fragments")));
+            }
+            (op, None) => self.first_op = Some(op),
+        }
+        if self.buf.len() + payload.len() > self.max_message {
+            return Err(Error::Protocol("message exceeds size limit".into()));
+        }
+        self.buf.extend_from_slice(payload);
+        if !fin {
+            return Ok(None);
+        }
+        let op = self.first_op.take().unwrap_or(OP_BINARY);
+        finish(op, std::mem::take(&mut self.buf)).map(Some)
     }
 
     fn read_header(&mut self) -> Result<Header> {
@@ -219,6 +244,29 @@ mod tests {
             Message::Close(4000, "block closed".into())
         );
         assert!(matches!(r.read_message(), Err(Error::Io(_))));
+    }
+
+    #[test]
+    fn ping_between_fragments_keeps_the_partial_message() {
+        let mut wire = server_frame(false, OP_TEXT, b"he");
+        wire.extend(server_frame(true, OP_PING, b"x"));
+        wire.extend(server_frame(true, OP_CONT, b"llo"));
+        let mut r = FrameReader::new(wire.as_slice(), 1 << 20);
+        assert_eq!(r.read_message().unwrap(), Message::Ping(b"x".to_vec()));
+        assert_eq!(r.read_message().unwrap(), Message::Text("hello".into()));
+    }
+
+    #[test]
+    fn rejects_bad_control_frames() {
+        let wire = server_frame(false, OP_PING, b"x");
+        let mut r = FrameReader::new(wire.as_slice(), 1 << 20);
+        assert!(matches!(r.read_message(), Err(Error::Protocol(_))));
+        let wire = server_frame(true, OP_PING, &[0u8; 126]);
+        let mut r = FrameReader::new(wire.as_slice(), 1 << 20);
+        assert!(matches!(r.read_message(), Err(Error::Protocol(_))));
+        let wire = server_frame(true, OP_PONG, &[0u8; 126]);
+        let mut r = FrameReader::new(wire.as_slice(), 1 << 20);
+        assert!(matches!(r.read_message(), Err(Error::Protocol(_))));
     }
 
     #[test]
