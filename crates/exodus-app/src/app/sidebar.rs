@@ -15,6 +15,7 @@ use super::theme::{
     self, ACCENT, DIVIDER, GROUP_BG, HOVER, PILL_RADIUS, SELECTED, TEXT_DIM, WINDOW_BG,
 };
 use super::{Root, SIDEBAR_W, TITLEBAR_H};
+use crate::workspace::agents::core_key;
 use crate::workspace::order::{display_name, session_order, tab_order};
 use crate::workspace::{Host, HostStatus, Session, Tab, TabKey};
 
@@ -232,6 +233,11 @@ impl Root {
             window: tab.window.clone(),
         };
         let selected = self.active.as_ref() == Some(&key);
+        let now = self.ws.agent_now_ms();
+        let tip = (tab.app.is_some() || tab.agent.is_some()).then(|| {
+            let status = crate::workspace::elapsed::status_line(tab, now);
+            super::history_tip::builder(core_key(&key), status, now)
+        });
         let drag = Dragged {
             host: host.id.clone(),
             session: s.id.clone(),
@@ -267,7 +273,8 @@ impl Root {
                 st.border_t_2().border_color(theme::color(ACCENT))
             }))
             .on_drop(cx.listener(move |this, d: &Dragged, _, cx| this.drop_on(d, &target, pos, cx)))
-            .child(rows::tab_line(tab, self.ws.agent_now_ms()))
+            .when_some(tip, |d, tip| d.tooltip(tip))
+            .child(rows::tab_line(tab, now))
             .child(
                 chrome::icon_button(id("tab-close", &tab.window), "×")
                     .invisible()

@@ -328,8 +328,6 @@ impl Workspace {
             return Vec::new();
         };
         tab.cwd = pwd.map(clean_pwd);
-        let cwd = tab.cwd.clone();
-        self.feed(key, Signal::Cwd(cwd.as_deref()));
         self.redetect(key)
     }
 
@@ -377,12 +375,19 @@ impl Workspace {
     }
 
     fn redetect(&mut self, key: &TabKey) -> Vec<Effect> {
-        let Self { hosts, icons, .. } = self;
+        let Self {
+            hosts,
+            icons,
+            agents,
+        } = self;
         let Some(tab) = find_tab_mut(hosts, key) else {
             return Vec::new();
         };
         let (detection, wanted) = icons.detect(&key.host, tab);
         tab.detection = detection;
+        // A pasta vai junto com a próxima execução no histórico.
+        let cwd = tab_cwd(tab).map(str::to_owned);
+        agents.feed(key, tab, Signal::Cwd(cwd.as_deref()));
         let (Some(path), Some(block)) = (wanted, tab.block.clone()) else {
             return Vec::new();
         };

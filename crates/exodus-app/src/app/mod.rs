@@ -11,6 +11,7 @@ mod card;
 mod chrome;
 mod confirm;
 mod drag;
+mod history_tip;
 mod hub;
 pub mod keys;
 mod menu;
