@@ -8,6 +8,23 @@ use exodus_core::notes::{AUTOSAVE_DELAY, ManualClock, Resolution, SaveOutcome};
 
 use super::state::{DiskChange, NotesState};
 
+/// Busca rodando o job na hora (a vista roda no fundo).
+fn query<C: exodus_core::notes::Clock + Clone>(s: &mut NotesState<C>, q: &str) {
+    let job = s.set_query(q);
+    assert!(s.apply_list(job.run()).unwrap());
+}
+
+/// O vigia avisou `paths`; devolve a mudança e roda a releitura, se
+/// pedida (`true`).
+fn disk<C: exodus_core::notes::Clock + Clone>(
+    s: &mut NotesState<C>,
+    paths: &[std::path::PathBuf],
+) -> (DiskChange, bool) {
+    let (change, job) = s.on_disk_change(paths).unwrap();
+    let relisted = job.map(|j| s.apply_list(j.run()).unwrap()).is_some();
+    (change, relisted)
+}
+
 fn state() -> (tempfile::TempDir, ManualClock, NotesState<ManualClock>) {
     let dir = tempfile::tempdir().unwrap();
     let clock = ManualClock::new();
@@ -54,11 +71,11 @@ fn busca_filtra_por_titulo_e_conteudo() {
     s.edit("# Compras\n\nleite e pão\n");
     s.flush().unwrap();
     let b = s.create("Ideias").unwrap();
-    s.set_query("pão").unwrap();
+    query(&mut s, "pão");
     assert_eq!(ids(&s), [a]);
-    s.set_query("ideias").unwrap();
+    query(&mut s, "ideias");
     assert_eq!(ids(&s), [b]);
-    s.set_query("").unwrap();
+    query(&mut s, "");
     assert_eq!(s.notes().len(), 2);
 }
 
@@ -91,19 +108,15 @@ fn recarga_externa_sem_edicao_local() {
     let (dir, _, mut s) = state();
     let a = s.create("A").unwrap();
     let path = dir.path().join(format!("notes/{a}.md"));
-    assert_eq!(
-        s.on_disk_change().unwrap(),
-        DiskChange::None,
-        "eco do próprio save"
-    );
+    assert_eq!(disk(&mut s, &[]).0, DiskChange::None, "eco do próprio save");
     fs::write(&path, "# A\n\nde fora").unwrap();
     assert_eq!(
-        s.on_disk_change().unwrap(),
+        disk(&mut s, &[]).0,
         DiskChange::Reloaded("# A\n\nde fora".into())
     );
     assert_eq!(s.current().unwrap().content(), "# A\n\nde fora");
     fs::remove_file(&path).unwrap();
-    assert_eq!(s.on_disk_change().unwrap(), DiskChange::Removed);
+    assert_eq!(disk(&mut s, &[]).0, DiskChange::Removed);
     assert_eq!(s.current_id(), None);
 }
 
@@ -114,7 +127,7 @@ fn conflito_manter_a_minha_ou_usar_a_do_disco() {
     let path = dir.path().join(format!("notes/{a}.md"));
     s.edit("# A\n\nminha");
     fs::write(&path, "# A\n\ndisco").unwrap();
-    assert_eq!(s.on_disk_change().unwrap(), DiskChange::Conflict);
+    assert_eq!(disk(&mut s, &[]).0, DiskChange::Conflict);
     clock.advance(AUTOSAVE_DELAY);
     assert_eq!(s.tick().unwrap(), SaveOutcome::Conflict, "não sobrescreve");
     assert_eq!(fs::read_to_string(&path).unwrap(), "# A\n\ndisco");
@@ -128,7 +141,7 @@ fn conflito_manter_a_minha_ou_usar_a_do_disco() {
 
     s.edit("# A\n\nminha 2");
     fs::write(&path, "# A\n\ndisco 2").unwrap();
-    assert_eq!(s.on_disk_change().unwrap(), DiskChange::Conflict);
+    assert_eq!(disk(&mut s, &[]).0, DiskChange::Conflict);
     let text = s.resolve(Resolution::UseDisk).unwrap();
     assert_eq!(text.as_deref(), Some("# A\n\ndisco 2"));
     assert!(!s.current().unwrap().is_dirty());
@@ -143,7 +156,7 @@ fn conflito_nao_se_perde_ao_trocar_voltar_ou_fechar() {
     let path = dir.path().join(format!("notes/{a}.md"));
     s.edit("# A\n\nminha");
     fs::write(&path, "# A\n\ndisco").unwrap();
-    assert_eq!(s.on_disk_change().unwrap(), DiskChange::Conflict);
+    assert_eq!(disk(&mut s, &[]).0, DiskChange::Conflict);
     assert!(s.select(&b).is_err(), "trocar com conflito recusa");
     assert!(s.close().is_err(), "voltar com conflito recusa");
     assert_eq!(s.current_id(), Some(a.as_str()));
@@ -156,4 +169,41 @@ fn conflito_nao_se_perde_ao_trocar_voltar_ou_fechar() {
         .expect("cópia da edição local");
     assert_eq!(fs::read_to_string(rescued).unwrap(), "# A\n\nminha");
     assert_eq!(fs::read_to_string(&path).unwrap(), "# A\n\ndisco");
+}
+
+#[test]
+fn eco_do_save_nao_rele_a_lista_e_atualiza_so_a_entrada() {
+    let (dir, clock, mut s) = state();
+    let a = s.create("A").unwrap();
+    tick_fs();
+    let b = s.create("B").unwrap();
+    s.select(&a).unwrap();
+    s.edit("# A nova\n\ncorpo");
+    clock.advance(AUTOSAVE_DELAY);
+    assert_eq!(s.tick().unwrap(), SaveOutcome::Saved);
+    assert_eq!(ids(&s), [a.clone(), b.clone()], "a salva sobe sem reler");
+    assert_eq!(s.notes()[0].title, "A nova");
+    // Uma nota que só existe no disco não aparece: ninguém varreu a pasta.
+    fs::write(dir.path().join("notes/fora.md"), "# Fora\n").unwrap();
+    let own = dir.path().join(format!("notes/{a}.md"));
+    let tmp = dir.path().join("notes/.tmp-1-0");
+    assert_eq!(disk(&mut s, &[tmp, own]), (DiskChange::None, false), "eco");
+    assert_eq!(s.notes().len(), 2);
+    let other = dir.path().join("notes/fora.md");
+    assert_eq!(disk(&mut s, &[other]), (DiskChange::None, true));
+    assert_eq!(s.notes().len(), 3, "outra nota mudou: releu no job");
+}
+
+#[test]
+fn leitura_velha_da_lista_e_descartada() {
+    let (_d, _, mut s) = state();
+    s.create("A").unwrap();
+    let old = s.set_query("zzz");
+    let new = s.set_query("");
+    assert!(
+        !s.apply_list(old.run()).unwrap(),
+        "busca anterior chegou tarde"
+    );
+    assert!(s.apply_list(new.run()).unwrap());
+    assert_eq!(s.notes().len(), 1);
 }

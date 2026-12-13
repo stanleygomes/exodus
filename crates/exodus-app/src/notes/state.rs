@@ -3,8 +3,15 @@
 //! (`exodus_core::notes::NoteSession`) e a reação ao que muda no disco.
 //! A vista (`view.rs`) só desenha e repassa eventos; os testes passam por
 //! aqui.
+//!
+//! Nada que varra a pasta roda na thread da UI: ler a lista inteira (ou
+//! buscar) é um [`ListJob`] que a vista roda em `background_spawn` e
+//! devolve com [`NotesState::apply_list`] (resposta velha é descartada
+//! pela geração). O que o próprio app muda (salvar, criar, renomear,
+//! apagar) atualiza só a entrada da nota, e o eco disso no vigia não
+//! relê a lista.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use exodus_core::notes::{
     Clock, External, NoteError, NoteSession, NoteStore, NoteSummary, Resolution, SaveOutcome,
@@ -23,6 +30,38 @@ pub enum DiskChange {
     Removed,
 }
 
+/// Ler a lista (ou buscar) fora da thread da UI: [`Self::run`] numa
+/// thread de fundo, o resultado em [`NotesState::apply_list`].
+#[derive(Debug)]
+pub struct ListJob {
+    store: NoteStore,
+    query: String,
+    generation: u64,
+}
+
+impl ListJob {
+    /// Lê a pasta (bloqueia).
+    #[must_use]
+    pub fn run(self) -> Listed {
+        let notes = if self.query.trim().is_empty() {
+            self.store.list()
+        } else {
+            self.store.search(&self.query)
+        };
+        Listed {
+            generation: self.generation,
+            notes,
+        }
+    }
+}
+
+/// O resultado de um [`ListJob`].
+#[derive(Debug)]
+pub struct Listed {
+    generation: u64,
+    notes: Result<Vec<NoteSummary>, NoteError>,
+}
+
 /// As notas: lista, busca e a nota aberta.
 pub struct NotesState<C: Clock + Clone> {
     store: NoteStore,
@@ -30,30 +69,83 @@ pub struct NotesState<C: Clock + Clone> {
     notes: Vec<NoteSummary>,
     query: String,
     session: Option<NoteSession<C>>,
+    generation: u64,
 }
 
 impl<C: Clock + Clone> NotesState<C> {
-    /// Abre a pasta (cria se faltar) e lê a lista.
+    /// Abre a pasta (cria se faltar), com a lista vazia: leia-a com
+    /// [`Self::list_job`] fora da thread da UI.
     pub fn open(root: impl Into<PathBuf>, clock: C) -> Result<Self, NoteError> {
-        let mut state = Self {
+        Ok(Self {
             store: NoteStore::new(root)?,
             clock,
             notes: Vec::new(),
             query: String::new(),
             session: None,
-        };
-        state.refresh()?;
-        Ok(state)
+            generation: 0,
+        })
     }
 
-    /// Relê a lista (com o filtro da busca).
+    /// Um pedido de leitura da lista com a busca atual; os anteriores
+    /// ficam velhos.
+    pub fn list_job(&mut self) -> ListJob {
+        self.generation += 1;
+        ListJob {
+            store: self.store.clone(),
+            query: self.query.clone(),
+            generation: self.generation,
+        }
+    }
+
+    /// Põe a lista lida; `false` se era de um pedido velho (descartada).
+    pub fn apply_list(&mut self, listed: Listed) -> Result<bool, NoteError> {
+        if listed.generation != self.generation {
+            return Ok(false);
+        }
+        self.notes = listed.notes?;
+        Ok(true)
+    }
+
+    /// Relê a lista agora, bloqueando (testes; a vista usa o job).
     pub fn refresh(&mut self) -> Result<(), NoteError> {
-        self.notes = if self.query.trim().is_empty() {
-            self.store.list()?
-        } else {
-            self.store.search(&self.query)?
-        };
+        let job = self.list_job();
+        self.apply_list(job.run()).map(|_| ())
+    }
+
+    /// Atualiza só a entrada de `id` (depois de salvar, criar ou
+    /// renomear): um `stat` e o começo do arquivo, sem varrer a pasta.
+    fn upsert(&mut self, id: &str) -> Result<(), NoteError> {
+        let summary = self.store.summary(id)?;
+        let old = self.notes.iter().position(|n| n.id == id);
+        if let Some(i) = old {
+            self.notes.remove(i);
+        }
+        if !self.query.trim().is_empty() {
+            if self.matches(&summary) {
+                self.notes.insert(old.unwrap_or(0), summary);
+            }
+            return Ok(());
+        }
+        let at = self
+            .notes
+            .iter()
+            .position(|n| n.modified <= summary.modified)
+            .unwrap_or(self.notes.len());
+        self.notes.insert(at, summary);
         Ok(())
+    }
+
+    /// A nota bate com a busca (título ou conteúdo, todas as palavras).
+    fn matches(&self, note: &NoteSummary) -> bool {
+        let body = match self.session.as_ref().filter(|s| s.id() == note.id) {
+            Some(s) => s.content().to_lowercase(),
+            None => self.store.read(&note.id).unwrap_or_default().to_lowercase(),
+        };
+        let title = note.title.to_lowercase();
+        self.query
+            .split_whitespace()
+            .map(str::to_lowercase)
+            .all(|w| title.contains(&w) || body.contains(&w))
     }
 
     /// Notas visíveis: as mais recentes primeiro; com busca, as que batem
@@ -69,10 +161,10 @@ impl<C: Clock + Clone> NotesState<C> {
         &self.query
     }
 
-    /// Troca a busca e relê a lista.
-    pub fn set_query(&mut self, query: &str) -> Result<(), NoteError> {
+    /// Troca a busca; devolve a leitura da lista para rodar no fundo.
+    pub fn set_query(&mut self, query: &str) -> ListJob {
         query.clone_into(&mut self.query);
-        self.refresh()
+        self.list_job()
     }
 
     /// A nota aberta.
@@ -153,7 +245,7 @@ impl<C: Clock + Clone> NotesState<C> {
         self.settle()?;
         let note = self.store.create(title)?;
         self.select(&note.id)?;
-        self.refresh()?;
+        self.upsert(&note.id)?;
         Ok(note.id)
     }
 
@@ -175,7 +267,8 @@ impl<C: Clock + Clone> NotesState<C> {
         } else {
             None
         };
-        self.refresh()?;
+        self.notes.retain(|n| n.id != id);
+        self.upsert(&new_id)?;
         Ok((new_id, text))
     }
 
@@ -185,7 +278,8 @@ impl<C: Clock + Clone> NotesState<C> {
         if self.current_id() == Some(id) {
             self.session = None;
         }
-        self.refresh()
+        self.notes.retain(|n| n.id != id);
+        Ok(())
     }
 
     /// O editor mudou o texto da nota aberta.
@@ -202,7 +296,7 @@ impl<C: Clock + Clone> NotesState<C> {
             None => return Ok(SaveOutcome::Idle),
         };
         if outcome == SaveOutcome::Saved {
-            self.refresh()?;
+            self.upsert_current()?;
         }
         Ok(outcome)
     }
@@ -215,9 +309,34 @@ impl<C: Clock + Clone> NotesState<C> {
         }
     }
 
-    /// Algo mudou na pasta: relê a lista e confere a nota aberta.
-    pub fn on_disk_change(&mut self) -> Result<DiskChange, NoteError> {
-        self.refresh()?;
+    fn upsert_current(&mut self) -> Result<(), NoteError> {
+        match self.current_id().map(str::to_owned) {
+            Some(id) => self.upsert(&id),
+            None => Ok(()),
+        }
+    }
+
+    /// Algo mudou na pasta (`paths`, do vigia; vazio = não se sabe o
+    /// quê): confere a nota aberta e, se mudou outra nota, devolve a
+    /// releitura da lista para rodar no fundo. O eco do próprio save (a
+    /// nota aberta e o arquivo temporário) não relê nada.
+    pub fn on_disk_change(
+        &mut self,
+        paths: &[PathBuf],
+    ) -> Result<(DiskChange, Option<ListJob>), NoteError> {
+        let own = self.current_id().and_then(|id| self.store.path(id).ok());
+        let foreign = paths.is_empty()
+            || paths
+                .iter()
+                .any(|p| is_note_file(p) && Some(p) != own.as_ref());
+        let change = self.check_open()?;
+        if matches!(change, DiskChange::Reloaded(_)) && !foreign {
+            self.upsert_current()?;
+        }
+        Ok((change, foreign.then(|| self.list_job())))
+    }
+
+    fn check_open(&mut self) -> Result<DiskChange, NoteError> {
         let Some(session) = self.session.as_mut() else {
             return Ok(DiskChange::None);
         };
@@ -240,9 +359,17 @@ impl<C: Clock + Clone> NotesState<C> {
         };
         session.resolve(how)?;
         let text = matches!(how, Resolution::UseDisk).then(|| session.content().to_owned());
-        self.refresh()?;
+        self.upsert_current()?;
         Ok(text)
     }
+}
+
+/// Um `.md` visível: o que pode ser nota (temporários e a `.trash/`
+/// começam com ponto).
+fn is_note_file(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(|n| n.ends_with(".md") && !n.starts_with('.'))
 }
 
 impl<C: Clock + Clone> Drop for NotesState<C> {

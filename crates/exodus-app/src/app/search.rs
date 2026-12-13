@@ -1,6 +1,8 @@
 //! Busca global (Ctrl+Shift+K): flutuante de vidro com
 //! `exodus_core::search` sobre as abas e sessões de todos os hosts e as
-//! notas (grupo "Notas", lidas da pasta quando a busca abre). Digitar
+//! notas (grupo "Notas", lidas da pasta numa thread de fundo quando a
+//! busca abre: o flutuante aparece na hora com as abas e as notas entram
+//! quando chegam, sem I/O na thread da UI). Digitar
 //! filtra, ↑/↓ escolhe, Enter abre (foca a aba ou abre a nota no painel),
 //! Esc fecha. Campo simples, sem IME (texto confirmado pelo teclado).
 
@@ -8,8 +10,8 @@ use std::collections::HashMap;
 
 use exodus_core::search::{Hit, Index, ItemKind};
 use gpui::{
-    Context, FocusHandle, InteractiveElement, IntoElement, KeyDownEvent, ParentElement,
-    StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
+    AppContext, Context, FocusHandle, InteractiveElement, IntoElement, KeyDownEvent, ParentElement,
+    StatefulInteractiveElement, Styled, Task, Window, div, prelude::FluentBuilder, px,
 };
 
 use super::Root;
@@ -19,6 +21,9 @@ use super::theme::{self, HOVER, SELECTED, TEXT_DIM};
 use crate::notes::index::{NoteInfo, search_items};
 use crate::workspace::TabKey;
 use crate::workspace::find::{self, Target};
+
+/// Itens das notas e título/prévia de cada uma (de `search_items`).
+type NotesFound = (Vec<exodus_core::search::Item>, HashMap<String, NoteInfo>);
 
 /// Quantos resultados mostrar.
 const LIMIT: usize = 8;
@@ -33,6 +38,8 @@ pub(super) struct Search {
     note_info: HashMap<String, NoteInfo>,
     selected: usize,
     focus: FocusHandle,
+    /// Leitura das notas em andamento (fechar a busca a cancela).
+    _notes_task: Option<Task<()>>,
 }
 
 impl Search {
@@ -55,25 +62,39 @@ impl Root {
             return self.close_search(window, cx);
         }
         self.menu = false;
-        let mut index = find::index(&self.ws);
-        let mut note_info = HashMap::new();
-        if let Some(paths) = self.live.read(cx).store().paths() {
-            let (items, info) = search_items(&paths.notes_dir());
-            index.replace_kind(ItemKind::Note, items);
-            note_info = info;
-        }
+        let index = find::index(&self.ws);
+        let dir = self.live.read(cx).store().paths().map(|p| p.notes_dir());
+        let notes_task = dir.map(|dir| {
+            cx.spawn(async move |this, cx| {
+                let found = cx.background_spawn(async move { search_items(&dir) }).await;
+                let _ = this.update(cx, |root, cx| root.notes_loaded(found, cx));
+            })
+        });
         let mut search = Search {
             query: String::new(),
             index,
             hits: Vec::new(),
             notes: Vec::new(),
-            note_info,
+            note_info: HashMap::new(),
             selected: 0,
             focus: cx.focus_handle(),
+            _notes_task: notes_task,
         };
         search.refresh();
         window.focus(&search.focus, cx);
         self.search = Some(search);
+        cx.notify();
+    }
+
+    /// As notas lidas no fundo chegaram: entram no índice e na lista.
+    fn notes_loaded(&mut self, found: NotesFound, cx: &mut Context<Self>) {
+        let Some(search) = self.search.as_mut() else {
+            return;
+        };
+        let (items, info) = found;
+        search.index.replace_kind(ItemKind::Note, items);
+        search.note_info = info;
+        search.refresh();
         cx.notify();
     }
 

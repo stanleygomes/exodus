@@ -30,6 +30,8 @@ pub(super) struct PanelSlot {
     moved: bool,
     /// O Git foi avisado de que está na tela.
     git_visible: bool,
+    /// As notas foram avisadas de que estão na tela.
+    notes_visible: bool,
     _sub: Option<Subscription>,
 }
 
@@ -200,7 +202,13 @@ impl Root {
             return;
         };
         let target = self.git_target();
-        let visible = self.panel.open && view.read(cx).tab() == exodus_core::config::PanelTab::Git;
+        let tab = view.read(cx).tab();
+        let visible = self.panel.open && tab == exodus_core::config::PanelTab::Git;
+        let notes = self.panel.open && tab == exodus_core::config::PanelTab::Notes;
+        if self.panel.notes_visible != notes {
+            self.panel.notes_visible = notes;
+            view.update(cx, |p, cx| p.set_notes_visible(notes, window, cx));
+        }
         if view.read(cx).git_target() != &target {
             view.update(cx, |p, cx| p.set_git_target(target, window, cx));
         }

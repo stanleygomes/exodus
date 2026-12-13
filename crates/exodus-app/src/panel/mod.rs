@@ -136,6 +136,14 @@ impl PanelView {
         }
     }
 
+    /// As notas estão na tela (painel aberto na aba Notas)? Escondidas,
+    /// o vigia da pasta só junta o que mudou.
+    pub fn set_notes_visible(&self, visible: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(notes) = &self.notes {
+            notes.update(cx, |n, cx| n.set_visible(visible, window, cx));
+        }
+    }
+
     fn ensure_git(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<GitView> {
         if let Some(git) = &self.git {
             return git.clone();
