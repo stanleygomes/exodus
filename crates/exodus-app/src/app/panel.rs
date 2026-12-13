@@ -24,6 +24,8 @@ pub(super) struct PanelSlot {
     width: f32,
     /// Arrasto da borda: (x inicial, largura inicial).
     drag: Option<(f32, f32)>,
+    /// O arrasto mexeu de fato (um clique na borda não grava nada).
+    moved: bool,
     _sub: Option<Subscription>,
 }
 
@@ -139,8 +141,10 @@ impl Root {
         cx: &mut Context<Self>,
     ) {
         cx.stop_propagation();
-        self.panel.width = self.panel_width(window);
-        self.panel.drag = Some((f32::from(e.position.x), self.panel.width));
+        // Parte da largura na tela, mas só troca a pedida se mexer: com a
+        // janela estreita, um clique não encolhe a preferência salva.
+        self.panel.drag = Some((f32::from(e.position.x), self.panel_width(window)));
+        self.panel.moved = false;
         // A raiz só passa a ouvir o mouse no próximo desenho.
         cx.notify();
     }
@@ -160,12 +164,13 @@ impl Root {
         }
         self.panel.width = width::dragged(w0, x0, f32::from(e.position.x));
         self.panel.width = self.panel_width(window);
+        self.panel.moved = true;
         cx.notify();
     }
 
     /// Soltou a borda: salva a largura.
     pub(super) fn end_panel_drag(&mut self, _: &mut Window, cx: &mut Context<Self>) {
-        if self.panel.drag.take().is_none() {
+        if self.panel.drag.take().is_none() || !std::mem::take(&mut self.panel.moved) {
             return;
         }
         let w = width::to_config(self.panel.width);
