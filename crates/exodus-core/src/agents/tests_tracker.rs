@@ -245,3 +245,16 @@ fn forget_closes_the_run() {
     assert!(matches!(&up.history[0], HistoryEvent::Finished(r) if r.duration_ms() == Some(7)));
     assert!(t.view(&a).is_none());
 }
+
+#[test]
+fn phase_since_marks_when_blocked_began() {
+    let (mut t, clock) = setup();
+    let k = key("w");
+    t.on_status_changed(&k, &rep("working"));
+    clock.advance(10_000);
+    t.on_status_changed(&k, &blocked("question"));
+    clock.advance(5_000);
+    let v = t.view(&k).unwrap();
+    assert_eq!(v.phase_since_ms, Some(11_000));
+    assert_eq!(v.elapsed_ms, Some(15_000));
+}

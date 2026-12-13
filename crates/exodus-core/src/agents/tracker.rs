@@ -17,6 +17,7 @@ struct TabState {
     kind: Option<BlockKind>,
     app: Option<String>,
     msg: Option<String>,
+    cwd: Option<String>,
     /// Run in progress (working or blocked).
     run: Option<Run>,
     /// Duration of the last finished run.
@@ -24,6 +25,7 @@ struct TabState {
     unseen_done: bool,
     unseen_bell: bool,
     last_activity_ms: Option<i64>,
+    phase_since_ms: Option<i64>,
     last_notified: Option<NotifyKind>,
     last_bell_ms: Option<i64>,
     last_desktop: Option<(String, String, i64)>,
@@ -49,6 +51,8 @@ pub struct TabView {
     pub unseen_bell: bool,
     /// Unix ms of the last state change or notification.
     pub last_activity_ms: Option<i64>,
+    /// Unix ms when the current state began ("waiting for 4 min").
+    pub phase_since_ms: Option<i64>,
 }
 
 /// State machine for all tabs of all hosts.
@@ -96,6 +100,12 @@ impl<C: Clock> AgentTracker<C> {
             tab.unseen_done = false;
             tab.unseen_bell = false;
         }
+    }
+
+    /// Folder of the tab (`pwd_changed`), stored with the next run.
+    pub fn set_cwd(&mut self, key: &TabKey, cwd: Option<&str>) {
+        let tab = self.tabs.entry(key.clone()).or_default();
+        tab.cwd = cwd.map(str::to_owned);
     }
 
     /// `program_status_changed`.
@@ -255,6 +265,7 @@ impl TabState {
             attention: self.attention(),
             unseen_bell: self.unseen_bell,
             last_activity_ms: self.last_activity_ms,
+            phase_since_ms: self.phase_since_ms,
         }
     }
 
@@ -266,6 +277,7 @@ impl TabState {
             ended_ms: None,
             state: phase,
             msg: self.msg.clone(),
+            cwd: self.cwd.clone(),
         }
     }
 
@@ -292,6 +304,7 @@ impl TabState {
         self.phase = phase;
         self.kind = kind;
         self.last_activity_ms = Some(now);
+        self.phase_since_ms = Some(now);
         self.track_run(key, phase, now, &mut up);
         self.unseen_done = phase == Phase::Done && !visible;
         let reason = match phase {

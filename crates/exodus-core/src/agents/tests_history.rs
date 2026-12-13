@@ -33,6 +33,7 @@ fn run(tab: &str, start: i64, end: Option<i64>, state: Phase) -> Run {
         ended_ms: end,
         state,
         msg: Some("fim".into()),
+        cwd: Some("/w/proj".into()),
     }
 }
 
@@ -158,4 +159,47 @@ fn default_path_ends_with_the_documented_file() {
     if let Some(p) = default_history_path() {
         assert!(p.ends_with("exodus/history.db"));
     }
+}
+
+#[test]
+fn cwd_goes_with_the_run() {
+    let dir = TempDir::new();
+    let mut store = HistoryStore::open(&dir.db()).unwrap();
+    let clock = ManualClock::new(1_000);
+    let mut tracker = AgentTracker::new(clock.clone());
+    let key = TabKey::new("desktop", "s1", "a");
+    tracker.set_cwd(&key, Some("/w/app"));
+    let working = StatusReport {
+        state: "working".into(),
+        ..StatusReport::default()
+    };
+    store
+        .apply(&tracker.on_status_changed(&key, &working).history)
+        .unwrap();
+    assert_eq!(store.running().unwrap()[0].cwd.as_deref(), Some("/w/app"));
+}
+
+#[test]
+fn old_database_gets_the_cwd_column() {
+    let dir = TempDir::new();
+    std::fs::create_dir_all(dir.db().parent().unwrap()).unwrap();
+    let old = rusqlite::Connection::open(dir.db()).unwrap();
+    old.execute_batch(
+        "CREATE TABLE runs (id INTEGER PRIMARY KEY, host TEXT NOT NULL,
+         session TEXT NOT NULL, tab TEXT NOT NULL, app TEXT,
+         started_ms INTEGER NOT NULL, ended_ms INTEGER, state TEXT NOT NULL,
+         msg TEXT, duration_ms INTEGER, UNIQUE (host, session, tab, started_ms));
+         INSERT INTO runs (host, session, tab, started_ms, ended_ms, state)
+         VALUES ('h', 's', 't', 1, 2, 'done');",
+    )
+    .unwrap();
+    drop(old);
+    let mut store = HistoryStore::open(&dir.db()).unwrap();
+    assert_eq!(store.recent(5).unwrap()[0].cwd, None);
+    store
+        .apply(&[HistoryEvent::Finished(run("b", 5, Some(9), Phase::Done))])
+        .unwrap();
+    assert_eq!(store.recent(1).unwrap()[0].cwd.as_deref(), Some("/w/proj"));
+    drop(store);
+    assert!(HistoryStore::open(&dir.db()).is_ok());
 }

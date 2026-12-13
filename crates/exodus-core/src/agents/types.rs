@@ -122,6 +122,8 @@ pub struct Run {
     pub state: Phase,
     /// Last message.
     pub msg: Option<String>,
+    /// Folder of the tab when the run started, if known.
+    pub cwd: Option<String>,
 }
 
 impl Run {

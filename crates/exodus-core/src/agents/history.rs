@@ -35,19 +35,21 @@ CREATE TABLE IF NOT EXISTS runs (
   state TEXT NOT NULL,
   msg TEXT,
   duration_ms INTEGER,
+  cwd TEXT,
   UNIQUE (host, session, tab, started_ms)
 );
 CREATE INDEX IF NOT EXISTS runs_ended ON runs (ended_ms DESC);
 ";
 
 const UPSERT: &str = "
-INSERT INTO runs (host, session, tab, app, started_ms, ended_ms, state, msg, duration_ms)
-VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+INSERT INTO runs (host, session, tab, app, started_ms, ended_ms, state, msg, duration_ms, cwd)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
 ON CONFLICT (host, session, tab, started_ms) DO UPDATE SET
   app = excluded.app, ended_ms = excluded.ended_ms, state = excluded.state,
-  msg = excluded.msg, duration_ms = excluded.duration_ms";
+  msg = excluded.msg, duration_ms = excluded.duration_ms,
+  cwd = COALESCE(excluded.cwd, runs.cwd)";
 
-const COLUMNS: &str = "host, session, tab, app, started_ms, ended_ms, state, msg";
+const COLUMNS: &str = "host, session, tab, app, started_ms, ended_ms, state, msg, cwd";
 
 /// Default database path: `$XDG_STATE_HOME/exodus/history.db`, or
 /// `~/.local/state/exodus/history.db`. `None` without a home.
@@ -80,6 +82,7 @@ impl HistoryStore {
         conn.pragma_update(None, "synchronous", "NORMAL")?;
         conn.busy_timeout(std::time::Duration::from_secs(2))?;
         conn.execute_batch(SCHEMA)?;
+        add_cwd_column(&conn)?;
         Ok(Self { conn })
     }
 
@@ -100,6 +103,7 @@ impl HistoryStore {
                     run.state.as_str(),
                     run.msg,
                     run.duration_ms(),
+                    run.cwd,
                 ])?;
             }
         }
@@ -177,5 +181,15 @@ fn row_to_run(row: &Row<'_>) -> rusqlite::Result<Run> {
         ended_ms: row.get(5)?,
         state: Phase::parse(&state),
         msg: row.get(7)?,
+        cwd: row.get(8)?,
     })
+}
+
+/// Databases made before the `cwd` column get it added.
+fn add_cwd_column(conn: &Connection) -> Result<(), HistoryError> {
+    let mut stmt = conn.prepare("SELECT 1 FROM pragma_table_info('runs') WHERE name = 'cwd'")?;
+    if !stmt.exists([])? {
+        conn.execute_batch("ALTER TABLE runs ADD COLUMN cwd TEXT")?;
+    }
+    Ok(())
 }
