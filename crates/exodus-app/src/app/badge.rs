@@ -2,7 +2,8 @@
 //! da marca com acabamento de ícone de app do macOS (gradiente vertical
 //! sutil, mais claro em cima, e borda de 1 px mais clara), como o `>_` do
 //! Rex. Aba com splits ganha o ícone empilhado: o painel focado na
-//! frente e, atrás e um pouco acima, cartões com os outros painéis.
+//! frente e, atrás (deslocados para cima e para a direita), cartões com
+//! os outros painéis.
 
 use exodus_core::detect::Detection;
 use gpui::{
@@ -21,6 +22,10 @@ const SIDE: f32 = 22.0;
 const PROMPT_GREEN: u32 = 0x4ADE80;
 /// Quantos cartões atrás, no máximo.
 const MAX_BEHIND: usize = 2;
+/// Deslocamento de cada cartão de trás (para cima e para a direita).
+const STACK_STEP: f32 = 3.0;
+/// Lado do ponto de aviso (bell), com o anel de 2 px.
+const DOT: f32 = 10.0;
 
 /// Mistura `rgb` com branco (`amount` > 0) ou preto (< 0).
 #[must_use]
@@ -90,12 +95,16 @@ pub(super) fn sized_badge(d: &Detection, dot: bool, side: f32) -> AnyElement {
         .child(mark(d.icon, &g, side))
         .when(dot, |d| {
             d.child(
+                // No canto de cima à direita, com um anel na cor da lateral
+                // para não se misturar com o ícone nem com a pilha.
                 div()
                     .absolute()
-                    .top(px(-3.0))
-                    .right(px(-3.0))
-                    .size(px(7.0))
+                    .top(px(-DOT / 2.0 + 1.0))
+                    .right(px(-DOT / 2.0 + 1.0))
+                    .size(px(DOT))
                     .rounded_full()
+                    .border_2()
+                    .border_color(theme::solid(theme::WINDOW_BG))
                     .bg(theme::color(ACCENT)),
             )
         })
@@ -119,14 +128,16 @@ pub(super) fn tab_badge(tab: &Tab) -> AnyElement {
     }
     let n = tab.panes.len().min(MAX_BEHIND);
     // De trás para a frente: o mais fundo é o menor e o mais alto.
+    // De trás para a frente: cada cartão do mesmo tamanho, deslocado para
+    // cima e para a direita. Só para cima, a borda de 4 px que sobrava
+    // era mais fina que o canto arredondado e virava um risco solto.
     let cards = (0..n).rev().map(|i| {
-        let depth = (i + 1) as f32;
-        let side = SIDE - 4.0 * depth;
+        let step = STACK_STEP * (i + 1) as f32;
         div()
             .absolute()
-            .top(px(-4.0 * depth))
-            .left(px(2.0 * depth))
-            .child(behind(&tab.panes[i].detection, side))
+            .top(px(-step))
+            .left(px(step))
+            .child(behind(&tab.panes[i].detection, SIDE))
     });
     div()
         .relative()
