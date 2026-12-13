@@ -17,6 +17,17 @@ use crate::workspace::TabKey;
 use crate::workspace::net::{close_window, destroy_session, undo_close};
 use crate::workspace::order::{plan_session_drop, plan_tab_drop};
 
+/// Onde se pode soltar algo na lateral.
+#[derive(Debug, Clone)]
+pub(super) struct DropTarget {
+    /// Host.
+    pub host: String,
+    /// Sessão (do cabeçalho ou da aba).
+    pub session: SessionId,
+    /// É uma linha de aba (`false` = cabeçalho de sessão).
+    pub tab: bool,
+}
+
 /// Lista ou aba arrastada na lateral.
 #[derive(Debug, Clone)]
 pub(super) struct Dragged {
@@ -30,6 +41,14 @@ pub(super) struct Dragged {
     pub tab: bool,
     /// Texto do fantasma.
     pub label: gpui::SharedString,
+}
+
+impl Dragged {
+    /// Aceita soltar aqui? Sessão só em cabeçalho de sessão do mesmo host;
+    /// aba só em linha de aba da mesma sessão.
+    pub(super) fn accepts(&self, t: &DropTarget) -> bool {
+        self.tab == t.tab && self.host == t.host && (!self.tab || self.session == t.session)
+    }
 }
 
 impl Root {
@@ -229,19 +248,20 @@ impl Root {
         self.model_changed(cx);
     }
 
-    /// Soltou algo arrastado na posição `to` (na tela) da lista de `host`
-    /// (sessões) ou da sessão `session` (abas).
+    /// Soltou algo arrastado na posição `to` (na tela) de um alvo: a lista
+    /// de sessões de `host` (`tab_target = false`) ou as abas da sessão
+    /// `session`. Alvo do outro tipo é ignorado.
     pub(super) fn drop_on(
         &mut self,
         d: &Dragged,
-        host: &str,
-        session: &SessionId,
+        target: &DropTarget,
         to: usize,
         cx: &mut Context<Self>,
     ) {
-        if d.host != host || (d.tab && d.session != *session) {
+        if !d.accepts(target) {
             return;
         }
+        let host = target.host.as_str();
         if d.tab {
             self.drop_tab(d, to, cx);
         } else if let Some(h) = self.ws.host(host)
@@ -328,5 +348,31 @@ mod tests {
         assert!(!destroys_session(1, CloseLastTab::KeepSession));
         // Sessão que o modelo não conhece: nunca destrói.
         assert!(!destroys_session(0, CloseLastTab::CloseSession));
+    }
+
+    #[test]
+    fn soltar_so_no_alvo_do_mesmo_tipo() {
+        let sid = |s: &str| SessionId(s.to_owned());
+        let dragged = |tab, session| Dragged {
+            host: "h".into(),
+            session: sid(session),
+            from: 0,
+            tab,
+            label: "x".into(),
+        };
+        let target = |tab, session| DropTarget {
+            host: "h".into(),
+            session: sid(session),
+            tab,
+        };
+        let (aba, sessao) = (dragged(true, "a"), dragged(false, "a"));
+        assert!(aba.accepts(&target(true, "a")));
+        assert!(!aba.accepts(&target(false, "a")), "aba no cabeçalho");
+        assert!(!aba.accepts(&target(true, "b")), "aba de outra sessão");
+        assert!(sessao.accepts(&target(false, "b")));
+        assert!(!sessao.accepts(&target(true, "a")), "sessão numa aba");
+        let mut outro = target(false, "b");
+        outro.host = "g".into();
+        assert!(!sessao.accepts(&outro), "outro host");
     }
 }

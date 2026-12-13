@@ -5,11 +5,11 @@
 use exodus_core::sort::ActivityLevel;
 use gpui::{
     AnyElement, AppContext, Context, ElementId, FontWeight, InteractiveElement, IntoElement,
-    ParentElement, SharedString, StatefulInteractiveElement, Styled, Window, div,
+    ParentElement, SharedString, StatefulInteractiveElement, StyleRefinement, Styled, Window, div,
     prelude::FluentBuilder, px, rgb,
 };
 
-use super::actions::Dragged;
+use super::actions::{Dragged, DropTarget};
 use super::chrome::{self, Side};
 use super::rows::{self, Ghost};
 use super::theme::{
@@ -30,6 +30,14 @@ fn attention_dot(on: bool) -> Option<gpui::Div> {
             .rounded_full()
             .bg(theme::color(0xf59e_0bff))
     })
+}
+
+/// Destaque de soltar só quando o alvo aceita o que está sendo arrastado.
+fn highlight(
+    target: DropTarget,
+    style: fn(StyleRefinement) -> StyleRefinement,
+) -> impl Fn(StyleRefinement, &Dragged, &mut Window, &mut gpui::App) -> StyleRefinement + 'static {
+    move |st, d, _, _| if d.accepts(&target) { style(st) } else { st }
 }
 
 fn needs_you(s: &Session) -> bool {
@@ -163,8 +171,13 @@ impl Root {
             tab: false,
             label: s.label.clone().into(),
         };
-        let (h1, h2, h3) = (host.id.clone(), host.id.clone(), host.id.clone());
-        let (s1, s2, s3) = (s.id.clone(), s.id.clone(), s.id.clone());
+        let (h2, h3) = (host.id.clone(), host.id.clone());
+        let (s2, s3) = (s.id.clone(), s.id.clone());
+        let target = DropTarget {
+            host: host.id.clone(),
+            session: s.id.clone(),
+            tab: false,
+        };
         let header = div()
             .id(id("session", &s.id))
             .h(px(24.0))
@@ -177,10 +190,10 @@ impl Root {
             .text_size(px(11.0))
             .text_color(theme::color(TEXT_DIM))
             .on_drag(drag, |d, _, _, cx| cx.new(|_| Ghost(d.label.clone())))
-            .drag_over::<Dragged>(|st, _, _, _| st.bg(theme::color(0x3b82_f633)))
-            .on_drop(
-                cx.listener(move |this, d: &Dragged, _, cx| this.drop_on(d, &h1, &s1, pos, cx)),
-            )
+            .drag_over::<Dragged>(highlight(target.clone(), |st| {
+                st.bg(theme::color(0x3b82_f633))
+            }))
+            .on_drop(cx.listener(move |this, d: &Dragged, _, cx| this.drop_on(d, &target, pos, cx)))
             .child(div().flex_1().truncate().child(s.label.to_lowercase()))
             .children(attention_dot(s.collapsed && needs_you(s)))
             .child(
@@ -200,7 +213,13 @@ impl Root {
                     cx.notify();
                 })),
             );
-        let tabs = (!s.collapsed && !s.tabs.is_empty()).then(|| {
+        let tabs = self.tab_group(host, s, cx);
+        div().child(header).children(tabs).into_any_element()
+    }
+
+    /// O cartão com as abas da sessão (nada se recolhida ou vazia).
+    fn tab_group(&self, host: &Host, s: &Session, cx: &mut Context<Self>) -> Option<gpui::Div> {
+        (!s.collapsed && !s.tabs.is_empty()).then(|| {
             let rows: Vec<AnyElement> = tab_order(s, self.prefs.tabs)
                 .into_iter()
                 .enumerate()
@@ -213,8 +232,7 @@ impl Root {
                 .flex()
                 .flex_col()
                 .children(rows)
-        });
-        div().child(header).children(tabs).into_any_element()
+        })
     }
 
     fn tab_row(
@@ -240,7 +258,11 @@ impl Root {
         };
         let group = SharedString::from(format!("row:{}", tab.window));
         let (k1, k2) = (key.clone(), key.clone());
-        let (h, sid) = (host.id.clone(), s.id.clone());
+        let target = DropTarget {
+            host: host.id.clone(),
+            session: s.id.clone(),
+            tab: true,
+        };
         div()
             .id(id("tab", &tab.window))
             .group(group.clone())
@@ -258,10 +280,10 @@ impl Root {
             .hover(|st| st.bg(theme::color(HOVER)))
             .on_click(cx.listener(move |this, _, window, cx| this.activate(&k1, window, cx)))
             .on_drag(drag, |d, _, _, cx| cx.new(|_| Ghost(d.label.clone())))
-            .drag_over::<Dragged>(|st, _, _, _| st.border_t_2().border_color(theme::color(ACCENT)))
-            .on_drop(
-                cx.listener(move |this, d: &Dragged, _, cx| this.drop_on(d, &h, &sid, pos, cx)),
-            )
+            .drag_over::<Dragged>(highlight(target.clone(), |st| {
+                st.border_t_2().border_color(theme::color(ACCENT))
+            }))
+            .on_drop(cx.listener(move |this, d: &Dragged, _, cx| this.drop_on(d, &target, pos, cx)))
             .child(rows::tab_line(tab))
             .child(
                 chrome::icon_button(id("tab-close", &tab.window), "×")
