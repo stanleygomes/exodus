@@ -59,3 +59,9 @@ código da libghostty-vt (precisa de rede).
   (tipo e escopo inclusos), sem emoji, sem `Co-Authored-By`.
 - Um commit por mudança lógica. `git add <arquivos>` (nunca `-A`).
 - `main` sempre verde; push direto no `main`, nunca `--force`.
+
+## Release
+Só manual: Actions › `release` › Run workflow (versão vazia = automática pelos
+Conventional Commits: feat → minor, fix/perf → patch, `!` → major). Cria a tag
+`vX.Y.Z`, a release com changelog e anexa o `.tar.gz` Linux (`bin/package.sh`).
+`make release-preview` mostra o que sairia. **Não lançar antes da v1 fechada.**

@@ -2,7 +2,7 @@
 export PATH := $(HOME)/.cargo/bin:$(HOME)/.local/zig:$(PATH)
 
 .DEFAULT_GOAL := help
-.PHONY: help check fmt run test bench structure
+.PHONY: help check fmt run test bench structure release-preview package
 
 help: ## lista os alvos
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -29,3 +29,9 @@ structure: ## só o teste de tamanho de arquivo e direção das dependências
 
 bench: ## benchmarks (placeholder até o M3)
 	@echo "bench: sem benchmarks ainda (entra no M3)"
+
+release-preview: ## mostra a próxima versão e o changelog (não publica)
+	bin/release.sh
+
+package: ## gera o .tar.gz local: make package TAG=v0.1.0
+	bin/package.sh $(TAG)

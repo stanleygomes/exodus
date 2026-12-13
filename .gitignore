@@ -3,3 +3,4 @@ __pycache__/
 # Machine-specific captures and Superlogical's own docs/screenshots: local only.
 /docs/phase0/raw/
 /docs/design/ref/
+/build/
