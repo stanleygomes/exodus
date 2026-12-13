@@ -7,6 +7,12 @@
 //! Por isso a lista vem de `ListExtensions` (o mesmo dicionário que
 //! `GetExtensionInfo` devolve por UUID), e cada `ExtensionStateChanged`
 //! atualiza o estado na hora. Estado `1` = ativa.
+//!
+//! Blur my Shell ativa não basta: ela só desfoca janelas de apps com o
+//! desfoque de aplicativos ligado nas configurações dela (chave `blur` do
+//! schema `org.gnome.shell.extensions.blur-my-shell.applications`, que
+//! vem na pasta `schemas/` da extensão). Lido com `gsettings` na hora em
+//! que ela fica ativa; sem conseguir ler, não conta como suporte.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -17,6 +23,10 @@ use zbus::zvariant::OwnedValue;
 pub const KNOWN: [&str; 2] = ["liquid-glass@", "blur-my-shell@"];
 /// `ExtensionState.ACTIVE` (antes `ENABLED`) do GNOME Shell.
 pub const ACTIVE: f64 = 1.0;
+/// Extensão que só conta com o desfoque de apps ligado.
+pub const BLUR_MY_SHELL: &str = "blur-my-shell@";
+/// Schema das configurações de apps da Blur my Shell.
+pub const BMS_APPS_SCHEMA: &str = "org.gnome.shell.extensions.blur-my-shell.applications";
 
 /// O próprio Shell (o nome `org.gnome.Shell.Extensions` é o app
 /// Extensões, ativável: chamar lá abriria o app).
@@ -30,12 +40,17 @@ pub trait ExtensionsBus {
     fn list(&mut self) -> Result<Vec<(String, f64)>, String>;
     /// Espera o próximo `ExtensionStateChanged`; `None` = acabou.
     fn next_change(&mut self) -> Option<(String, f64)>;
+    /// A extensão `uuid` (Blur my Shell) desfoca apps? `None` = não deu
+    /// para saber.
+    fn blurs_apps(&mut self, uuid: &str) -> Option<bool>;
 }
 
 /// Estado das extensões que interessam.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Extensions {
     states: BTreeMap<String, f64>,
+    /// Blur my Shell: desfoca apps (lido quando fica ativa).
+    blurs: BTreeMap<String, bool>,
 }
 
 impl Extensions {
@@ -46,14 +61,27 @@ impl Extensions {
         }
     }
 
-    /// A primeira conhecida que está ativa.
+    /// A primeira conhecida que está ativa (e desfoca apps).
     #[must_use]
     pub fn active(&self) -> Option<String> {
         self.states
             .iter()
-            .find(|(_, s)| (**s - ACTIVE).abs() < f64::EPSILON)
+            .find(|(u, s)| is_active(**s) && self.blurs.get(*u).copied().unwrap_or(true))
             .map(|(u, _)| u.clone())
     }
+
+    /// Lê, pelo `bus`, se a Blur my Shell que ficou ativa desfoca apps.
+    fn check<B: ExtensionsBus>(&mut self, bus: &mut B, uuid: &str) {
+        let active = self.states.get(uuid).is_some_and(|s| is_active(*s));
+        if active && uuid.starts_with(BLUR_MY_SHELL) {
+            let blurs = bus.blurs_apps(uuid) == Some(true);
+            self.blurs.insert(uuid.to_owned(), blurs);
+        }
+    }
+}
+
+fn is_active(state: f64) -> bool {
+    (state - ACTIVE).abs() < f64::EPSILON
 }
 
 /// Lê a lista e segue os sinais, mandando a extensão ativa (ou nenhuma)
@@ -61,7 +89,12 @@ impl Extensions {
 pub fn follow<B: ExtensionsBus>(mut bus: B, mut send: impl FnMut(Option<String>) -> bool) {
     let mut ext = Extensions::default();
     match bus.list() {
-        Ok(list) => list.iter().for_each(|(u, s)| ext.set(u, *s)),
+        Ok(list) => {
+            for (uuid, state) in &list {
+                ext.set(uuid, *state);
+                ext.check(&mut bus, uuid);
+            }
+        }
         Err(e) => tracing::debug!(error = %e, "extensões do GNOME ilegíveis"),
     }
     let mut last = ext.active();
@@ -70,6 +103,7 @@ pub fn follow<B: ExtensionsBus>(mut bus: B, mut send: impl FnMut(Option<String>)
     }
     while let Some((uuid, state)) = bus.next_change() {
         ext.set(&uuid, state);
+        ext.check(&mut bus, &uuid);
         let now = ext.active();
         if now != last {
             last = now;
@@ -119,6 +153,34 @@ impl ExtensionsBus for ZbusExtensions {
         let (uuid, info): (String, HashMap<String, OwnedValue>) = msg.body().deserialize().ok()?;
         Some((uuid, state_of(&info)))
     }
+
+    fn blurs_apps(&mut self, uuid: &str) -> Option<bool> {
+        let reply = self.proxy.call_method("GetExtensionInfo", &(uuid,)).ok()?;
+        let info: HashMap<String, OwnedValue> = reply.body().deserialize().ok()?;
+        let path = info.get("path").and_then(|v| <&str>::try_from(&**v).ok())?;
+        read_app_blur(path)
+    }
+}
+
+/// `gsettings get` da chave `blur` do desfoque de apps, com os schemas da
+/// pasta da extensão (só leitura). `None` = não deu para ler.
+fn read_app_blur(extension_dir: &str) -> Option<bool> {
+    let out = std::process::Command::new("gsettings")
+        .arg("--schemadir")
+        .arg(std::path::Path::new(extension_dir).join("schemas"))
+        .args(["get", BMS_APPS_SCHEMA, "blur"])
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    match String::from_utf8_lossy(&out.stdout).trim() {
+        "true" => Some(true),
+        "false" => Some(false),
+        _ => None,
+    }
 }
 
 #[cfg(test)]
@@ -142,6 +204,8 @@ mod tests {
     struct FakeShell {
         list: Result<Vec<(String, f64)>, String>,
         signals: VecDeque<(String, HashMap<String, OwnedValue>)>,
+        /// Respostas de `blurs_apps`, na ordem (vazio = não deu para ler).
+        app_blur: VecDeque<Option<bool>>,
     }
 
     impl ExtensionsBus for FakeShell {
@@ -151,6 +215,19 @@ mod tests {
 
         fn next_change(&mut self) -> Option<(String, f64)> {
             self.signals.pop_front().map(|(u, i)| (u, state_of(&i)))
+        }
+
+        fn blurs_apps(&mut self, uuid: &str) -> Option<bool> {
+            assert!(uuid.starts_with(BLUR_MY_SHELL), "só a Blur my Shell");
+            self.app_blur.pop_front().flatten()
+        }
+    }
+
+    fn shell(list: Vec<(String, f64)>) -> FakeShell {
+        FakeShell {
+            list: Ok(list),
+            signals: VecDeque::new(),
+            app_blur: VecDeque::new(),
         }
     }
 
@@ -174,21 +251,25 @@ mod tests {
         let active = FakeShell {
             list: Ok(vec![(LG.into(), 1.0), ("outra@x".into(), 1.0)]),
             signals: VecDeque::new(),
+            app_blur: VecDeque::new(),
         };
         assert_eq!(run(active), [true], "ativa → translúcido");
         let inactive = FakeShell {
             list: Ok(vec![(LG.into(), 2.0)]),
             signals: VecDeque::new(),
+            app_blur: VecDeque::new(),
         };
         assert_eq!(run(inactive), [false], "inativa → sólido");
         let absent = FakeShell {
             list: Ok(vec![("outra@x".into(), 1.0)]),
             signals: VecDeque::new(),
+            app_blur: VecDeque::new(),
         };
         assert_eq!(run(absent), [false], "ausente → sólido");
         let no_shell = FakeShell {
             list: Err("sem dono no barramento".into()),
             signals: VecDeque::new(),
+            app_blur: VecDeque::new(),
         };
         assert_eq!(run(no_shell), [false], "sem GNOME Shell → sólido");
     }
@@ -202,7 +283,25 @@ mod tests {
                 ("qualquer@x".into(), info(2.0)),
                 ("blur-my-shell@aunetx".into(), info(2.0)),
             ]),
+            app_blur: VecDeque::from([Some(true)]),
         };
         assert_eq!(run(shell), [false, true, false], "só manda quando muda");
+    }
+
+    const BMS: &str = "blur-my-shell@aunetx";
+
+    #[test]
+    fn blur_my_shell_so_conta_com_o_desfoque_de_apps_ligado() {
+        let mut on = shell(vec![(BMS.into(), 1.0)]);
+        on.app_blur = VecDeque::from([Some(true)]);
+        assert_eq!(run(on), [true], "desfoque de apps ligado");
+        let mut off = shell(vec![(BMS.into(), 1.0)]);
+        off.app_blur = VecDeque::from([Some(false)]);
+        assert_eq!(run(off), [false], "só painel/dock: sólido");
+        let unknown = shell(vec![(BMS.into(), 1.0)]);
+        assert_eq!(run(unknown), [false], "sem saber: não conta");
+        let mut both = shell(vec![(BMS.into(), 1.0), (LG.into(), 1.0)]);
+        both.app_blur = VecDeque::from([Some(false)]);
+        assert_eq!(run(both), [true], "Liquid Glass ainda conta");
     }
 }
