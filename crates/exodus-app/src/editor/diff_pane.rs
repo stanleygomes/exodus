@@ -36,7 +36,7 @@ pub struct DiffPane {
     scroll: UniformListScrollHandle,
     pub(super) scroll_x: f32,
     pub(super) dragging: bool,
-    /// Há staged e não staged: o cabeçalho deixa alternar.
+    /// Há staged e não staged: o cabeçalho deixa trocar.
     both: bool,
 }
 

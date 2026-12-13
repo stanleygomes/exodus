@@ -31,7 +31,7 @@ pub struct Changes {
     pub old_text: Option<String>,
     /// O texto do lado novo quando não é o disco (o índice, no staged).
     pub new_text: Option<String>,
-    /// Há mudança staged e não staged: dá para alternar entre as duas.
+    /// Há mudança staged e não staged: dá para trocar entre as duas.
     pub both: bool,
 }
 
@@ -263,7 +263,7 @@ mod tests {
         assert!(ch.diff.is_some() && !ch.both);
         assert_eq!(ch.old_text.as_deref(), Some("fn a() {}\n"));
         assert_eq!(ch.new_text.as_deref(), Some("fn a() {}\nfn b() {}\n"));
-        // Com os dois lados, escolhe e avisa que dá para alternar.
+        // Com os dois lados, escolhe e avisa que dá para trocar.
         std::fs::write(&p, "fn a() {}\nfn b() {}\nfn c() {}\n").unwrap();
         let un = load(&p, DiffSource::Unstaged).unwrap();
         assert!(un.both && un.source == DiffSource::Unstaged);
