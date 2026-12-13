@@ -6,9 +6,9 @@ Rust + GPUI + libghostty-vt.
 
 > Projeto independente, sem vínculo com a Superlogical. Requer um Rex Server.
 
-**Status:** em desenvolvimento, sem release. O terminal na janela já funciona;
-lateral, agentes, configurações, notas e Git estão a caminho
-([marcos](docs/EXECUTION.md)).
+**Status:** v1 fechada (terminal, lateral, agentes, várias máquinas,
+configurações, notas, Git e editor), aguardando a primeira release
+([relatório](docs/REPORT.md), [marcos](docs/EXECUTION.md)).
 
 ## Requisitos
 
@@ -19,7 +19,7 @@ lateral, agentes, configurações, notas e Git estão a caminho
 
 ## Instalar
 
-Ainda sem release (sai depois da v1). Cada release terá três formatos:
+Ainda sem release publicada. Cada release traz três formatos:
 
 - `.deb`: `sudo apt install ./exodus-vX.Y.Z-linux-amd64.deb`
 - `.tar.gz`: `tar xzf exodus-*.tar.gz && exodus-*/install.sh`
