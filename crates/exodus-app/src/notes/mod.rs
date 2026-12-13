@@ -17,7 +17,7 @@ mod page;
 pub mod preview;
 mod preview_view;
 pub mod state;
-mod style;
+pub(crate) mod style;
 mod view;
 pub mod watch;
 

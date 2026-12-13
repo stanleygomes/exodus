@@ -135,6 +135,11 @@ impl TextEditor {
         cx.notify();
     }
 
+    /// Troca o texto de exemplo (campo que muda de função).
+    pub fn set_placeholder(&mut self, text: impl Into<SharedString>) {
+        self.style.placeholder = Some(text.into());
+    }
+
     /// Seleciona o texto todo.
     pub fn select_all_text(&mut self) {
         self.model.select_all();
