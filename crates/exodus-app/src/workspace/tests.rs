@@ -246,6 +246,7 @@ fn aba_local_de_editor_sobrevive_a_view_e_nao_vai_ao_server() {
     editor.window = WindowId(format!("{LOCAL_PREFIX}editor:1"));
     editor.kind = TabKind::Editor {
         path: "/tmp/a.rs".into(),
+        modified: false,
     };
     editor.block = None;
     s.tabs.insert(1, editor);

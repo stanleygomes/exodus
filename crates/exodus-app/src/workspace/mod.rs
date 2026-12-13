@@ -12,11 +12,13 @@
 //! - [`order`]: ordenação (Manual/Nome/Atividade) e arrastar.
 //! - [`find`]: índice da busca global (`exodus_core::search`).
 //! - [`net`]: pedidos ao control para cada efeito e as ações da lateral.
+//! - [`editors`]: abas de editor (locais).
 //! - [`agents`]: estado dos agentes (`exodus_core::agents`), atenção,
 //!   notificações e histórico.
 
 pub mod agents;
 mod apply;
+pub mod editors;
 pub mod elapsed;
 pub mod find;
 pub mod icons;
@@ -55,9 +57,8 @@ impl TabKey {
 }
 
 /// Tipo de aba. As de terminal vêm do Rex (janelas); as de editor (M12)
-/// são locais, guardadas em `~/.local/state/exodus/`, com `window`
-/// começando por [`LOCAL_PREFIX`]. O modelo, a ordem e a troca de abas
-/// já aceitam as duas; o editor em si ainda não existe.
+/// são locais, guardadas em `~/.local/state/exodus/` ([`editors`]), com
+/// `window` começando por [`LOCAL_PREFIX`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TabKind {
     /// Terminal do Rex.
@@ -66,6 +67,8 @@ pub enum TabKind {
     Editor {
         /// Caminho do arquivo.
         path: String,
+        /// Mudança não salva (● na lateral).
+        modified: bool,
     },
 }
 

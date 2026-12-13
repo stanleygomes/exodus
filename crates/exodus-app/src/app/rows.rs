@@ -15,7 +15,7 @@ use super::theme::{self, ACCENT, TEXT, TEXT_DIM};
 use crate::notify::center::block_reason;
 use crate::workspace::icons::glyph;
 use crate::workspace::order::display_name;
-use crate::workspace::{AgentState, Tab, elapsed};
+use crate::workspace::{AgentState, Tab, TabKind, elapsed};
 
 /// O ícone da aba. Ponto de troca: os SVGs do Simple Icons entram aqui.
 pub(super) fn badge(d: &Detection, dot: bool) -> AnyElement {
@@ -116,6 +116,13 @@ fn state_marks(tab: &Tab, now_ms: i64) -> Vec<Div> {
                 .child("✓"),
         ],
         Some(AgentState::Error) => vec![pill("erro", RED)],
+        None if matches!(tab.kind, TabKind::Editor { modified: true, .. }) => vec![
+            div()
+                .flex_none()
+                .text_size(px(11.0))
+                .text_color(theme::color(TEXT))
+                .child("●"),
+        ],
         None => Vec::new(),
     }
 }
