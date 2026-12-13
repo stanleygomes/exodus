@@ -105,7 +105,7 @@ apagado + `⊕` (nova aba) + `⌄` (recolher). Cabeçalho do host: ícone
 
 ### Rodapé da lateral
 
-Configurações à esquerda; à direita busca (= troca rápida Ctrl+Shift+K) e `≡`
+Configurações à esquerda; à direita busca (= busca global Ctrl+Shift+K) e `≡`
 (ordenação de sessões e abas). O "olho" do Rex fica fora da v1.
 
 ## Agentes: estado, atenção e histórico (ref: `ios/IMG_8023`)

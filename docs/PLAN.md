@@ -185,7 +185,8 @@ Na v1, sem editor na interface: seção `[keybindings]` no `config.toml`.
 
 - Só o que difere do padrão; ação `none` desliga um atalho padrão.
 - Ações com nome estável (`tab.new`, `tab.close`, `tab.reopen`, `tab.next`,
-  `tab.prev`, `tab.goto.N`, `session.new`, `session.switch`, `sidebar.toggle`,
+  `tab.prev`, `tab.goto.N`, `session.new`, `session.switch` (busca global),
+  `terminal.find`, `sidebar.toggle`,
   `panel.toggle`, `copy`, `paste`, `font.bigger/smaller/reset`, `settings`).
 - Tela Atalhos mostra o mapa efetivo, marca personalizados e avisa conflitos
   (duas ações na mesma tecla) e teclas/ações inválidas.
@@ -233,6 +234,12 @@ Na v1, sem editor na interface: seção `[keybindings]` no `config.toml`.
       `:minimize,maximize,close` = à direita), desenhados no estilo do app.
 - [x] Prints do Rex Client Mac → [DESIGN.md](DESIGN.md), imagens em `design/ref/`
 - [x] Troca rápida de sessão (Ctrl+Shift+K) na v1; **sem paleta de comandos** por enquanto.
+- [x] Busca (decidido 2026-12-13): **Ctrl+Shift+K = busca global** (abas e
+      sessões de todos os hosts por nome/título/pasta/agente + notas por
+      título/conteúdo; Enter abre) e **Ctrl+Shift+F = buscar no terminal
+      atual** incluindo scrollback (módulo `search` do ghostty-vt), ambos na
+      v1. Ctrl+K puro fica com o shell (apaga até o fim da linha); quem quiser
+      remapeia em `[keybindings]`. Busca no texto de todos os terminais: depois.
 - [x] Configurações do Rex iPhone/Mac recebidas → §7.1
 - [x] Fonte da UI: **Inter** (o genesis já instala e usa no GNOME)
 - [x] Fonte/tema do terminal: do client (tema enviado via `set_theme`).

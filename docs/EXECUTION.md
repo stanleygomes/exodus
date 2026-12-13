@@ -13,7 +13,7 @@ Regras gerais em [QUALITY.md](QUALITY.md). Resumo:
 ## Ordem
 
 ```
-M0 → (M1 ∥ M2) → M3 → M4 → M5 → (M6 ∥ M7) → M8 → M9 → (M10 ∥ M11)
+M0 → (M1 ∥ M2) → M3 → M4 → M4b → M5 → (M6 ∥ M7) → M8 → M9 → (M10 ∥ M11)
 ```
 
 M1 e M2 rodaram em paralelo (worktrees separadas). Daqui pra frente tudo é
@@ -28,12 +28,13 @@ sequencial, um agente por vez.
 | M2 | **Protocolo**: `exodus-proto` com control (hello, request/response, eventos com `seq`) e data stream (ticket, snapshot, bytes, mensagens de tamanho), reconexão | testes contra server isolado: criar sessão, digitar `echo oi`, ler `oi`; dois clients veem os mesmos bytes; queda e retomada sem perder byte | 2 h |
 | M3 | **Terminal na tela**: janela GPUI desenhando a grade, input por `client.key`, paste, resize + `own_block` no foco, seleção e cópia | `make run` abre um terminal funcional num server isolado; teste mede o frame | 2 h |
 | M4 | **Benchmarks** (§6 do PLAN): vazão, frame p99, tecla→frame, CPU parado, RAM com 20 abas, abertura | `make bench` gera tabela com números vs metas; meta estourada vira item do relatório (não bloqueia o resto) | 1 h |
-| M5 | **Casca**: lateral host → sessões → abas, nova/fechar/reabrir aba, arrastar para reordenar, ordenação Manual/Nome/Atividade separada para sessões e abas, Ctrl+Shift+K, ícones por agente → linguagem rodando → tecnologia da pasta (regras do Starship) → `>_` + caminho (DESIGN.md) | testes de estado da lateral contra server isolado (criar/fechar/mover aparece na hora; mudança feita por outro client também); tabela de detecção testada com pastas de exemplo; ordenações testadas (natural, estável, arrastar em Nome/Atividade vira Manual) | 2 h |
+| M4b | **Buscar no terminal** (Ctrl+Shift+F): barra de busca no terminal atual com scrollback, próximo/anterior, destaque, contagem (módulo `search` do ghostty-vt) | teste com texto conhecido no scrollback: acha todas as ocorrências e rola até elas | 1 h |
+| M5 | **Casca**: lateral host → sessões → abas, nova/fechar/reabrir aba, arrastar para reordenar, ordenação Manual/Nome/Atividade separada para sessões e abas, Ctrl+Shift+K (busca global: abas/sessões; notas entram no M10), ícones por agente → linguagem rodando → tecnologia da pasta (regras do Starship) → `>_` + caminho (DESIGN.md) | testes de estado da lateral contra server isolado (criar/fechar/mover aparece na hora; mudança feita por outro client também); tabela de detecção testada com pastas de exemplo; ordenações testadas (natural, estável, arrastar em Nome/Atividade vira Manual) | 2 h |
 | M6 | **Agentes e notificações**: estado por `program_status_changed/removed` (working/blocked/done/error), tempo decorrido, histórico em SQLite, "precisa de atenção" na sessão/host; notificação nativa para `bell`, `desktop_notification` e blocked/done/error; clique foca a aba | testes: OSC 7501 e OSC 9 escritos num terminal do server isolado geram o estado, a linha no histórico e a chamada D-Bus (mock) | 1 h 30 |
 | M7 | **Configurações** (§7.1) + **impedir suspensão** (§7.2) + **atalhos redefiníveis** (§7.5): janela própria, salva em `~/.config/exodus/config.toml` (§7.3: TOML, só o que difere do padrão, recarrega ao editar na mão) | teste de ida e volta do arquivo; mudar fonte/tema reflete no terminal aberto; trava de suspensão pedida/solta conforme a opção (D-Bus mockado); `[keybindings]` sobrescreve padrão, `none` desliga, conflito detectado | 1 h 30 |
 | M8 | **Várias máquinas**: lista de hosts sincronizada com o Rex casa (`hosts.list/put/remove` + `hosts_changed`, §7.4), local por socket + remoto por HTTPS; status e reconexão | teste com dois servers isolados: host adicionado por outro client aparece sozinho; um server derrubado e religado reconecta; campos desconhecidos preservados no `hosts.put` | 1 h 30 |
 | M9 | **Acabamento**: `.desktop`, ícone (se o logo estiver pronto), `make install` em `~/.local` | `make install` + app aparece no GNOME | 30 min |
-| M10 | **Notas**: painel direito recolhível + notas globais em `~/.config/exodus/notes/` (lista, criar/renomear/apagar, busca, editor com prévia, autosave, recarga externa) | testes de arquivo (criar/renomear/apagar/autosave) em pasta temporária; abrir/fechar painel sem afetar o frame do terminal | 2 h |
+| M10 | **Notas**: painel direito recolhível + notas globais em `~/.config/exodus/notes/` (lista, criar/renomear/apagar, busca, entram na busca global Ctrl+Shift+K, editor com prévia, autosave, recarga externa) | testes de arquivo (criar/renomear/apagar/autosave) em pasta temporária; abrir/fechar painel sem afetar o frame do terminal | 2 h |
 | M11 | **Git** (DESIGN.md § Git): mudanças, diff com stage por trecho/linha, commit/amend, sync, branches, stash, histórico com grafo, conflitos | testes contra repositórios git temporários (incl. conflito e stage parcial); remoto via Rex validado ou registrado como pendência | 5 h+ |
 
 Provável que M11 (Git completo) passe da noite: segue no dia seguinte.
