@@ -15,6 +15,7 @@ use super::tab::{Body, EditorTab, Notice, TabEvent};
 use crate::app::keys::to_key;
 use crate::app::theme::color as ui_color;
 use crate::app::theme::{BORDER, TEXT, TEXT_DIM};
+use crate::git_panel::diff_model::DiffSource;
 use crate::notes::style::button;
 use crate::settings::live::active_keymap;
 use exodus_core::keymap::EditorAction;
@@ -247,7 +248,7 @@ impl EditorTab {
         };
         let path = self.path.clone();
         let task = cx.background_spawn(async move {
-            super::changes::load(&path)
+            super::changes::load(&path, DiffSource::Unstaged)
                 .and_then(|c| c.diff)
                 .map(|d| super::changes::marks(&d))
                 .unwrap_or_default()

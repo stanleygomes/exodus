@@ -19,7 +19,7 @@ use super::style;
 use super::tab::{EditorTab, Notice};
 use crate::app::theme::color as ui_color;
 use crate::app::theme::{BORDER, TEXT_DIM};
-use crate::git_panel::diff_model::{DiffDoc, Layout};
+use crate::git_panel::diff_model::{DiffDoc, DiffSource, Layout};
 use crate::git_panel::ops::{self, Op};
 use crate::notes::style::button;
 use crate::text_edit::highlight::Span;
@@ -36,6 +36,8 @@ pub struct DiffPane {
     scroll: UniformListScrollHandle,
     pub(super) scroll_x: f32,
     pub(super) dragging: bool,
+    /// Há staged e não staged: o cabeçalho deixa alternar.
+    both: bool,
 }
 
 /// O que a tarefa de fundo devolve.
@@ -54,15 +56,43 @@ impl EditorTab {
         self.reload_diff(true, window, cx);
     }
 
-    /// Relê o diff; `open` = abre mesmo se estava fechado.
+    /// Relê o diff (do mesmo lado, staged ou não); `open` = abre mesmo se
+    /// estava fechado.
     pub(super) fn reload_diff(&mut self, open: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let want = self
+            .diff
+            .as_ref()
+            .map_or(DiffSource::Unstaged, |d| d.doc.source.clone());
+        self.load_diff(want, open, window, cx);
+    }
+
+    /// Troca entre o diff não staged e o staged.
+    fn switch_side(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(d) = &self.diff else { return };
+        let want = if d.doc.source == DiffSource::Staged {
+            DiffSource::Unstaged
+        } else {
+            DiffSource::Staged
+        };
+        self.load_diff(want, false, window, cx);
+    }
+
+    fn load_diff(
+        &mut self,
+        want: DiffSource,
+        open: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let path = self.path.clone();
         let (lang, theme) = (self.lang, style::syntax_theme(cx));
         let task = cx.background_spawn(async move {
-            let ch = changes::load(&path)?;
+            let ch = changes::load(&path, want)?;
             let diff = ch.diff.as_ref()?;
-            let new_text = std::fs::read_to_string(&path)
-                .unwrap_or_else(|_| changes::side_from_hunks(diff, true));
+            let new_text = ch.new_text.clone().unwrap_or_else(|| {
+                std::fs::read_to_string(&path)
+                    .unwrap_or_else(|_| changes::side_from_hunks(diff, true))
+            });
             let old_text = ch
                 .old_text
                 .clone()
@@ -104,6 +134,7 @@ impl EditorTab {
             scroll,
             scroll_x,
             dragging: false,
+            both: ch.both,
         });
         cx.notify();
     }
@@ -142,6 +173,7 @@ impl EditorTab {
         let actions = d.doc.source.actions();
         let picked = d.doc.selected.len();
         let mut bar = div()
+            .font_family(crate::app::theme::UI_FONT)
             .flex()
             .items_center()
             .gap(px(4.0))
@@ -154,6 +186,7 @@ impl EditorTab {
                     .on_click(cx.listener(|t, _, w, cx| t.toggle_diff(w, cx))),
             )
             .child(dim(format!("+{added} −{removed}")))
+            .child(self.side_switch(d, cx))
             .child(
                 button("diff-mode", if split { "Unificado" } else { "Lado a lado" }).on_click(
                     cx.listener(move |t, _, _, cx| {
@@ -186,6 +219,30 @@ impl EditorTab {
             );
         }
         Some(bar.into_any_element())
+    }
+
+    /// Qual lado está aberto e, com staged e não staged, o botão que troca.
+    fn side_switch(&self, d: &DiffPane, cx: &mut Context<Self>) -> AnyElement {
+        let staged = d.doc.source == DiffSource::Staged;
+        let side = dim(if staged { "staged" } else { "não staged" });
+        if !d.both {
+            return side.into_any_element();
+        }
+        let other = if staged {
+            "Ver não staged"
+        } else {
+            "Ver staged"
+        };
+        div()
+            .flex()
+            .items_center()
+            .gap(px(4.0))
+            .child(side)
+            .child(
+                button("diff-side", other)
+                    .on_click(cx.listener(|t, _, w, cx| t.switch_side(w, cx))),
+            )
+            .into_any_element()
     }
 
     /// A tela do diff (cabeçalho e linhas visíveis).
