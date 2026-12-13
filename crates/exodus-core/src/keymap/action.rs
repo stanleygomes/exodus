@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+use super::editor::EditorAction;
+
 /// A bindable action. The string names (`tab.new`...) are a public contract:
 /// they appear in users' `config.toml`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -42,6 +44,8 @@ pub enum Action {
     FontReset,
     /// `settings`
     Settings,
+    /// An `editor.*` action: only while a file editor has the focus.
+    Editor(super::editor::EditorAction),
     /// `none`: frees the key for the terminal.
     None,
 }
@@ -109,6 +113,7 @@ impl Action {
     pub fn all() -> Vec<Action> {
         let mut all: Vec<Action> = SIMPLE.iter().map(|(a, _, _)| *a).collect();
         all.extend((1..=9).map(Action::TabGoto));
+        all.extend(EditorAction::ALL.iter().map(|e| Action::Editor(*e)));
         all.push(Action::None);
         all
     }
@@ -123,10 +128,18 @@ impl Action {
             // Rejects spellings such as "tab.goto.01".
             return (n.to_string() == name[GOTO_PREFIX.len()..]).then_some(Action::TabGoto(n));
         }
+        if let Some(e) = EditorAction::parse(name) {
+            return Some(Action::Editor(e));
+        }
         SIMPLE
             .iter()
             .find(|(_, n, _)| *n == name)
             .map(|(a, _, _)| *a)
+    }
+
+    /// Whether the action belongs to the file editor (`editor.*`).
+    pub fn is_editor(self) -> bool {
+        matches!(self, Action::Editor(_))
     }
 
     /// The stable name.
@@ -134,6 +147,7 @@ impl Action {
         match self {
             Action::TabGoto(n) => format!("{GOTO_PREFIX}{n}"),
             Action::None => "none".to_owned(),
+            Action::Editor(e) => e.name().to_owned(),
             other => SIMPLE
                 .iter()
                 .find(|(a, _, _)| *a == other)
@@ -147,6 +161,7 @@ impl Action {
         match self {
             Action::TabGoto(n) => format!("Go to tab {n}"),
             Action::None => "Disable the key (it goes to the terminal)".to_owned(),
+            Action::Editor(e) => e.description().to_owned(),
             other => SIMPLE
                 .iter()
                 .find(|(a, _, _)| *a == other)
@@ -171,7 +186,7 @@ mod tests {
         for action in Action::all() {
             assert_eq!(Action::parse(&action.name()), Some(action), "{action}");
         }
-        assert_eq!(Action::all().len(), 27);
+        assert_eq!(Action::all().len(), 27 + EditorAction::ALL.len());
     }
 
     #[test]

@@ -2,7 +2,7 @@
 //! agrupadas, com busca, marca de personalizado, conflito e a linha TOML
 //! para copiar. Edição só pelo `[keybindings]` do `config.toml` na v1.
 
-use exodus_core::keymap::{Action, Issue, Key, Keymap};
+use exodus_core::keymap::{Action, EditorAction, Issue, Key, Keymap};
 
 /// Grupo da lista.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -15,11 +15,19 @@ pub enum Group {
     Terminal,
     /// Janela: lateral, painel, configurações.
     Window,
+    /// Editor de arquivos (só com o foco nele).
+    Editor,
 }
 
 impl Group {
     /// Todos, na ordem da tela.
-    pub const ALL: [Self; 4] = [Self::Tabs, Self::Sessions, Self::Terminal, Self::Window];
+    pub const ALL: [Self; 5] = [
+        Self::Tabs,
+        Self::Sessions,
+        Self::Terminal,
+        Self::Window,
+        Self::Editor,
+    ];
 
     /// Título do grupo.
     #[must_use]
@@ -29,6 +37,7 @@ impl Group {
             Self::Sessions => "Sessões e agentes",
             Self::Terminal => "Terminal",
             Self::Window => "Janela",
+            Self::Editor => "Editor (com o foco nele)",
         }
     }
 }
@@ -74,6 +83,7 @@ pub const fn group(action: Action) -> Group {
         Action::SidebarToggle | Action::PanelToggle | Action::Settings | Action::None => {
             Group::Window
         }
+        Action::Editor(_) => Group::Editor,
     }
 }
 
@@ -82,6 +92,7 @@ pub const fn group(action: Action) -> Group {
 pub fn label(action: Action) -> String {
     let text = match action {
         Action::TabGoto(n) => return format!("Ir para a aba {n}"),
+        Action::Editor(e) => editor_label(e),
         Action::TabNew => "Nova aba",
         Action::TabClose => "Fechar a aba",
         Action::TabReopen => "Reabrir a última aba fechada",
@@ -102,6 +113,34 @@ pub fn label(action: Action) -> String {
         Action::None => "Desligado",
     };
     text.to_owned()
+}
+
+const fn editor_label(action: EditorAction) -> &'static str {
+    use EditorAction as E;
+    match action {
+        E::Save => "Salvar o arquivo",
+        E::Undo => "Desfazer",
+        E::Redo => "Refazer",
+        E::Find => "Buscar no arquivo",
+        E::Replace => "Buscar e substituir",
+        E::GotoLine => "Ir para a linha",
+        E::SelectNext => "Selecionar a próxima ocorrência",
+        E::ToggleComment => "Comentar ou descomentar",
+        E::MoveLineUp => "Mover linhas para cima",
+        E::MoveLineDown => "Mover linhas para baixo",
+        E::CopyLineUp => "Duplicar linhas acima",
+        E::CopyLineDown => "Duplicar linhas abaixo",
+        E::Outdent => "Tirar um nível de recuo",
+        E::ToggleWrap => "Quebra de linha",
+        E::DocStart => "Começo do arquivo",
+        E::DocEnd => "Fim do arquivo",
+        E::WordLeft => "Palavra anterior",
+        E::WordRight => "Próxima palavra",
+        E::LineStart => "Começo da linha",
+        E::LineEnd => "Fim da linha",
+        E::PageUp => "Página acima",
+        E::PageDown => "Página abaixo",
+    }
 }
 
 /// `ctrl+shift+t` → `Ctrl+Shift+T`.

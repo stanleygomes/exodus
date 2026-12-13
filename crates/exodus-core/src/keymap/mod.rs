@@ -12,6 +12,7 @@
 
 mod action;
 mod defaults;
+mod editor;
 mod key;
 mod reference;
 
@@ -19,6 +20,7 @@ use std::collections::BTreeMap;
 
 pub use action::Action;
 pub use defaults::default_bindings;
+pub use editor::EditorAction;
 pub use key::{Key, KeyCode, KeyError, Modifiers, Named};
 pub use reference::{reference_text, write_reference};
 

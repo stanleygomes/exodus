@@ -28,8 +28,12 @@ const TABLE: [(&str, Action); 16] = [
 pub fn default_bindings() -> Vec<(Key, Action)> {
     let rest = (1..=9).map(|n| (format!("alt+{n}"), Action::TabGoto(n)));
     let fixed = TABLE.iter().map(|(k, a)| ((*k).to_owned(), *a));
+    let editor = super::editor::DEFAULTS
+        .iter()
+        .map(|(k, e)| ((*k).to_owned(), Action::Editor(*e)));
     fixed
         .chain(rest)
+        .chain(editor)
         .filter_map(|(text, action)| Key::parse(&text).ok().map(|k| (k, action)))
         .collect()
 }
