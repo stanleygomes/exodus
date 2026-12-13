@@ -48,6 +48,18 @@ pub(super) fn draggable(bar: Div) -> Div {
     })
 }
 
+/// O fechar da janela fica à esquerda (`button-layout` do GNOME)?
+pub(super) fn window_close_on_left(cx: &App) -> bool {
+    let layout = cx
+        .button_layout()
+        .unwrap_or_else(WindowButtonLayout::linux_default);
+    layout
+        .left
+        .iter()
+        .flatten()
+        .any(|b| *b == WindowButton::Close)
+}
+
 /// Os botões da janela de um lado (vazio com decoração do servidor).
 pub(super) fn window_buttons(side: Side, window: &Window, cx: &App) -> Option<Div> {
     client_free(window)?;

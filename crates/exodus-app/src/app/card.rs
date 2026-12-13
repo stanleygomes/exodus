@@ -2,8 +2,8 @@
 //! (ícone + título + fechar no cabeçalho; o terminal sempre opaco).
 
 use gpui::{
-    Context, IntoElement, ParentElement, StatefulInteractiveElement, Styled, Window, div,
-    prelude::FluentBuilder, px, rgb,
+    Context, InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement, Styled,
+    Window, div, px, rgb,
 };
 
 use super::chrome::{self, Side};
@@ -127,7 +127,22 @@ impl Root {
             }
         });
         let key = self.active.clone();
+        // O × da aba fica do lado oposto ao × da janela (que está logo
+        // acima) e só aparece com o mouse sobre o cabeçalho.
+        let close = key.map(|key| {
+            chrome::icon_button("card-close", "×")
+                .invisible()
+                .group_hover("card-head", |st| st.visible())
+                .on_click(cx.listener(move |this, _, _, cx| this.close_tab(&key, cx)))
+        });
+        let close_left = !chrome::window_close_on_left(cx);
+        let (left, right) = if close_left {
+            (close, None)
+        } else {
+            (None, close)
+        };
         div()
+            .group("card-head")
             .h(px(30.0))
             .flex_none()
             .flex()
@@ -136,18 +151,13 @@ impl Root {
             .gap(px(8.0))
             .px(px(10.0))
             .text_size(px(12.5))
+            .children(left)
             .children(tab.map(|t| rows::badge(&t.detection, false)))
             .child(div().flex_1().min_w_0().truncate().children(title))
             .children(
                 self.status_text(cx)
                     .map(|s| div().text_color(theme::color(TEXT_DIM)).child(s)),
             )
-            .when_some(key, |d, key| {
-                d.child(chrome::icon_button("card-close", "×").on_click(cx.listener(
-                    move |this, _, _, cx| {
-                        this.close_tab(&key, cx);
-                    },
-                )))
-            })
+            .children(right)
     }
 }

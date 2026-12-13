@@ -39,6 +39,9 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.confirm.is_some() {
+            return; // o diálogo responde (Enter/Esc) e engole o resto
+        }
         match keys::shell_key(&self.keymap, e) {
             Some(keys::ShellKey::Run(action)) => {
                 cx.stop_propagation();
@@ -111,30 +114,46 @@ impl Root {
         self.model_changed(cx);
     }
 
-    /// Fecha a aba (dá para desfazer). Última aba da sessão: fecha a
-    /// sessão, a menos que `[tabs] close_last = "keep-session"`.
+    /// Fecha a aba (dá para desfazer). Última aba da sessão: pergunta
+    /// antes de fechar a sessão, a menos que `[tabs] close_last =
+    /// "keep-session"`.
     pub(super) fn close_tab(&mut self, key: &TabKey, cx: &mut Context<Self>) {
+        let tabs = self
+            .ws
+            .session(&key.host, &key.session)
+            .map_or(0, |s| s.tabs.len());
+        if destroys_session(tabs, self.config.tabs.close_last) {
+            return self.ask_destroy(key.clone(), cx);
+        }
         let Some(control) = self.control(&key.host) else {
             return;
         };
-        let alone = self
-            .ws
-            .session(&key.host, &key.session)
-            .is_some_and(|s| s.tabs.len() <= 1);
+        let fut = close_window(&control, &key.session, &key.window);
+        self.send_close(key, futures_box(fut), cx);
+    }
+
+    /// Destrói a sessão da aba (já confirmado; dá para desfazer).
+    pub(super) fn destroy_now(&mut self, key: &TabKey, cx: &mut Context<Self>) {
+        let Some(control) = self.control(&key.host) else {
+            return;
+        };
+        let fut = destroy_session(&control, &key.session);
+        self.send_close(key, futures_box(fut), cx);
+    }
+
+    /// Manda o fechamento; só conta para o "reabrir" se o server aceitou.
+    fn send_close(&mut self, key: &TabKey, fut: BoxFut, cx: &mut Context<Self>) {
         if self.active.as_ref() == Some(key) {
             self.fallback = self.neighbor(key);
         }
-        let destroy = alone && self.config.tabs.close_last == CloseLastTab::CloseSession;
-        let fut = if destroy {
-            futures_box(destroy_session(&control, &key.session))
-        } else {
-            futures_box(close_window(&control, &key.session, &key.window))
-        };
-        self.closed += 1;
-        cx.background_spawn(async move {
-            if let Err(e) = fut.await {
-                tracing::warn!(error = %e, "fechar falhou");
+        cx.spawn(async move |this, cx| match fut.await {
+            Ok(()) => {
+                let _ = this.update(cx, |r, cx| {
+                    r.closed += 1;
+                    cx.notify();
+                });
             }
+            Err(e) => tracing::warn!(error = %e, "fechar falhou"),
         })
         .detach();
     }
@@ -286,10 +305,29 @@ impl Root {
     }
 }
 
+/// Fechar uma aba de uma sessão com `tabs` abas destrói a sessão?
+const fn destroys_session(tabs: usize, close_last: CloseLastTab) -> bool {
+    tabs == 1 && matches!(close_last, CloseLastTab::CloseSession)
+}
+
 type BoxFut = std::pin::Pin<Box<dyn std::future::Future<Output = exodus_proto::Result<()>> + Send>>;
 
 fn futures_box(
     f: impl std::future::Future<Output = exodus_proto::Result<()>> + Send + 'static,
 ) -> BoxFut {
     Box::pin(f)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn so_a_ultima_aba_com_close_session_fecha_a_sessao() {
+        assert!(destroys_session(1, CloseLastTab::CloseSession));
+        assert!(!destroys_session(2, CloseLastTab::CloseSession));
+        assert!(!destroys_session(1, CloseLastTab::KeepSession));
+        // Sessão que o modelo não conhece: nunca destrói.
+        assert!(!destroys_session(0, CloseLastTab::CloseSession));
+    }
 }

@@ -1,0 +1,197 @@
+//! Confirmação antes de destruir uma sessão (fechar a última aba com
+//! `[tabs] close_last = "close-session"`). O `session.destroy` vai com
+//! `undoable` e o Rex guarda a sessão inteira (com tudo rodando) por cerca
+//! de um minuto para o `client.undo_close`; mesmo assim, um atalho ou um
+//! clique errado não pode matar uma sessão de dias sem perguntar.
+//! Enter confirma, Esc ou clique fora cancela.
+
+use gpui::{
+    Context, FocusHandle, FontWeight, InteractiveElement, IntoElement, KeyDownEvent, ParentElement,
+    StatefulInteractiveElement, Styled, Window, div, px,
+};
+
+use super::Root;
+use super::menu::float_panel;
+use super::theme::{self, HOVER, TEXT_DIM};
+use crate::workspace::TabKey;
+
+/// Botão de destruir (vermelho; 4,8:1 com texto branco).
+const DANGER: u32 = 0xdc26_26ff;
+
+/// Pedido de confirmação aberto.
+pub(super) struct Confirm {
+    /// A última aba da sessão a destruir.
+    pub key: TabKey,
+    label: String,
+    focus: FocusHandle,
+    focused: bool,
+}
+
+/// Resposta de uma tecla no diálogo.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Answer {
+    /// Destrói a sessão.
+    Yes,
+    /// Cancela.
+    No,
+}
+
+/// O que a tecla responde (repetição de tecla segurada não responde).
+pub(super) fn answer(e: &KeyDownEvent) -> Option<Answer> {
+    if e.is_held {
+        return None;
+    }
+    match e.keystroke.key.as_str() {
+        "enter" => Some(Answer::Yes),
+        "escape" => Some(Answer::No),
+        _ => None,
+    }
+}
+
+impl Root {
+    /// Pergunta antes de destruir a sessão da aba `key`.
+    pub(super) fn ask_destroy(&mut self, key: TabKey, cx: &mut Context<Self>) {
+        let label = self
+            .ws
+            .session(&key.host, &key.session)
+            .map(|s| s.label.clone())
+            .unwrap_or_default();
+        self.menu = false;
+        self.confirm = Some(Confirm {
+            key,
+            label,
+            focus: cx.focus_handle(),
+            focused: false,
+        });
+        cx.notify();
+    }
+
+    /// Foca o diálogo no primeiro desenho depois de abrir.
+    pub(super) fn focus_confirm(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(c) = self.confirm.as_mut()
+            && !c.focused
+        {
+            c.focused = true;
+            window.focus(&c.focus, cx);
+        }
+    }
+
+    fn answer_confirm(&mut self, a: Answer, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(c) = self.confirm.take() else { return };
+        if a == Answer::Yes {
+            self.destroy_now(&c.key, cx);
+        }
+        match self.active_view() {
+            Some(view) => window.focus(&view.focus_handle(cx), cx),
+            None => window.focus(&self.focus, cx),
+        }
+        cx.notify();
+    }
+
+    fn on_confirm_key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        cx.stop_propagation();
+        if let Some(a) = answer(e) {
+            self.answer_confirm(a, window, cx);
+        }
+    }
+
+    /// O diálogo.
+    pub(super) fn confirm_panel(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let Some(c) = &self.confirm else {
+            return div().into_any_element();
+        };
+        let panel = float_panel()
+            .w(px(380.0))
+            .p(px(16.0))
+            .flex()
+            .flex_col()
+            .gap(px(8.0))
+            .text_size(px(13.0))
+            .track_focus(&c.focus)
+            .on_key_down(cx.listener(Self::on_confirm_key))
+            .child(
+                div()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(format!("Fechar a sessão “{}”?", c.label)),
+            )
+            .child(div().text_color(theme::color(TEXT_DIM)).child(
+                "É a última aba: tudo o que roda na sessão termina. \
+                 Dá para reabrir por cerca de um minuto.",
+            ))
+            .child(
+                div()
+                    .pt(px(6.0))
+                    .flex()
+                    .flex_row()
+                    .justify_end()
+                    .gap(px(8.0))
+                    .child(
+                        button("confirm-no", "Cancelar", false).on_click(cx.listener(
+                            |this, _, window, cx| this.answer_confirm(Answer::No, window, cx),
+                        )),
+                    )
+                    .child(
+                        button("confirm-yes", "Fechar sessão", true).on_click(cx.listener(
+                            |this, _, window, cx| {
+                                this.answer_confirm(Answer::Yes, window, cx);
+                            },
+                        )),
+                    ),
+            );
+        div()
+            .id("confirm-backdrop")
+            .absolute()
+            .size_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(theme::color(0x0000_0055))
+            .on_click(
+                cx.listener(|this, _, window, cx| this.answer_confirm(Answer::No, window, cx)),
+            )
+            .child(
+                div()
+                    .id("confirm-panel")
+                    .on_click(|_, _, cx| cx.stop_propagation())
+                    .child(panel),
+            )
+            .into_any_element()
+    }
+}
+
+fn button(id: &'static str, label: &'static str, primary: bool) -> gpui::Stateful<gpui::Div> {
+    let d = div()
+        .id(id)
+        .h(px(28.0))
+        .px(px(12.0))
+        .flex()
+        .items_center()
+        .rounded(px(6.0))
+        .child(label);
+    if primary {
+        d.bg(theme::color(DANGER)).text_color(gpui::white())
+    } else {
+        d.hover(|s| s.bg(theme::color(HOVER)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn down(text: &'static str, is_held: bool) -> KeyDownEvent {
+        KeyDownEvent {
+            keystroke: gpui::Keystroke::parse(text).unwrap(),
+            is_held,
+            prefer_character_input: false,
+        }
+    }
+
+    #[test]
+    fn enter_confirma_esc_cancela_e_repeticao_nao_responde() {
+        assert_eq!(answer(&down("enter", false)), Some(Answer::Yes));
+        assert_eq!(answer(&down("escape", false)), Some(Answer::No));
+        assert_eq!(answer(&down("enter", true)), None);
+        assert_eq!(answer(&down("a", false)), None);
+    }
+}

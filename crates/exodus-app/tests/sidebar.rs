@@ -191,3 +191,34 @@ fn icone_pela_pasta_do_processo_via_list_dir() {
     assert_eq!(tab.detection.title, "sleep");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// O que o app manda ao fechar a última aba (depois de confirmar):
+/// `session.destroy` com `undoable`. O Rex guarda a sessão escondida por
+/// cerca de um minuto e o `client.undo_close` a devolve com o mesmo ID, o
+/// mesmo bloco e o processo vivo.
+#[test]
+fn undo_close_desfaz_destroy_com_o_processo_vivo() {
+    let server = RexServer::start();
+    let mut side = Side::new(&server);
+    let control = side.control.clone();
+    let created = block_on(control.create_session("dev", vec![sh()])).unwrap();
+    let id = created.session_id.clone();
+    let block = created.initial_windows[0].block_ids[0].clone();
+    block_on(control.attach(&id)).unwrap();
+    block_on(control.write(&id, &block, "exec sleep 300\r")).unwrap();
+    side.until("sleep", |ws| {
+        ws.session(H, &id)
+            .is_some_and(|s| s.tabs[0].detection.title == "sleep")
+    });
+    block_on(net::destroy_session(&control, &id)).unwrap();
+    side.until("sessão some", |ws| ws.session(H, &id).is_none());
+    let back = block_on(undo_close(&control)).unwrap();
+    assert_eq!(back.map(|(s, _)| s), Some(id.clone()));
+    side.until("sessão volta com o mesmo bloco e o sleep vivo", |ws| {
+        ws.session(H, &id).is_some_and(|s| {
+            s.tabs.len() == 1
+                && s.tabs[0].block.as_ref() == Some(&block)
+                && s.tabs[0].detection.title == "sleep"
+        })
+    });
+}

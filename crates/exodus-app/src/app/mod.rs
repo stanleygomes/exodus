@@ -7,6 +7,7 @@
 mod actions;
 mod card;
 mod chrome;
+mod confirm;
 mod hub;
 pub mod keys;
 mod menu;
@@ -65,6 +66,8 @@ pub struct Root {
     active_sub: Option<Subscription>,
     sidebar: bool,
     search: Option<search::Search>,
+    /// Confirmação de fechar a sessão aberta.
+    confirm: Option<confirm::Confirm>,
     menu: bool,
     font: TermFont,
     glass: bool,
@@ -113,6 +116,7 @@ impl Root {
             active_sub: None,
             sidebar: true,
             search: None,
+            confirm: None,
             menu: false,
             font,
             focus: cx.focus_handle(),
@@ -158,6 +162,7 @@ impl Render for Root {
             self.activate(&key, window, cx);
         }
         self.sync_window_title(window);
+        self.focus_confirm(window, cx);
         self.maybe_tour(window, cx);
         let main = div()
             .flex_1()
@@ -184,6 +189,7 @@ impl Render for Root {
             .children(chrome::resize_edges(window))
             .when(self.menu, |d| d.child(self.sort_menu(cx)))
             .when(self.search.is_some(), |d| d.child(self.search_panel(cx)))
+            .when(self.confirm.is_some(), |d| d.child(self.confirm_panel(cx)))
     }
 }
 
