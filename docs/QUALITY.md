@@ -49,13 +49,13 @@ conhecem e não sabem que existe UI. Checado por teste (`cargo metadata`).
 - Nada de `println!` — log com `tracing`, desligado por padrão.
 - Docs: todo item `pub` com comentário (`missing_docs`).
 - Poucas dependências: cada uma nova precisa de motivo no commit.
-  Versão do GPUI travada num commit do Zed.
+  GPUI travado na versão do crates.io (`Cargo.lock`).
 
 ## Testes
 
 - **Nunca contra o Rex do dono.** Cada teste de integração sobe um rex server
   próprio e descartável:
-  `rex server run --listen unix:<tmp>/rex.sock --state-dir <tmp> --restore=false --exit-empty`
+  `rex server run --listen unix://<tmp>/rex.sock --state-dir <tmp> --restore=false --exit-empty`
   — outro socket, outro estado, morre sozinho. Sem servidor próprio = teste
   falha, nunca cai no servidor real.
 - Protocolo também testado offline, com o tráfego gravado na Fase 0.

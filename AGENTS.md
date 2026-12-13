@@ -49,7 +49,7 @@ código da libghostty-vt (precisa de rede).
 
 - **Nunca contra o Rex do dono** (nem as sessões dele). Teste de integração
   sobe um server próprio e descartável:
-  `rex server run --listen unix:<tmp>/rex.sock --state-dir <tmp> --restore=false --exit-empty`.
+  `rex server run --listen unix://<tmp>/rex.sock --state-dir <tmp> --restore=false --exit-empty`.
   Sem server próprio = teste falha, nunca cai no real.
 - Protocolo também offline, com `tests/fixtures/`.
 
