@@ -1,0 +1,34 @@
+//! The default key map (PLAN §9).
+
+use super::action::Action;
+use super::key::Key;
+
+/// Defaults as `(key text, action)`, in display order.
+const TABLE: [(&str, Action); 15] = [
+    ("ctrl+shift+t", Action::TabNew),
+    ("ctrl+shift+w", Action::TabClose),
+    ("ctrl+shift+pageup", Action::TabPrev),
+    ("ctrl+shift+pagedown", Action::TabNext),
+    ("ctrl+shift+n", Action::SessionNew),
+    ("ctrl+shift+k", Action::SessionSwitch),
+    ("ctrl+shift+f", Action::TerminalFind),
+    ("ctrl+shift+b", Action::SidebarToggle),
+    ("ctrl+shift+e", Action::PanelToggle),
+    ("ctrl+shift+c", Action::Copy),
+    ("ctrl+shift+v", Action::Paste),
+    ("ctrl+shift+=", Action::FontBigger),
+    ("ctrl+shift+-", Action::FontSmaller),
+    ("ctrl+shift+0", Action::FontReset),
+    ("ctrl+,", Action::Settings),
+];
+
+/// All default chords with their actions, in display order. `tab.reopen` has
+/// no default key (the plan assigns none); bind it in `[keybindings]`.
+pub fn default_bindings() -> Vec<(Key, Action)> {
+    let rest = (1..=9).map(|n| (format!("alt+{n}"), Action::TabGoto(n)));
+    let fixed = TABLE.iter().map(|(k, a)| ((*k).to_owned(), *a));
+    fixed
+        .chain(rest)
+        .filter_map(|(text, action)| Key::parse(&text).ok().map(|k| (k, action)))
+        .collect()
+}

@@ -8,6 +8,7 @@ pub mod agents;
 pub mod config;
 pub mod detect;
 pub mod hosts;
+pub mod keymap;
 pub mod notes;
 pub mod search;
 pub mod sort;
