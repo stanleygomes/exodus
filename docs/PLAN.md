@@ -119,7 +119,7 @@ está focada).
 
 | Seção | Fica | Corta (e por quê) |
 | --- | --- | --- |
-| **Hosts** | lista com status (Conectado/erro), adicionar por endereço ou pareamento, remover, renomear | SSH Key / hosts SSH (fora do escopo v1) |
+| **Hosts** | lista sincronizada com o Rex (§7.4) com status (Conectado/erro), adicionar por endereço ou pareamento, remover, renomear | SSH Key / hosts SSH (fora do escopo v1) |
 | **Aparência** | Auto/Claro/Escuro; tema claro e tema escuro (galeria com prévia `Aa ~/ ▮` + paleta) | "Tint with Theme" e "Match Program Backgrounds" viram comportamento fixo (sempre ligados), sem toggle |
 | **Terminal** | fonte, tamanho (−/+ com prévia ao vivo), estilo do cursor, piscar sim/não | "Improve Text Contrast" fixo ligado; "Force Theme Palette" e "Force Style" cortados |
 | **Abas** | fechar a última aba: fecha a sessão / mantém a sessão vazia | — |
@@ -140,6 +140,35 @@ editor de tema.
   como opção separada, desligada por padrão.
 - "Agente trabalhando" = alguma aba com `program_status` = `working` (OSC 7501,
   nativo do Claude Code). A trava é solta quando nenhuma aba está `working`.
+
+### 7.3 Onde ficam as configurações (decidido 2026-12-13)
+
+| O quê | Onde | Backup |
+| --- | --- | --- |
+| Configurações (fonte, tema, atalhos, energia, ordem das sessões) | `~/.config/exodus/config.toml` | sim |
+| Temas importados (formato Ghostty) | `~/.config/exodus/themes/` | sim |
+| Histórico dos agentes | `~/.local/state/exodus/history.db` (SQLite) | opcional |
+| Cache (detecção de pastas, ícones) | `~/.cache/exodus/` | não |
+
+- **TOML**: padrão do Rust, aceita comentários, sem as pegadinhas do YAML.
+- Só o que difere do padrão vai pro arquivo; padrões moram no código.
+- Editou na mão → o app recarrega sozinho. O app só regrava quando algo muda
+  na tela de configurações, preservando comentários (`toml_edit`).
+- Backup = copiar `~/.config/exodus/` (versionável no genesis).
+
+### 7.4 Hosts sincronizados com o Rex (decidido 2026-12-13)
+
+- A lista de máquinas vem do **servidor "casa"** (o Rex local): `hosts.list`,
+  `hosts.put`, `hosts.remove` e o evento `hosts_changed`. É a mesma lista que o
+  iPhone/Mac usam — adicionar no iPhone aparece no Linux e vice-versa.
+- Hosts declarados no `init.lua` do Rex (`source` preenchido) aparecem como
+  somente leitura; `diagnostics` do servidor aparecem na tela de Hosts.
+- Ao regravar um host, mandar de volta **todos** os campos recebidos, mesmo os
+  desconhecidos (regra da API).
+- O `config.toml` guarda só: qual servidor é a casa (padrão: socket local) e uma
+  cópia da última lista conhecida, usada se a casa estiver fora do ar.
+- Ícone do host: campo `icon` da API (notebook/servidor), compatível com o que
+  os outros clients gravam.
 
 ## 8. Execução noturna (regras)
 
