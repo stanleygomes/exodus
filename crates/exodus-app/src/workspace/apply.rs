@@ -8,9 +8,10 @@ use exodus_proto::{
     BlockEvent, BlockId, Event, SessionEvent, SessionId, SessionSummary, SessionView,
 };
 
+use super::agents::{AgentOutput, Signal, report};
 use super::icons::{clean_pwd, foreground};
 use super::view::{empty_session, rebuild_tabs};
-use super::{AgentState, Host, Tab, TabKey, Workspace};
+use super::{Host, Tab, TabKey, Workspace};
 
 /// Pedido que a casca precisa fazer ao server; a resposta volta por
 /// `Workspace::apply_*`.
@@ -52,14 +53,7 @@ pub enum Effect {
     },
 }
 
-/// Agora, em ms desde a época.
-fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
-}
-
-fn find_tab_mut<'a>(hosts: &'a mut [Host], key: &TabKey) -> Option<&'a mut Tab> {
+pub(super) fn find_tab_mut<'a>(hosts: &'a mut [Host], key: &TabKey) -> Option<&'a mut Tab> {
     let host = hosts.iter_mut().find(|h| h.id == key.host)?;
     let session = host.sessions.iter_mut().find(|s| s.id == key.session)?;
     session.tabs.iter_mut().find(|t| t.window == key.window)
@@ -91,6 +85,7 @@ impl Workspace {
                 .position(|l| l.session_id == s.id)
                 .unwrap_or(usize::MAX)
         });
+        self.prune_agents();
         effects
     }
 
@@ -116,7 +111,7 @@ impl Workspace {
         let Some(id) = view.session_id.clone() else {
             return Vec::new();
         };
-        let Self { hosts, icons } = self;
+        let Self { hosts, icons, .. } = self;
         let Some(h) = hosts.iter_mut().find(|h| h.id == host) else {
             return Vec::new();
         };
@@ -138,7 +133,9 @@ impl Workspace {
         if !view.label.is_empty() {
             session.label.clone_from(&view.label);
         }
-        rebuild_tabs(session, view, icons, host)
+        let fx = rebuild_tabs(session, view, icons, host);
+        self.prune_agents();
+        fx
     }
 
     /// Um evento do control (já sem `Gap`/`Closed`, que são da casca).
@@ -159,6 +156,7 @@ impl Workspace {
                 if let Some(h) = self.host_mut(host) {
                     h.sessions.retain(|s| s.id != *session_id);
                 }
+                self.prune_agents();
                 Vec::new()
             }
             Event::SessionMoved {
@@ -199,6 +197,7 @@ impl Workspace {
             SessionEvent::WindowCreated { .. } => fetch(),
             SessionEvent::WindowClosed { window_id } => {
                 session.tabs.retain(|t| t.window != *window_id);
+                self.prune_agents();
                 fetch()
             }
             SessionEvent::WindowLabelChanged { window_id, label } => {
@@ -220,34 +219,90 @@ impl Workspace {
     }
 
     fn block_event(&mut self, key: &TabKey, event: &BlockEvent) -> Vec<Effect> {
-        let Some(tab) = find_tab_mut(&mut self.hosts, key) else {
-            return Vec::new();
-        };
         match event {
-            BlockEvent::ProcessChanged(p) => tab.process = p.foreground.as_ref().map(foreground),
-            BlockEvent::PwdChanged(p) => tab.cwd = Some(clean_pwd(&p.pwd)),
+            BlockEvent::ProcessChanged(p) => {
+                if let Some(tab) = find_tab_mut(&mut self.hosts, key) {
+                    tab.process = p.foreground.as_ref().map(foreground);
+                }
+                self.invalidate_dir(key);
+                self.redetect(key)
+            }
+            BlockEvent::PwdChanged(p) => {
+                if let Some(tab) = find_tab_mut(&mut self.hosts, key) {
+                    tab.cwd = Some(clean_pwd(&p.pwd));
+                }
+                self.invalidate_dir(key);
+                self.redetect(key)
+            }
             BlockEvent::TitleChanged(t) => {
-                tab.title.clone_from(&t.title);
-                return Vec::new();
+                self.apply_title(key, &t.title);
+                Vec::new()
             }
-            BlockEvent::ProgramStatusChanged(s) => set_status(tab, Some(&s.record)),
-            BlockEvent::ProgramStatusRemoved(_) => set_status(tab, None),
-            BlockEvent::Bell {} | BlockEvent::DesktopNotification(_) => {
-                tab.unseen = true;
-                tab.last_activity_ms = Some(now_ms());
-                return Vec::new();
+            BlockEvent::ProgramStatusChanged(s) => {
+                let r = report(&s.id, &s.record);
+                if s.id.is_empty() {
+                    self.set_app(key, r.app.clone());
+                }
+                self.feed(key, Signal::Status(r));
+                self.redetect(key)
             }
-            _ => return Vec::new(),
+            BlockEvent::ProgramStatusRemoved(r) => {
+                if r.ids.iter().any(String::is_empty) {
+                    self.set_app(key, None);
+                }
+                self.feed(key, Signal::Removed(&r.ids));
+                self.redetect(key)
+            }
+            BlockEvent::Bell {} => {
+                self.feed(key, Signal::Bell);
+                Vec::new()
+            }
+            BlockEvent::DesktopNotification(d) => {
+                let (title, body) = (d.title.as_str(), d.body.as_str());
+                self.feed(key, Signal::Desktop { title, body });
+                Vec::new()
+            }
+            _ => Vec::new(),
         }
-        if matches!(
-            event,
-            BlockEvent::ProcessChanged(_) | BlockEvent::PwdChanged(_)
-        ) && let Some(dir) = tab_cwd(tab).map(str::to_owned)
-        {
-            // Um comando pode ter criado ou apagado o arquivo que dá o ícone.
-            self.icons.invalidate(&key.host, &dir);
+    }
+
+    /// Um comando pode ter criado ou apagado o arquivo que dá o ícone.
+    fn invalidate_dir(&mut self, key: &TabKey) {
+        let Self { hosts, icons, .. } = self;
+        if let Some(dir) = find_tab_mut(hosts, key).and_then(|t| tab_cwd(t).map(str::to_owned)) {
+            icons.invalidate(&key.host, &dir);
         }
-        self.redetect(key)
+    }
+
+    fn set_app(&mut self, key: &TabKey, app: Option<String>) {
+        if let Some(tab) = find_tab_mut(&mut self.hosts, key) {
+            tab.app = app;
+        }
+    }
+
+    fn feed(&mut self, key: &TabKey, signal: Signal<'_>) {
+        let Self { hosts, agents, .. } = self;
+        if let Some(tab) = find_tab_mut(hosts, key) {
+            agents.feed(key, tab, signal);
+        }
+    }
+
+    /// Esquece no rastreador as abas que sumiram do modelo.
+    fn prune_agents(&mut self) {
+        let Self { hosts, agents, .. } = self;
+        agents.prune(|k| {
+            hosts
+                .iter()
+                .filter(|h| h.id == k.host)
+                .flat_map(|h| h.sessions.iter().filter(|s| s.id == k.session))
+                .any(|s| s.tabs.iter().any(|t| t.window == k.window))
+        });
+    }
+
+    /// O que a casca precisa fazer (notificar, retirar, gravar) desde a
+    /// última chamada.
+    pub fn take_agent_output(&mut self) -> AgentOutput {
+        self.agents.take_output()
     }
 
     /// O `ListDir` não saiu (host sem conexão): libera o pedido.
@@ -273,6 +328,8 @@ impl Workspace {
             return Vec::new();
         };
         tab.cwd = pwd.map(clean_pwd);
+        let cwd = tab.cwd.clone();
+        self.feed(key, Signal::Cwd(cwd.as_deref()));
         self.redetect(key)
     }
 
@@ -283,12 +340,17 @@ impl Workspace {
         }
     }
 
-    /// Resposta de `terminal.program_status` (o último registro vale).
+    /// Resposta de `terminal.program_status`: vale o registro raiz (sem
+    /// id). Estado de abertura: não notifica.
     pub fn apply_status(&mut self, key: &TabKey, records: &[ProgramStatusRecord]) -> Vec<Effect> {
+        let root = records
+            .iter()
+            .find(|r| r.id.as_deref().is_none_or(str::is_empty));
         let Some(tab) = find_tab_mut(&mut self.hosts, key) else {
             return Vec::new();
         };
-        set_status(tab, records.last());
+        tab.app = root.and_then(|r| report("", r).app);
+        self.feed(key, Signal::Initial(root.map(|r| report("", r))));
         self.redetect(key)
     }
 
@@ -315,7 +377,7 @@ impl Workspace {
     }
 
     fn redetect(&mut self, key: &TabKey) -> Vec<Effect> {
-        let Self { hosts, icons } = self;
+        let Self { hosts, icons, .. } = self;
         let Some(tab) = find_tab_mut(hosts, key) else {
             return Vec::new();
         };
@@ -337,13 +399,4 @@ fn tab_cwd(tab: &Tab) -> Option<&str> {
     tab.cwd
         .as_deref()
         .or_else(|| tab.process.as_ref().and_then(|p| p.cwd.as_deref()))
-}
-
-fn set_status(tab: &mut Tab, record: Option<&ProgramStatusRecord>) {
-    let agent = record.and_then(|r| AgentState::parse(&r.state));
-    if agent != tab.agent {
-        tab.last_activity_ms = Some(now_ms());
-    }
-    tab.agent = agent;
-    tab.app = record.and_then(|r| r.effective_app.clone().or_else(|| r.app.clone()));
 }

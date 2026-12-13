@@ -12,8 +12,12 @@
 //! - [`order`]: ordenação (Manual/Nome/Atividade) e arrastar.
 //! - [`find`]: índice da busca global (`exodus_core::search`).
 //! - [`net`]: pedidos ao control para cada efeito e as ações da lateral.
+//! - [`agents`]: estado dos agentes (`exodus_core::agents`), atenção,
+//!   notificações e histórico.
 
+pub mod agents;
 mod apply;
+pub mod elapsed;
 pub mod find;
 pub mod icons;
 pub mod net;
@@ -24,6 +28,7 @@ mod view;
 use exodus_core::detect::{Detection, ForegroundProcess};
 use exodus_proto::{BlockId, SessionId, WindowId};
 
+pub use agents::{AgentInfo, AgentOutput};
 pub use apply::Effect;
 
 /// Prefixo do ID de aba local (editor, M12): o Rex não conhece essas
@@ -118,6 +123,8 @@ pub struct Tab {
     pub unseen: bool,
     /// Momento (ms) da última mudança de estado relevante.
     pub last_activity_ms: Option<i64>,
+    /// Motivo, mensagem e tempos do agente.
+    pub agent_info: AgentInfo,
     /// Ícone, nome e caminho da linha.
     pub detection: Detection,
 }
@@ -171,6 +178,7 @@ pub struct Workspace {
     /// Hosts na ordem manual.
     pub hosts: Vec<Host>,
     icons: icons::IconState,
+    agents: agents::Agents,
 }
 
 impl Workspace {
@@ -244,11 +252,6 @@ impl Workspace {
         s.tabs.iter().find(|t| t.window == key.window)
     }
 
-    fn tab_mut(&mut self, key: &TabKey) -> Option<&mut Tab> {
-        let s = self.session_mut(&key.host, &key.session)?;
-        s.tabs.iter_mut().find(|t| t.window == key.window)
-    }
-
     /// A aba que mostra o bloco `block`.
     #[must_use]
     pub fn tab_of_block(&self, host: &str, session: &SessionId, block: &BlockId) -> Option<TabKey> {
@@ -277,12 +280,19 @@ impl Workspace {
         out
     }
 
-    /// A aba foi vista (focada): apaga o ponto azul e o "terminou".
+    /// A aba foi vista (focada, janela ativa): apaga o ponto azul e o ✓.
     pub fn mark_seen(&mut self, key: &TabKey) {
-        if let Some(tab) = self.tab_mut(key) {
-            tab.unseen = false;
-            if tab.agent == Some(AgentState::Done) {
-                tab.agent = None;
+        self.set_focus(Some(key), true);
+    }
+
+    /// A aba focada e se a janela está ativa: aba focada em janela ativa
+    /// conta como vista (some o ponto azul e o ✓).
+    pub fn set_focus(&mut self, key: Option<&TabKey>, window_active: bool) {
+        self.agents.set_focus(key, window_active);
+        for key in self.all_tabs() {
+            let Self { hosts, agents, .. } = self;
+            if let Some(tab) = apply::find_tab_mut(hosts, &key) {
+                agents.resync(&key, tab);
             }
         }
     }
@@ -306,3 +316,5 @@ impl Workspace {
 mod tests;
 #[cfg(test)]
 mod tests_sessions;
+#[cfg(test)]
+mod tests_agents;

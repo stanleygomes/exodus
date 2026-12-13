@@ -185,7 +185,7 @@ fn bell_e_status_marcam_atencao_ate_ver() {
     let ev = block_event(
         "block:1",
         "program_status_changed",
-        json!({"id": "x",
+        json!({"id": "",
         "record": {"state": "blocked", "updated_at": "now"}, "reason": "set"}),
     );
     ws.apply_event(H, &ev);

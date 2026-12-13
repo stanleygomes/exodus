@@ -23,6 +23,7 @@ fn new_tab(window: &WindowView, block: Option<BlockId>, icons: &mut IconState, h
         agent: None,
         unseen: false,
         last_activity_ms: None,
+        agent_info: super::AgentInfo::default(),
         detection: placeholder_detection(),
     };
     tab.detection = icons.detect(host, &tab).0;
