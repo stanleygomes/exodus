@@ -18,6 +18,7 @@ use super::look::Look;
 use super::store::Store;
 use super::themes::Catalog;
 use crate::glass::{self, Support};
+use crate::i18n::{self, Locale};
 
 /// O que mudou.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -81,6 +82,7 @@ impl LiveConfig {
     /// modo do sistema agora (`window.appearance()`).
     pub fn new(paths: Option<Paths>, system_dark: bool, cx: &mut Context<Self>) -> Self {
         let (store, changes) = Store::open(paths);
+        i18n::set_locale(Locale::resolve(&store.config().appearance.language));
         let catalog = store
             .paths()
             .map_or_else(Catalog::default, |p| Catalog::load(&p.themes_dir()));
@@ -152,6 +154,7 @@ impl LiveConfig {
     /// Edição da janela de Configurações (grava pelo vigia).
     pub fn edit(&mut self, change: impl FnOnce(&mut Config), cx: &mut Context<Self>) {
         let sections = self.store.edit(change);
+        self.sync_language(cx);
         if !sections.is_empty() || self.store.save_error().is_some() {
             cx.emit(ConfigEvent::Sections(sections));
             cx.notify();
@@ -217,12 +220,22 @@ impl LiveConfig {
 
     fn external(&mut self, change: ConfigChange, cx: &mut Context<Self>) {
         let sections = self.store.external(change);
+        self.sync_language(cx);
         cx.emit(if sections.is_empty() {
             ConfigEvent::Warnings
         } else {
             ConfigEvent::Sections(sections)
         });
         cx.notify();
+    }
+
+    /// Troca o idioma ao vivo quando `[appearance] language` muda: o
+    /// próximo quadro de todas as janelas já sai no idioma novo.
+    fn sync_language(&self, cx: &mut Context<Self>) {
+        let wanted = Locale::resolve(&self.store.config().appearance.language);
+        if i18n::set_locale(wanted) {
+            cx.refresh_windows();
+        }
     }
 
     fn set_glass(&mut self, support: Support, cx: &mut Context<Self>) {

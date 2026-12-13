@@ -1,0 +1,688 @@
+# UI texts (pt-BR). Generated layout: one [table] per key prefix.
+
+[action]
+agent_next_waiting = "Próximo agente esperando"
+copy = "Copiar a seleção"
+font_bigger = "Aumentar a fonte"
+font_reset = "Fonte no tamanho padrão"
+font_smaller = "Diminuir a fonte"
+none = "Desligado"
+panel_toggle = "Mostrar ou esconder o painel direito"
+paste = "Colar"
+session_new = "Nova sessão"
+session_switch = "Busca global"
+settings = "Configurações"
+sidebar_toggle = "Mostrar ou esconder a lateral"
+tab_close = "Fechar a aba"
+tab_goto = "Ir para a aba {n}"
+tab_new = "Nova aba"
+tab_next = "Próxima aba"
+tab_prev = "Aba anterior"
+tab_reopen = "Reabrir a última aba fechada"
+terminal_find = "Buscar no terminal"
+
+[action.editor]
+copy_line_down = "Duplicar linhas abaixo"
+copy_line_up = "Duplicar linhas acima"
+doc_end = "Fim do arquivo"
+doc_start = "Começo do arquivo"
+find = "Buscar no arquivo"
+goto_line = "Ir para a linha"
+line_end = "Fim da linha"
+line_start = "Começo da linha"
+move_line_down = "Mover linhas para baixo"
+move_line_up = "Mover linhas para cima"
+outdent = "Tirar um nível de recuo"
+page_down = "Página abaixo"
+page_up = "Página acima"
+redo = "Refazer"
+replace = "Buscar e substituir"
+save = "Salvar o arquivo"
+select_next = "Selecionar a próxima ocorrência"
+toggle_comment = "Comentar ou descomentar"
+toggle_wrap = "Quebra de linha"
+undo = "Desfazer"
+word_left = "Palavra anterior"
+word_right = "Próxima palavra"
+
+[agent]
+generic = "agente"
+
+[agent.block]
+auth = "login"
+other = "precisa de você"
+permission = "permissão"
+question = "pergunta"
+
+[agent.need_you]
+one = "{count} precisa de você"
+other = "{count} precisam de você"
+
+[agent.phase]
+blocked = "esperando"
+done = "terminou"
+error = "erro"
+idle = "parou"
+working = "trabalhando"
+
+[agent.state]
+blocked = "Esperando"
+done = "Pronto"
+error = "Erro"
+working = "Trabalhando"
+
+[agent.status]
+blocked = "esperando há {time}"
+blocked_now = "esperando agora"
+done = "terminou há {time}"
+done_now = "terminou agora"
+error = "deu erro há {time}"
+error_now = "deu erro agora"
+lasted = "durou {time}"
+working = "trabalhando há {time}"
+
+[card]
+exited = "saiu ({code})"
+no_connection = "sem conexão: {reason}"
+no_tabs = "nenhuma aba: Ctrl+Shift+T abre uma"
+opening = "abrindo…"
+panel_tip = "Painel (Ctrl+Shift+E)"
+terminal_failed = "terminal não abriu: {error}"
+
+[cli]
+no_local_socket = "não achei o socket local do Rex"
+no_value = "{flag} sem valor"
+unix_relative = "endereço unix precisa de caminho absoluto: {addr}"
+unknown_option = "opção desconhecida: {option}"
+unsupported = "endereço não suportado: {addr} (use unix:///caminho/rex.sock)"
+usage = "uso: exodus [--endpoint unix:///caminho/rex.sock] [--session <id|rótulo>]"
+
+[common]
+list_and = "{a} e {b}"
+
+[dialog]
+cancel = "Cancelar"
+close = "Fechar"
+close_session = "Fechar sessão"
+destroy_detail = "É a última aba: tudo o que roda na sessão termina. Dá para reabrir por cerca de um minuto."
+destroy_title = "Fechar a sessão “{label}”?"
+discard = "Descartar"
+ok = "OK"
+quit_detail = "As mudanças das abas com ● se perdem se não salvar."
+save_all = "Salvar tudo"
+
+[dialog.quit]
+one = "Fechar com {count} arquivo não salvo?"
+other = "Fechar com {count} arquivos não salvos?"
+
+[editor]
+ask_close = "Fechar sem salvar?"
+became_binary = "O arquivo virou binário ou grande demais."
+big_read_only = "arquivo grande ({mb} MB): só leitura"
+binary = "Arquivo binário: não abre como texto."
+cursor_pos = "Ln {line}, Col {col}"
+deleted = "O arquivo foi apagado ou movido."
+disk_changed = "O arquivo mudou no disco e você tem mudanças não salvas."
+keep_mine = "Manter as minhas"
+no_write = "sem permissão de escrita: só leitura"
+open_failed = "Não abriu: {error}"
+opening = "Abrindo…"
+overwrite = "Sobrescrever"
+plain_text = "texto"
+reload = "Recarregar"
+reload_lose = "Recarregar (perde as suas)"
+remote_soon = "Edição remota: em breve. Use \"Abrir no $EDITOR\" pelo menu do terminal."
+save = "Salvar"
+save_close = "Salvar e fechar"
+save_conflict = "O arquivo mudou no disco depois que foi aberto."
+save_failed = "Não salvou: {error}"
+too_big = "Arquivo grande demais ({mb} MB)."
+view_changes = "Ver mudanças"
+wrap = "Quebra"
+wrap_on = "Quebra ✓"
+
+[editor.cursors]
+one = "{count} cursor"
+other = "{count} cursores"
+
+[editor.diff]
+back = "← Editor"
+no_changes = "Sem mudanças no git."
+pick_hint = "Clique ou arraste para escolher linhas"
+split = "Lado a lado"
+staged = "staged"
+unified = "Unificado"
+unstaged = "não staged"
+view_staged = "Ver staged"
+view_unstaged = "Ver não staged"
+
+[editor.diff.lines]
+one = "{count} linha"
+other = "{count} linhas"
+
+[editor.error]
+changed = "o arquivo mudou no disco"
+missing = "o arquivo não existe mais"
+no_free_name = "sem nome livre"
+
+[editor.find]
+all = "Todas"
+find = "Buscar"
+goto = "Linha[:coluna]"
+keys = "Enter vai · Esc fecha"
+nothing = "nada"
+replace = "Substituir"
+replace_with = "Substituir por"
+
+[error]
+gone = "a sessão ou o terminal não existe mais"
+io = "{path}: {detail}"
+session_no_terminal = "a sessão não tem terminal"
+session_not_found = "sessão não encontrada: {name}"
+
+[error.config]
+action_name = "esperava o nome de uma ação (texto); linha ignorada"
+expected_bool = "esperava true ou false"
+expected_integer = "esperava um número inteiro"
+expected_number = "esperava um número"
+expected_table = "esperava uma tabela"
+expected_text = "esperava um texto"
+expected_value = "esperava um valor simples"
+hosts_skipped = "hosts sem nome ou endereço foram pulados"
+invalid = "{path}: {reason}; usando o padrão"
+no_home = "pasta pessoal não encontrada"
+one_of = "esperava um destes: {choices}"
+out_of_range = "precisa estar entre {lo} e {hi}"
+primary_removed = "não existe mais: o Rex principal é aquele em que o Exodus conecta (--endpoint; padrão, o socket local); ignorado"
+syntax = "TOML inválido: {detail}"
+table_list = "esperava uma lista de tabelas"
+unknown_field = "{path}: campo desconhecido"
+watch = "vigia do arquivo: {detail}"
+
+[error.import]
+format = "não é um keybindings.json: {detail}"
+not_a_list = "não é um keybindings.json: esperava uma lista de atalhos"
+
+[error.notes]
+conflict = "a nota mudou no disco e há edição não salva"
+exists = "já existe uma nota chamada \"{name}\""
+invalid_name = "nome de nota inválido: \"{name}\""
+io = "erro de disco nas notas: {detail}"
+not_found = "nota não encontrada: {name}"
+
+[find]
+counter = "{current} de {total}"
+
+[git]
+ask_delete_untracked = "Apagar {path}? O arquivo não está no git: não dá para desfazer."
+ask_discard = "Descartar as mudanças em {path}? Não dá para desfazer."
+ask_discard_lines = "Descartar as linhas escolhidas? Não dá para desfazer."
+clean = "Nada mudou. Árvore limpa."
+copy_hash = "Copiar hash"
+delete = "Apagar"
+detached = "HEAD solta"
+fetch = "⟳ Fetch"
+no_diff = "Sem diferenças para mostrar."
+no_terminal = "Nenhum terminal"
+no_terminal_detail = "Abra uma aba de terminal."
+not_repo = "Esta pasta não é um repositório git"
+not_repo_detail = "{dir}\nRode `git init` ou entre num repositório."
+publish = "Publicar"
+pull = "↓ Pull"
+push = "↑ Push"
+remote_soon = "Git de host remoto: em breve"
+remote_soon_detail = "Por enquanto o painel lê só repositórios desta máquina."
+stage = "Stage"
+stage_all = "Stage tudo"
+unstage = "Unstage"
+unstage_all = "Unstage tudo"
+untracked_hidden = "Arquivos não rastreados ocultos (status.showUntrackedFiles=no no seu git config)."
+
+[git.branch]
+ask_delete = "Apagar a branch {name}?"
+create = "Nome da branch nova (a partir do HEAD)"
+invalid_name = "Nome inválido para branch: {name}"
+new = "+ Nova"
+none = "Nenhuma branch."
+remote = "remota"
+rename = "Nome novo"
+search = "Buscar branch"
+
+[git.commit]
+amend = "Amend"
+amend_off = "☐ Amend"
+amend_on = "☑ Amend"
+commit = "Commit"
+count = "Commit ({count})"
+need_message = "Escreva a mensagem do commit."
+nothing_staged = "Nada staged: faça stage de algum arquivo antes."
+placeholder = "Mensagem (Ctrl+Enter faz o commit)"
+
+[git.conflict]
+all_ours = "Tudo nosso"
+all_theirs = "Tudo deles"
+both = "Ambos"
+mark_resolved = "Marcar como resolvido"
+ours = "Nosso"
+ours_label = "Nosso ({label})"
+theirs = "Deles"
+theirs_label = "Deles ({label})"
+title = "Conflito {n}"
+
+[git.conflict.hidden_lines]
+one = "⋯ {count} linha"
+other = "⋯ {count} linhas"
+
+[git.conflict.open]
+one = "{count} conflito aberto"
+other = "{count} conflitos abertos"
+
+[git.conflict_kind]
+added_by_them = "criado por eles"
+added_by_us = "criado por nós"
+both_added = "os dois criaram"
+both_deleted = "os dois apagaram"
+both_modified = "os dois mudaram"
+deleted_by_them = "apagado por eles"
+deleted_by_us = "apagado por nós"
+
+[git.diff]
+binary = "Arquivo binário: sem diff de texto."
+discard_hunk = "Descartar trecho"
+discard_lines = "Descartar linhas"
+new_file = "Arquivo novo: stage do arquivo inteiro."
+pick_hint = "Clique ou arraste nas linhas para escolher"
+stage_file = "Stage arquivo"
+stage_hunk = "Stage trecho"
+stage_lines = "Stage linhas"
+unstage_hunk = "Unstage trecho"
+unstage_lines = "Unstage linhas"
+
+[git.diff.picked]
+one = "{count} linha escolhida"
+other = "{count} linhas escolhidas"
+
+[git.done]
+commit = "Commit feito."
+fetch = "Atualizado do remoto."
+pull = "Puxado."
+push = "Enviado."
+
+[git.error]
+auth = "O remoto pediu login e não havia senha nem chave. Configure uma chave SSH ou um credential helper e tente de novo."
+conflict = "Parou em conflito. Resolva os arquivos em Conflitos e marque como resolvido."
+diverged = "Sua branch e a do remoto divergiram: não dá para só avançar."
+failed = "O git falhou."
+missing = "O git não está instalado (ou fora do PATH)."
+not_merged = "Essa branch tem commits que não estão em nenhuma outra. Apagar perde esses commits."
+not_repo = "Esta pasta não é um repositório git."
+nothing = "Nada a fazer."
+rejected = "O remoto recusou o envio: ele tem commits que você não tem. Faça pull e envie de novo."
+stale = "O repositório mudou enquanto a tela mostrava o estado antigo; nada foi feito. Confira a lista atualizada e tente de novo."
+whole_file = "Esse arquivo só vai inteiro (novo, apagado, renomeado ou binário): use o stage, unstage ou descarte do arquivo todo."
+
+[git.group]
+changes = "Alterações"
+conflicts = "Conflitos"
+staged = "Staged"
+untracked = "Não rastreados"
+
+[git.history]
+empty = "Sem commits ainda."
+loading = "Lendo o histórico…"
+
+[git.message]
+line2_empty = "deixe a linha 2 vazia"
+
+[git.message.long_lines]
+one = "linha {lines} longa"
+other = "linhas {lines} longas"
+
+[git.offer]
+force_delete = "Apagar mesmo assim"
+rebase = "Pull com rebase"
+
+[git.op]
+commit = "Commitando…"
+fetch = "Buscando…"
+pull = "Puxando…"
+push = "Enviando…"
+refresh = "Atualizando…"
+stash_apply = "Aplicando stash…"
+stash_push = "Guardando stash…"
+switch = "Trocando de branch…"
+
+[git.stash]
+apply = "Aplicar"
+ask_drop = "Apagar o stash {index} “{message}”? Não dá para desfazer."
+none = "Nenhum stash."
+placeholder = "Mensagem do stash (opcional)"
+pop = "Pop"
+push = "Guardar stash"
+untracked_off = "☐ Não rastreados"
+untracked_on = "☑ Não rastreados"
+
+[git.tab]
+changes = "Mudanças"
+changes_count = "Mudanças {count}"
+history = "Histórico"
+stash = "Stash"
+
+[host]
+local_down = "o Rex local está fora do ar"
+retry = "Tentar de novo"
+retry_in = "{problem} · nova tentativa em {seconds} s"
+
+[host.error]
+invalid_label = "nome inválido ({reason})"
+label_empty = "vazio"
+label_long = "mais de 64 caracteres"
+label_space = "espaço no começo ou no fim"
+label_taken = "já existe um host com esse nome"
+malformed = "resposta inesperada do Rex"
+no_endpoints = "falta o endereço"
+no_https = "nenhum endereço https"
+read_only = "declarado no config do Rex: somente leitura"
+unknown = "esse host não está mais na lista"
+
+[host.problem]
+bad_address = "endereço inválido: {reason}"
+certificate = "certificado inválido"
+down = "host fora do ar"
+incompatible = "versão incompatível"
+no_tailscale = "Tailscale não instalado nesta máquina"
+rex = "erro do Rex ({reason})"
+unauthorized = "sem permissão no tailnet"
+unresolved = "endereço não encontrado (Tailscale ligado?)"
+
+[meta]
+language_name = "Português (Brasil)"
+
+[notes]
+ask_trash = "Mover para a lixeira?"
+cancel = "cancelar"
+conflict_title = "{name} (conflito)"
+default_title = "Nota"
+disk_changed = "A nota mudou no disco."
+edit = "Editar"
+empty = "Nenhuma nota. + Nova cria a primeira."
+empty_note = "nota vazia"
+keep_mine = "manter a minha"
+name = "Nome da nota"
+placeholder = "Escreva em Markdown…"
+preview = "Prévia"
+rename = "Renomear"
+search = "Buscar notas"
+unavailable = "notas indisponíveis: pasta de configuração não encontrada"
+unavailable_error = "notas indisponíveis: {error}"
+use_disk = "usar a do disco"
+
+[notify]
+bell = "Campainha"
+blocked = "Esperando você ({reason})"
+done = "Terminou"
+error = "Deu erro"
+open = "Abrir"
+
+[panel]
+tab_git = "Git"
+tab_notes = "Notas"
+
+[power]
+reason_agent = "Exodus: agente trabalhando"
+reason_open = "Exodus aberto"
+
+[search]
+group_notes = "Notas"
+group_tabs = "Abas"
+nothing = "Nada encontrado"
+placeholder = "Buscar abas, sessões e notas"
+session = "sessão {label}"
+
+[settings]
+not_saved = "não gravado: {error}"
+open_config = "Abrir config.toml"
+warnings_title = "Avisos do config.toml (o resto vale normalmente)"
+window_title = "Configurações — Exodus"
+
+[settings.about]
+code = "Código"
+license = "Licença"
+open = "Abrir"
+section_files = "Arquivos"
+settings = "Configurações"
+settings_hint = "só o que difere do padrão"
+tagline = "Client Linux independente do Rex Personal Server."
+themes = "Temas"
+themes_hint = "~/.config/exodus/themes/ (formato do Ghostty)"
+version = "Versão"
+
+[settings.appearance]
+appearance = "Aparência"
+glass_compositor = "desfoque do compositor ({name})"
+glass_extension = "desfoque da extensão {name}"
+glass_none = "sem desfoque disponível: fundo sólido"
+glass_off = "Desligado"
+glass_on = "Ligado"
+glass_sidebar = "Vidro na lateral"
+intensity = "Intensidade"
+intensity_hint = "0 = sólido; o terminal fica sempre opaco"
+language = "Idioma"
+language_auto = "Automático"
+language_hint = "Automático segue o sistema (agora: {name})"
+mode_auto = "Automático"
+mode_dark = "Escuro"
+mode_hint = "Automático segue o sistema (agora: {system})"
+mode_light = "Claro"
+section_dark_theme = "Tema escuro"
+section_glass = "Vidro"
+section_language = "Idioma"
+section_light_theme = "Tema claro"
+section_mode = "Modo"
+system_dark = "escuro"
+system_light = "claro"
+themes_hint = "Temas do Ghostty: copie o arquivo para ~/.config/exodus/themes/"
+
+[settings.hosts]
+addresses = "Endereços"
+addresses_hint = "em ordem, com vírgula entre eles"
+by_address = "Host por endereço"
+by_address_hint = "no tailnet: nome.example.ts.net (HTTPS do Rex com --tailscale)"
+cancel = "Cancelar"
+confirm = "Confirmar"
+form_keys = "Enter salva, Esc cancela"
+home_hint = "a lista de máquinas vem do Rex local e é a mesma do iPhone e do Mac"
+home_this = "Casa: esta máquina"
+label_hint = "desta máquina, só neste Exodus; vazio = o nome do sistema"
+name = "Nome"
+new_name = "Novo nome"
+read_only = "somente leitura"
+remove = "Remover"
+rename = "Renomear"
+rex_refused = "o Rex recusou: {error}"
+save = "Salvar"
+section_add = "Adicionar"
+section_machines = "Máquinas"
+section_primary = "Host principal"
+section_rex_warnings = "Avisos do Rex sobre os hosts declarados"
+sending = "mandando ao Rex…"
+this_machine = "esta máquina"
+
+[settings.import]
+apply = "Aplicar"
+check_all = "Marcar todos"
+confirm = "Confirmo"
+conflicts = "Conflita (ligado = substituir)"
+ctx_editor = "no editor"
+ctx_global = "global"
+ctx_terminal = "no terminal"
+current = "hoje: {action}"
+disables = "desliga \"{key}\""
+entry = "{key} → {what} ({context})"
+from = "Importar de:"
+guard = "{key} deixa de chegar ao terminal (Ctrl+C/D/K/L/R/Z são do shell). Confirma?"
+keep_all = "Manter todos"
+list_title = "{title} ({count})"
+none_found = "Nenhum keybindings.json do VS Code, Code - OSS, VSCodium ou Cursor encontrado em ~/.config."
+read_failed = "Não leu: {error}"
+replace_all = "Substituir todos"
+skip_args = "comando com argumentos"
+skip_bound = "já é assim no Exodus"
+skip_chord = "sequência de teclas (o Exodus usa uma tecla só)"
+skip_context = "a ação não vale {context}"
+skip_invalid_key = "tecla sem equivalente ({error})"
+skip_malformed = "entrada sem \"key\" ou \"command\""
+skip_removal = "remoção sem par no Exodus"
+skip_same_key = "a mesma tecla para {actions}"
+skip_unknown = "comando sem par no Exodus"
+skip_when = "\"when\" sem equivalente: {when}"
+skipped = "Pulados ({count})"
+skipped_line = "{key} · {command}: {why}"
+terminal_key = "tecla do terminal: pede confirmação"
+uncheck_all = "Desmarcar todos"
+will_add = "Vai entrar"
+
+[settings.import.done]
+one = "{count} atalho importado para o [keybindings]"
+other = "{count} atalhos importados para o [keybindings]"
+
+[settings.keys]
+copy_toml = "Copiar TOML"
+edit = "Editar atalhos"
+how_to = "Para mudar, edite o [keybindings] do config.toml (\"none\" libera a tecla); salvar aplica na hora. Todos os padrões: keybindings.reference.toml"
+import_vscode = "Importar do VS Code"
+issue_conflict = "{key}: {actions} na mesma tecla; ficou o padrão"
+issue_invalid_key = "\"{key}\": tecla inválida ({error})"
+issue_unknown_action = "\"{key}\": ação desconhecida \"{action}\""
+no_key = "sem tecla"
+none_found = "nenhum atalho encontrado"
+search = "Buscar atalhos (digite)"
+section_problems = "Problemas no [keybindings]"
+
+[settings.keys.group]
+editor = "Editor (com o foco nele)"
+sessions = "Sessões e agentes"
+tabs = "Abas"
+terminal = "Terminal"
+window = "Janela"
+
+[settings.keys.problems]
+one = "{count} problema: {list}"
+other = "{count} problemas: {list}"
+
+[settings.notifications]
+notify = "Notificar"
+notify_hint = "agente esperando, terminou, erro e bell"
+only_unfocused = "Só com a janela sem foco"
+only_unfocused_hint = "o agente esperando resposta avisa sempre"
+section = "Notificações nativas"
+sound = "Som"
+
+[settings.page]
+about = "Sobre"
+appearance = "Aparência"
+hosts = "Hosts"
+notifications = "Notificações"
+power = "Energia"
+shortcuts = "Atalhos"
+tabs = "Abas"
+terminal = "Terminal"
+
+[settings.power]
+agent_working = "Agente trabalhando"
+always = "Sempre"
+inhibit = "Impedir suspensão"
+inhibit_hint = "\"Agente trabalhando\": enquanto alguma aba estiver em working"
+lid = "Ignorar fechar a tampa"
+lid_hint = "só vale junto com a opção acima (logind)"
+never = "Nunca"
+section = "Não deixar o computador dormir"
+
+[settings.tabs]
+close_session = "Fecha a sessão"
+keep_session = "Mantém a sessão vazia"
+on_close_last = "Ao fechar a última aba"
+section_close_last = "Fechar a última aba"
+
+[settings.terminal]
+auto_font = "Automática (a primeira mono boa instalada)"
+bar = "Barra"
+blink = "Piscar"
+blink_hint = "guardado; o pisca ainda não é desenhado"
+block = "Bloco"
+preview = "~/projetos $ cargo run ▮"
+section_cursor = "Cursor"
+section_family = "Família"
+section_font = "Fonte"
+shape = "Formato"
+shape_hint = "quando o programa não pede outro"
+size = "Tamanho"
+underline = "Sublinhado"
+
+[sidebar]
+new_session_name = "sessão {n}"
+panes = "Painéis"
+search = "Buscar"
+
+[sidebar.sort]
+activity = "Atividade"
+manual = "Manual"
+name = "Nome"
+sessions = "Sessões"
+tabs = "Abas"
+
+[status]
+connected = "conectado"
+connecting = "conectando…"
+error = "erro"
+offline = "offline"
+reconnecting = "reconectando…"
+
+[terminal]
+closed = "terminal fechado"
+session_closed = "sessão fechada"
+stream_ended = "stream encerrado ({reason})"
+stream_failed = "stream não abriu: {reason}"
+stream_unreadable = "stream ilegível"
+
+[terminal.failures]
+one = "{reason} ({count} falha seguida)"
+other = "{reason} ({count} falhas seguidas)"
+
+[terminal.find]
+none = "nenhum"
+placeholder = "buscar"
+
+[terminal.path]
+open_editor = "Abrir no editor do Exodus"
+open_external = "Abrir no $EDITOR (aba nova)"
+open_folder = "Abrir a pasta"
+
+[time]
+ago = "há {time}"
+hours = "{h} h {m}"
+now = "agora"
+
+[time.days]
+one = "{count} dia"
+other = "{count} dias"
+
+[time.hours_only]
+one = "{count} h"
+other = "{count} h"
+
+[time.minutes]
+one = "{count} min"
+other = "{count} min"
+
+[time.months]
+one = "{count} mês"
+other = "{count} meses"
+
+[time.seconds]
+one = "{count} s"
+other = "{count} s"
+
+[time.years]
+one = "{count} ano"
+other = "{count} anos"

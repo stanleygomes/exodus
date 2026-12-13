@@ -23,6 +23,9 @@ fn init_log() {
 
 fn main() -> anyhow::Result<()> {
     init_log();
+    // A CLI fala no idioma do sistema; o `[appearance] language` vale a
+    // partir da janela (LiveConfig).
+    exodus_app::i18n::set_locale(exodus_app::i18n::Locale::detect());
     let args = Args::parse(std::env::args().skip(1))?;
     let endpoint = args.endpoint()?;
     let pick = Pick {

@@ -21,6 +21,8 @@ pub enum Edit {
     DarkTheme(String),
     /// Vidro Automático / Ligado / Desligado.
     Glass(GlassMode),
+    /// Idioma da interface (`auto` ou a etiqueta de um catálogo).
+    Language(String),
     /// Intensidade do vidro, somando o passo (com sinal).
     GlassIntensity(i16),
     /// Família da fonte (`monospace` = automática).
@@ -52,6 +54,7 @@ pub fn apply(edit: &Edit, c: &mut Config) {
         Edit::LightTheme(t) => c.appearance.light_theme.clone_from(t),
         Edit::DarkTheme(t) => c.appearance.dark_theme.clone_from(t),
         Edit::Glass(g) => c.appearance.glass = *g,
+        Edit::Language(l) => c.appearance.language.clone_from(l),
         Edit::GlassIntensity(d) => {
             let v = (i16::from(c.appearance.glass_intensity) + d).clamp(0, 20);
             c.appearance.glass_intensity = u8::try_from(v).unwrap_or(12);

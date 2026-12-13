@@ -10,6 +10,7 @@ use gpui::{
 
 use super::SettingsWindow;
 use crate::app::theme::{self, ACCENT, BORDER};
+use crate::i18n::{self, Locale};
 use crate::settings::edit::{Edit, GLASS_STEP};
 use crate::settings::themes::{TermTheme, to_u32};
 use crate::settings::widgets::{card, dim, row, section, segmented, stepper};
@@ -19,18 +20,18 @@ impl SettingsWindow {
         let live = self.live.read(cx);
         let a = live.config().appearance.clone();
         let system = if live.system_dark() {
-            "escuro"
+            t!("settings.appearance.system_dark")
         } else {
-            "claro"
+            t!("settings.appearance.system_light")
         };
         let support = live.glass_support().describe();
         let catalog = live.catalog().clone();
         let mode = segmented(
             "mode",
             [
-                (ThemeMode::Auto, "Automático"),
-                (ThemeMode::Light, "Claro"),
-                (ThemeMode::Dark, "Escuro"),
+                (ThemeMode::Auto, t!("settings.appearance.mode_auto")),
+                (ThemeMode::Light, t!("settings.appearance.mode_light")),
+                (ThemeMode::Dark, t!("settings.appearance.mode_dark")),
             ]
             .into_iter()
             .map(|(m, l)| (l, a.mode == m, self.on(Edit::Mode(m), cx)))
@@ -41,22 +42,52 @@ impl SettingsWindow {
         div()
             .flex()
             .flex_col()
-            .child(section("Modo"))
+            .child(section(t!("settings.appearance.section_mode")))
             .child(card(vec![row(
-                "Aparência",
-                Some(format!("Automático segue o sistema (agora: {system})")),
+                t!("settings.appearance.appearance"),
+                Some(t!("settings.appearance.mode_hint", system = system)),
                 mode,
             )]))
-            .child(section("Tema escuro"))
+            .child(section(t!("settings.appearance.section_dark_theme")))
             .child(self.gallery(&dark, &a.dark_theme, true, cx))
-            .child(section("Tema claro"))
+            .child(section(t!("settings.appearance.section_light_theme")))
             .child(self.gallery(&light, &a.light_theme, false, cx))
-            .child(div().pt(px(6.0)).child(dim(
-                "Temas do Ghostty: copie o arquivo para ~/.config/exodus/themes/",
-            )))
-            .child(section("Vidro"))
+            .child(
+                div()
+                    .pt(px(6.0))
+                    .child(dim(t!("settings.appearance.themes_hint"))),
+            )
+            .child(section(t!("settings.appearance.section_glass")))
             .child(self.glass_card(a.glass, a.glass_intensity, support, cx))
+            .child(section(t!("settings.appearance.section_language")))
+            .child(self.language_card(&a.language, cx))
             .into_any_element()
+    }
+
+    /// Idioma: Automático (segue `LANG`) ou um dos catálogos, cada um com o
+    /// nome no próprio idioma. Troca ao vivo.
+    fn language_card(&self, chosen: &str, cx: &mut Context<Self>) -> gpui::Div {
+        let current = Locale::resolve(chosen);
+        let auto = Locale::from_tag(chosen).is_none();
+        let mut options = vec![(
+            t!("settings.appearance.language_auto"),
+            auto,
+            self.on(Edit::Language("auto".into()), cx),
+        )];
+        for l in Locale::all() {
+            let name = i18n::text_in(l, const { i18n::key("meta.language_name") });
+            let edit = Edit::Language(l.tag().into());
+            options.push((name, !auto && l == current, self.on(edit, cx)));
+        }
+        let hint = t!(
+            "settings.appearance.language_hint",
+            name = i18n::text_in(Locale::detect(), const { i18n::key("meta.language_name") })
+        );
+        card(vec![row(
+            t!("settings.appearance.language"),
+            Some(hint),
+            segmented("language", options),
+        )])
     }
 
     fn glass_card(
@@ -69,9 +100,9 @@ impl SettingsWindow {
         let modes = segmented(
             "glass",
             [
-                (GlassMode::Auto, "Automático"),
-                (GlassMode::On, "Ligado"),
-                (GlassMode::Off, "Desligado"),
+                (GlassMode::Auto, t!("settings.appearance.mode_auto")),
+                (GlassMode::On, t!("settings.appearance.glass_on")),
+                (GlassMode::Off, t!("settings.appearance.glass_off")),
             ]
             .into_iter()
             .map(|(m, l)| (l, mode == m, self.on(Edit::Glass(m), cx)))
@@ -84,10 +115,14 @@ impl SettingsWindow {
             self.on(Edit::GlassIntensity(GLASS_STEP), cx),
         );
         card(vec![
-            row("Vidro na lateral", Some(support), modes),
             row(
-                "Intensidade",
-                Some("0 = sólido; o terminal fica sempre opaco".into()),
+                t!("settings.appearance.glass_sidebar"),
+                Some(support),
+                modes,
+            ),
+            row(
+                t!("settings.appearance.intensity"),
+                Some(t!("settings.appearance.intensity_hint").into()),
                 step,
             ),
         ])

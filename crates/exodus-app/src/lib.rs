@@ -11,7 +11,12 @@
 //! - [`icons`]: glifos SVG do Simple Icons para os ícones das abas.
 //! - [`blink`]: fase do cursor piscante (terminal e editor).
 //! - [`press`]: clique de ação sempre com a mãozinha.
+//! - [`i18n`]: textos da interface (catálogos `locales/*.toml`).
 //! - [`bench`] e [`probe`]: medições do M4 (`make bench`).
+
+// Primeiro: os macros `t!`/`tp!` valem para todos os módulos abaixo.
+#[macro_use]
+pub mod i18n;
 
 pub mod app;
 pub mod bench;

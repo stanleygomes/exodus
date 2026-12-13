@@ -54,6 +54,10 @@ unicode-width = "0.2"
 wayland-client = { version = "0.31", default-features = false }
 zbus = "5"
 
+[build-dependencies]
+# Lê os catálogos de textos (locales/*.toml) no build; já usado pelo core.
+toml_edit = { version = "0.25", default-features = false, features = ["parse"] }
+
 [dev-dependencies]
 pollster = "0.4"
 tempfile = "3"

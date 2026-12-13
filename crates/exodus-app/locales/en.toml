@@ -1,0 +1,688 @@
+# UI texts (en). Generated layout: one [table] per key prefix.
+
+[action]
+agent_next_waiting = "Next waiting agent"
+copy = "Copy selection"
+font_bigger = "Increase font size"
+font_reset = "Reset font size"
+font_smaller = "Decrease font size"
+none = "Disabled"
+panel_toggle = "Show or hide right panel"
+paste = "Paste"
+session_new = "New session"
+session_switch = "Global search"
+settings = "Settings"
+sidebar_toggle = "Show or hide sidebar"
+tab_close = "Close tab"
+tab_goto = "Go to tab {n}"
+tab_new = "New tab"
+tab_next = "Next tab"
+tab_prev = "Previous tab"
+tab_reopen = "Reopen last closed tab"
+terminal_find = "Find in terminal"
+
+[action.editor]
+copy_line_down = "Duplicate lines below"
+copy_line_up = "Duplicate lines above"
+doc_end = "End of file"
+doc_start = "Start of file"
+find = "Find in file"
+goto_line = "Go to line"
+line_end = "End of line"
+line_start = "Start of line"
+move_line_down = "Move lines down"
+move_line_up = "Move lines up"
+outdent = "Outdent"
+page_down = "Page down"
+page_up = "Page up"
+redo = "Redo"
+replace = "Find and replace"
+save = "Save file"
+select_next = "Select next occurrence"
+toggle_comment = "Toggle comment"
+toggle_wrap = "Word wrap"
+undo = "Undo"
+word_left = "Previous word"
+word_right = "Next word"
+
+[agent]
+generic = "agent"
+
+[agent.block]
+auth = "sign-in"
+other = "needs you"
+permission = "permission"
+question = "question"
+
+[agent.need_you]
+one = "{count} needs you"
+other = "{count} need you"
+
+[agent.phase]
+blocked = "waiting"
+done = "finished"
+error = "error"
+idle = "stopped"
+working = "working"
+
+[agent.state]
+blocked = "Waiting"
+done = "Done"
+error = "Error"
+working = "Working"
+
+[agent.status]
+blocked = "waiting for {time}"
+blocked_now = "waiting now"
+done = "finished {time} ago"
+done_now = "finished just now"
+error = "failed {time} ago"
+error_now = "failed just now"
+lasted = "took {time}"
+working = "working for {time}"
+
+[card]
+exited = "exited ({code})"
+no_connection = "no connection: {reason}"
+no_tabs = "no tabs: Ctrl+Shift+T opens one"
+opening = "opening…"
+panel_tip = "Panel (Ctrl+Shift+E)"
+terminal_failed = "terminal didn’t open: {error}"
+
+[cli]
+no_local_socket = "couldn’t find the local Rex socket"
+no_value = "{flag} needs a value"
+unix_relative = "a unix address needs an absolute path: {addr}"
+unknown_option = "unknown option: {option}"
+unsupported = "unsupported address: {addr} (use unix:///path/rex.sock)"
+usage = "usage: exodus [--endpoint unix:///path/rex.sock] [--session <id|label>]"
+
+[common]
+list_and = "{a} and {b}"
+
+[dialog]
+cancel = "Cancel"
+close = "Close"
+close_session = "Close Session"
+destroy_detail = "It’s the last tab: everything running in the session ends. You can reopen it for about a minute."
+destroy_title = "Close the session “{label}”?"
+discard = "Discard"
+ok = "OK"
+quit_detail = "Changes in tabs marked ● are lost if you don’t save."
+save_all = "Save All"
+
+[dialog.quit]
+one = "Close with {count} unsaved file?"
+other = "Close with {count} unsaved files?"
+
+[editor]
+ask_close = "Close without saving?"
+became_binary = "The file became binary or too large."
+big_read_only = "large file ({mb} MB): read-only"
+binary = "Binary file: can’t open as text."
+cursor_pos = "Ln {line}, Col {col}"
+deleted = "The file was deleted or moved."
+disk_changed = "The file changed on disk and you have unsaved changes."
+keep_mine = "Keep Mine"
+no_write = "no write permission: read-only"
+open_failed = "Couldn’t open: {error}"
+opening = "Opening…"
+overwrite = "Overwrite"
+plain_text = "text"
+reload = "Reload"
+reload_lose = "Reload (lose yours)"
+remote_soon = "Remote editing: coming soon. Use “Open in $EDITOR” from the terminal menu."
+save = "Save"
+save_close = "Save and Close"
+save_conflict = "The file changed on disk after it was opened."
+save_failed = "Couldn’t save: {error}"
+too_big = "File too large ({mb} MB)."
+view_changes = "View Changes"
+wrap = "Wrap"
+wrap_on = "Wrap ✓"
+
+[editor.cursors]
+one = "{count} cursor"
+other = "{count} cursors"
+
+[editor.diff]
+back = "← Editor"
+no_changes = "No changes in git."
+pick_hint = "Click or drag to pick lines"
+split = "Side by Side"
+staged = "staged"
+unified = "Unified"
+unstaged = "unstaged"
+view_staged = "View Staged"
+view_unstaged = "View Unstaged"
+
+[editor.diff.lines]
+one = "{count} line"
+other = "{count} lines"
+
+[editor.error]
+changed = "the file changed on disk"
+missing = "the file no longer exists"
+no_free_name = "no free file name"
+
+[editor.find]
+all = "All"
+find = "Find"
+goto = "Line[:column]"
+keys = "Enter goes · Esc closes"
+nothing = "none"
+replace = "Replace"
+replace_with = "Replace with"
+
+[error]
+gone = "the session or terminal no longer exists"
+io = "{path}: {detail}"
+session_no_terminal = "the session has no terminal"
+session_not_found = "session not found: {name}"
+
+[error.config]
+action_name = "expected an action name (text); line ignored"
+expected_bool = "expected true or false"
+expected_integer = "expected a whole number"
+expected_number = "expected a number"
+expected_table = "expected a table"
+expected_text = "expected text"
+expected_value = "expected a plain value"
+hosts_skipped = "hosts without a name or address were skipped"
+invalid = "{path}: {reason}; using the default"
+no_home = "home folder not found"
+one_of = "expected one of: {choices}"
+out_of_range = "must be between {lo} and {hi}"
+primary_removed = "no longer supported: the primary Rex is the one Exodus connects to (--endpoint; by default, the local socket); ignored"
+syntax = "Invalid TOML: {detail}"
+table_list = "expected a list of tables"
+unknown_field = "{path}: unknown field"
+watch = "file watcher: {detail}"
+
+[error.import]
+format = "not a keybindings.json: {detail}"
+not_a_list = "not a keybindings.json: expected a list of shortcuts"
+
+[error.notes]
+conflict = "the note changed on disk and there are unsaved edits"
+exists = "a note named “{name}” already exists"
+invalid_name = "invalid note name: “{name}”"
+io = "disk error in notes: {detail}"
+not_found = "note not found: {name}"
+
+[find]
+counter = "{current} of {total}"
+
+[git]
+ask_delete_untracked = "Delete {path}? The file isn’t in git: this can’t be undone."
+ask_discard = "Discard the changes in {path}? This can’t be undone."
+ask_discard_lines = "Discard the picked lines? This can’t be undone."
+clean = "Nothing changed. Working tree clean."
+copy_hash = "Copy Hash"
+delete = "Delete"
+detached = "Detached HEAD"
+fetch = "⟳ Fetch"
+no_diff = "No differences to show."
+no_terminal = "No Terminal"
+no_terminal_detail = "Open a terminal tab."
+not_repo = "This folder isn’t a git repository"
+not_repo_detail = "{dir}\nRun `git init` or go into a repository."
+publish = "Publish"
+pull = "↓ Pull"
+push = "↑ Push"
+remote_soon = "Git on remote hosts: coming soon"
+remote_soon_detail = "For now the panel only reads repositories on this machine."
+stage = "Stage"
+stage_all = "Stage All"
+unstage = "Unstage"
+unstage_all = "Unstage All"
+untracked_hidden = "Untracked files hidden (status.showUntrackedFiles=no in your git config)."
+
+[git.branch]
+ask_delete = "Delete the branch {name}?"
+create = "New branch name (from HEAD)"
+invalid_name = "Invalid branch name: {name}"
+new = "+ New"
+none = "No branches."
+remote = "remote"
+rename = "New name"
+search = "Search branches"
+
+[git.commit]
+amend = "Amend"
+amend_off = "☐ Amend"
+amend_on = "☑ Amend"
+commit = "Commit"
+count = "Commit ({count})"
+need_message = "Write the commit message."
+nothing_staged = "Nothing staged: stage a file first."
+placeholder = "Message (Ctrl+Enter to commit)"
+
+[git.conflict]
+all_ours = "All Ours"
+all_theirs = "All Theirs"
+both = "Both"
+mark_resolved = "Mark as Resolved"
+ours = "Ours"
+ours_label = "Ours ({label})"
+theirs = "Theirs"
+theirs_label = "Theirs ({label})"
+title = "Conflict {n}"
+
+[git.conflict.hidden_lines]
+one = "⋯ {count} line"
+other = "⋯ {count} lines"
+
+[git.conflict.open]
+one = "{count} open conflict"
+other = "{count} open conflicts"
+
+[git.conflict_kind]
+added_by_them = "added by them"
+added_by_us = "added by us"
+both_added = "both added"
+both_deleted = "both deleted"
+both_modified = "both modified"
+deleted_by_them = "deleted by them"
+deleted_by_us = "deleted by us"
+
+[git.diff]
+binary = "Binary file: no text diff."
+discard_hunk = "Discard Hunk"
+discard_lines = "Discard Lines"
+new_file = "New file: stage the whole file."
+pick_hint = "Click or drag on lines to pick them"
+stage_file = "Stage File"
+stage_hunk = "Stage Hunk"
+stage_lines = "Stage Lines"
+unstage_hunk = "Unstage Hunk"
+unstage_lines = "Unstage Lines"
+
+[git.diff.picked]
+one = "{count} line picked"
+other = "{count} lines picked"
+
+[git.done]
+commit = "Committed."
+fetch = "Fetched from the remote."
+pull = "Pulled."
+push = "Pushed."
+
+[git.error]
+auth = "The remote asked for a login and there was no password or key. Set up an SSH key or a credential helper and try again."
+conflict = "Stopped on a conflict. Resolve the files under Conflicts and mark them as resolved."
+diverged = "Your branch and the remote one have diverged: can’t fast-forward."
+failed = "git failed."
+missing = "git isn’t installed (or isn’t on PATH)."
+not_merged = "This branch has commits that aren’t on any other. Deleting it loses them."
+not_repo = "This folder isn’t a git repository."
+nothing = "Nothing to do."
+rejected = "The remote rejected the push: it has commits you don’t. Pull and push again."
+stale = "The repository changed while the old state was on screen; nothing was done. Check the updated list and try again."
+whole_file = "This file only goes whole (new, deleted, renamed or binary): stage, unstage or discard the entire file."
+
+[git.group]
+changes = "Changes"
+conflicts = "Conflicts"
+staged = "Staged"
+untracked = "Untracked"
+
+[git.history]
+empty = "No commits yet."
+loading = "Reading history…"
+
+[git.message]
+line2_empty = "leave line 2 empty"
+
+[git.message.long_lines]
+one = "line {lines} too long"
+other = "lines {lines} too long"
+
+[git.offer]
+force_delete = "Delete Anyway"
+rebase = "Pull with Rebase"
+
+[git.op]
+commit = "Committing…"
+fetch = "Fetching…"
+pull = "Pulling…"
+push = "Pushing…"
+refresh = "Refreshing…"
+stash_apply = "Applying stash…"
+stash_push = "Stashing…"
+switch = "Switching branch…"
+
+[git.stash]
+apply = "Apply"
+ask_drop = "Delete stash {index} “{message}”? This can’t be undone."
+none = "No stashes."
+placeholder = "Stash message (optional)"
+pop = "Pop"
+push = "Stash"
+untracked_off = "☐ Untracked"
+untracked_on = "☑ Untracked"
+
+[git.tab]
+changes = "Changes"
+changes_count = "Changes {count}"
+history = "History"
+stash = "Stash"
+
+[host]
+local_down = "the local Rex is down"
+retry = "Try Again"
+retry_in = "{problem} · retrying in {seconds} s"
+
+[host.error]
+invalid_label = "invalid name ({reason})"
+label_empty = "empty"
+label_long = "more than 64 characters"
+label_space = "space at the start or end"
+label_taken = "a host with this name already exists"
+malformed = "unexpected response from Rex"
+no_endpoints = "the address is missing"
+no_https = "no https address"
+read_only = "declared in the Rex config: read-only"
+unknown = "this host is no longer in the list"
+
+[host.problem]
+bad_address = "invalid address: {reason}"
+certificate = "invalid certificate"
+down = "host is down"
+incompatible = "incompatible version"
+no_tailscale = "Tailscale isn’t installed on this machine"
+rex = "Rex error ({reason})"
+unauthorized = "not allowed on the tailnet"
+unresolved = "address not found (is Tailscale on?)"
+
+[meta]
+language_name = "English"
+
+[notes]
+ask_trash = "Move to Trash?"
+cancel = "cancel"
+conflict_title = "{name} (conflict)"
+default_title = "Note"
+disk_changed = "The note changed on disk."
+edit = "Edit"
+empty = "No notes. + New creates the first one."
+empty_note = "empty note"
+keep_mine = "keep mine"
+name = "Note name"
+placeholder = "Write in Markdown…"
+preview = "Preview"
+rename = "Rename"
+search = "Search notes"
+unavailable = "notes unavailable: config folder not found"
+unavailable_error = "notes unavailable: {error}"
+use_disk = "use the one on disk"
+
+[notify]
+bell = "Bell"
+blocked = "Waiting for you ({reason})"
+done = "Finished"
+error = "Failed"
+open = "Open"
+
+[panel]
+tab_git = "Git"
+tab_notes = "Notes"
+
+[power]
+reason_agent = "Exodus: agent working"
+reason_open = "Exodus is open"
+
+[search]
+group_notes = "Notes"
+group_tabs = "Tabs"
+nothing = "No Results"
+placeholder = "Search tabs, sessions and notes"
+session = "session {label}"
+
+[settings]
+not_saved = "not saved: {error}"
+open_config = "Open config.toml"
+warnings_title = "config.toml warnings (everything else still applies)"
+window_title = "Settings — Exodus"
+
+[settings.about]
+code = "Source Code"
+license = "License"
+open = "Open"
+section_files = "Files"
+settings = "Settings"
+settings_hint = "only what differs from the defaults"
+tagline = "Independent Linux client for Rex Personal Server."
+themes = "Themes"
+themes_hint = "~/.config/exodus/themes/ (Ghostty format)"
+version = "Version"
+
+[settings.appearance]
+appearance = "Appearance"
+glass_compositor = "compositor blur ({name})"
+glass_extension = "blur from the {name} extension"
+glass_none = "no blur available: solid background"
+glass_off = "Off"
+glass_on = "On"
+glass_sidebar = "Sidebar Glass"
+intensity = "Intensity"
+intensity_hint = "0 = solid; the terminal is always opaque"
+language = "Language"
+language_auto = "Automatic"
+language_hint = "Automatic follows the system (now: {name})"
+mode_auto = "Automatic"
+mode_dark = "Dark"
+mode_hint = "Automatic follows the system (now: {system})"
+mode_light = "Light"
+section_dark_theme = "Dark Theme"
+section_glass = "Glass"
+section_language = "Language"
+section_light_theme = "Light Theme"
+section_mode = "Mode"
+system_dark = "dark"
+system_light = "light"
+themes_hint = "Ghostty themes: copy the file to ~/.config/exodus/themes/"
+
+[settings.hosts]
+addresses = "Addresses"
+addresses_hint = "in order, separated by commas"
+by_address = "Host by address"
+by_address_hint = "on the tailnet: name.example.ts.net (Rex HTTPS with --tailscale)"
+cancel = "Cancel"
+confirm = "Confirm"
+form_keys = "Enter saves, Esc cancels"
+home_hint = "the machine list comes from the local Rex and matches the iPhone and Mac"
+home_this = "Home: this machine"
+label_hint = "for this machine, only in this Exodus; empty = the system name"
+name = "Name"
+new_name = "New name"
+read_only = "read-only"
+remove = "Remove"
+rename = "Rename"
+rex_refused = "Rex refused: {error}"
+save = "Save"
+section_add = "Add"
+section_machines = "Machines"
+section_primary = "Primary Host"
+section_rex_warnings = "Rex warnings about declared hosts"
+sending = "sending to Rex…"
+this_machine = "this machine"
+
+[settings.import]
+apply = "Apply"
+check_all = "Select All"
+confirm = "Confirm"
+conflicts = "Conflicts (on = replace)"
+ctx_editor = "in the editor"
+ctx_global = "global"
+ctx_terminal = "in the terminal"
+current = "now: {action}"
+disables = "disables “{key}”"
+entry = "{key} → {what} ({context})"
+from = "Import from:"
+guard = "{key} will no longer reach the terminal (Ctrl+C/D/K/L/R/Z belong to the shell). Continue?"
+keep_all = "Keep All"
+list_title = "{title} ({count})"
+none_found = "No keybindings.json from VS Code, Code - OSS, VSCodium or Cursor found in ~/.config."
+read_failed = "Couldn’t read: {error}"
+replace_all = "Replace All"
+skip_args = "command with arguments"
+skip_bound = "already the same in Exodus"
+skip_chord = "key sequence (Exodus uses a single key)"
+skip_context = "the action doesn’t apply {context}"
+skip_invalid_key = "key with no equivalent ({error})"
+skip_malformed = "entry without “key” or “command”"
+skip_removal = "removal with no Exodus equivalent"
+skip_same_key = "the same key for {actions}"
+skip_unknown = "command with no Exodus equivalent"
+skip_when = "“when” with no equivalent: {when}"
+skipped = "Skipped ({count})"
+skipped_line = "{key} · {command}: {why}"
+terminal_key = "terminal key: asks for confirmation"
+uncheck_all = "Deselect All"
+will_add = "Will be added"
+
+[settings.import.done]
+one = "{count} shortcut imported into [keybindings]"
+other = "{count} shortcuts imported into [keybindings]"
+
+[settings.keys]
+copy_toml = "Copy TOML"
+edit = "Edit Shortcuts"
+how_to = "To change them, edit [keybindings] in config.toml (\"none\" frees the key); saving applies right away. All defaults: keybindings.reference.toml"
+import_vscode = "Import from VS Code"
+issue_conflict = "{key}: {actions} on the same key; kept the default"
+issue_invalid_key = "“{key}”: invalid key ({error})"
+issue_unknown_action = "“{key}”: unknown action “{action}”"
+no_key = "no key"
+none_found = "no shortcuts found"
+search = "Search shortcuts (type)"
+section_problems = "Problems in [keybindings]"
+
+[settings.keys.group]
+editor = "Editor (when focused)"
+sessions = "Sessions and Agents"
+tabs = "Tabs"
+terminal = "Terminal"
+window = "Window"
+
+[settings.keys.problems]
+one = "{count} problem: {list}"
+other = "{count} problems: {list}"
+
+[settings.notifications]
+notify = "Notify"
+notify_hint = "agent waiting, done, error and bell"
+only_unfocused = "Only when the window is unfocused"
+only_unfocused_hint = "an agent waiting for you always notifies"
+section = "Desktop Notifications"
+sound = "Sound"
+
+[settings.page]
+about = "About"
+appearance = "Appearance"
+hosts = "Hosts"
+notifications = "Notifications"
+power = "Power"
+shortcuts = "Shortcuts"
+tabs = "Tabs"
+terminal = "Terminal"
+
+[settings.power]
+agent_working = "Agent working"
+always = "Always"
+inhibit = "Prevent sleep"
+inhibit_hint = "“Agent working”: while any tab is working"
+lid = "Ignore closing the lid"
+lid_hint = "only applies with the option above (logind)"
+never = "Never"
+section = "Keep the Computer Awake"
+
+[settings.tabs]
+close_session = "Closes the session"
+keep_session = "Keeps the empty session"
+on_close_last = "When closing the last tab"
+section_close_last = "Closing the Last Tab"
+
+[settings.terminal]
+auto_font = "Automatic (the first good monospace font installed)"
+bar = "Bar"
+blink = "Blink"
+blink_hint = "saved; blinking isn’t drawn yet"
+block = "Block"
+preview = "~/projects $ cargo run ▮"
+section_cursor = "Cursor"
+section_family = "Family"
+section_font = "Font"
+shape = "Shape"
+shape_hint = "unless the program asks for another"
+size = "Size"
+underline = "Underline"
+
+[sidebar]
+new_session_name = "session {n}"
+panes = "Panes"
+search = "Search"
+
+[sidebar.sort]
+activity = "Activity"
+manual = "Manual"
+name = "Name"
+sessions = "Sessions"
+tabs = "Tabs"
+
+[status]
+connected = "connected"
+connecting = "connecting…"
+error = "error"
+offline = "offline"
+reconnecting = "reconnecting…"
+
+[terminal]
+closed = "terminal closed"
+session_closed = "session closed"
+stream_ended = "stream ended ({reason})"
+stream_failed = "stream didn’t open: {reason}"
+stream_unreadable = "unreadable stream"
+
+[terminal.failures]
+one = "{reason} ({count} failure in a row)"
+other = "{reason} ({count} failures in a row)"
+
+[terminal.find]
+none = "none"
+placeholder = "find"
+
+[terminal.path]
+open_editor = "Open in Exodus Editor"
+open_external = "Open in $EDITOR (new tab)"
+open_folder = "Open Folder"
+
+[time]
+ago = "{time} ago"
+hours = "{h} h {m}"
+now = "just now"
+
+[time.days]
+one = "{count} day"
+other = "{count} days"
+
+[time.hours_only]
+one = "{count} h"
+other = "{count} h"
+
+[time.minutes]
+one = "{count} min"
+other = "{count} min"
+
+[time.months]
+one = "{count} month"
+other = "{count} months"
+
+[time.seconds]
+one = "{count} s"
+other = "{count} s"
+
+[time.years]
+one = "{count} year"
+other = "{count} years"
