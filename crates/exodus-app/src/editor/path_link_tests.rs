@@ -176,22 +176,49 @@ fn nao_e_caminho() {
 fn resolve_contra_a_pasta_da_aba() {
     assert_eq!(
         resolve("src/a.rs", Some("/p/x"), None),
-        PathBuf::from("/p/x/src/a.rs")
+        Some(PathBuf::from("/p/x/src/a.rs"))
     );
     assert_eq!(
         resolve("../b.rs", Some("/p/x"), None),
-        PathBuf::from("/p/b.rs")
+        Some(PathBuf::from("/p/b.rs"))
     );
     assert_eq!(
         resolve("./c.go", Some("/p"), None),
-        PathBuf::from("/p/c.go")
+        Some(PathBuf::from("/p/c.go"))
     );
     assert_eq!(
         resolve("/abs/d.py", Some("/p"), None),
-        PathBuf::from("/abs/d.py")
+        Some(PathBuf::from("/abs/d.py"))
     );
     assert_eq!(
         resolve("~/e.md", None, Some("/h/u")),
-        PathBuf::from("/h/u/e.md")
+        Some(PathBuf::from("/h/u/e.md"))
     );
+}
+
+#[test]
+fn resolve_recusa_o_que_nao_der_absoluto() {
+    // Sem a pasta da aba, `-c:!cmd` ou `+cmd` viraria opção do `$EDITOR`.
+    assert_eq!(resolve("-c:!touch PWN", None, None), None);
+    assert_eq!(resolve("+!touch PWN", None, None), None);
+    assert_eq!(resolve("src/a.rs", None, None), None);
+    assert_eq!(resolve("src/a.rs", Some("rel"), None), None);
+    assert_eq!(resolve("~/a.rs", None, None), None);
+}
+
+#[test]
+fn traceback_com_opcao_do_editor_nao_vira_caminho() {
+    for line in [
+        r#"  File "-c:!touch PWN", line 1, in <module>"#,
+        r#"  File "+!touch PWN", line 1"#,
+    ] {
+        let row = chars(line);
+        assert!(
+            find_all(&row)
+                .iter()
+                .all(|h| !h.path.starts_with(['-', '+'])),
+            "{line}: {:?}",
+            find_all(&row)
+        );
+    }
 }

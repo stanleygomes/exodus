@@ -146,30 +146,73 @@ impl TerminalView {
     }
 }
 
+/// O `sh` que abre o `$EDITOR`: `$1` = arquivo, `$2` = linha (ou vazio).
+/// `--` antes do arquivo no vi, vim, nvim e nano. Sem `'` nem `\`, que
+/// fish e nushell tratam diferente dentro de aspas simples.
+const EDITOR_SCRIPT: &str = "e=${EDITOR:-vi}; case ${e%% *} in \
+    *vi|*vim|*nvim|*nano) d=--;; *) d=;; esac; \
+    exec $e ${2:+\"+$2\"} $d \"$1\"";
+
 /// `$EDITOR` abrindo o arquivo na linha: o texto digitado na aba nova.
-/// Caminho entre aspas simples (sem expansão do shell).
+/// Portátil entre sh, bash, zsh, fish e nushell: só `sh -c '…'` com
+/// argumentos posicionais entre aspas simples. `None` se o caminho não
+/// for absoluto (viraria opção, como `-c:!cmd` ou `+cmd`) ou tiver `'`,
+/// `\` ou caractere de controle (não dá para citar igual em todo shell).
 #[must_use]
-pub fn editor_command(path: &str, line: Option<u32>) -> String {
-    let quoted = format!("'{}'", path.replace('\'', r"'\''"));
-    match line {
-        Some(l) => format!("\"${{EDITOR:-vi}}\" +{l} {quoted}\n"),
-        None => format!("\"${{EDITOR:-vi}}\" {quoted}\n"),
+pub fn editor_command(path: &str, line: Option<u32>) -> Option<String> {
+    let unsafe_char = |c: char| c == '\'' || c == '\\' || c.is_control();
+    if !path.starts_with('/') || path.chars().any(unsafe_char) {
+        return None;
     }
+    let line = line.map_or_else(|| "''".to_owned(), |l| l.to_string());
+    Some(format!("sh -c '{EDITOR_SCRIPT}' sh '{path}' {line}\n"))
 }
 
 #[cfg(test)]
 mod tests {
+    use std::process::Command;
+
     use super::editor_command;
 
+    /// Roda o comando num `sh` com `EDITOR` = um script que grava os
+    /// argumentos que recebeu, um por linha.
+    fn run(cmd: &str, editor: &str) -> String {
+        let dir = tempfile::tempdir().unwrap();
+        let out = dir.path().join("args");
+        let fake = dir.path().join(editor);
+        let body = format!("#!/bin/sh\nprintf '%s\\n' \"$@\" > '{}'\n", out.display());
+        std::fs::write(&fake, body).unwrap();
+        Command::new("chmod").arg("+x").arg(&fake).status().unwrap();
+        let status = Command::new("sh")
+            .arg("-c")
+            .arg(cmd.trim_end())
+            .env("EDITOR", &fake)
+            .current_dir(dir.path())
+            .status()
+            .unwrap();
+        assert!(status.success());
+        std::fs::read_to_string(out).unwrap()
+    }
+
     #[test]
-    fn comando_do_editor_externo_protege_o_caminho() {
-        assert_eq!(
-            editor_command("a.rs", Some(3)),
-            "\"${EDITOR:-vi}\" +3 'a.rs'\n"
-        );
-        assert_eq!(
-            editor_command("it's $x.rs", None),
-            "\"${EDITOR:-vi}\" 'it'\\''s $x.rs'\n"
-        );
+    fn comando_do_editor_passa_o_arquivo_depois_de_dois_tracos() {
+        let cmd = editor_command("/p/a b $x.rs", Some(3)).unwrap();
+        assert_eq!(run(&cmd, "nvim"), "+3\n--\n/p/a b $x.rs\n");
+        let cmd = editor_command("/p/a.rs", None).unwrap();
+        assert_eq!(run(&cmd, "nvim"), "--\n/p/a.rs\n");
+        assert_eq!(run(&cmd, "code"), "/p/a.rs\n");
+    }
+
+    #[test]
+    fn comando_do_editor_recusa_caminho_que_vira_opcao() {
+        for bad in [
+            "-c:!touch PWN",
+            "+!touch PWN",
+            "a.rs",
+            "/p/it's.rs",
+            "/p/a\\b",
+        ] {
+            assert_eq!(editor_command(bad, Some(1)), None, "{bad}");
+        }
     }
 }

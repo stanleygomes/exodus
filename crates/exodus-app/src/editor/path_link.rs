@@ -70,6 +70,10 @@ fn python_frames(row: &[char]) -> Vec<PathHit> {
             .strip_prefix("\", line ")
             .and_then(|r| r.split(|c: char| !c.is_ascii_digit()).next())
             .and_then(|n| n.parse().ok());
+        from = end;
+        if !looks_like_path(&text[start..end]) {
+            continue;
+        }
         let (a, b) = (char_col(&text, start), char_col(&text, end));
         out.push(PathHit {
             cols: a..b,
@@ -77,7 +81,6 @@ fn python_frames(row: &[char]) -> Vec<PathHit> {
             line,
             col: None,
         });
-        from = end;
     }
     out
 }
@@ -148,7 +151,7 @@ fn parse_token(word: &str, start: usize) -> Option<PathHit> {
 /// Tem cara de caminho: com `/`, ou `nome.ext` com letra no nome e
 /// extensão curta; nunca URL nem número.
 fn looks_like_path(path: &str) -> bool {
-    if path.is_empty() || path.contains("://") || path.starts_with('-') {
+    if path.is_empty() || path.contains("://") || path.starts_with(['-', '+']) {
         return false;
     }
     let name = path.rsplit('/').next().unwrap_or(path);
@@ -170,18 +173,22 @@ fn looks_like_path(path: &str) -> bool {
 }
 
 /// O caminho absoluto: `~` é a home; relativo, contra a pasta da aba.
+/// `None` se não der absoluto (aba sem pasta conhecida): um relativo
+/// como `-c:!cmd` viraria opção do `$EDITOR`.
 #[must_use]
-pub fn resolve(raw: &str, cwd: Option<&str>, home: Option<&str>) -> PathBuf {
-    if let Some(rest) = raw.strip_prefix("~/")
+pub fn resolve(raw: &str, cwd: Option<&str>, home: Option<&str>) -> Option<PathBuf> {
+    let path = if let Some(rest) = raw.strip_prefix("~/")
         && let Some(home) = home
     {
-        return Path::new(home).join(rest);
-    }
-    let p = Path::new(raw);
-    match cwd {
-        Some(dir) if p.is_relative() => normalize(&Path::new(dir).join(p)),
-        _ => normalize(p),
-    }
+        normalize(&Path::new(home).join(rest))
+    } else {
+        let p = Path::new(raw);
+        match cwd {
+            Some(dir) if p.is_relative() => normalize(&Path::new(dir).join(p)),
+            _ => normalize(p),
+        }
+    };
+    path.is_absolute().then_some(path)
 }
 
 /// Tira `.` e `..` sem ir ao disco.

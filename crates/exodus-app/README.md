@@ -224,10 +224,13 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   go, gcc, Claude Code), resolvido contra a pasta da aba; com Ctrl, o
   caminho sob o mouse ganha sublinhado. Clique direito no caminho: abrir
   no editor do Exodus, no `$EDITOR` numa aba nova do Rex (na pasta do
-  arquivo, digitando `"${EDITOR:-vi}" +linha 'arq'`) ou a pasta pelo
-  sistema (portal OpenURI). A aba nasce na sessão de onde veio, logo
-  depois da aba de origem, com o ícone da linguagem; arquivo já aberto na
-  sessão só ganha o foco.
+  arquivo, digitando `sh -c '…' sh '/arq' linha`, que roda igual em
+  sh, bash, zsh, fish e nushell e passa `--` antes do arquivo no
+  vi/vim/nvim/nano) ou a pasta pelo sistema (o GPUI usa o `xdg-open`).
+  Só caminho absoluto chega ao `$EDITOR` (sem a pasta da aba, ou com `'`
+  ou `\` no nome, recusa: `-c:!cmd` viraria opção do vim). A aba nasce
+  na sessão de onde veio, logo depois da aba de origem, com o ícone da
+  linguagem; arquivo já aberto na sessão só ganha o foco.
 - **Lista salva** em `~/.local/state/exodus/editors.json` (sessão,
   posição, caminho, linha do cursor), gravada ao abrir/fechar e ao sair.
   Na abertura volta ao modelo **sem ler os arquivos**: a vista (e a

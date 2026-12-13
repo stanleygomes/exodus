@@ -1,6 +1,6 @@
 //! O que fazer com um caminho clicado no terminal (M12): resolve contra a
 //! pasta da aba e abre no editor do Exodus, no `$EDITOR` numa aba nova do
-//! Rex (na pasta do arquivo) ou a pasta pelo sistema (portal OpenURI).
+//! Rex (na pasta do arquivo) ou a pasta pelo sistema (`xdg-open`).
 
 use std::path::{Path, PathBuf};
 
@@ -40,20 +40,27 @@ impl Root {
         }
     }
 
-    /// O caminho absoluto (no host local, só se existir).
+    /// O caminho absoluto (no host local, só se existir). Sem a pasta da
+    /// aba, um relativo não resolve e é recusado.
     fn resolve_hit(&self, key: &TabKey, hit: &PathHit) -> Option<PathBuf> {
         let tab = self.ws.tab(key)?;
         let path = resolve(&hit.path, tab.cwd.as_deref(), tab.home.as_deref());
-        if key.host == LOCAL_HOST && !path.exists() {
-            tracing::info!("caminho clicado não existe");
-            return None;
+        let ok = path
+            .as_ref()
+            .is_some_and(|p| key.host != LOCAL_HOST || p.exists());
+        if !ok {
+            tracing::info!("caminho clicado não resolve ou não existe");
         }
-        Some(path)
+        path.filter(|_| ok)
     }
 
     /// Aba nova na sessão de `key`, na pasta do arquivo, rodando o
     /// `$EDITOR` nele.
     fn open_external(&mut self, key: &TabKey, path: &Path, hit: &PathHit, cx: &mut Context<Self>) {
+        let Some(command) = editor_command(&path.to_string_lossy(), hit.line) else {
+            tracing::info!("caminho não dá para passar ao $EDITOR com segurança");
+            return;
+        };
         let Some(control) = self.control(&key.host) else {
             return;
         };
@@ -62,7 +69,6 @@ impl Root {
             .map_or_else(|| path.to_path_buf(), Path::to_path_buf);
         let layout = shell_layout(Some(json!({ "cwd": dir.to_string_lossy() })));
         let fut = control.new_window(&key.session, None, layout);
-        let command = editor_command(&path.to_string_lossy(), hit.line);
         let (host, session) = (key.host.clone(), key.session.clone());
         cx.spawn(async move |this, cx| {
             let w = match fut.await {
@@ -85,7 +91,7 @@ impl Root {
     }
 }
 
-/// A pasta do arquivo pelo sistema (portal OpenURI ou `xdg-open`).
+/// A pasta do arquivo pelo sistema (o GPUI chama o `xdg-open`).
 fn open_folder(path: &Path, cx: &Context<Root>) {
     let dir = if path.is_dir() {
         path
