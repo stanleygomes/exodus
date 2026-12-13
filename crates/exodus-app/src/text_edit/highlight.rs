@@ -1,9 +1,14 @@
 //! Realce: quem usa o editor diz a cor de cada trecho de cada linha
-//! (Markdown nas notas; tree-sitter no editor do M12). Sem GPUI.
+//! (Markdown nas notas; tree-sitter no editor de arquivos). Sem GPUI.
+//!
+//! Dois jeitos: [`Highlighter::highlight`] realça o texto todo a cada
+//! mudança (bom para notas); o editor de código usa
+//! [`Highlighter::edited`] (as trocas do diário, para reparsear só o que
+//! mudou) e [`Highlighter::visible`] (só as linhas na tela).
 
 use std::ops::Range;
 
-use super::buffer::Buffer;
+use super::buffer::{Buffer, Change};
 
 /// Aparência de um trecho.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -31,15 +36,22 @@ pub struct Span {
 /// sem sobreposição (o que sobrar de cada linha usa o estilo padrão).
 pub trait Highlighter {
     /// Realça o texto todo (chamado quando o texto muda).
-    fn highlight(&self, buffer: &Buffer) -> Vec<Vec<Span>>;
+    fn highlight(&self, _buffer: &Buffer) -> Vec<Vec<Span>> {
+        Vec::new()
+    }
+
+    /// O texto mudou com estas trocas (em ordem). Realce incremental.
+    fn edited(&mut self, _buffer: &Buffer, _changes: &[Change]) {}
+
+    /// Realça só as linhas `lines` (um `Vec` por linha, a partir de
+    /// `lines.start`); `None` = este realce usa [`Self::highlight`].
+    fn visible(&mut self, _buffer: &Buffer, _lines: Range<usize>) -> Option<Vec<Vec<Span>>> {
+        None
+    }
 }
 
 /// Sem realce.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Plain;
 
-impl Highlighter for Plain {
-    fn highlight(&self, _: &Buffer) -> Vec<Vec<Span>> {
-        Vec::new()
-    }
-}
+impl Highlighter for Plain {}

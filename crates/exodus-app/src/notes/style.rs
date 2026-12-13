@@ -29,6 +29,7 @@ pub fn editor(mono: &SharedString) -> EditorStyle {
         placeholder_color: TEXT_DIM,
         indent: "  ",
         single_line: false,
+        code: None,
     }
 }
 
@@ -49,6 +50,7 @@ pub fn field(mono: &SharedString, hint: &'static str) -> EditorStyle {
         placeholder_color: TEXT_DIM,
         indent: "",
         single_line: true,
+        code: None,
     }
 }
 

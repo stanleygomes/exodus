@@ -2,17 +2,21 @@
 //! linhas na tela ("rows") que cabem na largura. Quebra depois de espaço
 //! quando dá; palavra maior que a largura quebra no meio.
 //!
-//! A largura de cada caractere vem de fora (a vista mede com a fonte; os
-//! testes usam larguras fixas) e fica num cache, usado depois para
-//! posicionar o cursor e achar o caractere sob o mouse.
+//! **Incremental por linha:** guarda onde cada linha lógica quebra (em
+//! bytes relativos ao começo dela) e, a cada mudança, só refaz as linhas
+//! que as trocas do diário do modelo ([`Change`]) tocaram; as outras não
+//! são lidas nem medidas. Largura nova refaz tudo. Sem quebra (o padrão do
+//! editor de código), uma linha lógica = uma linha da tela e nada é
+//! guardado nem medido.
 //!
-//! Limite conhecido: refaz o texto todo a cada mudança (O(n)). Para notas
-//! é folgado; o editor do M12 pode refazer só as linhas sujas.
+//! A largura de cada caractere vem de fora (a vista mede com a fonte; os
+//! testes usam larguras fixas) e fica num cache. Fonte mono e linha ASCII:
+//! nem o cache é consultado.
 
 use std::collections::HashMap;
 use std::ops::Range;
 
-use super::buffer::Buffer;
+use super::buffer::{Buffer, Change};
 
 /// Uma linha na tela.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -25,117 +29,207 @@ pub struct Row {
 
 /// Larguras por caractere, medidas uma vez.
 #[derive(Debug, Clone, Default)]
-pub struct CharWidths {
+struct CharWidths {
     map: HashMap<char, f32>,
     fallback: f32,
+    /// Fonte mono: todo ASCII tem esta largura.
+    ascii: Option<f32>,
 }
 
 impl CharWidths {
     fn width(&mut self, c: char, measure: &mut dyn FnMut(char) -> f32) -> f32 {
+        if c.is_ascii()
+            && let Some(w) = self.ascii
+        {
+            return w;
+        }
         *self.map.entry(c).or_insert_with(|| measure(c))
     }
 
     fn known(&self, c: char) -> f32 {
-        self.map.get(&c).copied().unwrap_or(self.fallback)
+        match self.ascii {
+            Some(w) if c.is_ascii() => w,
+            _ => self.map.get(&c).copied().unwrap_or(self.fallback),
+        }
     }
 }
 
-/// As linhas da tela para uma largura.
+/// As linhas da tela para uma largura (ou sem quebra).
 #[derive(Debug, Clone, Default)]
 pub struct Layout {
-    rows: Vec<Row>,
+    /// Por linha lógica, onde começam as linhas da tela depois da
+    /// primeira (bytes relativos); `None` = a refazer. Vazio sem quebra.
+    breaks: Vec<Option<Vec<u32>>>,
+    /// Primeira linha da tela de cada linha lógica (+ o total no fim).
+    first_row: Vec<usize>,
     widths: CharWidths,
-    width: f32,
+    /// Largura da quebra; `None` = sem quebra.
+    width: Option<f32>,
+    /// Linhas lógicas (sem quebra, é tudo que se guarda).
+    lines: usize,
     version: Option<u64>,
+    rewrapped: usize,
 }
 
 impl Layout {
-    /// Refaz se o texto (`version`) ou a largura mudaram; `true` se refez.
+    /// Põe em dia com o texto (`version` e o diário `changes`) e a largura
+    /// (`None` = sem quebra); `true` se mudou algo.
     pub fn update(
         &mut self,
         buffer: &Buffer,
         version: u64,
-        width: f32,
+        changes: &[Change],
+        width: Option<f32>,
         measure: &mut dyn FnMut(char) -> f32,
     ) -> bool {
-        if self.version == Some(version) && (self.width - width).abs() < 0.5 {
+        let same_width = match (self.width, width) {
+            (None, None) => true,
+            (Some(a), Some(b)) => (a - b).abs() < 0.5,
+            _ => false,
+        };
+        if self.version == Some(version) && same_width {
             return false;
         }
-        self.widths.fallback = measure('0');
+        let full = !same_width || self.version.is_none() || changes.is_empty();
+        if full {
+            self.widths.fallback = measure('0');
+            let (i, m) = (measure('i'), measure('M'));
+            self.widths.ascii = ((i - m).abs() < 0.01).then_some(i);
+        }
         self.width = width;
         self.version = Some(version);
-        self.rows.clear();
-        for line in 0..buffer.line_count() {
-            let range = buffer.line_range(line);
-            let text = buffer.slice(range.clone());
-            self.wrap_line(line, range.start, &text, measure);
+        self.lines = buffer.line_count();
+        self.rewrapped = 0;
+        let Some(width) = width else {
+            self.breaks.clear();
+            self.first_row.clear();
+            return true;
+        };
+        if full {
+            self.breaks = vec![None; self.lines];
+        } else {
+            self.splice(changes);
         }
+        if self.breaks.len() != self.lines {
+            self.breaks = vec![None; self.lines];
+        }
+        self.rewrap(buffer, width, measure);
         true
     }
 
-    fn wrap_line(
-        &mut self,
-        line: usize,
-        base: usize,
-        text: &str,
-        measure: &mut dyn FnMut(char) -> f32,
-    ) {
-        let mut start = 0;
-        let mut x = 0.0;
-        // Depois do último espaço da linha da tela atual (onde quebrar).
-        let mut brk: Option<(usize, f32)> = None;
-        for (i, c) in text.char_indices() {
-            let w = self.widths.width(c, measure);
-            // Espaço que estoura fica pendurado no fim (não abre linha).
-            if x + w > self.width && i > start && !c.is_whitespace() {
-                let (at, consumed) = match brk {
-                    Some((b, bx)) if b > start => (b, bx),
-                    _ => (i, x),
-                };
-                self.rows.push(Row {
-                    line,
-                    range: base + start..base + at,
-                });
-                start = at;
-                x -= consumed;
-                brk = None;
-            }
-            x += w;
-            if c.is_whitespace() {
-                brk = Some((i + c.len_utf8(), x));
-            }
-        }
-        self.rows.push(Row {
-            line,
-            range: base + start..base + text.len(),
-        });
+    /// Linhas que a última atualização refez (para teste e medida).
+    #[must_use]
+    pub const fn rewrapped(&self) -> usize {
+        self.rewrapped
     }
 
-    /// As linhas da tela.
+    /// Com quebra de linha?
     #[must_use]
-    pub fn rows(&self) -> &[Row] {
-        &self.rows
+    pub const fn wraps(&self) -> bool {
+        self.width.is_some()
+    }
+
+    fn splice(&mut self, changes: &[Change]) {
+        for c in changes {
+            let last = self.breaks.len().saturating_sub(1);
+            let (s, old_end) = (c.start_pos.0.min(last), c.old_end_pos.0.min(last));
+            let fresh = c.new_end_pos.0.saturating_sub(c.start_pos.0) + 1;
+            self.breaks
+                .splice(s..=old_end.max(s), std::iter::repeat_n(None, fresh));
+        }
+    }
+
+    fn rewrap(&mut self, buffer: &Buffer, width: f32, measure: &mut dyn FnMut(char) -> f32) {
+        for line in 0..self.breaks.len() {
+            if self.breaks[line].is_none() {
+                let text = buffer.line(line);
+                self.breaks[line] = Some(wrap_line(&mut self.widths, &text, width, measure));
+                self.rewrapped += 1;
+            }
+        }
+        self.first_row.clear();
+        self.first_row.reserve(self.breaks.len() + 1);
+        let mut acc = 0;
+        for b in &self.breaks {
+            self.first_row.push(acc);
+            acc += 1 + b.as_ref().map_or(0, Vec::len);
+        }
+        self.first_row.push(acc);
+    }
+
+    /// Quantas linhas na tela.
+    #[must_use]
+    pub fn row_count(&self) -> usize {
+        self.first_row.last().copied().unwrap_or(self.lines).max(1)
+    }
+
+    /// A linha da tela `row`, se existir.
+    #[must_use]
+    pub fn row(&self, buffer: &Buffer, row: usize) -> Option<Row> {
+        if row >= self.row_count() {
+            return None;
+        }
+        let line = self.line_of_row(row);
+        let r = buffer.line_range(line);
+        let Some(Some(breaks)) = self.breaks.get(line) else {
+            return Some(Row { line, range: r });
+        };
+        let sub = row - self.first_row[line];
+        let at = |i: usize| match i {
+            0 => r.start,
+            i => breaks.get(i - 1).map_or(r.end, |b| r.start + *b as usize),
+        };
+        let end = if sub < breaks.len() {
+            at(sub + 1)
+        } else {
+            r.end
+        };
+        Some(Row {
+            line,
+            range: at(sub)..end,
+        })
+    }
+
+    /// Linha lógica da linha da tela `row`.
+    #[must_use]
+    pub fn line_of_row(&self, row: usize) -> usize {
+        if self.first_row.is_empty() {
+            return row.min(self.lines.saturating_sub(1));
+        }
+        self.first_row
+            .partition_point(|f| *f <= row)
+            .saturating_sub(1)
+            .min(self.breaks.len().saturating_sub(1))
+    }
+
+    /// Primeira linha da tela da linha lógica `line`.
+    #[must_use]
+    pub fn first_row_of(&self, line: usize) -> usize {
+        self.first_row.get(line).copied().unwrap_or(line)
     }
 
     /// Linha da tela do cursor em `offset` (na quebra, a de baixo).
     #[must_use]
-    pub fn row_of(&self, offset: usize) -> usize {
-        let after = self.rows.partition_point(|r| r.range.start <= offset);
-        after.saturating_sub(1)
+    pub fn row_of(&self, buffer: &Buffer, offset: usize) -> usize {
+        let line = buffer.line_of(offset);
+        let Some(Some(breaks)) = self.breaks.get(line) else {
+            return line;
+        };
+        let rel = buffer.clamp(offset) - buffer.line_start(line);
+        self.first_row_of(line) + breaks.partition_point(|b| *b as usize <= rel)
     }
 
     /// X do cursor em `offset` (relativo ao começo da linha da tela).
     #[must_use]
     pub fn x_of(&self, buffer: &Buffer, offset: usize) -> f32 {
-        self.x_in_row(buffer, self.row_of(offset), offset)
+        self.x_in_row(buffer, self.row_of(buffer, offset), offset)
     }
 
-    /// X de `offset` medido a partir do começo da linha da tela `row`
-    /// (limitado a ela: no fim de uma linha quebrada, `x_of` daria a de
-    /// baixo).
+    /// X de `offset` a partir do começo da linha da tela `row` (limitado a
+    /// ela: no fim de uma linha quebrada, `x_of` daria a de baixo).
     #[must_use]
     pub fn x_in_row(&self, buffer: &Buffer, row: usize, offset: usize) -> f32 {
-        let Some(row) = self.rows.get(row) else {
+        let Some(row) = self.row(buffer, row) else {
             return 0.0;
         };
         let end = offset.clamp(row.range.start, row.range.end);
@@ -149,7 +243,8 @@ impl Layout {
     /// Posição mais próxima de `x` na linha da tela `row`.
     #[must_use]
     pub fn offset_at(&self, buffer: &Buffer, row: usize, x: f32) -> usize {
-        let Some(r) = self.rows.get(row.min(self.rows.len().saturating_sub(1))) else {
+        let row = row.min(self.row_count() - 1);
+        let Some(r) = self.row(buffer, row) else {
             return 0;
         };
         let text = buffer.slice(r.range.clone());
@@ -164,8 +259,7 @@ impl Layout {
         // Linha quebrada: o fim dela é o começo da próxima, então fica
         // antes do último caractere para não pular de linha.
         let wrapped = self
-            .rows
-            .get(row + 1)
+            .row(buffer, row + 1)
             .is_some_and(|n| n.line == r.line && r.range.end > r.range.start);
         if wrapped {
             buffer.prev_grapheme(r.range.end)
@@ -177,12 +271,12 @@ impl Layout {
     /// Uma linha da tela acima/abaixo (`delta`), mirando `goal_x`.
     #[must_use]
     pub fn vertical(&self, buffer: &Buffer, offset: usize, delta: isize, goal_x: f32) -> usize {
-        let row = self.row_of(offset);
-        let target = row.saturating_add_signed(delta);
+        let row = self.row_of(buffer, offset);
         if delta < 0 && row == 0 {
             return 0;
         }
-        if target >= self.rows.len() {
+        let target = row.saturating_add_signed(delta);
+        if target >= self.row_count() {
             return buffer.len();
         }
         self.offset_at(buffer, target, goal_x)
@@ -191,8 +285,8 @@ impl Layout {
     /// Começo e fim da linha da tela de `offset` (Home/End).
     #[must_use]
     pub fn row_bounds(&self, buffer: &Buffer, offset: usize) -> Range<usize> {
-        let row = self.row_of(offset);
-        let Some(r) = self.rows.get(row) else {
+        let row = self.row_of(buffer, offset);
+        let Some(r) = self.row(buffer, row) else {
             return 0..0;
         };
         let end = self.offset_at(buffer, row, f32::INFINITY);
@@ -200,71 +294,39 @@ impl Layout {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Cada caractere 1, os largos (CJK) 2.
-    fn mono(c: char) -> f32 {
-        if c > '\u{2E80}' { 2.0 } else { 1.0 }
+/// Onde a linha `text` quebra (bytes relativos), na largura `width`.
+fn wrap_line(
+    widths: &mut CharWidths,
+    text: &str,
+    width: f32,
+    measure: &mut dyn FnMut(char) -> f32,
+) -> Vec<u32> {
+    let mut out = Vec::new();
+    let mut start = 0;
+    let mut x = 0.0;
+    // Depois do último espaço da linha da tela atual (onde quebrar).
+    let mut brk: Option<(usize, f32)> = None;
+    for (i, c) in text.char_indices() {
+        let w = widths.width(c, measure);
+        // Espaço que estoura fica pendurado no fim (não abre linha).
+        if x + w > width && i > start && !c.is_whitespace() {
+            let (at, consumed) = match brk {
+                Some((b, bx)) if b > start => (b, bx),
+                _ => (i, x),
+            };
+            out.push(u32::try_from(at).unwrap_or(u32::MAX));
+            start = at;
+            x -= consumed;
+            brk = None;
+        }
+        x += w;
+        if c.is_whitespace() {
+            brk = Some((i + c.len_utf8(), x));
+        }
     }
-
-    fn layout(text: &str, width: f32) -> (Buffer, Layout) {
-        let b = Buffer::new(text);
-        let mut l = Layout::default();
-        l.update(&b, 0, width, &mut mono);
-        (b, l)
-    }
-
-    fn texts(b: &Buffer, l: &Layout) -> Vec<String> {
-        l.rows().iter().map(|r| b.slice(r.range.clone())).collect()
-    }
-
-    #[test]
-    fn quebra_depois_do_espaco() {
-        let (b, l) = layout("um dois tres quatro", 9.0);
-        assert_eq!(texts(&b, &l), ["um dois ", "tres ", "quatro"]);
-    }
-
-    #[test]
-    fn palavra_maior_que_a_largura_quebra_no_meio() {
-        let (b, l) = layout("abcdefghij", 4.0);
-        assert_eq!(texts(&b, &l), ["abcd", "efgh", "ij"]);
-    }
-
-    #[test]
-    fn largos_e_linhas_vazias() {
-        let (b, l) = layout("日本語です\n\nx", 5.0);
-        assert_eq!(texts(&b, &l), ["日本", "語で", "す", "", "x"]);
-        assert_eq!(l.rows()[3].line, 1);
-    }
-
-    #[test]
-    fn cursor_na_quebra_fica_embaixo_e_no_fim_da_linha_fica_nela() {
-        let (b, l) = layout("abcd efgh\nij", 5.0);
-        assert_eq!(texts(&b, &l), ["abcd ", "efgh", "ij"]);
-        assert_eq!(l.row_of(5), 1);
-        assert_eq!(l.row_of(9), 1, "fim da linha lógica");
-        assert_eq!(l.row_of(10), 2);
-        assert!((l.x_of(&b, 7) - 2.0).abs() < 1e-6);
-    }
-
-    #[test]
-    fn subir_descer_e_home_end_visuais() {
-        let (b, l) = layout("abcd efgh\nij", 5.0);
-        assert_eq!(l.vertical(&b, 2, 1, 2.0), 7);
-        assert_eq!(l.vertical(&b, 7, 1, 2.0), 12);
-        assert_eq!(l.vertical(&b, 2, -1, 2.0), 0);
-        assert_eq!(l.vertical(&b, 11, 1, 1.0), b.len());
-        assert_eq!(l.row_bounds(&b, 1), 0..4, "End na quebra fica antes dela");
-        assert_eq!(l.row_bounds(&b, 6), 5..9);
-    }
-
-    #[test]
-    fn so_refaz_quando_muda() {
-        let (b, mut l) = layout("abc", 10.0);
-        assert!(!l.update(&b, 0, 10.0, &mut mono));
-        assert!(l.update(&b, 0, 2.0, &mut mono));
-        assert!(l.update(&b, 1, 2.0, &mut mono));
-    }
+    out
 }
+
+#[cfg(test)]
+#[path = "layout_tests.rs"]
+mod tests;

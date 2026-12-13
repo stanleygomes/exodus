@@ -1,34 +1,29 @@
-//! Desfazer/refazer: cada edição guarda o que saiu, o que entrou e a
-//! seleção antes e depois. Digitação seguida (sem quebra de linha) e
-//! apagar seguido viram um passo só; qualquer outra coisa fecha o grupo.
+//! Desfazer/refazer: cada passo guarda as trocas de texto (uma por cursor,
+//! em ordem de aplicação) e as seleções antes e depois. Digitação seguida
+//! (sem quebra de linha) e apagar seguido com um cursor só viram um passo;
+//! qualquer outra coisa fecha o grupo.
 
 use super::model::Selection;
 
 /// Uma troca de texto: em `at`, `removed` virou `inserted`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Edit {
-    /// Byte onde a troca começa.
+    /// Byte onde a troca começa (no texto de quando ela foi aplicada).
     pub at: usize,
     /// Texto que saiu.
     pub removed: String,
     /// Texto que entrou.
     pub inserted: String,
-    /// Seleção antes.
-    pub before: Selection,
-    /// Seleção depois.
-    pub after: Selection,
 }
 
 impl Edit {
-    /// A edição que desfaz esta.
+    /// A troca que desfaz esta.
     #[must_use]
     pub fn inverse(&self) -> Self {
         Self {
             at: self.at,
             removed: self.inserted.clone(),
             inserted: self.removed.clone(),
-            before: self.after,
-            after: self.before,
         }
     }
 
@@ -57,7 +52,43 @@ impl Edit {
         } else {
             return false;
         }
-        self.after = next.after;
+        true
+    }
+}
+
+/// Um passo do desfazer: trocas aplicadas em sequência e as seleções.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Step {
+    /// Trocas, na ordem em que foram aplicadas.
+    pub edits: Vec<Edit>,
+    /// Seleções antes.
+    pub before: Vec<Selection>,
+    /// Seleções depois.
+    pub after: Vec<Selection>,
+    /// Identidade (marca de "salvo").
+    pub id: u64,
+}
+
+impl Step {
+    /// O passo que desfaz este (trocas invertidas, de trás para a frente).
+    #[must_use]
+    pub fn inverse(&self) -> Self {
+        Self {
+            edits: self.edits.iter().rev().map(Edit::inverse).collect(),
+            before: self.after.clone(),
+            after: self.before.clone(),
+            id: self.id,
+        }
+    }
+
+    fn absorb(&mut self, next: &Self) -> bool {
+        let ([mine], [theirs]) = (self.edits.as_mut_slice(), next.edits.as_slice()) else {
+            return false;
+        };
+        if !mine.absorb(theirs) {
+            return false;
+        }
+        self.after.clone_from(&next.after);
         true
     }
 }
@@ -65,26 +96,29 @@ impl Edit {
 /// Pilhas de desfazer e refazer.
 #[derive(Debug, Clone, Default)]
 pub struct History {
-    undo: Vec<Edit>,
-    redo: Vec<Edit>,
+    undo: Vec<Step>,
+    redo: Vec<Step>,
     /// O último passo ainda aceita continuação.
     open: bool,
+    next_id: u64,
 }
 
 /// Passos guardados no máximo (o mais velho sai).
 const MAX_STEPS: usize = 1000;
 
 impl History {
-    /// Guarda uma edição (apaga o refazer).
-    pub fn record(&mut self, edit: Edit) {
+    /// Guarda um passo (apaga o refazer). O `id` é dado aqui.
+    pub fn record(&mut self, mut step: Step) {
         self.redo.clear();
         if self.open
             && let Some(last) = self.undo.last_mut()
-            && last.absorb(&edit)
+            && last.absorb(&step)
         {
             return;
         }
-        self.undo.push(edit);
+        self.next_id += 1;
+        step.id = self.next_id;
+        self.undo.push(step);
         if self.undo.len() > MAX_STEPS {
             self.undo.remove(0);
         }
@@ -97,23 +131,33 @@ impl History {
     }
 
     /// Tira o último passo para desfazer.
-    pub fn pop_undo(&mut self) -> Option<Edit> {
+    pub fn pop_undo(&mut self) -> Option<Step> {
         self.open = false;
-        let edit = self.undo.pop()?;
-        self.redo.push(edit.clone());
-        Some(edit)
+        let step = self.undo.pop()?;
+        self.redo.push(step.clone());
+        Some(step)
     }
 
     /// Tira o último desfeito para refazer.
-    pub fn pop_redo(&mut self) -> Option<Edit> {
+    pub fn pop_redo(&mut self) -> Option<Step> {
         self.open = false;
-        let edit = self.redo.pop()?;
-        self.undo.push(edit.clone());
-        Some(edit)
+        let step = self.redo.pop()?;
+        self.undo.push(step.clone());
+        Some(step)
+    }
+
+    /// Identidade do estado atual (o passo no topo; 0 = nenhum).
+    #[must_use]
+    pub fn head(&self) -> u64 {
+        self.undo.last().map_or(0, |s| s.id)
     }
 
     /// Esquece tudo.
     pub fn clear(&mut self) {
-        *self = Self::default();
+        let next_id = self.next_id;
+        *self = Self {
+            next_id,
+            ..Self::default()
+        };
     }
 }

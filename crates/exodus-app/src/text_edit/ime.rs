@@ -25,8 +25,8 @@ impl TextEditor {
     fn caret_bounds(&self, offset: usize) -> Option<Bounds<Pixels>> {
         let text = self.text_bounds?;
         let lh = self.style.line_height;
-        let row = self.layout.row_of(offset) as f32;
-        let x = self.layout.x_of(self.model.buffer(), offset);
+        let row = self.layout.row_of(self.model.buffer(), offset) as f32;
+        let x = self.layout.x_of(self.model.buffer(), offset) - self.scroll_x;
         Some(Bounds::new(
             point(
                 text.origin.x + px(x),
@@ -83,6 +83,9 @@ impl EntityInputHandler for TextEditor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.read_only {
+            return;
+        }
         let version = self.model.version();
         match range.map(|r| self.utf8_range(&r)) {
             Some(r) => self.model.replace(r, text),
@@ -100,6 +103,9 @@ impl EntityInputHandler for TextEditor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.read_only {
+            return;
+        }
         let version = self.model.version();
         let range = range
             .map(|r| self.utf8_range(&r))

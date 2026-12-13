@@ -1,5 +1,8 @@
 //! A vista GPUI do editor: junta modelo, quebra de linha e realce, recebe
-//! teclas e mouse (`input.rs`), IME (`ime.rs`) e desenha (`element.rs`).
+//! teclas e mouse (`input.rs`, `commands.rs`), IME (`ime.rs`) e desenha
+//! (`element.rs`, `gutter.rs`).
+
+use std::ops::Range;
 
 use gpui::{
     App, Bounds, Context, EventEmitter, FocusHandle, Focusable, InteractiveElement, IntoElement,
@@ -8,9 +11,9 @@ use gpui::{
 
 use super::element::EditorElement;
 use super::highlight::{Highlighter, Span};
-use super::keys::Command;
 use super::layout::Layout;
 use super::model::TextModel;
+use super::ops::CommentStyle;
 
 /// Fonte, cores e medidas do editor (`0xRRGGBBAA`).
 #[derive(Debug, Clone)]
@@ -39,6 +42,47 @@ pub struct EditorStyle {
     pub indent: &'static str,
     /// Campo de uma linha: Enter avisa `Submit` e colar junta as linhas.
     pub single_line: bool,
+    /// Editor de código (números de linha, recuo automático...).
+    pub code: Option<CodeOptions>,
+}
+
+/// O que muda no modo editor de código (cores `0xRRGGBBAA`).
+#[derive(Debug, Clone)]
+pub struct CodeOptions {
+    /// Números de linha.
+    pub gutter_text: u32,
+    /// Número da linha do cursor.
+    pub gutter_current: u32,
+    /// Fundo da linha do cursor.
+    pub current_line: u32,
+    /// Marca do git: linha nova.
+    pub added: u32,
+    /// Marca do git: linha alterada.
+    pub modified: u32,
+    /// Marca do git: linhas apagadas aqui.
+    pub removed: u32,
+    /// Fundo das ocorrências da busca.
+    pub found: u32,
+    /// Fundo da ocorrência atual.
+    pub found_current: u32,
+    /// Como comentar uma linha (Ctrl+/); `None` = a linguagem não tem.
+    pub comment: Option<CommentStyle>,
+    /// Depois destes, o Enter recua um nível a mais.
+    pub openers: &'static str,
+    /// Atalhos vêm do mapa redefinível (quem usa trata desfazer,
+    /// Home/End, PgUp...): o editor não os pega sozinho.
+    pub keymap_driven: bool,
+}
+
+/// Marca do git na margem.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LineMark {
+    /// Linha nova.
+    Added,
+    /// Linha alterada.
+    Modified,
+    /// Linhas apagadas logo abaixo desta.
+    Removed,
 }
 
 /// O que o editor avisa a quem o usa.
@@ -60,25 +104,38 @@ pub(super) enum DragUnit {
     Line,
 }
 
-/// O editor de texto reutilizável (notas; base do editor do M12).
+/// O editor de texto reutilizável (notas, campos e o editor de arquivos).
 pub struct TextEditor {
     pub(super) model: TextModel,
     pub(super) layout: Layout,
     pub(super) style: EditorStyle,
     pub(super) highlighter: Box<dyn Highlighter>,
+    /// Realce das linhas a partir de `spans_first`.
     pub(super) spans: Vec<Vec<Span>>,
-    pub(super) spans_version: Option<u64>,
+    pub(super) spans_first: usize,
+    /// Versão e linhas do realce guardado.
+    pub(super) spans_key: Option<(u64, Range<usize>)>,
     pub(super) focus: FocusHandle,
     pub(super) scroll_y: f32,
+    pub(super) scroll_x: f32,
     /// Levar o cursor para a área visível no próximo desenho.
     pub(super) autoscroll: bool,
-    /// Área do texto (já sem a margem) no último desenho.
+    /// Área do texto (já sem a margem e os números) no último desenho.
     pub(super) text_bounds: Option<Bounds<Pixels>>,
     /// X que ↑/↓ tentam manter.
     pub(super) goal_x: Option<f32>,
     pub(super) drag: Option<DragUnit>,
     /// O que o clique selecionou (palavra/linha), mantido ao arrastar.
-    pub(super) drag_origin: std::ops::Range<usize>,
+    pub(super) drag_origin: Range<usize>,
+    /// Quebra de linha ligada.
+    pub(super) wrap: bool,
+    /// Marcas do git por linha, em ordem.
+    pub(super) marks: Vec<(usize, LineMark)>,
+    /// Fundos extras (ocorrências da busca), em ordem, e qual é a atual.
+    pub(super) found: Vec<Range<usize>>,
+    pub(super) found_current: Option<usize>,
+    /// Só leitura (arquivo grande ou binário).
+    pub(super) read_only: bool,
 }
 
 impl EventEmitter<EditorEvent> for TextEditor {}
@@ -94,17 +151,24 @@ impl TextEditor {
         Self {
             model: TextModel::new(text),
             layout: Layout::default(),
+            wrap: style.code.is_none(),
             style,
             highlighter,
             spans: Vec::new(),
-            spans_version: None,
+            spans_first: 0,
+            spans_key: None,
             focus: cx.focus_handle(),
             scroll_y: 0.0,
+            scroll_x: 0.0,
             autoscroll: false,
             text_bounds: None,
             goal_x: None,
             drag: None,
             drag_origin: 0..0,
+            marks: Vec::new(),
+            found: Vec::new(),
+            found_current: None,
+            read_only: false,
         }
     }
 
@@ -112,6 +176,25 @@ impl TextEditor {
     #[must_use]
     pub const fn model(&self) -> &TextModel {
         &self.model
+    }
+
+    /// Muda o modelo (busca, ir para linha, operações) e avisa como uma
+    /// edição: rola até o cursor e emite `Changed` se o texto mudou.
+    pub fn edit_model(
+        &mut self,
+        f: impl FnOnce(&mut TextModel),
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let version = self.model.version();
+        f(&mut self.model);
+        self.after_change(version, window, cx);
+    }
+
+    /// O texto foi gravado: some o "modificado".
+    pub fn mark_saved(&mut self, cx: &mut Context<Self>) {
+        self.model.mark_saved();
+        cx.notify();
     }
 
     /// O texto inteiro.
@@ -131,6 +214,7 @@ impl TextEditor {
     pub fn reset(&mut self, text: &str, cx: &mut Context<Self>) {
         self.model.reset(text);
         self.scroll_y = 0.0;
+        self.scroll_x = 0.0;
         self.goal_x = None;
         cx.notify();
     }
@@ -150,116 +234,54 @@ impl TextEditor {
         window.focus(&self.focus, cx);
     }
 
-    /// Executa um comando de teclado.
-    pub(super) fn run(&mut self, cmd: Command, window: &mut Window, cx: &mut Context<Self>) {
-        let version = self.model.version();
-        if !matches!(cmd, Command::Up { .. } | Command::Down { .. }) {
-            self.goal_x = None;
-        }
-        if !self.navigate(cmd) {
-            self.edit(cmd, cx);
-        }
-        match cmd {
-            Command::Escape => cx.emit(EditorEvent::Escape),
-            Command::Newline if self.style.single_line => cx.emit(EditorEvent::Submit),
-            _ => {}
-        }
-        self.after_change(version, window, cx);
+    /// Quebra de linha ligada?
+    #[must_use]
+    pub const fn wraps(&self) -> bool {
+        self.wrap
     }
 
-    /// Avisa a mudança de texto, rola até o cursor e redesenha.
-    pub(super) fn after_change(
-        &mut self,
-        version: u64,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if self.model.version() != version {
-            window.invalidate_character_coordinates();
-            // Texto em composição só conta quando o IME confirma.
-            if !self.model.composing() {
-                cx.emit(EditorEvent::Changed);
-            }
-        }
+    /// Liga ou desliga a quebra de linha.
+    pub fn set_wrap(&mut self, wrap: bool, cx: &mut Context<Self>) {
+        self.wrap = wrap;
+        self.scroll_x = 0.0;
         self.autoscroll = true;
         cx.notify();
     }
 
-    fn navigate(&mut self, cmd: Command) -> bool {
-        let head = self.model.selection().head;
-        let buf = self.model.buffer();
-        let (to, extend) = match cmd {
-            Command::Left { extend, word } => {
-                self.model.move_left(extend, word);
-                return true;
-            }
-            Command::Right { extend, word } => {
-                self.model.move_right(extend, word);
-                return true;
-            }
-            Command::Up { extend } => (self.vertical(-1), extend),
-            Command::Down { extend } => (self.vertical(1), extend),
-            Command::PageUp { extend } => (self.vertical(-self.page_rows()), extend),
-            Command::PageDown { extend } => (self.vertical(self.page_rows()), extend),
-            Command::Home { extend, doc } if doc => (0, extend),
-            Command::End { extend, doc } if doc => (buf.len(), extend),
-            Command::Home { extend, .. } => (self.layout.row_bounds(buf, head).start, extend),
-            Command::End { extend, .. } => (self.layout.row_bounds(buf, head).end, extend),
-            _ => return false,
-        };
-        self.model.move_to(to, extend);
-        true
+    /// Marcas do git (linha → tipo).
+    pub fn set_marks(&mut self, mut marks: Vec<(usize, LineMark)>, cx: &mut Context<Self>) {
+        marks.sort_by_key(|(l, _)| *l);
+        self.marks = marks;
+        cx.notify();
     }
 
-    fn edit(&mut self, cmd: Command, cx: &mut Context<Self>) {
-        match cmd {
-            Command::Backspace { word } => self.model.backspace(word),
-            Command::Delete { word } => self.model.delete(word),
-            Command::Newline if !self.style.single_line => self.model.paste("\n"),
-            Command::Indent if !self.style.single_line => self.model.insert(self.style.indent),
-            Command::SelectAll => self.model.select_all(),
-            Command::Copy => self.copy(cx),
-            Command::Cut => {
-                if let Some(text) = self.model.cut() {
-                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
-                }
-            }
-            Command::Paste => {
-                if let Some(mut text) = cx.read_from_clipboard().and_then(|c| c.text()) {
-                    if self.style.single_line {
-                        text = text.replace(['\r', '\n'], " ");
-                    }
-                    self.model.paste(&text);
-                }
-            }
-            Command::Undo => {
-                self.model.undo();
-            }
-            Command::Redo => {
-                self.model.redo();
-            }
-            _ => {}
-        }
+    /// Ocorrências da busca para destacar e a atual.
+    pub fn set_found(
+        &mut self,
+        found: Vec<Range<usize>>,
+        current: Option<usize>,
+        cx: &mut Context<Self>,
+    ) {
+        self.found = found;
+        self.found_current = current;
+        cx.notify();
     }
 
-    fn copy(&self, cx: &mut Context<Self>) {
-        if let Some(text) = self.model.selected_text() {
-            cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
-        }
+    /// Só leitura (digitar e colar não fazem nada).
+    pub fn set_read_only(&mut self, read_only: bool) {
+        self.read_only = read_only;
     }
 
-    fn vertical(&mut self, delta: isize) -> usize {
-        let buf = self.model.buffer();
-        let head = self.model.selection().head;
-        let goal = *self
-            .goal_x
-            .get_or_insert_with(|| self.layout.x_of(buf, head));
-        self.layout.vertical(buf, head, delta, goal)
-    }
-
-    fn page_rows(&self) -> isize {
-        let h = self.text_bounds.map_or(0.0, |b| f32::from(b.size.height));
-        ((h / self.style.line_height) as isize - 1).max(1)
+    /// Leva a linha do cursor para o meio da área visível no próximo
+    /// desenho (ir para linha, abrir na linha).
+    pub fn center_cursor(&mut self, cx: &mut Context<Self>) {
+        let row = self
+            .layout
+            .row_of(self.model.buffer(), self.model.selection().head);
+        let h = self.text_bounds.map_or(400.0, |b| f32::from(b.size.height));
+        self.scroll_y = (row as f32 * self.style.line_height - h / 2.0).max(0.0);
+        self.autoscroll = true;
+        cx.notify();
     }
 }
 

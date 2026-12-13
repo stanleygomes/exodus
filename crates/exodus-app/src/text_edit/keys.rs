@@ -82,6 +82,63 @@ pub enum Command {
     Redo,
     /// Esc.
     Escape,
+    /// Shift+Tab: tira um nível de recuo.
+    Outdent,
+    /// Alt+↑/↓: move as linhas.
+    MoveLines {
+        /// Para cima.
+        up: bool,
+    },
+    /// Shift+Alt+↑/↓: duplica as linhas.
+    CopyLines {
+        /// Acima.
+        up: bool,
+    },
+    /// Ctrl+/: comenta ou descomenta.
+    ToggleComment,
+    /// Ctrl+D: próxima ocorrência.
+    SelectNext,
+    /// Alt+Z: quebra de linha.
+    ToggleWrap,
+}
+
+impl Command {
+    /// Muda o texto (não vale em só leitura).
+    #[must_use]
+    pub const fn edits(self) -> bool {
+        matches!(
+            self,
+            Self::Backspace { .. }
+                | Self::Delete { .. }
+                | Self::Newline
+                | Self::Indent
+                | Self::Outdent
+                | Self::Cut
+                | Self::Paste
+                | Self::Undo
+                | Self::Redo
+                | Self::MoveLines { .. }
+                | Self::CopyLines { .. }
+                | Self::ToggleComment
+        )
+    }
+
+    /// Vem do mapa de atalhos redefinível no editor de código (lá a
+    /// tecla fixa não vale, para o usuário poder trocar ou liberar).
+    #[must_use]
+    pub const fn from_keymap(self) -> bool {
+        matches!(
+            self,
+            Self::Undo
+                | Self::Redo
+                | Self::PageUp { .. }
+                | Self::PageDown { .. }
+                | Self::Home { .. }
+                | Self::End { .. }
+                | Self::Left { word: true, .. }
+                | Self::Right { word: true, .. }
+        )
+    }
 }
 
 /// O comando da tecla, se ela for do editor.

@@ -1,14 +1,15 @@
-//! Desenho do editor: mede e quebra as linhas (`layout`), molda só as
-//! linhas da tela visíveis com os trechos do realce e pinta seleção,
-//! texto e cursor. O fundo é opaco (regra do vidro: texto editável nunca
-//! fica sobre transparência).
+//! Desenho do editor: põe a quebra em dia com o diário de trocas
+//! (`layout`), realça só as linhas visíveis, molda só as linhas da tela
+//! visíveis e pinta fundos (linha atual, busca, seleções), texto, números
+//! de linha (`gutter.rs`) e cursores. O fundo é opaco (regra do vidro:
+//! texto editável nunca fica sobre transparência).
 
 use std::ops::Range;
 
 use gpui::{
     App, Bounds, Element, ElementId, ElementInputHandler, Entity, Font, FontStyle, FontWeight,
     GlobalElementId, InspectorElementId, LayoutId, PaintQuad, Pixels, ShapedLine, Style, TextAlign,
-    TextRun, UnderlineStyle, Window, fill, point, px, relative, size,
+    TextRun, UnderlineStyle, Window, point, px, relative, size,
 };
 
 use super::highlight::{Span, SpanStyle};
@@ -31,10 +32,14 @@ impl EditorElement {
 /// O que o prepaint deixa para o paint.
 #[derive(Default)]
 pub struct Prepared {
-    lines: Vec<(ShapedLine, gpui::Point<Pixels>)>,
-    selection: Vec<PaintQuad>,
-    caret: Option<PaintQuad>,
-    line_height: Pixels,
+    pub(super) backgrounds: Vec<PaintQuad>,
+    pub(super) lines: Vec<(ShapedLine, gpui::Point<Pixels>)>,
+    pub(super) gutter: Vec<(ShapedLine, gpui::Point<Pixels>)>,
+    pub(super) gutter_quads: Vec<PaintQuad>,
+    pub(super) carets: Vec<PaintQuad>,
+    pub(super) line_height: Pixels,
+    /// Área do texto (o texto rolado para o lado não pinta nos números).
+    pub(super) text_clip: Option<Bounds<Pixels>>,
 }
 
 impl Element for EditorElement {
@@ -92,61 +97,82 @@ impl Element for EditorElement {
             ElementInputHandler::new(bounds, self.editor.clone()),
             cx,
         );
+        let lh = prepared.line_height;
         window.with_content_mask(Some(gpui::ContentMask { bounds }), |window| {
-            for quad in prepared.selection.drain(..) {
+            for quad in prepared.gutter_quads.drain(..) {
                 window.paint_quad(quad);
             }
-            for (line, origin) in &prepared.lines {
-                let painted = line.paint(
-                    *origin,
-                    prepared.line_height,
-                    TextAlign::Left,
-                    None,
-                    window,
-                    cx,
-                );
-                if let Err(e) = painted {
-                    tracing::debug!(error = %e, "linha do editor não pintou");
+            paint_lines(&prepared.gutter, lh, window, cx);
+            let clip = prepared.text_clip.unwrap_or(bounds);
+            window.with_content_mask(Some(gpui::ContentMask { bounds: clip }), |window| {
+                for quad in prepared.backgrounds.drain(..) {
+                    window.paint_quad(quad);
                 }
-            }
-            if let Some(caret) = prepared.caret.take() {
-                window.paint_quad(caret);
-            }
+                paint_lines(&prepared.lines, lh, window, cx);
+                for caret in prepared.carets.drain(..) {
+                    window.paint_quad(caret);
+                }
+            });
         });
     }
 }
 
+fn paint_lines(
+    lines: &[(ShapedLine, gpui::Point<Pixels>)],
+    lh: Pixels,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    for (line, origin) in lines {
+        if let Err(e) = line.paint(*origin, lh, TextAlign::Left, None, window, cx) {
+            tracing::debug!(error = %e, "linha do editor não pintou");
+        }
+    }
+}
+
 impl TextEditor {
-    /// Quebra, rola até o cursor e molda as linhas visíveis.
+    /// Quebra, realça, rola até o cursor e molda as linhas visíveis.
     fn prepare(&mut self, bounds: Bounds<Pixels>, focused: bool, window: &mut Window) -> Prepared {
         let pad = px(self.style.padding);
+        let gutter = px(self.gutter_width(window));
         let text_bounds = Bounds::new(
-            point(bounds.origin.x + pad, bounds.origin.y + pad),
+            point(bounds.origin.x + pad + gutter, bounds.origin.y + pad),
             size(
-                (bounds.size.width - pad * 2.0).max(px(1.0)),
+                (bounds.size.width - pad * 2.0 - gutter).max(px(1.0)),
                 (bounds.size.height - pad).max(px(1.0)),
             ),
         );
         self.text_bounds = Some(text_bounds);
         self.relayout(f32::from(text_bounds.size.width), window);
-        self.scroll_into_view(f32::from(text_bounds.size.height));
+        let (w, h) = (
+            f32::from(text_bounds.size.width),
+            f32::from(text_bounds.size.height),
+        );
+        self.scroll_into_view(h, w);
         let lh = self.style.line_height;
         let first = (self.scroll_y / lh).floor().max(0.0) as usize;
-        let count = (f32::from(text_bounds.size.height) / lh).ceil() as usize + 1;
-        let top = text_bounds.origin.y - px(self.scroll_y);
+        let count = (h / lh).ceil() as usize + 1;
+        let rows = first..(first + count).min(self.layout.row_count());
+        self.highlight_rows(&rows);
         let mut out = Prepared {
             line_height: px(lh),
+            text_clip: Some(Bounds::new(
+                point(text_bounds.origin.x - px(2.0), bounds.origin.y),
+                size(text_bounds.size.width + px(2.0) + pad, bounds.size.height),
+            )),
             ..Prepared::default()
         };
-        let rows = first..(first + count).min(self.layout.rows().len());
-        for row in rows {
-            let y = top + px(row as f32 * lh);
-            let origin = point(text_bounds.origin.x, y);
+        let top = text_bounds.origin.y - px(self.scroll_y);
+        let left = text_bounds.origin.x - px(self.scroll_x);
+        self.current_line(&mut out, &rows, top, bounds);
+        for row in rows.clone() {
+            let origin = point(left, top + px(row as f32 * lh));
             out.lines.push((self.shape_row(row, window), origin));
-            out.selection.extend(self.selection_quad(row, origin));
+            self.row_backgrounds(&mut out.backgrounds, row, origin);
         }
+        self.paint_gutter(&mut out, &rows, bounds, top, window);
         if focused {
-            out.caret = self.caret_quad(text_bounds);
+            out.carets = self.caret_quads(text_bounds);
         }
         self.placeholder(&mut out, text_bounds, window);
         out
@@ -161,28 +187,66 @@ impl TextEditor {
             ts.advance(font_id, size, c)
                 .map_or(fallback, |s| f32::from(s.width))
         };
+        let changes = self.model.take_changes();
         let version = self.model.version();
+        let wrap = self.wrap.then_some(width);
+        let buffer = self.model.buffer();
         self.layout
-            .update(self.model.buffer(), version, width, &mut measure);
-        if self.spans_version != Some(version) {
-            self.spans = self.highlighter.highlight(self.model.buffer());
-            self.spans_version = Some(version);
+            .update(buffer, version, &changes, wrap, &mut measure);
+        if !changes.is_empty() {
+            self.highlighter.edited(buffer, &changes);
         }
     }
 
-    fn scroll_into_view(&mut self, height: f32) {
+    /// Realce das linhas lógicas das linhas da tela `rows` (só elas,
+    /// quando o realce sabe fazer assim).
+    fn highlight_rows(&mut self, rows: &Range<usize>) {
+        let version = self.model.version();
+        let first = self.layout.line_of_row(rows.start);
+        let last = self.layout.line_of_row(rows.end.saturating_sub(1));
+        let lines = first..last + 1;
+        let key = Some((version, lines.clone()));
+        if self.spans_key == key {
+            return;
+        }
+        let buffer = self.model.buffer();
+        if let Some(spans) = self.highlighter.visible(buffer, lines.clone()) {
+            self.spans = spans;
+            self.spans_first = lines.start;
+        } else if self.spans_key.as_ref().map(|k| k.0) != Some(version) {
+            self.spans = self.highlighter.highlight(buffer);
+            self.spans_first = 0;
+        }
+        self.spans_key = key;
+    }
+
+    fn scroll_into_view(&mut self, height: f32, width: f32) {
         let lh = self.style.line_height;
-        let total = self.layout.rows().len() as f32 * lh;
+        let total = self.layout.row_count() as f32 * lh;
         if self.autoscroll {
             self.autoscroll = false;
-            let y = self.layout.row_of(self.model.selection().head) as f32 * lh;
+            let (b, head) = (self.model.buffer(), self.model.selection().head);
+            let y = self.layout.row_of(b, head) as f32 * lh;
             if y < self.scroll_y {
                 self.scroll_y = y;
             } else if y + lh > self.scroll_y + height {
                 self.scroll_y = y + lh - height;
             }
+            if !self.wrap {
+                let x = self.layout.x_of(b, head);
+                let margin = self.style.font_size * 2.0;
+                if x < self.scroll_x {
+                    self.scroll_x = (x - margin).max(0.0);
+                } else if x > self.scroll_x + width - margin {
+                    self.scroll_x = x - width + margin;
+                }
+            }
         }
         self.scroll_y = self.scroll_y.clamp(0.0, (total - height + lh).max(0.0));
+        if self.wrap {
+            self.scroll_x = 0.0;
+        }
+        self.scroll_x = self.scroll_x.max(0.0);
     }
 
     fn font(&self, style: SpanStyle) -> Font {
@@ -197,15 +261,19 @@ impl TextEditor {
     }
 
     fn shape_row(&self, row: usize, window: &mut Window) -> ShapedLine {
-        let Some(r) = self.layout.rows().get(row) else {
+        let buf = self.model.buffer();
+        let Some(r) = self.layout.row(buf, row) else {
             return window
                 .text_system()
                 .shape_line("".into(), px(self.style.font_size), &[], None);
         };
-        let buf = self.model.buffer();
         let text = buf.slice(r.range.clone());
-        let line_start = buf.line_range(r.line).start;
-        let spans = self.spans.get(r.line).map_or(&[][..], Vec::as_slice);
+        let line_start = buf.line_start(r.line);
+        let spans = r
+            .line
+            .checked_sub(self.spans_first)
+            .and_then(|i| self.spans.get(i))
+            .map_or(&[][..], Vec::as_slice);
         let runs = self.runs(&r.range, line_start, spans, &text);
         window
             .text_system()
@@ -247,7 +315,7 @@ impl TextEditor {
             .collect()
     }
 
-    fn text_run(&self, len: usize, style: SpanStyle, marked: bool) -> TextRun {
+    pub(super) fn text_run(&self, len: usize, style: SpanStyle, marked: bool) -> TextRun {
         let color = rgba_color(style.color.unwrap_or(self.style.text));
         TextRun {
             len,
@@ -261,41 +329,6 @@ impl TextEditor {
             }),
             strikethrough: None,
         }
-    }
-
-    fn selection_quad(&self, row: usize, origin: gpui::Point<Pixels>) -> Option<PaintQuad> {
-        let sel = self.model.selection().range();
-        let r = self.layout.rows().get(row)?;
-        if sel.is_empty() || sel.end < r.range.start || sel.start > r.range.end {
-            return None;
-        }
-        let buf = self.model.buffer();
-        let x0 = self.layout.x_in_row(buf, row, sel.start);
-        let mut x1 = self.layout.x_in_row(buf, row, sel.end);
-        // A seleção passa da quebra: um pedacinho mostra o `\n`.
-        if sel.end > r.range.end {
-            x1 += self.style.font_size * 0.4;
-        }
-        if x1 <= x0 {
-            return None;
-        }
-        let bounds = Bounds::new(
-            point(origin.x + px(x0), origin.y),
-            size(px(x1 - x0), px(self.style.line_height)),
-        );
-        Some(fill(bounds, rgba_color(self.style.selection)))
-    }
-
-    fn caret_quad(&self, text: Bounds<Pixels>) -> Option<PaintQuad> {
-        let head = self.model.selection().head;
-        let row = self.layout.row_of(head) as f32;
-        let x = self.layout.x_of(self.model.buffer(), head);
-        let y = text.origin.y + px(row * self.style.line_height - self.scroll_y);
-        let bounds = Bounds::new(
-            point(text.origin.x + px(x), y),
-            size(px(2.0), px(self.style.line_height)),
-        );
-        Some(fill(bounds, rgba_color(self.style.caret)))
     }
 
     fn placeholder(&self, out: &mut Prepared, text: Bounds<Pixels>, window: &mut Window) {

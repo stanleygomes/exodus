@@ -10,6 +10,24 @@ use std::ops::Range;
 use ropey::Rope;
 use unicode_segmentation::UnicodeSegmentation;
 
+/// Uma troca de texto, com posições antes e depois (linha, byte na linha):
+/// o que a quebra de linha incremental e o tree-sitter precisam.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Change {
+    /// Byte onde começa.
+    pub start: usize,
+    /// Fim do trecho que saiu (no texto de antes).
+    pub old_end: usize,
+    /// Fim do trecho que entrou (no texto de depois).
+    pub new_end: usize,
+    /// `start` em (linha, byte na linha).
+    pub start_pos: (usize, usize),
+    /// `old_end` em (linha, byte na linha), no texto de antes.
+    pub old_end_pos: (usize, usize),
+    /// `new_end` em (linha, byte na linha), no texto de depois.
+    pub new_end_pos: (usize, usize),
+}
+
 /// O texto, em rope (inserir e apagar no meio de texto grande é barato).
 #[derive(Debug, Clone, Default)]
 pub struct Buffer {
@@ -52,12 +70,72 @@ impl Buffer {
 
     /// Troca `range` por `text`; devolve o intervalo ajustado que saiu.
     pub fn replace(&mut self, range: Range<usize>, text: &str) -> Range<usize> {
+        let c = self.replace_tracked(range, text);
+        c.start..c.old_end
+    }
+
+    /// Como [`Self::replace`], devolvendo a troca com as posições.
+    pub fn replace_tracked(&mut self, range: Range<usize>, text: &str) -> Change {
         let start = self.clamp(range.start);
         let end = self.clamp(range.end).max(start);
+        let (start_pos, old_end_pos) = (self.point(start), self.point(end));
         let (cs, ce) = (self.rope.byte_to_char(start), self.rope.byte_to_char(end));
         self.rope.remove(cs..ce);
         self.rope.insert(cs, text);
-        start..end
+        let new_end = start + text.len();
+        Change {
+            start,
+            old_end: end,
+            new_end,
+            start_pos,
+            old_end_pos,
+            new_end_pos: self.point(new_end),
+        }
+    }
+
+    /// `offset` em (linha, byte na linha).
+    #[must_use]
+    pub fn point(&self, offset: usize) -> (usize, usize) {
+        let offset = self.clamp(offset);
+        let line = self.rope.byte_to_line(offset);
+        (line, offset - self.rope.line_to_byte(line))
+    }
+
+    /// Byte onde começa a linha `line` (o fim do texto, se passar).
+    #[must_use]
+    pub fn line_start(&self, line: usize) -> usize {
+        if line >= self.line_count() {
+            return self.len();
+        }
+        self.rope.line_to_byte(line)
+    }
+
+    /// Pedaços do trecho `range` como bytes, sem copiar a rope inteira
+    /// (o tree-sitter lê assim).
+    pub fn chunks_in(&self, range: Range<usize>) -> impl Iterator<Item = &[u8]> {
+        let start = range.start.min(self.len());
+        let end = range.end.clamp(start, self.len());
+        self.rope.byte_slice(start..end).chunks().map(str::as_bytes)
+    }
+
+    /// O pedaço da rope que contém `offset`, a partir dele (para o
+    /// tree-sitter ler sem copiar o texto).
+    #[must_use]
+    pub fn chunk_from(&self, offset: usize) -> &[u8] {
+        if offset >= self.len() {
+            return &[];
+        }
+        let (chunk, start, _, _) = self.rope.chunk_at_byte(offset);
+        &chunk.as_bytes()[offset - start..]
+    }
+
+    /// A linha termina com `\r\n`? (vale a primeira linha com quebra).
+    #[must_use]
+    pub fn crlf(&self) -> bool {
+        self.line_count() > 1 && {
+            let end = self.line_range(0).end;
+            self.rope.byte_slice(end..(end + 1).min(self.len())) == "\r"
+        }
     }
 
     /// Ajusta `offset` para dentro do texto e para um limite de caractere.

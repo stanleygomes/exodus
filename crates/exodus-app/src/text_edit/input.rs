@@ -21,6 +21,10 @@ impl TextEditor {
         let Some(cmd) = keys::command(&e.keystroke) else {
             return; // texto comum vai pelo input handler
         };
+        let keymap = self.style.code.as_ref().is_some_and(|c| c.keymap_driven);
+        if keymap && cmd.from_keymap() {
+            return; // quem usa decide pelo mapa redefinível
+        }
         cx.stop_propagation();
         self.run(cmd, window, cx);
     }
@@ -36,10 +40,11 @@ impl TextEditor {
         }
         let row = (y / self.style.line_height) as usize;
         let buf = self.model.buffer();
-        if row >= self.layout.rows().len() {
+        if row >= self.layout.row_count() {
             return buf.len();
         }
-        self.layout.offset_at(buf, row, f32::from(p.x - b.origin.x))
+        let x = f32::from(p.x - b.origin.x) + self.scroll_x;
+        self.layout.offset_at(buf, row, x)
     }
 
     pub(super) fn on_mouse_down(
@@ -56,6 +61,12 @@ impl TextEditor {
             2 => DragUnit::Word,
             _ => DragUnit::Line,
         };
+        if e.modifiers.alt && unit == DragUnit::Char && self.style.code.is_some() {
+            // Alt+clique: mais um cursor.
+            self.model.add_selection(Selection::caret(at));
+            self.drag = None;
+            return cx.notify();
+        }
         match unit {
             DragUnit::Char => self.model.move_to(at, e.modifiers.shift),
             DragUnit::Word => self.model.select_word(at),
@@ -105,14 +116,22 @@ impl TextEditor {
         if self.drag.take().is_none() {
             return;
         }
-        if let Some(text) = self.model.selected_text() {
+        if let Some(text) = self.model.copy_text() {
             cx.write_to_primary(gpui::ClipboardItem::new_string(text));
         }
     }
 
     pub(super) fn on_scroll(&mut self, e: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
-        let dy = e.delta.pixel_delta(gpui::px(self.style.line_height)).y;
+        let d = e.delta.pixel_delta(gpui::px(self.style.line_height));
+        let (dx, dy) = if e.modifiers.shift {
+            (d.y, gpui::px(0.0))
+        } else {
+            (d.x, d.y)
+        };
         self.scroll_y -= f32::from(dy);
+        if !self.wrap {
+            self.scroll_x = (self.scroll_x - f32::from(dx)).max(0.0);
+        }
         self.autoscroll = false;
         cx.stop_propagation();
         cx.notify();
