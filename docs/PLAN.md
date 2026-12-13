@@ -207,6 +207,11 @@ Na v1, sem editor na interface: seção `[keybindings]` no `config.toml`.
 - Alvo mínimo: **Ubuntu 22.04** (GNOME 42, glibc 2.35), Wayland e X11.
 - O binário da release é compilado no runner **ubuntu-22.04** para a glibc
   mais antiga suportada (binário feito no 24.04 não roda no 22.04).
+- **Downloads da release** (decidido 2026-12-13): `.deb` (principal, via
+  `cargo-deb`), `.tar.gz` com `install.sh` (outras distros, sem root) e
+  `AppImage` (arquivo único; 22.04+ precisa de `libfuse2`), cada um com
+  `.sha256`. Flatpak fora: a sandbox isola o shell e o socket do Rex. Depois da
+  1ª release: role `exodus` no genesis instala o `.deb` da última release.
 - Recurso opcional (vidro, notificações, trava de suspensão) detectado por API
   oficial; ausente = comportamento simples, nunca erro.
 
