@@ -1,6 +1,6 @@
 //! Busca global (Ctrl+Shift+K): flutuante de vidro com
 //! `exodus_core::search` sobre as abas e sessões de todos os hosts e as
-//! notas (grupo "Notas", lidas da pasta numa thread de fundo quando a
+//! notas (grupo t!("search.group_notes"), lidas da pasta numa thread de fundo quando a
 //! busca abre: o flutuante aparece na hora com as abas e as notas entram
 //! quando chegam, sem I/O na thread da UI). Digitar
 //! filtra, ↑/↓ escolhe, Enter abre (foca a aba ou abre a nota no painel),
@@ -34,7 +34,7 @@ pub(super) struct Search {
     query: String,
     index: Index,
     hits: Vec<Hit>,
-    /// Grupo "Notas" (depois das abas na lista e na seleção).
+    /// Grupo t!("search.group_notes") (depois das abas na lista e na seleção).
     notes: Vec<Hit>,
     note_info: HashMap<String, NoteInfo>,
     selected: usize,
@@ -178,18 +178,18 @@ impl Root {
             .cloned()
     }
 
-    /// Linhas dos resultados: abas e sessões, depois o grupo "Notas".
+    /// Linhas dos resultados: abas e sessões, depois o grupo t!("search.group_notes").
     fn result_rows(&self, search: &Search, cx: &mut Context<Self>) -> Vec<gpui::AnyElement> {
         let mut rows = Vec::new();
         if !search.hits.is_empty() && !search.notes.is_empty() {
-            rows.push(group_title("Abas"));
+            rows.push(group_title(t!("search.group_tabs")));
         }
         for (i, hit) in search.hits.iter().enumerate() {
             let row = self.hit_row(i, hit, i == search.selected, cx);
             rows.push(row.into_any_element());
         }
         if !search.notes.is_empty() {
-            rows.push(group_title("Notas"));
+            rows.push(group_title(t!("search.group_notes")));
         }
         for (n, hit) in search.notes.iter().enumerate() {
             let i = search.hits.len() + n;
@@ -222,7 +222,7 @@ impl Root {
                         .flex()
                         .justify_center()
                         .text_color(theme::color(TEXT_DIM))
-                        .child("Nada encontrado"),
+                        .child(t!("search.nothing")),
                 )
             });
         div()
@@ -272,7 +272,11 @@ impl Root {
                     .map(|s| s.label.clone())
                     .unwrap_or_default();
                 (
-                    Some(div().child(format!("sessão {label}")).into_any_element()),
+                    Some(
+                        div()
+                            .child(t!("search.session", label = label))
+                            .into_any_element(),
+                    ),
                     self.ws.host(&host).map(|h| h.label.clone()),
                 )
             }
@@ -307,7 +311,7 @@ fn query_row(query: &str) -> gpui::Div {
     let text = if query.is_empty() {
         div()
             .text_color(theme::color(TEXT_DIM))
-            .child("Buscar abas, sessões e notas")
+            .child(t!("search.placeholder"))
     } else {
         div().child(format!("{query}▏"))
     };

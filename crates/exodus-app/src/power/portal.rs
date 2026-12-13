@@ -58,7 +58,7 @@ impl ZbusInhibit {
                 Some(PORTAL),
                 PORTAL_PATH,
                 Some(INHIBIT),
-                "Inhibit",
+                "Inhibit", // no-i18n: método D-Bus
                 &("", SUSPEND_AND_IDLE, options),
             )
             .map_err(err)?;
@@ -70,15 +70,15 @@ impl ZbusInhibit {
             self.system = Some(Connection::system().map_err(err)?);
         }
         let Some(system) = &self.system else {
-            return Err(InhibitError("sem barramento do sistema".into()));
+            return Err(InhibitError("sem barramento do sistema".into())); // no-i18n: log
         };
         let reply = system
             .call_method(
                 Some(LOGIN),
                 LOGIN_PATH,
                 Some(LOGIN_MANAGER),
-                "Inhibit",
-                &("handle-lid-switch", "Exodus", reason, "block"),
+                "Inhibit",                                         // no-i18n: método D-Bus
+                &("handle-lid-switch", "Exodus", reason, "block"), // no-i18n: D-Bus
             )
             .map_err(err)?;
         reply.body().deserialize::<OwnedFd>().map_err(err)

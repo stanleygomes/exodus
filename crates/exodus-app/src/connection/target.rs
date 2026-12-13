@@ -47,13 +47,13 @@ pub async fn open(control: &Control, pick: &Pick) -> Result<Target> {
         Some(s) => s.clone(),
         None if pick.session.is_some() => {
             let wanted = pick.session.as_deref().unwrap_or("");
-            return Err(Gone(format!("sessão não encontrada: {wanted}")).into());
+            return Err(Gone(t!("error.session_not_found", name = wanted)).into());
         }
         None => create(control, pick).await?,
     };
     let attached = control.attach(&session.session_id).await?;
     let block = focused_block(&attached.view)
-        .ok_or_else(|| Gone("a sessão não tem terminal".to_owned()))?;
+        .ok_or_else(|| Gone(t!("error.session_no_terminal").to_owned()))?;
     Ok(Target {
         session: session.session_id,
         block,

@@ -199,7 +199,7 @@ impl PanelView {
                 .p(px(14.0))
                 .text_size(px(12.5))
                 .text_color(theme::color(TEXT_DIM))
-                .child("notas indisponíveis: pasta de configuração não encontrada")
+                .child(t!("notes.unavailable"))
                 .into_any_element(),
         }
     }
@@ -234,8 +234,8 @@ impl Render for PanelView {
                     .px(px(6.0))
                     .border_b_1()
                     .border_color(theme::color(BORDER))
-                    .child(self.tab_button(PanelTab::Git, "Git", cx))
-                    .child(self.tab_button(PanelTab::Notes, "Notas", cx)),
+                    .child(self.tab_button(PanelTab::Git, t!("panel.tab_git"), cx))
+                    .child(self.tab_button(PanelTab::Notes, t!("panel.tab_notes"), cx)),
             )
             .child(div().flex_1().min_h_0().child(body))
     }

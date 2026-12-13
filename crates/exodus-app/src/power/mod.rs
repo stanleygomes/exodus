@@ -67,10 +67,10 @@ pub const fn wanted(cfg: &PowerConfig, agent_working: bool) -> Want {
 
 /// O motivo mostrado pelo sistema.
 #[must_use]
-pub const fn reason(cfg: &PowerConfig) -> &'static str {
+pub fn reason(cfg: &PowerConfig) -> &'static str {
     match cfg.inhibit_suspend {
-        InhibitSuspend::AgentWorking => "Exodus: agente trabalhando",
-        _ => "Exodus aberto",
+        InhibitSuspend::AgentWorking => t!("power.reason_agent"),
+        _ => t!("power.reason_open"),
     }
 }
 

@@ -78,7 +78,7 @@ impl Root {
                     .py(px(3.0))
                     .text_size(px(11.0))
                     .text_color(theme::color(TEXT_DIM))
-                    .child("Painéis"),
+                    .child(t!("sidebar.panes")),
             )
             .children(rows);
         Some(

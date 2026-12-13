@@ -36,9 +36,12 @@ impl Support {
     #[must_use]
     pub fn describe(&self) -> String {
         match (&self.protocol, &self.extension) {
-            (_, Some(ext)) => format!("desfoque da extensão {}", short_uuid(ext)),
-            (Some(p), None) => format!("desfoque do compositor ({p})"),
-            (None, None) => "sem desfoque disponível: fundo sólido".to_owned(),
+            (_, Some(ext)) => t!(
+                "settings.appearance.glass_extension",
+                name = short_uuid(ext)
+            ),
+            (Some(p), None) => t!("settings.appearance.glass_compositor", name = p),
+            (None, None) => t!("settings.appearance.glass_none").to_owned(),
         }
     }
 }

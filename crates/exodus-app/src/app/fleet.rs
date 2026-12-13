@@ -260,7 +260,7 @@ impl Root {
     fn host_edit(&mut self, edit: HostEdit, cx: &mut Context<Self>) {
         let dir = self.fleet.directory.clone();
         let Some(control) = self.control(LOCAL_HOST) else {
-            let why = "o Rex local está fora do ar".to_owned();
+            let why = t!("host.local_down").to_owned();
             dir.update(cx, |d, cx| d.finished(Err(why), cx));
             return;
         };
@@ -328,8 +328,8 @@ impl Root {
 #[must_use]
 pub fn status_text(status: &HostStatus) -> (String, Tone) {
     match status {
-        HostStatus::Connecting => ("conectando…".to_owned(), Tone::Waiting),
-        HostStatus::Online => ("conectado".to_owned(), Tone::Good),
+        HostStatus::Connecting => (t!("status.connecting").to_owned(), Tone::Waiting),
+        HostStatus::Online => (t!("status.connected").to_owned(), Tone::Good),
         HostStatus::Offline(why) => (why.clone(), Tone::Waiting),
         HostStatus::Error(why) => (why.clone(), Tone::Bad),
     }

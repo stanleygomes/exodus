@@ -192,7 +192,7 @@ impl Root {
             .as_ref()
             .map_or(super::LOCAL_HOST.to_owned(), |k| k.host.clone());
         let n = self.ws.host(&host).map_or(0, |h| h.sessions.len()) + 1;
-        self.create_session(&host, &format!("sessão {n}"), cx);
+        self.create_session(&host, &t!("sidebar.new_session_name", n = n), cx);
     }
 
     pub(super) fn create_session(&mut self, host: &str, label: &str, cx: &mut Context<Self>) {

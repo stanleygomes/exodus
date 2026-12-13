@@ -208,7 +208,8 @@ fn osc_7501_e_9_viram_estado_historico_e_dbus() {
         _ => None,
     });
     let blocked = blocked.expect("Notify residente do blocked");
-    assert!(blocked.body.contains("permissão"), "{}", blocked.body);
+    let permission = exodus_app::t!("agent.block.permission");
+    assert!(blocked.body.contains(permission), "{}", blocked.body);
     assert!(side.calls().contains(&Call::Count(1)));
 
     write(&side, &osc7501("state=done:app=claude"));

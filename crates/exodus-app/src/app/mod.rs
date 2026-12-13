@@ -231,7 +231,7 @@ impl Root {
         };
         if title != self.window_title {
             let text = if title.is_empty() {
-                "Exodus".to_owned()
+                "Exodus".to_owned() // no-i18n: nome do app
             } else {
                 format!("{title} — Exodus")
             };
@@ -330,7 +330,7 @@ pub fn open_window(endpoint: exodus_proto::Endpoint, pick: Pick, font: TermFont,
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         titlebar: Some(TitlebarOptions {
-            title: Some("Exodus".into()),
+            title: Some("Exodus".into()), // no-i18n: nome do app
             ..Default::default()
         }),
         app_id: Some("dev.exodus.Exodus".into()),

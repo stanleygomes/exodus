@@ -267,7 +267,7 @@ fn dois_hosts_lista_sincronizada_conflito_e_queda_do_remoto() {
     assert!(done.relisted.is_some(), "conflito relê a lista");
     assert_eq!(
         shell.book.finish(done),
-        Err("já existe um host com esse nome".into())
+        Err(exodus_app::t!("host.error.label_taken").into())
     );
     let edit = HostEdit::Rename {
         id: id.clone(),
@@ -316,12 +316,18 @@ fn remoto_recusando_ou_fora_do_ar_mostra_o_porque() {
     let problem = got.err().unwrap();
     assert_eq!(problem, Problem::Unauthorized);
     let (status, wait) = Retry::default().failed(&problem);
-    assert_eq!(status, HostStatus::Error("sem permissão no tailnet".into()));
+    assert_eq!(
+        status,
+        HostStatus::Error(exodus_app::t!("host.problem.unauthorized").into())
+    );
     assert_eq!(wait, Duration::from_secs(60));
 
     // Certificado de outra CA: "certificado inválido".
     let other_ca = TlsProxy::start(Upstream::Respond("HTTP/1.1 200 OK\r\n\r\n"));
     let urls = vec![forbidden.url.clone()];
     let got = block_on(connect_first(urls, Some(other_ca.ca_der.clone()), None));
-    assert_eq!(got.err().unwrap().human(), "certificado inválido");
+    assert_eq!(
+        got.err().unwrap().human(),
+        exodus_app::t!("host.problem.certificate")
+    );
 }

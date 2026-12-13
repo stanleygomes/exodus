@@ -1,6 +1,6 @@
 //! A lógica das notificações, sem D-Bus: uma notificação por aba (a nova
 //! substitui a velha), `blocked` residente e retirada quando sai de
-//! `blocked`, ação "Abrir" que devolve a aba, contador da dock só quando
+//! `blocked`, ação t!("notify.open") que devolve a aba, contador da dock só quando
 //! muda. O transporte fica atrás de [`DesktopBus`] (zbus no app, dublê
 //! nos testes).
 
@@ -8,7 +8,7 @@ use std::collections::HashMap;
 
 use exodus_core::agents::{BlockKind, Notification, NotifyKind, TabKey};
 
-/// Chave da ação "Abrir" (o clique no corpo manda `default`).
+/// Chave da ação t!("notify.open") (o clique no corpo manda `default`).
 pub const OPEN_ACTION: &str = "open";
 /// Chave da ação do clique no corpo da notificação.
 pub const DEFAULT_ACTION: &str = "default";
@@ -63,10 +63,10 @@ pub struct NotifyCenter<B: DesktopBus> {
 #[must_use]
 pub fn block_reason(kind: BlockKind) -> &'static str {
     match kind {
-        BlockKind::Question => "pergunta",
-        BlockKind::Permission => "permissão",
-        BlockKind::Auth => "login",
-        BlockKind::Other => "precisa de você",
+        BlockKind::Question => t!("agent.block.question"),
+        BlockKind::Permission => t!("agent.block.permission"),
+        BlockKind::Auth => t!("agent.block.auth"),
+        BlockKind::Other => t!("agent.block.other"),
     }
 }
 
@@ -74,10 +74,10 @@ pub fn block_reason(kind: BlockKind) -> &'static str {
 #[must_use]
 pub fn note_text(n: &Notification, place: &str) -> (String, String) {
     let what = match n.kind {
-        NotifyKind::Blocked(k) => format!("Esperando você ({})", block_reason(k)),
-        NotifyKind::Done => "Terminou".to_owned(),
-        NotifyKind::Error => "Deu erro".to_owned(),
-        NotifyKind::Bell => "Campainha".to_owned(),
+        NotifyKind::Blocked(k) => t!("notify.blocked", reason = block_reason(k)),
+        NotifyKind::Done => t!("notify.done").to_owned(),
+        NotifyKind::Error => t!("notify.error").to_owned(),
+        NotifyKind::Bell => t!("notify.bell").to_owned(),
         NotifyKind::Desktop => String::new(),
     };
     let summary = match (n.title.is_empty(), place.is_empty()) {
@@ -102,8 +102,8 @@ fn bus_note(n: &Notification, place: &str, replaces_id: u32, silent: bool) -> Bu
         summary,
         body,
         actions: vec![
-            (DEFAULT_ACTION.to_owned(), "Abrir".to_owned()),
-            (OPEN_ACTION.to_owned(), "Abrir".to_owned()),
+            (DEFAULT_ACTION.to_owned(), t!("notify.open").to_owned()),
+            (OPEN_ACTION.to_owned(), t!("notify.open").to_owned()),
         ],
         resident: blocked,
         // Normal mesmo em `blocked`: crítica furaria o "do not disturb" do GNOME,
@@ -145,7 +145,7 @@ impl<B: DesktopBus> NotifyCenter<B> {
         let replaces_id = current.filter(|_| !keep_blocked).map_or(0, |(id, _)| id);
         let note = bus_note(n, place, replaces_id, self.silent);
         match self.bus.notify(&note) {
-            // A do lado não toma o lugar da de `blocked`, mas o "Abrir"
+            // A do lado não toma o lugar da de `blocked`, mas o t!("notify.open")
             // dela também leva à aba.
             Ok(id) if keep_blocked => {
                 self.by_id.insert(id, n.key.clone());
@@ -171,7 +171,7 @@ impl<B: DesktopBus> NotifyCenter<B> {
         self.forget_tab(key);
     }
 
-    /// `ActionInvoked`: a aba a focar, se a ação é "Abrir".
+    /// `ActionInvoked`: a aba a focar, se a ação é t!("notify.open").
     pub fn invoked(&mut self, id: u32, action: &str) -> Option<TabKey> {
         if action != OPEN_ACTION && action != DEFAULT_ACTION {
             return None;

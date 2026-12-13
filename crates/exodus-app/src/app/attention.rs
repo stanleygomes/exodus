@@ -54,10 +54,7 @@ impl Root {
             .first()
             .map(crate::settings::shortcuts::pretty)
             .unwrap_or_default();
-        let text = match waiting.len() {
-            1 => "1 precisa de você".to_owned(),
-            n => format!("{n} precisam de você"),
-        };
+        let text = tp!("agent.need_you", waiting.len());
         Some(
             div()
                 .id("waiting")

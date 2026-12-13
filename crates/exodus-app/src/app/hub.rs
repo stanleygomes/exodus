@@ -243,7 +243,11 @@ impl Root {
             .control
             .take()
             .and_then(|c| c.reconnect_token().map(str::to_owned));
-        self.set_host_status(id, HostStatus::Offline("reconectando…".into()), cx);
+        self.set_host_status(
+            id,
+            HostStatus::Offline(t!("status.reconnecting").into()),
+            cx,
+        );
         for (_, view) in self.terminals(id) {
             view.update(cx, |v, cx| v.hub_lost(cx));
         }

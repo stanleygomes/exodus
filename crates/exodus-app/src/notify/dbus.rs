@@ -90,7 +90,7 @@ impl DesktopBus for ZbusBus {
             hints.insert("suppress-sound", Value::from(true));
         }
         let body = (
-            "Exodus",
+            "Exodus", // no-i18n: nome do app (D-Bus)
             note.replaces_id,
             APP_ID,
             note.summary.as_str(),
@@ -125,7 +125,7 @@ impl DesktopBus for ZbusBus {
                 None::<&str>,
                 LAUNCHER_PATH,
                 "com.canonical.Unity.LauncherEntry",
-                "Update",
+                "Update", // no-i18n: sinal D-Bus
                 &(LAUNCHER_URI, props),
             )
             .map_err(err)

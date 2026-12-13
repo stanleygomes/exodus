@@ -71,7 +71,7 @@ pub fn pick_problem(problems: Vec<Problem>) -> Problem {
     problems
         .into_iter()
         .max_by_key(Problem::weight)
-        .unwrap_or_else(|| Problem::BadAddress("nenhum endereço https".to_owned()))
+        .unwrap_or_else(|| Problem::BadAddress(t!("host.error.no_https").to_owned()))
 }
 
 /// Uma conexão que deu certo e por qual URL.

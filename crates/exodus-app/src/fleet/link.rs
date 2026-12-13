@@ -56,13 +56,13 @@ impl Problem {
     #[must_use]
     pub fn human(&self) -> String {
         match self {
-            Self::Unauthorized => "sem permissão no tailnet".to_owned(),
-            Self::Certificate => "certificado inválido".to_owned(),
-            Self::Down => "host fora do ar".to_owned(),
-            Self::Unresolved => "endereço não encontrado (Tailscale ligado?)".to_owned(),
-            Self::NoTailscale => "Tailscale não instalado nesta máquina".to_owned(),
-            Self::Incompatible => "versão incompatível".to_owned(),
-            Self::BadAddress(why) => format!("endereço inválido: {why}"),
+            Self::Unauthorized => t!("host.problem.unauthorized").to_owned(),
+            Self::Certificate => t!("host.problem.certificate").to_owned(),
+            Self::Down => t!("host.problem.down").to_owned(),
+            Self::Unresolved => t!("host.problem.unresolved").to_owned(),
+            Self::NoTailscale => t!("host.problem.no_tailscale").to_owned(),
+            Self::Incompatible => t!("host.problem.incompatible").to_owned(),
+            Self::BadAddress(why) => t!("host.problem.bad_address", reason = why),
             Self::Other(why) => why.clone(),
         }
     }
@@ -148,17 +148,17 @@ impl Retry {
         let status = if problem.is_lasting() {
             HostStatus::Error(problem.human())
         } else {
-            HostStatus::Offline(format!(
-                "{} · nova tentativa em {} s",
-                problem.human(),
-                wait.as_secs()
+            HostStatus::Offline(t!(
+                "host.retry_in",
+                problem = problem.human(),
+                seconds = wait.as_secs()
             ))
         };
         (status, wait)
     }
 }
 
-/// Texto em português para um erro de conexão de qualquer camada (o
+/// Texto no idioma da interface para um erro de conexão de qualquer camada (o
 /// `Display` do proto é em inglês): sessão sumida, problema conhecido ou,
 /// em último caso, o detalhe técnico depois de "erro do Rex".
 #[must_use]
@@ -170,11 +170,11 @@ pub fn human_error(e: &anyhow::Error) -> String {
         return gone.to_string();
     }
     if crate::connection::is_gone(e) {
-        return "a sessão ou o terminal não existe mais".to_owned();
+        return t!("error.gone").to_owned();
     }
     match e.chain().find_map(|c| c.downcast_ref::<Error>()) {
         Some(err) => match Problem::from_error(err) {
-            Problem::Other(why) => format!("erro do Rex ({why})"),
+            Problem::Other(why) => t!("host.problem.rex", reason = why),
             known => known.human(),
         },
         None => format!("{e:#}"),
@@ -188,9 +188,9 @@ mod tests {
     #[test]
     fn erro_de_qualquer_camada_vira_texto_humano() {
         let refused = anyhow::Error::new(Error::Refused("/tmp/rex.sock".into())).context("x");
-        assert_eq!(human_error(&refused), "host fora do ar");
+        assert_eq!(human_error(&refused), t!("host.problem.down"));
         let lost = anyhow::Error::new(Error::Disconnected);
-        assert_eq!(human_error(&lost), "host fora do ar");
+        assert_eq!(human_error(&lost), t!("host.problem.down"));
         let gone = anyhow::Error::new(crate::connection::Gone("a sessão não tem terminal".into()));
         assert_eq!(human_error(&gone), "a sessão não tem terminal");
         let other = anyhow::Error::new(Error::Protocol("bad frame".into()));
@@ -208,12 +208,18 @@ mod tests {
                     status: 403,
                     message: "x".into(),
                 },
-                "sem permissão no tailnet",
+                t!("host.problem.unauthorized"),
             ),
-            (Error::Tls("bad cert".into()), "certificado inválido"),
-            (Error::Refused("h".into()), "host fora do ar"),
-            (Error::TimedOut("connect"), "host fora do ar"),
-            (Error::Incompatible("old".into()), "versão incompatível"),
+            (
+                Error::Tls("bad cert".into()),
+                t!("host.problem.certificate"),
+            ),
+            (Error::Refused("h".into()), t!("host.problem.down")),
+            (Error::TimedOut("connect"), t!("host.problem.down")),
+            (
+                Error::Incompatible("old".into()),
+                t!("host.problem.incompatible"),
+            ),
         ];
         for (e, text) in cases {
             assert_eq!(Problem::from_error(&e).human(), text, "{e}");
@@ -242,7 +248,7 @@ mod tests {
         assert_eq!(Problem::from_error(&dns), want);
         assert_eq!(
             Problem::NoTailscale.human(),
-            "Tailscale não instalado nesta máquina"
+            t!("host.problem.no_tailscale")
         );
     }
 
@@ -266,7 +272,10 @@ mod tests {
     fn problema_que_dura_vira_erro_e_tenta_devagar() {
         let mut r = Retry::default();
         let (status, wait) = r.failed(&Problem::Unauthorized);
-        assert_eq!(status, HostStatus::Error("sem permissão no tailnet".into()));
+        assert_eq!(
+            status,
+            HostStatus::Error(t!("host.problem.unauthorized").into())
+        );
         assert_eq!(wait, LASTING_RETRY);
         assert_eq!(r.failures(), 1);
     }

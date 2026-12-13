@@ -69,7 +69,7 @@ pub(super) fn state_marks(tab: &Tab, now_ms: i64) -> Vec<Div> {
                 .text_color(theme::color(GREEN))
                 .child("✓"),
         ],
-        Some(AgentState::Error) => vec![pill("erro", RED)],
+        Some(AgentState::Error) => vec![pill(t!("status.error"), RED)],
         None if matches!(tab.kind, TabKind::Editor { modified: true, .. }) => vec![
             div()
                 .flex_none()

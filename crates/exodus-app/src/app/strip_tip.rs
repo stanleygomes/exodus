@@ -33,12 +33,12 @@ struct StripTip {
 }
 
 /// O estado em uma palavra e a cor dele.
-const fn state_word(state: AgentState) -> (&'static str, u32) {
+fn state_word(state: AgentState) -> (&'static str, u32) {
     match state {
-        AgentState::Working => ("Trabalhando", theme::TEXT_DIM),
-        AgentState::Blocked => ("Esperando", ORANGE),
-        AgentState::Done => ("Pronto", GREEN),
-        AgentState::Error => ("Erro", RED),
+        AgentState::Working => (t!("agent.state.working"), theme::TEXT_DIM),
+        AgentState::Blocked => (t!("agent.state.blocked"), ORANGE),
+        AgentState::Done => (t!("agent.state.done"), GREEN),
+        AgentState::Error => (t!("agent.state.error"), RED),
     }
 }
 

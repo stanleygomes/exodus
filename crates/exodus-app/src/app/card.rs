@@ -121,7 +121,7 @@ impl Root {
         let open = self.panel.open;
         chrome::svg_button("panel-toggle", chrome::icon::PANEL)
             .when(open, |d| d.bg(theme::color(SELECTED)))
-            .tooltip(super::history_tip::text("Painel (Ctrl+Shift+E)"))
+            .tooltip(super::history_tip::text(t!("card.panel_tip")))
             .on_press(cx.listener(|this, _, window, cx| this.toggle_panel(window, cx)))
     }
 
@@ -171,13 +171,15 @@ impl Root {
 
     fn empty_text(&self) -> String {
         if let Some(e) = &self.view_error {
-            return format!("terminal não abriu: {e}");
+            return t!("card.terminal_failed", error = e);
         }
         match self.ws.hosts.first().map(|h| &h.status) {
-            Some(crate::workspace::HostStatus::Offline(why)) => format!("sem conexão: {why}"),
-            Some(crate::workspace::HostStatus::Connecting) => "conectando…".to_owned(),
-            _ if self.ws.all_tabs().is_empty() => "nenhuma aba: Ctrl+Shift+T abre uma".to_owned(),
-            _ => "abrindo…".to_owned(),
+            Some(crate::workspace::HostStatus::Offline(why)) => {
+                t!("card.no_connection", reason = why)
+            }
+            Some(crate::workspace::HostStatus::Connecting) => t!("status.connecting").to_owned(),
+            _ if self.ws.all_tabs().is_empty() => t!("card.no_tabs").to_owned(),
+            _ => t!("card.opening").to_owned(),
         }
     }
 
@@ -185,9 +187,9 @@ impl Root {
         let view = self.active_view()?;
         let view = view.terminal()?;
         match view.read(cx).status() {
-            Status::Connecting => Some("conectando…".to_owned()),
-            Status::Reconnecting => Some("reconectando…".to_owned()),
-            Status::Exited(code) => Some(format!("saiu ({code})")),
+            Status::Connecting => Some(t!("status.connecting").to_owned()),
+            Status::Reconnecting => Some(t!("status.reconnecting").to_owned()),
+            Status::Exited(code) => Some(t!("card.exited", code = code)),
             Status::Closed(why) => Some(why.clone()),
             Status::Live => None,
         }

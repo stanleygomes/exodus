@@ -9,19 +9,23 @@ use super::{AgentState, Tab};
 pub fn short(ms: i64) -> String {
     let s = ms.max(0) / 1000;
     match s {
-        0..60 => format!("{s} s"),
-        60..3600 => format!("{} min", s / 60),
-        _ => format!("{} h {:02}", s / 3600, (s % 3600) / 60),
+        0..60 => tp!("time.seconds", s),
+        60..3600 => tp!("time.minutes", s / 60),
+        _ => t!(
+            "time.hours",
+            h = s / 3600,
+            m = format!("{:02}", (s % 3600) / 60)
+        ),
     }
 }
 
-/// Há quanto tempo: "agora", "há 4 min", "há 1 h 05".
+/// Há quanto tempo: t!("time.now"), "há 4 min", "há 1 h 05".
 #[must_use]
 pub fn ago(ms: i64) -> String {
     if ms < 60_000 {
-        "agora".to_owned()
+        t!("time.now").to_owned()
     } else {
-        format!("há {}", short(ms))
+        t!("time.ago", time = short(ms))
     }
 }
 
@@ -31,15 +35,43 @@ pub fn ago(ms: i64) -> String {
 pub fn status_line(tab: &Tab, now_ms: i64) -> Option<String> {
     let info = &tab.agent_info;
     let since = |t: Option<i64>| t.map(|t| now_ms - t);
-    let lasted = info
-        .duration_ms
-        .map(|d| format!(" · durou {}", short(d)))
-        .unwrap_or_default();
-    match tab.agent? {
-        AgentState::Working => Some(format!("trabalhando há {}", short(since(info.started_ms)?))),
-        AgentState::Blocked => Some(format!("esperando {}", ago(since(info.since_ms)?))),
-        AgentState::Done => Some(format!("terminou {}{lasted}", ago(since(info.since_ms)?))),
-        AgentState::Error => Some(format!("deu erro {}{lasted}", ago(since(info.since_ms)?))),
+    let with_lasted = |line: String| match info.duration_ms {
+        Some(d) => format!("{line} · {}", t!("agent.status.lasted", time = short(d))),
+        None => line,
+    };
+    let line = match tab.agent? {
+        AgentState::Working => t!(
+            "agent.status.working",
+            time = short(since(info.started_ms)?)
+        ),
+        AgentState::Blocked => {
+            let ms = since(info.since_ms)?;
+            if ms < 60_000 {
+                t!("agent.status.blocked_now").to_owned()
+            } else {
+                t!("agent.status.blocked", time = short(ms))
+            }
+        }
+        AgentState::Done => with_lasted(since_text(
+            since(info.since_ms)?,
+            t!("agent.status.done_now"),
+            |time| t!("agent.status.done", time = time),
+        )),
+        AgentState::Error => with_lasted(since_text(
+            since(info.since_ms)?,
+            t!("agent.status.error_now"),
+            |time| t!("agent.status.error", time = time),
+        )),
+    };
+    Some(line)
+}
+
+/// `now` abaixo de um minuto; senão `ago` com a duração curta.
+fn since_text(ms: i64, now: &str, ago: impl Fn(String) -> String) -> String {
+    if ms < 60_000 {
+        now.to_owned()
+    } else {
+        ago(short(ms))
     }
 }
 
@@ -47,14 +79,16 @@ pub fn status_line(tab: &Tab, now_ms: i64) -> Option<String> {
 #[must_use]
 pub fn run_line(run: &Run, now_ms: i64) -> String {
     let state = match run.state {
-        Phase::Done => "terminou",
-        Phase::Error => "erro",
-        Phase::Blocked => "esperando",
-        Phase::Working => "trabalhando",
-        Phase::Idle => "parou",
+        Phase::Done => t!("agent.phase.done"),
+        Phase::Error => t!("agent.phase.error"),
+        Phase::Blocked => t!("agent.phase.blocked"),
+        Phase::Working => t!("agent.phase.working"),
+        Phase::Idle => t!("agent.phase.idle"),
     };
     let mut parts = vec![
-        run.app.clone().unwrap_or_else(|| "agente".into()),
+        run.app
+            .clone()
+            .unwrap_or_else(|| t!("agent.generic").into()),
         state.into(),
     ];
     parts.extend(run.duration_ms().map(short));
@@ -72,7 +106,7 @@ mod tests {
         assert_eq!(short(45_900), "45 s");
         assert_eq!(short(12 * 60_000 + 59_000), "12 min");
         assert_eq!(short(65 * 60_000), "1 h 05");
-        assert_eq!(ago(30_000), "agora");
+        assert_eq!(ago(30_000), t!("time.now"));
         assert_eq!(ago(4 * 60_000), "há 4 min");
     }
 

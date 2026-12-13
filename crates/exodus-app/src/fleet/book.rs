@@ -261,24 +261,26 @@ fn server_text(e: &exodus_proto::Error) -> String {
     }
 }
 
-/// Erro de validação local em português.
+/// Erro de validação local, no idioma da interface.
 #[must_use]
 pub fn edit_text(e: &HostError) -> String {
     match e {
-        HostError::ReadOnly(_) => "declarado no config do Rex: somente leitura".to_owned(),
-        HostError::Unknown(_) => "esse host não está mais na lista".to_owned(),
-        HostError::InvalidLabel(why) => format!("nome inválido ({})", label_reason(why)),
-        HostError::LabelTaken { .. } => "já existe um host com esse nome".to_owned(),
-        HostError::NoEndpoints => "falta o endereço".to_owned(),
-        HostError::Malformed(_) => "resposta inesperada do Rex".to_owned(),
+        HostError::ReadOnly(_) => t!("host.error.read_only").to_owned(),
+        HostError::Unknown(_) => t!("host.error.unknown").to_owned(),
+        HostError::InvalidLabel(why) => t!("host.error.invalid_label", reason = label_reason(why)),
+        HostError::LabelTaken { .. } => t!("host.error.label_taken").to_owned(),
+        HostError::NoEndpoints => t!("host.error.no_endpoints").to_owned(),
+        HostError::Malformed(_) => t!("host.error.malformed").to_owned(),
     }
 }
 
+/// O motivo que o Rex manda (inglês, é contrato) no idioma da interface.
 fn label_reason(why: &str) -> &str {
+    // no-i18n: os textos do Rex são a chave do `match`.
     match why {
-        "empty" => "vazio",
-        "starts or ends with white space" => "espaço no começo ou no fim",
-        "longer than 64 characters" => "mais de 64 caracteres",
+        "empty" => t!("host.error.label_empty"),
+        "starts or ends with white space" => t!("host.error.label_space"),
+        "longer than 64 characters" => t!("host.error.label_long"),
         other => other,
     }
 }

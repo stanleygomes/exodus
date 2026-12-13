@@ -12,8 +12,11 @@ pub struct Args {
     pub session: Option<String>,
 }
 
-/// Ajuda curta.
-pub const USAGE: &str = "uso: exodus [--endpoint unix:///caminho/rex.sock] [--session <id|rótulo>]";
+/// Ajuda curta (no idioma do sistema: a CLI roda antes do config).
+#[must_use]
+pub fn usage() -> &'static str {
+    t!("cli.usage")
+}
 
 impl Args {
     /// Lê os argumentos (sem o nome do programa).
@@ -31,11 +34,15 @@ impl Args {
             let mut value = || inline.clone().or_else(|| it.next());
             match flag.as_str() {
                 "--endpoint" | "-e" => {
-                    out.endpoint = Some(value().context("--endpoint sem valor")?)
+                    out.endpoint =
+                        Some(value().with_context(|| t!("cli.no_value", flag = "--endpoint"))?)
                 }
-                "--session" | "-s" => out.session = Some(value().context("--session sem valor")?),
-                "--help" | "-h" => bail!("{USAGE}"),
-                other => bail!("opção desconhecida: {other}\n{USAGE}"),
+                "--session" | "-s" => {
+                    out.session =
+                        Some(value().with_context(|| t!("cli.no_value", flag = "--session"))?)
+                }
+                "--help" | "-h" => bail!("{}", usage()),
+                other => bail!("{}\n{}", t!("cli.unknown_option", option = other), usage()),
             }
         }
         Ok(out)
@@ -44,7 +51,7 @@ impl Args {
     /// Resolve o endereço do Rex.
     pub fn endpoint(&self) -> Result<Endpoint> {
         match &self.endpoint {
-            None => Endpoint::default_local().context("não achei o socket local do Rex"),
+            None => Endpoint::default_local().context(t!("cli.no_local_socket")),
             Some(addr) => parse_endpoint(addr),
         }
     }
@@ -54,7 +61,7 @@ impl Args {
 pub fn parse_endpoint(addr: &str) -> Result<Endpoint> {
     if let Some(path) = addr.strip_prefix("unix://") {
         if !path.starts_with('/') {
-            bail!("endereço unix precisa de caminho absoluto: {addr}");
+            bail!("{}", t!("cli.unix_relative", addr = addr));
         }
         return Ok(Endpoint::Unix(path.into()));
     }
@@ -64,7 +71,7 @@ pub fn parse_endpoint(addr: &str) -> Result<Endpoint> {
     if addr.starts_with("https://") {
         return Ok(Endpoint::Https(addr.to_owned()));
     }
-    bail!("endereço não suportado: {addr} (use unix:///caminho/rex.sock)")
+    bail!("{}", t!("cli.unsupported", addr = addr))
 }
 
 #[cfg(test)]

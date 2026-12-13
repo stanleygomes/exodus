@@ -1,5 +1,5 @@
 //! O campo de busca no topo da lateral (DESIGN.md "Topo da lateral"), no
-//! estilo do campo de busca do macOS: lupa, "Buscar" e o atalho discreto
+//! estilo do campo de busca do macOS: lupa, t!("sidebar.search") e o atalho discreto
 //! à direita. Não guarda texto: clicar abre a busca global (o modal), que
 //! é onde se digita.
 
@@ -16,7 +16,7 @@ use super::theme::{self, GROUP_BG, HOVER, TEXT_DIM};
 const HEIGHT: f32 = 28.0;
 
 impl Root {
-    /// O campo "Buscar" (clique: abre a busca global).
+    /// O campo t!("sidebar.search") (clique: abre a busca global).
     pub(super) fn sidebar_search(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         let hint = self
             .keymap
@@ -54,7 +54,7 @@ impl Root {
                     .size(px(14.0))
                     .text_color(theme::color(TEXT_DIM)),
             )
-            .child(div().flex_1().truncate().child("Buscar"))
+            .child(div().flex_1().truncate().child(t!("sidebar.search")))
             .child(
                 div()
                     .flex_none()

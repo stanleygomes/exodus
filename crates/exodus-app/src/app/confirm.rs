@@ -150,7 +150,7 @@ impl Root {
                     .flex_row()
                     .justify_end()
                     .gap(px(8.0))
-                    .children(buttons(&c.ask).iter().map(|&(id, label, a, primary)| {
+                    .children(buttons(&c.ask).into_iter().map(|(id, label, a, primary)| {
                         button(id, label, primary).on_press(cx.listener(
                             move |this, _, window, cx| this.answer_confirm(a, window, cx),
                         ))
@@ -190,33 +190,34 @@ fn scrim(light: bool) -> u32 {
 
 fn title(ask: &Ask, label: &str) -> String {
     match ask {
-        Ask::Destroy(_) => format!("Fechar a sessão “{label}”?"),
-        Ask::Quit(keys) if keys.len() == 1 => "Fechar com 1 arquivo não salvo?".to_owned(),
-        Ask::Quit(keys) => format!("Fechar com {} arquivos não salvos?", keys.len()),
+        Ask::Destroy(_) => t!("dialog.destroy_title", label = label),
+        Ask::Quit(keys) => tp!("dialog.quit", keys.len()),
     }
 }
 
 fn detail(ask: &Ask) -> &'static str {
     match ask {
-        Ask::Destroy(_) => {
-            "É a última aba: tudo o que roda na sessão termina. \
-             Dá para reabrir por cerca de um minuto."
-        }
-        Ask::Quit(_) => "As mudanças das abas com ● se perdem se não salvar.",
+        Ask::Destroy(_) => t!("dialog.destroy_detail"),
+        Ask::Quit(_) => t!("dialog.quit_detail"),
     }
 }
 
 /// Os botões do diálogo: id, texto, resposta e se é o principal.
-fn buttons(ask: &Ask) -> &'static [(&'static str, &'static str, Answer, bool)] {
+fn buttons(ask: &Ask) -> Vec<(&'static str, &'static str, Answer, bool)> {
     match ask {
-        Ask::Destroy(_) => &[
-            ("confirm-no", "Cancelar", Answer::No, false),
-            ("confirm-yes", "Fechar sessão", Answer::Yes, true),
+        Ask::Destroy(_) => vec![
+            ("confirm-no", t!("dialog.cancel"), Answer::No, false),
+            ("confirm-yes", t!("dialog.close_session"), Answer::Yes, true),
         ],
-        Ask::Quit(_) => &[
-            ("confirm-no", "Cancelar", Answer::No, false),
-            ("confirm-discard", "Descartar", Answer::Discard, false),
-            ("confirm-yes", "Salvar tudo", Answer::Yes, true),
+        Ask::Quit(_) => vec![
+            ("confirm-no", t!("dialog.cancel"), Answer::No, false),
+            (
+                "confirm-discard",
+                t!("dialog.discard"),
+                Answer::Discard,
+                false,
+            ),
+            ("confirm-yes", t!("dialog.save_all"), Answer::Yes, true),
         ],
     }
 }
@@ -263,6 +264,13 @@ mod tests {
         let answers: Vec<Answer> = buttons(&ask).iter().map(|b| b.2).collect();
         assert_eq!(answers, [Answer::No, Answer::Discard, Answer::Yes]);
         let labels: Vec<&str> = buttons(&ask).iter().map(|b| b.1).collect();
-        assert_eq!(labels, ["Cancelar", "Descartar", "Salvar tudo"]);
+        assert_eq!(
+            labels,
+            [
+                t!("dialog.cancel"),
+                t!("dialog.discard"),
+                t!("dialog.save_all")
+            ]
+        );
     }
 }

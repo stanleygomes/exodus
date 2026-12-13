@@ -44,7 +44,7 @@ pub const PILL_RADIUS: f32 = 8.0;
 /// Margem do cartão até a borda.
 pub const CARD_MARGIN: f32 = 8.0;
 /// Fonte da interface.
-pub const UI_FONT: &str = "Inter";
+pub const UI_FONT: &str = "Inter"; // no-i18n: fonte
 
 /// Opacidade padrão da lateral sobre o vidro (94%, intensidade 12).
 pub const SIDEBAR_OPACITY: f32 = 0.94;

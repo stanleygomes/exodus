@@ -40,11 +40,13 @@ pub(super) fn float_panel() -> Div {
         )
 }
 
-const MODES: [(SortMode, &str); 3] = [
-    (SortMode::Manual, "Manual"),
-    (SortMode::Name, "Nome"),
-    (SortMode::Activity, "Atividade"),
-];
+fn modes() -> [(SortMode, &'static str); 3] {
+    [
+        (SortMode::Manual, t!("sidebar.sort.manual")),
+        (SortMode::Name, t!("sidebar.sort.name")),
+        (SortMode::Activity, t!("sidebar.sort.activity")),
+    ]
+}
 
 impl Root {
     /// O menu `≡`, acima do rodapé da lateral.
@@ -80,7 +82,11 @@ impl Root {
         } else {
             self.prefs.tabs
         };
-        let title = if sessions { "Sessões" } else { "Abas" };
+        let title = if sessions {
+            t!("sidebar.sort.sessions")
+        } else {
+            t!("sidebar.sort.tabs")
+        };
         div()
             .flex()
             .flex_col()
@@ -93,7 +99,7 @@ impl Root {
                     .text_color(theme::color(TEXT_DIM))
                     .child(title),
             )
-            .children(MODES.iter().map(|&(mode, label)| {
+            .children(modes().into_iter().map(|(mode, label)| {
                 let id = if sessions {
                     ("sort-s", mode as usize)
                 } else {
