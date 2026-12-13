@@ -8,7 +8,7 @@
 use std::hint::black_box;
 use std::time::Instant;
 
-use exodus_term::Term;
+use exodus_term::{SearchOptions, SearchProgress, Term};
 
 /// ~`size` bytes de saída colorida típica (SGR 256/truecolor + texto + CRLF).
 fn colored_output(size: usize) -> Vec<u8> {
@@ -91,4 +91,49 @@ fn leitura_da_grade_300x80() {
         per(full),
         per(idle)
     );
+}
+
+/// Busca num histórico de ~10 mil linhas (o que cabe em 10 MB de saída
+/// colorida): pior passo por orçamento, tempo até completar e custo de ler
+/// as ocorrências (com e sem maiúsculas exatas).
+#[test]
+#[ignore = "benchmark: rode com --release --ignored"]
+fn busca_em_10_mil_linhas() {
+    let data = colored_output(2 * 1024 * 1024);
+    let mut term = Term::new(200, 50, 50_000_000).unwrap();
+    term.feed(&data);
+    let lines = term.scrollbar().unwrap().total;
+    let cases = [
+        ("crate_42 ", false, 4),
+        ("warning", false, 4),
+        ("Warning", true, 4),
+        ("warning", false, 32),
+    ];
+    for (needle, case_sensitive, budget) in cases {
+        let options = SearchOptions { case_sensitive };
+        term.search_clear();
+        term.search_set(needle, options).unwrap();
+        let (start, mut worst, mut steps) = (Instant::now(), 0.0_f64, 0u32);
+        loop {
+            let step = Instant::now();
+            let done = term.search_step(budget).unwrap() == SearchProgress::Complete;
+            worst = worst.max(step.elapsed().as_secs_f64());
+            steps += 1;
+            if done {
+                break;
+            }
+        }
+        let total = start.elapsed().as_secs_f64();
+        let read = Instant::now();
+        let found = term.search_matches().unwrap();
+        let read = read.elapsed().as_secs_f64();
+        eprintln!(
+            "busca {needle:?} (diferencia caixa: {case_sensitive}, orçamento {budget}) em {lines} linhas: {} achadas, \
+             {steps} passos, pior passo {:.2} ms, total {:.1} ms, ler {:.2} ms",
+            found.len(),
+            worst * 1000.0,
+            total * 1000.0,
+            read * 1000.0
+        );
+    }
 }

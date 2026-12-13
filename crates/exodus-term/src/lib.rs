@@ -15,11 +15,13 @@
 mod color;
 mod grid;
 mod render;
+mod search;
 mod selection;
 mod term;
 
 pub use color::{Rgb, Theme};
 pub use grid::{Cell, CellFlags, Cursor, CursorShape, Frame, Row};
+pub use search::{SearchMatch, SearchOptions, SearchPos, SearchProgress};
 pub use selection::GridPos;
 pub use term::{Scrollbar, Term, TermEvent};
 

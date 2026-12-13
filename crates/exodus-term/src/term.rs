@@ -10,6 +10,7 @@ use crate::TermError;
 use crate::color::{Rgb, Theme};
 use crate::grid::Frame;
 use crate::render::Renderer;
+use crate::search::ActiveSearch;
 
 /// Algo que o app no terminal pediu e que a UI pode querer mostrar.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -53,6 +54,7 @@ pub struct Term {
     builtin_palette: Palette,
     scrollback: usize,
     events: Vec<TermEvent>,
+    pub(crate) search: Option<ActiveSearch>,
 }
 
 impl Term {
@@ -72,6 +74,7 @@ impl Term {
             builtin_palette,
             scrollback,
             events: Vec::new(),
+            search: None,
         })
     }
 
@@ -121,6 +124,11 @@ impl Term {
         self.set_theme(theme)?;
         self.renderer = Renderer::new()?;
         self.renderer.invalidate();
+        // A busca é presa ao terminal antigo: recomeça no novo.
+        self.search = match self.search.take() {
+            Some(active) => Some(active.rebind(&self.terminal)?),
+            None => None,
+        };
         Ok(used)
     }
 
