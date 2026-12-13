@@ -263,7 +263,7 @@ impl Render for Root {
                     .min_h_0()
                     .flex()
                     .flex_row()
-                    .child(self.card(cx))
+                    .child(self.card())
                     .children(self.panel_area(window, cx)),
             );
         let content = inner

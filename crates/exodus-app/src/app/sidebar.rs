@@ -53,10 +53,10 @@ impl Root {
                 .flex()
                 .flex_row()
                 .items_center()
-                .pr(px(6.0))
+                .px(px(8.0))
                 .children(chrome::window_buttons(Side::Left, window, cx))
-                .child(div().flex_1())
                 .child(self.sidebar_toggle(cx))
+                .child(div().flex_1())
                 .child(self.plus_button("side-plus", cx)),
         );
         let hosts: Vec<AnyElement> = (0..self.ws.hosts.len())
@@ -70,7 +70,7 @@ impl Root {
             .flex_col()
             .bg(bg)
             .rounded_l(px(self.corner))
-            .text_size(px(12.5))
+            .text_size(px(13.0))
             .child(top)
             .children(self.waiting_banner(cx))
             .child(
@@ -89,9 +89,12 @@ impl Root {
     fn host_block(&self, index: usize, cx: &mut Context<Self>) -> AnyElement {
         let host = &self.ws.hosts[index];
         let host_id = host.id.clone();
+        let group = SharedString::from(format!("host-head:{}", host.id));
         let header = div()
             .id(id("host", &host.id))
-            .h(px(28.0))
+            .group(group.clone())
+            .min_h(px(28.0))
+            .py(px(4.0))
             .px(px(6.0))
             .flex()
             .flex_row()
@@ -114,9 +117,10 @@ impl Root {
             .children(self.host_attention(host))
             .children(status_tag(&host.status))
             .child(
-                div()
-                    .text_color(theme::color(TEXT_DIM))
-                    .child(if host.collapsed { "›" } else { "⌄" }),
+                chrome::small_svg_button(format!("host-fold:{}", host.id), chevron(host.collapsed))
+                    .when(!host.collapsed, |d| {
+                        d.invisible().group_hover(group, |st| st.visible())
+                    }),
             );
         let sessions: Vec<AnyElement> = if host.collapsed {
             Vec::new()
@@ -128,7 +132,7 @@ impl Root {
                 .collect()
         };
         div()
-            .pt(px(4.0))
+            .when(index > 0, |d| d.pt(px(12.0)))
             .child(header)
             .children(status_detail(&host.status))
             .children(sessions)
@@ -156,16 +160,20 @@ impl Root {
             session: s.id.clone(),
             tab: false,
         };
+        let group = SharedString::from(format!("session-head:{}", s.id));
         let header = div()
             .id(id("session", &s.id))
-            .h(px(24.0))
+            .group(group.clone())
+            .h(px(26.0))
             .mt(px(6.0))
             .pl(px(8.0))
+            .pr(px(2.0))
             .flex()
             .flex_row()
             .items_center()
-            .gap(px(4.0))
-            .text_size(px(11.0))
+            .gap(px(2.0))
+            .text_size(px(12.0))
+            .font_weight(FontWeight::SEMIBOLD)
             .text_color(theme::color(TEXT_DIM))
             .on_drag(drag, |d, _, _, cx| cx.new(|_| Ghost(d.label.clone())))
             .drag_over::<Dragged>(highlight(target.clone(), |st| {
@@ -175,21 +183,22 @@ impl Root {
             .child(div().flex_1().truncate().child(s.label.to_lowercase()))
             .children(self.session_attention(host, s))
             .child(
-                chrome::icon_button(id("session-new", &s.id), "⊕").on_click(cx.listener(
-                    move |this, _, _, cx| {
+                chrome::small_svg_button(format!("session-new:{}", s.id), chrome::icon::PLUS)
+                    .invisible()
+                    .group_hover(group.clone(), |st| st.visible())
+                    .on_click(cx.listener(move |this, _, _, cx| {
                         this.new_tab(Some((h2.clone(), s2.clone())), cx);
-                    },
-                )),
+                    })),
             )
             .child(
-                chrome::icon_button(
-                    id("session-fold", &s.id),
-                    if s.collapsed { "›" } else { "⌄" },
-                )
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.ws.toggle_session(&h3, &s3);
-                    cx.notify();
-                })),
+                chrome::small_svg_button(format!("session-fold:{}", s.id), chevron(s.collapsed))
+                    .when(!s.collapsed, |d| {
+                        d.invisible().group_hover(group, |st| st.visible())
+                    })
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.ws.toggle_session(&h3, &s3);
+                        cx.notify();
+                    })),
             );
         let tabs = self.tab_group(host, s, cx);
         div().child(header).children(tabs).into_any_element()
@@ -249,7 +258,8 @@ impl Root {
         div()
             .id(id("tab", &tab.window))
             .group(group.clone())
-            .h(px(28.0))
+            .min_h(px(28.0))
+            .py(px(4.0))
             .px(px(6.0))
             .flex()
             .flex_row()
@@ -268,11 +278,13 @@ impl Root {
             }))
             .on_drop(cx.listener(move |this, d: &Dragged, _, cx| this.drop_on(d, &target, pos, cx)))
             .when_some(tip, |d, tip| d.tooltip(tip))
-            .child(rows::tab_line(tab, now))
+            .child(rows::tab_line(tab, now, group.clone()))
             .child(
-                chrome::icon_button(id("tab-close", &tab.window), "×")
-                    .invisible()
-                    .group_hover(group, |st| st.visible())
+                // Só com o mouse em cima, no lugar das marcas de estado
+                // (não reserva espaço quando some).
+                chrome::small_svg_button(format!("tab-close:{}", tab.window), chrome::icon::CLOSE)
+                    .hidden()
+                    .group_hover(group.clone(), |st| st.flex())
                     .on_click(cx.listener(move |this, _, _, cx| this.close_tab(&k2, cx))),
             )
             .into_any_element()
@@ -280,7 +292,7 @@ impl Root {
 
     fn sidebar_footer(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let reopen = (self.closed > 0).then(|| {
-            chrome::icon_button("reopen", "↺")
+            chrome::svg_button("reopen", chrome::icon::REOPEN)
                 .on_click(cx.listener(|this, _, _, cx| this.reopen(cx)))
         });
         div()
@@ -295,18 +307,29 @@ impl Root {
             .child(div().flex_1())
             .children(reopen)
             .child(
-                chrome::svg_button("search", chrome::SEARCH_SVG).on_click(cx.listener(
+                chrome::svg_button("search", chrome::icon::SEARCH).on_click(cx.listener(
                     |this, _, window, cx| {
                         this.toggle_search(window, cx);
                     },
                 )),
             )
             .child(
-                chrome::icon_button("sort", "≡").on_click(cx.listener(|this, _, _, cx| {
-                    this.menu = !this.menu;
-                    cx.notify();
-                })),
+                chrome::svg_button("sort", chrome::icon::SORT).on_click(cx.listener(
+                    |this, _, _, cx| {
+                        this.menu = !this.menu;
+                        cx.notify();
+                    },
+                )),
             )
+    }
+}
+
+/// O ícone de aberto (`⌄`) ou recolhido (`›`).
+const fn chevron(collapsed: bool) -> &'static [u8] {
+    if collapsed {
+        chrome::icon::CHEVRON_RIGHT
+    } else {
+        chrome::icon::CHEVRON_DOWN
     }
 }
 

@@ -266,7 +266,7 @@ impl Root {
                     .map(|s| s.label.clone());
                 let now = self.ws.agent_now_ms();
                 (
-                    tab.map(|t| rows::tab_line(t, now).into_any_element()),
+                    tab.map(|t| rows::tab_line(t, now, "search-row".into()).into_any_element()),
                     session,
                 )
             }

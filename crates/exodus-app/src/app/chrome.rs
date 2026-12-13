@@ -6,8 +6,8 @@
 
 use gpui::{
     AnyElement, App, BoxShadow, Corners, CursorStyle, Decorations, Div, InteractiveElement,
-    IntoElement, MouseButton, ParentElement, ResizeEdge, StatefulInteractiveElement, Styled,
-    Window, WindowButton, WindowButtonLayout, div, hsla, point, prelude::FluentBuilder, px,
+    IntoElement, MouseButton, ParentElement, ResizeEdge, SharedString, StatefulInteractiveElement,
+    Styled, Window, WindowButton, WindowButtonLayout, div, hsla, point, prelude::FluentBuilder, px,
 };
 
 use super::theme::{self, HOVER, TEXT};
@@ -87,18 +87,6 @@ pub(crate) fn draggable(bar: Div) -> Div {
     })
 }
 
-/// O fechar da janela fica à esquerda (`button-layout` do GNOME)?
-pub(super) fn window_close_on_left(cx: &App) -> bool {
-    let layout = cx
-        .button_layout()
-        .unwrap_or_else(WindowButtonLayout::linux_default);
-    layout
-        .left
-        .iter()
-        .flatten()
-        .any(|b| *b == WindowButton::Close)
-}
-
 /// Os botões da janela de um lado (vazio com decoração do servidor).
 pub(crate) fn window_buttons(side: Side, window: &Window, cx: &App) -> Option<Div> {
     client_free(window)?;
@@ -169,39 +157,79 @@ fn button(b: WindowButton, maximized: bool) -> impl IntoElement {
         .child(glyph)
 }
 
-/// Botão pequeno da barra/lateral (texto ou símbolo).
-pub(crate) fn icon_button(
-    id: impl Into<gpui::ElementId>,
-    glyph: &'static str,
+/// Ícones da casca (SVG nossos, traço de 1,5 px numa grade de 16; o
+/// GPUI pinta com a cor do texto). Glifos de fonte (`⚙`, `≡`, `◧`)
+/// saíam de tamanhos e pesos diferentes conforme a fonte instalada.
+pub(crate) mod icon {
+    macro_rules! ui {
+        ($name:literal) => {
+            include_bytes!(concat!("../../assets/ui/", $name, ".svg"))
+        };
+    }
+    /// Lupa (busca global).
+    pub(crate) const SEARCH: &[u8] = ui!("search");
+    /// Recolher/mostrar a lateral.
+    pub(crate) const SIDEBAR: &[u8] = ui!("sidebar");
+    /// Nova aba.
+    pub(crate) const PLUS: &[u8] = ui!("plus");
+    /// Ordenação.
+    pub(crate) const SORT: &[u8] = ui!("sort");
+    /// Fechar.
+    pub(crate) const CLOSE: &[u8] = ui!("close");
+    /// Aberto.
+    pub(crate) const CHEVRON_DOWN: &[u8] = ui!("chevron-down");
+    /// Recolhido.
+    pub(crate) const CHEVRON_RIGHT: &[u8] = ui!("chevron-right");
+    /// Reabrir a aba fechada.
+    pub(crate) const REOPEN: &[u8] = ui!("reopen");
+    /// Configurações.
+    pub(crate) const GEAR: &[u8] = ui!("gear");
+}
+
+/// Botão quadrado com um ícone SVG (`size` px, ícone de `glyph` px); a
+/// cor do ícone acende no hover do botão.
+pub(crate) fn svg_icon_button(
+    id: impl Into<SharedString>,
+    svg_bytes: &'static [u8],
+    size: f32,
+    glyph: f32,
 ) -> gpui::Stateful<Div> {
+    let id: SharedString = id.into();
     div()
-        .id(id)
-        .size(px(26.0))
-        .rounded(px(6.0))
+        .id(gpui::ElementId::Name(id.clone()))
+        .group(id.clone())
+        .flex_none()
+        .size(px(size))
+        .rounded(px(if size > 22.0 { 6.0 } else { 5.0 }))
         .flex()
         .items_center()
         .justify_center()
-        .text_size(px(15.0))
-        .text_color(theme::color(theme::TEXT_DIM))
-        .hover(|s| s.bg(theme::color(HOVER)).text_color(theme::color(TEXT)))
+        .hover(|s| s.bg(theme::color(HOVER)))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .child(glyph)
+        .child(
+            gpui::svg()
+                .data(svg_bytes)
+                .size(px(glyph))
+                .text_color(theme::color(theme::TEXT_DIM))
+                .group_hover(id, |s| s.text_color(theme::color(TEXT))),
+        )
 }
 
-/// Lupa do rodapé da lateral (SVG nosso: o `⌕` não existe nas fontes
-/// padrão do Ubuntu 22.04 e virava quadradinho).
-pub(crate) const SEARCH_SVG: &[u8] = include_bytes!("../../assets/ui/search.svg");
+/// Botão de ícone da barra e do rodapé (26 px, ícone de 15 px).
+pub(crate) fn svg_button(
+    id: impl Into<SharedString>,
+    svg_bytes: &'static [u8],
+) -> gpui::Stateful<Div> {
+    svg_icon_button(id, svg_bytes, 26.0, 15.0)
+}
 
-/// [`icon_button`] com um SVG de um traço só no lugar do glifo; a cor
-/// segue o hover do botão.
-pub(crate) fn svg_button(id: &'static str, svg_bytes: &'static [u8]) -> gpui::Stateful<Div> {
-    icon_button(id, "").group(id).child(
-        gpui::svg()
-            .data(svg_bytes)
-            .size(px(14.0))
-            .text_color(theme::color(theme::TEXT_DIM))
-            .group_hover(id, |s| s.text_color(theme::color(TEXT))),
-    )
+/// Botão pequeno dos cabeçalhos e linhas da lateral (20 px, ícone de
+/// 13 px), que em geral só aparece com o mouse em cima.
+pub(crate) fn small_svg_button(
+    id: impl Into<SharedString>,
+    svg_bytes: &'static [u8],
+) -> gpui::Stateful<Div> {
+    svg_icon_button(id, svg_bytes, 20.0, 13.0)
 }
 
 /// Bordas e cantos de redimensionar (só com decoração própria e janela

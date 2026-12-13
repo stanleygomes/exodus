@@ -186,7 +186,7 @@ impl Root {
     /// laranja discreto.
     pub(super) fn settings_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let problems = self.live.read(cx).store().problem_count();
-        super::chrome::icon_button("settings", "⚙")
+        super::chrome::svg_button("settings", super::chrome::icon::GEAR)
             .relative()
             .on_click(cx.listener(|this, _, _, cx| this.open_settings(cx)))
             .when(problems > 0, |d| {

@@ -54,7 +54,7 @@ impl Root {
             .keymap
             .keys_for(exodus_core::keymap::Action::AgentNextWaiting)
             .first()
-            .map(ToString::to_string)
+            .map(crate::settings::shortcuts::pretty)
             .unwrap_or_default();
         let text = match waiting.len() {
             1 => "1 precisa de você".to_owned(),
@@ -64,9 +64,9 @@ impl Root {
             div()
                 .id("waiting")
                 .mx(px(8.0))
-                .mb(px(4.0))
-                .h(px(26.0))
-                .px(px(8.0))
+                .mb(px(6.0))
+                .h(px(28.0))
+                .px(px(10.0))
                 .flex()
                 .flex_row()
                 .items_center()
@@ -75,6 +75,7 @@ impl Root {
                 .bg(theme::with_alpha(ORANGE >> 8, 0.16))
                 .text_color(theme::color(ORANGE))
                 .text_size(px(12.0))
+                .font_weight(gpui::FontWeight::MEDIUM)
                 .hover(|s| s.bg(theme::with_alpha(ORANGE >> 8, 0.26)))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.activate(&first, window, cx);
@@ -83,7 +84,8 @@ impl Root {
                 .child(div().flex_1().child(text))
                 .child(
                     div()
-                        .text_size(px(10.5))
+                        .text_size(px(11.0))
+                        .font_weight(gpui::FontWeight::NORMAL)
                         .text_color(theme::color(theme::TEXT_DIM))
                         .child(hint),
                 ),
