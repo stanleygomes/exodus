@@ -1,0 +1,249 @@
+//! "Ver mudanças": o diff do arquivo dentro da aba de editor. Usa o
+//! modelo de diff e seleção do `git_panel` ([`DiffDoc`]: unificado ou lado
+//! a lado, clique/Ctrl+clique/arrasto escolhe linhas, stage/descartar por
+//! linha ou trecho com [`ops::run`]) e soma o que o painel não tem:
+//! realce de sintaxe dos dois lados e rolagem lateral (Shift+roda ou
+//! roda horizontal).
+
+use std::ops::Range;
+
+use exodus_core::git::{PatchAction, Repo};
+use gpui::{
+    AnyElement, AppContext, Context, InteractiveElement, IntoElement, MouseButton, ParentElement,
+    ScrollEvent, SharedString, StatefulInteractiveElement, Styled, UniformListScrollHandle, Window,
+    div, px, uniform_list,
+};
+
+use super::changes::{self, Changes};
+use super::style;
+use super::tab::{EditorTab, Notice};
+use crate::app::theme::{BORDER, TEXT_DIM};
+use crate::git_panel::diff_model::{DiffDoc, Layout};
+use crate::git_panel::ops::{self, Op};
+use crate::notes::style::button;
+use crate::text_edit::highlight::Span;
+use crate::text_edit::rgba_color;
+
+/// Altura de uma linha do diff.
+pub(super) const ROW_H: f32 = 20.0;
+
+/// O diff aberto na aba.
+pub struct DiffPane {
+    pub(super) doc: DiffDoc,
+    repo: Repo,
+    pub(super) old_spans: Vec<Vec<Span>>,
+    pub(super) new_spans: Vec<Vec<Span>>,
+    scroll: UniformListScrollHandle,
+    pub(super) scroll_x: f32,
+    pub(super) dragging: bool,
+}
+
+/// O que a tarefa de fundo devolve.
+type Loaded = Option<(Changes, Vec<Vec<Span>>, Vec<Vec<Span>>)>;
+
+impl EditorTab {
+    /// Abre (ou fecha) o diff do arquivo, lido numa tarefa de fundo.
+    pub(super) fn toggle_diff(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.diff.take().is_some() {
+            if let Some(ed) = self.editor() {
+                ed.update(cx, |e, cx| e.focus(window, cx));
+            }
+            cx.notify();
+            return;
+        }
+        self.reload_diff(true, window, cx);
+    }
+
+    /// Relê o diff; `open` = abre mesmo se estava fechado.
+    pub(super) fn reload_diff(&mut self, open: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let path = self.path.clone();
+        let (lang, theme) = (self.lang, style::syntax_theme(cx));
+        let task = cx.background_spawn(async move {
+            let ch = changes::load(&path)?;
+            let diff = ch.diff.as_ref()?;
+            let new_text = std::fs::read_to_string(&path)
+                .unwrap_or_else(|_| changes::side_from_hunks(diff, true));
+            let old_text = ch
+                .old_text
+                .clone()
+                .unwrap_or_else(|| changes::side_from_hunks(diff, false));
+            let old = changes::side_spans(lang, &theme, &old_text);
+            let new = changes::side_spans(lang, &theme, &new_text);
+            Some((ch, old, new))
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let loaded: Loaded = task.await;
+            let _ = this.update_in(cx, |t, _, cx| t.diff_loaded(loaded, open, cx));
+        })
+        .detach();
+    }
+
+    fn diff_loaded(&mut self, loaded: Loaded, open: bool, cx: &mut Context<Self>) {
+        if !open && self.diff.is_none() {
+            return;
+        }
+        let Some((ch, old_spans, new_spans)) = loaded else {
+            self.diff = None;
+            if open {
+                self.notice = Some(Notice::Info("Sem mudanças no git.".into()));
+            }
+            cx.notify();
+            return;
+        };
+        let Some(file) = ch.diff else { return };
+        let layout = self.diff.as_ref().map_or(Layout::Unified, |d| d.doc.layout);
+        let (scroll, scroll_x) = self.diff.take().map_or_else(
+            || (UniformListScrollHandle::new(), 0.0),
+            |d| (d.scroll, d.scroll_x),
+        );
+        self.diff = Some(DiffPane {
+            doc: DiffDoc::new(file, ch.source, layout),
+            repo: ch.repo,
+            old_spans,
+            new_spans,
+            scroll,
+            scroll_x,
+            dragging: false,
+        });
+        cx.notify();
+    }
+
+    /// Stage/descartar as linhas escolhidas (ou o trecho `hunk`).
+    fn apply_picks(&mut self, action: PatchAction, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(d) = &self.diff else { return };
+        let picks = d.doc.picks();
+        if picks.is_empty() {
+            return;
+        }
+        let op = Op::Apply {
+            file: d.doc.file.clone(),
+            picks,
+            action,
+        };
+        let repo = d.repo.clone();
+        let task = cx.background_spawn(async move { ops::run(&repo, &op) });
+        cx.spawn_in(window, async move |this, cx| {
+            let r = task.await;
+            let _ = this.update_in(cx, |t, window, cx| {
+                if let Err(e) = r {
+                    t.notice = Some(Notice::Info(format!("git: {e}").into()));
+                }
+                t.reload_diff(false, window, cx);
+                t.refresh_marks(cx);
+            });
+        })
+        .detach();
+    }
+
+    fn diff_header(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let d = self.diff.as_ref()?;
+        let (added, removed) = d.doc.stats();
+        let split = d.doc.layout == Layout::Split;
+        let actions = d.doc.source.actions();
+        let picked = d.doc.selected.len();
+        let mut bar = div()
+            .flex()
+            .items_center()
+            .gap(px(4.0))
+            .px(px(8.0))
+            .py(px(3.0))
+            .border_b_1()
+            .border_color(rgba_color(BORDER))
+            .child(
+                button("diff-back", "← Editor")
+                    .on_click(cx.listener(|t, _, w, cx| t.toggle_diff(w, cx))),
+            )
+            .child(dim(format!("+{added} −{removed}")))
+            .child(
+                button("diff-mode", if split { "Unificado" } else { "Lado a lado" }).on_click(
+                    cx.listener(move |t, _, _, cx| {
+                        if let Some(d) = &mut t.diff {
+                            d.doc.set_layout(if split {
+                                Layout::Unified
+                            } else {
+                                Layout::Split
+                            });
+                        }
+                        cx.notify();
+                    }),
+                ),
+            )
+            .child(div().flex_1())
+            .child(dim(match picked {
+                0 if actions.is_empty() => String::new(),
+                0 => "Clique ou arraste para escolher linhas".to_owned(),
+                n => format!("{n} linhas"),
+            }));
+        for &action in actions {
+            let label = match action {
+                PatchAction::Stage => "Stage",
+                PatchAction::Unstage => "Unstage",
+                PatchAction::Discard => "Descartar",
+            };
+            bar = bar.child(
+                button(SharedString::from(format!("diff-{action:?}")), label)
+                    .on_click(cx.listener(move |t, _, w, cx| t.apply_picks(action, w, cx))),
+            );
+        }
+        Some(bar.into_any_element())
+    }
+
+    /// A tela do diff (cabeçalho e linhas visíveis).
+    pub(super) fn diff_body(&mut self, _: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let Some(d) = &self.diff else {
+            return div().into_any_element();
+        };
+        let (count, scroll) = (d.doc.rows.len(), d.scroll.clone());
+        let list = uniform_list(
+            "editor-diff",
+            count,
+            cx.processor(|t: &mut Self, range: Range<usize>, _, cx| {
+                range.map(|i| t.diff_row(i, cx)).collect::<Vec<_>>()
+            }),
+        )
+        .track_scroll(&scroll)
+        .size_full();
+        div()
+            .flex_1()
+            .min_h_0()
+            .flex()
+            .flex_col()
+            .font_family(self.mono.clone())
+            .text_size(px(12.5))
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|t, _, _, _| {
+                    if let Some(d) = &mut t.diff {
+                        d.dragging = false;
+                    }
+                }),
+            )
+            .on_scroll(cx.listener(Self::diff_scroll_x))
+            .children(self.diff_header(cx))
+            .child(div().flex_1().min_h_0().child(list))
+            .into_any_element()
+    }
+
+    /// Rolagem lateral: roda horizontal ou Shift+roda.
+    fn diff_scroll_x(&mut self, e: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
+        let Some(d) = &mut self.diff else { return };
+        let delta = e.delta.pixel_delta(px(ROW_H));
+        let dx = if e.modifiers.shift {
+            f32::from(delta.y)
+        } else {
+            f32::from(delta.x)
+        };
+        if dx != 0.0 {
+            d.scroll_x = (d.scroll_x - dx).max(0.0);
+            cx.stop_propagation();
+            cx.notify();
+        }
+    }
+}
+
+fn dim(text: impl Into<SharedString>) -> gpui::Div {
+    div()
+        .text_size(px(11.5))
+        .text_color(rgba_color(TEXT_DIM))
+        .child(text.into())
+}

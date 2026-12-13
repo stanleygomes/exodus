@@ -9,8 +9,16 @@
 //! - [`path_link`]: caminhos `arq:linha:col` nas linhas do terminal.
 //! - [`saved`]: a lista das abas, restaurada sem ler os arquivos.
 
+mod actions;
+pub mod changes;
+mod diff_pane;
+mod diff_rows;
 pub mod file;
+mod find_bar;
+pub mod keys;
 pub mod lang;
 pub mod path_link;
 pub mod saved;
+pub mod style;
 pub mod syntax;
+pub mod tab;

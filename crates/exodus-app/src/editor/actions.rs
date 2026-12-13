@@ -1,0 +1,297 @@
+//! O que a aba de editor faz: teclas do mapa (`editor.*`), salvar com a
+//! checagem de mudança de fora, vigiar o arquivo (recarrega se não há
+//! edição local; senão avisa), marcas do git, cabeçalho e avisos.
+
+use std::time::Duration;
+
+use gpui::{
+    AnyElement, AppContext, Context, IntoElement, KeyDownEvent, ParentElement, SharedString,
+    StatefulInteractiveElement, Styled, Window, div, px,
+};
+
+use super::file::{self, FileError, Loaded};
+use super::keys::{EditorKey, resolve};
+use super::tab::{Body, EditorTab, Notice, TabEvent};
+use crate::app::keys::to_key;
+use crate::app::theme::{BORDER, TEXT, TEXT_DIM};
+use crate::notes::style::button;
+use crate::settings::live::active_keymap;
+use crate::text_edit::rgba_color;
+use exodus_core::keymap::EditorAction;
+
+/// Espera depois de um evento do disco (salvar gera vários).
+const DISK_DEBOUNCE: Duration = Duration::from_millis(150);
+
+impl EditorTab {
+    /// Teclas do mapa redefinível, antes do editor de texto.
+    pub(super) fn on_key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(key) = to_key(&e.keystroke) else {
+            return;
+        };
+        if e.keystroke.key == "escape" && (self.notice.is_some() || self.diff.is_some()) {
+            self.notice = None;
+            cx.notify();
+            return;
+        }
+        let Some(action) = resolve(&active_keymap(cx), key) else {
+            return;
+        };
+        let in_bar = self.bar.is_some()
+            && !self.editor().is_some_and(|ed| {
+                gpui::Focusable::focus_handle(ed.read(cx), cx).is_focused(window)
+            });
+        match action {
+            EditorKey::Tab(a) => self.tab_action(a, window, cx),
+            EditorKey::Command(_) if in_bar || self.diff.is_some() => return,
+            EditorKey::Command(cmd) => {
+                if let Some(ed) = self.editor() {
+                    ed.update(cx, |ed, cx| ed.run(cmd, window, cx));
+                }
+            }
+        }
+        cx.stop_propagation();
+    }
+
+    fn tab_action(&mut self, a: EditorAction, window: &mut Window, cx: &mut Context<Self>) {
+        match a {
+            EditorAction::Save => self.save(false, window, cx),
+            EditorAction::Find => self.open_find(false, window, cx),
+            EditorAction::Replace => self.open_find(true, window, cx),
+            EditorAction::GotoLine => self.open_goto(window, cx),
+            _ => {}
+        }
+    }
+
+    /// Ctrl+S. Sem `force`, recusa se o disco mudou (pergunta).
+    pub(super) fn save(&mut self, force: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(ed) = self.editor().cloned() else {
+            return;
+        };
+        if self.read_only.is_some() {
+            return;
+        }
+        let text = ed.read(cx).text();
+        match file::save(&self.path, &text, self.stamp.as_ref(), force) {
+            Ok(stamp) => {
+                self.stamp = Some(stamp);
+                self.notice = None;
+                ed.update(cx, |e, cx| e.mark_saved(cx));
+                self.sync_modified(cx);
+                self.refresh_marks(cx);
+                if self.close_after_save {
+                    cx.emit(TabEvent::Close);
+                }
+            }
+            Err(FileError::Changed) => self.notice = Some(Notice::SaveConflict),
+            Err(e) => self.notice = Some(Notice::Info(format!("Não salvou: {e}").into())),
+        }
+        let _ = window;
+        cx.notify();
+    }
+
+    /// Relê do disco (descarta o que não foi salvo; dá para desfazer).
+    pub(super) fn reload(&mut self, cx: &mut Context<Self>) {
+        let Some(ed) = self.editor().cloned() else {
+            return;
+        };
+        match file::load(&self.path) {
+            Ok(Loaded::Text { text, stamp, .. }) => {
+                self.stamp = Some(stamp);
+                ed.update(cx, |e, cx| {
+                    e.set_text(&text, cx);
+                    e.mark_saved(cx);
+                });
+                self.notice = None;
+                self.sync_modified(cx);
+                self.refresh_marks(cx);
+            }
+            Ok(_) => {
+                self.notice = Some(Notice::Info(
+                    "O arquivo virou binário ou grande demais.".into(),
+                ))
+            }
+            Err(e) => self.notice = Some(Notice::Info(format!("{e}").into())),
+        }
+        cx.notify();
+    }
+
+    /// Vigia a pasta do arquivo (o `rename` de quem salva troca o inode).
+    pub(super) fn start_watch(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(dir) = self.path.parent() else {
+            return;
+        };
+        let (watcher, rx) = match crate::notes::watch::watch(dir) {
+            Ok(pair) => pair,
+            Err(e) => {
+                tracing::warn!(error = %e, "editor: sem vigia do arquivo");
+                return;
+            }
+        };
+        let task = cx.spawn_in(window, async move |this, cx| {
+            while rx.recv().await.is_ok() {
+                cx.background_executor().timer(DISK_DEBOUNCE).await;
+                while rx.try_recv().is_ok() {}
+                if this.update_in(cx, |t, _, cx| t.on_disk(cx)).is_err() {
+                    break;
+                }
+            }
+        });
+        self._watch = Some((watcher, task));
+    }
+
+    /// Algo mudou na pasta: se foi o arquivo, recarrega ou avisa.
+    fn on_disk(&mut self, cx: &mut Context<Self>) {
+        let Some(stamp) = self.stamp else { return };
+        match file::unchanged(&self.path, &stamp) {
+            Ok(true) => {}
+            Ok(false) if self.modified => self.notice = Some(Notice::DiskChanged),
+            Ok(false) => self.reload(cx),
+            Err(FileError::Missing) => {
+                self.notice = Some(Notice::Info("O arquivo foi apagado ou movido.".into()));
+            }
+            Err(_) => {}
+        }
+        if self.diff.is_some() {
+            self.refresh_marks(cx);
+        }
+        cx.notify();
+    }
+
+    /// Marcas do git na margem (numa tarefa de fundo).
+    pub(super) fn refresh_marks(&mut self, cx: &mut Context<Self>) {
+        let Some(ed) = self.editor().cloned() else {
+            return;
+        };
+        let path = self.path.clone();
+        let task = cx.background_spawn(async move {
+            super::changes::load(&path)
+                .and_then(|c| c.diff)
+                .map(|d| super::changes::marks(&d))
+                .unwrap_or_default()
+        });
+        cx.spawn(async move |_, cx| {
+            let marks = task.await;
+            ed.update(cx, |e, cx| e.set_marks(marks, cx));
+        })
+        .detach();
+    }
+
+    /// Cabeçalho: caminho, ●, botões e a linha de status.
+    pub(super) fn header(&self, status: String, cx: &mut Context<Self>) -> AnyElement {
+        let dot = if self.modified { "● " } else { "" };
+        let ready = matches!(self.body, Body::Ready(_));
+        let wrap = self.editor().is_some_and(|e| e.read(cx).wraps());
+        let mut row = div()
+            .flex()
+            .items_center()
+            .gap(px(4.0))
+            .px(px(8.0))
+            .py(px(3.0))
+            .border_b_1()
+            .border_color(rgba_color(BORDER))
+            .text_size(px(12.0))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .text_color(rgba_color(TEXT))
+                    .child(SharedString::from(format!("{dot}{}", self.path.display()))),
+            )
+            .child(div().text_color(rgba_color(TEXT_DIM)).child(status));
+        if ready {
+            row = row
+                .child(
+                    button("ed-wrap", if wrap { "Quebra ✓" } else { "Quebra" }).on_click(
+                        cx.listener(|t, _, _, cx| {
+                            if let Some(ed) = t.editor() {
+                                ed.update(cx, |e, cx| e.set_wrap(!e.wraps(), cx));
+                            }
+                        }),
+                    ),
+                )
+                .child(
+                    button("ed-diff", "Ver mudanças")
+                        .on_click(cx.listener(|t, _, w, cx| t.toggle_diff(w, cx))),
+                )
+                .child(
+                    button("ed-save", "Salvar")
+                        .on_click(cx.listener(|t, _, w, cx| t.save(false, w, cx))),
+                );
+        }
+        row.into_any_element()
+    }
+
+    fn press(&mut self, b: Press, window: &mut Window, cx: &mut Context<Self>) {
+        match b {
+            Press::Reload => self.reload(cx),
+            Press::Overwrite => self.save(true, window, cx),
+            Press::SaveClose => {
+                self.close_after_save = true;
+                self.save(false, window, cx);
+            }
+            Press::Discard => cx.emit(TabEvent::Close),
+            Press::Dismiss => {
+                self.notice = None;
+                cx.notify();
+            }
+        }
+    }
+
+    /// O aviso aberto, com os botões dele.
+    pub(super) fn notice_bar(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let notice = self.notice.as_ref()?;
+        let (text, buttons): (SharedString, &[(&str, Press)]) = match notice {
+            Notice::DiskChanged => (
+                "O arquivo mudou no disco e você tem mudanças não salvas.".into(),
+                &[
+                    ("Recarregar (perde as suas)", Press::Reload),
+                    ("Manter as minhas", Press::Dismiss),
+                ],
+            ),
+            Notice::SaveConflict => (
+                "O arquivo mudou no disco depois que foi aberto.".into(),
+                &[
+                    ("Sobrescrever", Press::Overwrite),
+                    ("Recarregar", Press::Reload),
+                    ("Cancelar", Press::Dismiss),
+                ],
+            ),
+            Notice::AskClose => (
+                "Fechar sem salvar?".into(),
+                &[
+                    ("Salvar e fechar", Press::SaveClose),
+                    ("Descartar", Press::Discard),
+                    ("Cancelar", Press::Dismiss),
+                ],
+            ),
+            Notice::Info(t) => (t.clone(), &[("OK", Press::Dismiss)]),
+        };
+        let bar = div()
+            .flex()
+            .items_center()
+            .gap(px(6.0))
+            .px(px(10.0))
+            .py(px(4.0))
+            .bg(rgba_color(0xf59e_0b26))
+            .text_size(px(12.0))
+            .text_color(rgba_color(TEXT))
+            .child(text)
+            .child(div().flex_1())
+            .children(buttons.iter().enumerate().map(|(i, &(label, b))| {
+                button(("notice", i), label)
+                    .on_click(cx.listener(move |t, _, w, cx| t.press(b, w, cx)))
+            }));
+        Some(bar.into_any_element())
+    }
+}
+
+/// Botões dos avisos.
+#[derive(Debug, Clone, Copy)]
+enum Press {
+    Reload,
+    Overwrite,
+    SaveClose,
+    Discard,
+    Dismiss,
+}

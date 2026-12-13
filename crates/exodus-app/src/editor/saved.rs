@@ -47,7 +47,7 @@ pub fn load(file: &Path) -> Vec<SavedTab> {
         return Vec::new();
     };
     let Ok(v) = serde_json::from_str::<Value>(&text) else {
-        tracing::warn!("lista de editores ilegível; começando vazia");
+        tracing::warn!("lista das abas de editor ilegível; começando vazia");
         return Vec::new();
     };
     v.get("tabs")
