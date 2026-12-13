@@ -35,6 +35,8 @@ pub struct BusNote {
     pub urgency: u8,
     /// Expiração em ms (-1 = padrão do servidor, 0 = nunca).
     pub expire_ms: i32,
+    /// Sem som (`[notifications] sound = false`: dica `suppress-sound`).
+    pub silent: bool,
 }
 
 /// O transporte das notificações e do contador da dock.
@@ -54,6 +56,7 @@ pub struct NotifyCenter<B: DesktopBus> {
     by_tab: HashMap<TabKey, (u32, NotifyKind)>,
     by_id: HashMap<u32, TabKey>,
     count: Option<usize>,
+    silent: bool,
 }
 
 /// Texto do motivo de `blocked`.
@@ -91,7 +94,7 @@ pub fn note_text(n: &Notification, place: &str) -> (String, String) {
 }
 
 /// A notificação de `n`; `blocked` é residente, crítica e não expira.
-fn bus_note(n: &Notification, place: &str, replaces_id: u32) -> BusNote {
+fn bus_note(n: &Notification, place: &str, replaces_id: u32, silent: bool) -> BusNote {
     let (summary, body) = note_text(n, place);
     let blocked = matches!(n.kind, NotifyKind::Blocked(_));
     BusNote {
@@ -105,6 +108,7 @@ fn bus_note(n: &Notification, place: &str, replaces_id: u32) -> BusNote {
         resident: blocked,
         urgency: if blocked { 2 } else { 1 },
         expire_ms: if blocked { 0 } else { -1 },
+        silent,
     }
 }
 
@@ -116,7 +120,13 @@ impl<B: DesktopBus> NotifyCenter<B> {
             by_tab: HashMap::new(),
             by_id: HashMap::new(),
             count: None,
+            silent: false,
         }
+    }
+
+    /// Liga ou desliga o som das próximas notificações.
+    pub fn set_silent(&mut self, silent: bool) {
+        self.silent = silent;
     }
 
     /// O transporte (para os testes olharem o dublê).
@@ -131,7 +141,7 @@ impl<B: DesktopBus> NotifyCenter<B> {
         let side = matches!(n.kind, NotifyKind::Bell | NotifyKind::Desktop);
         let keep_blocked = side && matches!(current, Some((_, NotifyKind::Blocked(_))));
         let replaces_id = current.filter(|_| !keep_blocked).map_or(0, |(id, _)| id);
-        let note = bus_note(n, place, replaces_id);
+        let note = bus_note(n, place, replaces_id, self.silent);
         match self.bus.notify(&note) {
             Ok(_) if keep_blocked => {}
             Ok(id) => {

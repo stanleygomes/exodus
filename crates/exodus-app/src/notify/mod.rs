@@ -31,6 +31,8 @@ pub enum Cmd {
     Invoked(u32, String),
     /// `NotificationClosed` (ID).
     Closed(u32),
+    /// Som ligado (`true`) ou não nas próximas.
+    Sound(bool),
 }
 
 /// Ponta da UI: manda comandos e não espera nada.
@@ -96,6 +98,7 @@ pub fn apply<B: DesktopBus>(center: &mut NotifyCenter<B>, cmd: Cmd) -> Option<Ta
         Cmd::Count(n) => center.set_count(n),
         Cmd::Invoked(id, action) => return center.invoked(id, &action),
         Cmd::Closed(id) => center.closed(id),
+        Cmd::Sound(on) => center.set_silent(!on),
     }
     None
 }

@@ -86,6 +86,9 @@ impl DesktopBus for ZbusBus {
         if note.resident {
             hints.insert("resident", Value::from(true));
         }
+        if note.silent {
+            hints.insert("suppress-sound", Value::from(true));
+        }
         let body = (
             "Exodus",
             note.replaces_id,
