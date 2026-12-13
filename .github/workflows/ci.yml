@@ -1,0 +1,43 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+  ZIG_VERSION: 0.17.1
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Bibliotecas do sistema (GPUI)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
+            libvulkan-dev libfontconfig-dev libfreetype-dev libssl-dev \
+            libdbus-1-dev libx11-xcb-dev libxcb1-dev
+
+      - name: Zig
+        run: |
+          curl -fsSL "https://ziglang.org/download/${ZIG_VERSION}/zig-x86_64-linux-${ZIG_VERSION}.tar.xz" -o zig.tar.xz
+          mkdir -p "$HOME/.local/zig"
+          tar -xJf zig.tar.xz -C "$HOME/.local/zig" --strip-components=1
+          "$HOME/.local/zig/zig" version
+
+      - name: Rust (rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Ferramentas (deny, machete, typos)
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny,cargo-machete,typos-cli
+
+      - run: make check
