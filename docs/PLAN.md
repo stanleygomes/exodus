@@ -231,9 +231,18 @@ pasta do terminal, ou a própria pasta).
 | 7 | Árvore com status do git e menu mínimo (copiar caminho/relativo, nova aba aqui, abrir no gerenciador, renomear, apagar, novo) | aprovado |
 | 8 | Buscar texto nos arquivos (ripgrep), agrupado por arquivo, clique abre na linha | aprovado |
 | 2 | "O que o agente mexeu" | **fora**: o painel Git já mostra; sem git, mudança não importa |
-| — | Abas de editor | **em discussão** |
+| — | Abas de editor | **sem abas de editor nativas** (decidido): ver abaixo |
 
 Fora de propósito: LSP, autocomplete, extensões, minimapa, config de editor.
+
+Abas de editor (decidido: **A + B**):
+- **B — olhar**: uma prévia só no painel direito; clicar troca o arquivo, com
+  voltar/avançar; "fixar" mantém um aberto.
+- **A — editar**: "Editar" cria uma aba de terminal normal com `$EDITOR arquivo`
+  na pasta certa. A aba é do Rex: aparece e continua no Mac e no iPhone.
+- Abas de editor nativas ficam fora: só existiriam nesta máquina (quebram a
+  sincronização do Rex) e exigiriam manter um editor. Se fizer falta editar sem
+  editor de terminal, primeiro um modo "editar" mínimo dentro da prévia.
 
 Desempenho do item 3 (várias pastas abertas):
 - Indexa **só o projeto da aba focada**, sob demanda (primeira busca), não
