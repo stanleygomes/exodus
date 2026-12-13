@@ -95,7 +95,8 @@ impl Root {
             Section::Sessions => self.prefs = SortPrefs::from_config(&self.config.sessions),
             Section::Power => self.sync_power(cx),
             Section::Panel => self.panel_config_changed(),
-            Section::Tabs | Section::Notifications | Section::Hosts => {}
+            Section::Hosts => self.rename_local(cx),
+            Section::Tabs | Section::Notifications => {}
         }
     }
 

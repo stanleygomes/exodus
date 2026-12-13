@@ -11,6 +11,7 @@ use gpui::{
 };
 
 use super::{SettingsWindow, WARN};
+use crate::app::LOCAL_HOST;
 use crate::app::theme::{self, ACCENT, BORDER, TEXT_DIM};
 use crate::settings::host_form::{Field, HostForm, HostLine, LineKind, Mode, Tone};
 use crate::settings::hosts::HostDirectory;
@@ -85,7 +86,10 @@ impl SettingsWindow {
             .child(dot(color))
             .child(dim(line.status.clone()));
         let actions = match line.kind {
-            LineKind::Local => vec![dim("esta máquina").into_any_element()],
+            LineKind::Local => vec![
+                dim("esta máquina").into_any_element(),
+                self.rename_button(line, cx),
+            ],
             LineKind::Declared => vec![dim("somente leitura").into_any_element()],
             LineKind::Remote => self.row_actions(line, cx),
         };
@@ -100,15 +104,20 @@ impl SettingsWindow {
         row(line.label.clone(), Some(line.address.clone()), control)
     }
 
-    fn row_actions(&self, line: &HostLine, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    /// "Renomear": abre o formulário só com o nome, já preenchido.
+    fn rename_button(&self, line: &HostLine, cx: &mut Context<Self>) -> AnyElement {
         let (id, label) = (line.id.clone(), line.label.clone());
-        let rename = small_button(
+        small_button(
             SharedString::from(format!("rename:{id}")),
             "Renomear",
             self.click(cx, move |w, _| {
                 w.form = Some(HostForm::rename(&id, &label));
             }),
-        );
+        )
+    }
+
+    fn row_actions(&self, line: &HostLine, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let rename = self.rename_button(line, cx);
         let id = line.id.clone();
         let asking = self.confirm_remove.as_deref() == Some(id.as_str());
         let remove = small_button(
@@ -145,9 +154,11 @@ impl SettingsWindow {
             Mode::Add => "Nome",
             Mode::Rename(_) => "Novo nome",
         };
+        let hint = (form.mode == Mode::Rename(LOCAL_HOST.to_owned()))
+            .then(|| "desta máquina, só neste Exodus; vazio = o nome do sistema".into());
         let mut rows = vec![row(
             title,
-            None,
+            hint,
             self.field(form, Field::Label, "studio", cx),
         )];
         if form.has_endpoints() {
@@ -263,6 +274,19 @@ impl SettingsWindow {
     }
 
     fn submit_form(&mut self, cx: &mut Context<Self>) {
+        if let Some(form) = self
+            .form
+            .take_if(|f| f.mode == Mode::Rename(LOCAL_HOST.to_owned()))
+        {
+            // O Rex não tem nome para o próprio server: fica no config
+            // (`[hosts] this_machine_label`), só a seção.
+            let label = form.label.trim().to_owned();
+            self.live.update(cx, |l, cx| {
+                l.edit(|c| c.hosts.this_machine_label = label, cx)
+            });
+            cx.notify();
+            return;
+        }
         let sync = self.hosts.read(cx).sync().clone();
         let Some(form) = &mut self.form else { return };
         if let Some(edit) = form.submit(&sync) {

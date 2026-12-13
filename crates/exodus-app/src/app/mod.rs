@@ -140,7 +140,7 @@ impl Root {
         let Boot { bench, .. } = boot;
         let config = live.read(cx).config().clone();
         let mut ws = Workspace::new();
-        ws.add_host(LOCAL_HOST, &local_label());
+        ws.add_host(LOCAL_HOST, &local_label(&config));
         let fleet = fleet::Fleet::new(config.hosts.clone(), cx);
         let mut root = Self {
             ws,
@@ -231,8 +231,13 @@ impl Root {
     }
 }
 
-/// Nome do host local (o da máquina).
-fn local_label() -> String {
+/// Nome do host local: o dado em Configurações › Hosts
+/// (`this_machine_label`) ou, vazio, o da máquina.
+fn local_label(config: &Config) -> String {
+    let named = config.hosts.this_machine_label.trim();
+    if !named.is_empty() {
+        return named.to_owned();
+    }
     std::fs::read_to_string("/etc/hostname")
         .ok()
         .map(|s| s.trim().to_owned())

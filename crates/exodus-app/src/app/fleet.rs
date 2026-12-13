@@ -179,7 +179,11 @@ impl Root {
 
     /// A lista mudou: grava o cache, ajusta as conexões e as telas.
     fn hosts_updated(&mut self, cx: &mut Context<Self>) {
-        let cache = self.fleet.book.cache().clone();
+        let mut cache = self.fleet.book.cache().clone();
+        // O nome desta máquina não vem do Rex: fica o do config.
+        cache
+            .this_machine_label
+            .clone_from(&self.config.hosts.this_machine_label);
         if self.live.read(cx).config().hosts != cache {
             self.live
                 .update(cx, |l, cx| l.edit(|c| c.hosts = cache, cx));
@@ -270,6 +274,16 @@ impl Root {
             });
         })
         .detach();
+    }
+
+    /// `[hosts]` mudou: o nome desta máquina vale já na lateral, na
+    /// busca e na tela Hosts.
+    pub(super) fn rename_local(&mut self, cx: &mut Context<Self>) {
+        let label = super::local_label(&self.config);
+        if self.ws.host(LOCAL_HOST).is_some_and(|h| h.label != label) {
+            self.ws.rename_host(LOCAL_HOST, &label);
+            self.sync_directory(cx);
+        }
     }
 
     /// Linhas da tela Hosts, na ordem da lateral.

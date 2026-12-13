@@ -139,11 +139,13 @@ fn gravacoes_do_app_nao_apagam_edicoes_a_mao() {
             ..Host::default()
         }],
         hash: Some("h1".into()),
+        this_machine_label: "desktop".into(),
     };
     store.edit(|c| c.hosts = cache);
     let text = survived("hosts_changed");
     assert!(text.contains("width = 480") && text.contains("sort_tabs = \"name\""));
     assert!(text.contains("label = \"vps\""), "{text}");
+    assert!(text.contains("this_machine_label = \"desktop\""), "{text}");
 
     // Edição à mão em outra seção logo antes de uma gravação do app.
     std::fs::write(
