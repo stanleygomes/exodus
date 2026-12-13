@@ -90,14 +90,20 @@ pub fn save(file: &Path, tabs: &[SavedTab]) -> std::io::Result<()> {
     std::fs::rename(&tmp, file)
 }
 
-/// Põe no modelo as abas guardadas cuja sessão já existe (tirando-as de
-/// `pending`); as outras esperam. Não lê nenhum arquivo.
+/// Põe no modelo as abas guardadas cuja sessão já tem as abas do Rex
+/// (sem elas a posição se perderia), tirando-as de `pending`; as outras
+/// esperam. Não lê nenhum arquivo.
 pub fn restore(ws: &mut Workspace, pending: &mut Vec<SavedTab>) -> Vec<TabKey> {
     let mut placed = Vec::new();
     pending.sort_by_key(|t| t.pos);
     pending.retain(|t| {
         let session = SessionId(t.session.clone());
-        if ws.session(&t.host, &session).is_none() {
+        let ready = ws.session(&t.host, &session).is_some_and(|s| {
+            s.tabs
+                .iter()
+                .any(|t| t.kind == crate::workspace::TabKind::Terminal)
+        });
+        if !ready {
             return true;
         }
         let home = std::env::var("HOME").ok();
@@ -174,17 +180,33 @@ mod tests {
     fn restaura_na_sessao_e_espera_a_que_falta() {
         let mut ws = Workspace::new();
         ws.add_host("local", "local");
-        let summary = exodus_proto::SessionSummary {
-            session_id: SessionId("session:a".into()),
-            label: "a".into(),
-        };
-        let _ = ws.set_sessions("local", &[summary]);
-        let mut pending = vec![tab(0, "session:a"), tab(1, "session:sumiu")];
+        let view: exodus_proto::SessionView = serde_json::from_value(json!({
+            "revision": 1, "session_id": "session:a", "label": "a",
+            "active_window_id": null,
+            "windows": [
+                { "window_id": "window:1", "label": "", "focused_block_id": "block:1", "layers": [] },
+                { "window_id": "window:2", "label": "", "focused_block_id": "block:2", "layers": [] },
+            ],
+        }))
+        .unwrap();
+        let mut pending = vec![tab(1, "session:a")];
+        assert!(
+            restore(&mut ws, &mut pending).is_empty(),
+            "sem as abas do Rex, espera"
+        );
+        let _ = ws.apply_view("local", &view);
+        pending.push(tab(1, "session:sumiu"));
         let placed = restore(&mut ws, &mut pending);
         assert_eq!(placed.len(), 1);
         assert_eq!(pending.len(), 1, "a da sessão ausente espera");
         let editors = ws.editors();
-        assert_eq!(editors[0].1, "/tmp/x/0.rs");
+        assert_eq!(
+            (editors[0].1.as_str(), editors[0].2),
+            ("/tmp/x/1.rs", 1),
+            "na posição salva"
+        );
+        let _ = ws.apply_view("local", &view);
+        assert_eq!(ws.editors()[0].2, 1, "view nova mantém a posição");
         let snap = snapshot(&ws, &pending, |_| Some(3), &[]);
         assert_eq!(snap.len(), 2);
         assert_eq!(snap[0].line, 3);
