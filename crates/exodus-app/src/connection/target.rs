@@ -1,6 +1,6 @@
 //! Qual sessão e qual bloco a janela mostra.
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 use exodus_proto::{BlockId, Control, SessionId, SessionSummary, SessionView, shell_layout};
 use serde_json::Value;
 
@@ -18,6 +18,18 @@ pub struct Target {
     pub label: String,
 }
 
+/// A sessão (ou o terminal dela) não existe no server.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Gone(pub String);
+
+impl std::fmt::Display for Gone {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for Gone {}
+
 /// Como achar a sessão.
 #[derive(Debug, Clone, Default)]
 pub struct Pick {
@@ -34,15 +46,14 @@ pub async fn open(control: &Control, pick: &Pick) -> Result<Target> {
     let session = match choose(&sessions, pick.session.as_deref()) {
         Some(s) => s.clone(),
         None if pick.session.is_some() => {
-            anyhow::bail!(
-                "sessão não encontrada: {}",
-                pick.session.as_deref().unwrap_or("")
-            )
+            let wanted = pick.session.as_deref().unwrap_or("");
+            return Err(Gone(format!("sessão não encontrada: {wanted}")).into());
         }
         None => create(control, pick).await?,
     };
     let attached = control.attach(&session.session_id).await?;
-    let block = focused_block(&attached.view).context("a sessão não tem terminal")?;
+    let block = focused_block(&attached.view)
+        .ok_or_else(|| Gone("a sessão não tem terminal".to_owned()))?;
     Ok(Target {
         session: session.session_id,
         block,
