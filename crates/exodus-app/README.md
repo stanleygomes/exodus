@@ -232,7 +232,8 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   na sessão de onde veio, logo depois da aba de origem, com o ícone da
   linguagem; arquivo já aberto na sessão só ganha o foco.
 - **Lista salva** em `~/.local/state/exodus/editors.json` (sessão,
-  posição, caminho, linha do cursor), gravada ao abrir/fechar e ao sair.
+  posição, caminho, linha do cursor), gravada ao abrir/fechar e ao sair;
+  arquivo ilegível vira `editors.json.bak` antes da próxima gravação.
   Sessão que some (destruída, fora da lista, host removido) não leva as
   abas de editor: vão para outra sessão do mesmo host (a vista, com o ●,
   segue a aba) ou esperam uma sessão do host, continuando na lista.
@@ -244,10 +245,15 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
 - **Arquivo:** binário (byte zero ou UTF-8 inválido) não abre; acima de
   20 MB abre só para ler (com aviso); acima de 256 MB não abre; sem
   permissão de escrita, só leitura. Gravar: temporário na mesma pasta com
-  as permissões do original + `rename` (link simbólico grava no destino).
+  nome aleatório e `create_new` (não segue link plantado), já com o modo
+  do original, dono e grupo por `fchown` quando dá, + `rename` (link
+  simbólico grava no destino). Atributos estendidos (xattr/ACL) não são
+  copiados (precisaria de dependência).
   Antes de gravar confere o carimbo (data, tamanho, hash): mudou no disco
-  → "Sobrescrever / Recarregar / Cancelar". Vigia (`notify`) a pasta: sem
-  edição local recarrega; com edição, avisa. Fechar com ● pergunta
+  → "Sobrescrever / Recarregar / Cancelar". Vigia (`notify`) a pasta:
+  espera o disco sossegar (150 ms, no máximo 1 s com escrita sem parar),
+  confere e relê numa tarefa de fundo; sem edição local troca o texto sem
+  histórico (log não enche a memória); com edição, avisa. Fechar com ● pergunta
   (Salvar e fechar / Descartar / Cancelar; cancelar o conflito desarma o
   fechar). Fechar a janela ou o app (×, Alt+F4, gerenciador de janelas)
   com alguma aba ● pergunta Salvar tudo / Descartar / Cancelar
@@ -255,13 +261,20 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   fica e mostra a aba com o aviso.
 - **Editar:** números de linha, linha atual, marcas do git na margem;
   várias seleções (Ctrl+D, Alt+clique; digitar, apagar, colar uma linha
-  por cursor); comentar (Ctrl+/, pela linguagem: linha ou bloco); mover e
-  duplicar linha (Alt+↑/↓, Shift+Alt+↑/↓); recuo automático (abre bloco
+  por cursor; colar segue as quebras CRLF/LF do arquivo; trocas de
+  cursores que se sobrepõem viram uma); comentar (Ctrl+/, pela
+  linguagem: linha ou bloco); mover e duplicar linha (Alt+↑/↓,
+  Shift+Alt+↑/↓; seleção de linhas inteiras segue o bloco); recuo automático (abre bloco
   depois de `{([`, `:` no Python); Tab/Shift+Tab em várias linhas;
   quebra opcional (Alt+Z, desligada no código); Ctrl+Home/End,
   Ctrl+←/→, Home inteligente, PgUp/PgDn; buscar/substituir (Ctrl+F/H, até
   100 mil ocorrências, maiúsculas opcionais; Substituir todas = um passo
-  do desfazer) e ir para linha (Ctrl+G, `linha[:col]`).
+  do desfazer; anda pelos pedaços da rope, sem copiar o texto; acima de
+  1 MB busca no fundo após 120 ms sem tecla; a lista se refaz quando o
+  texto muda e antes de substituir) e ir para linha (Ctrl+G,
+  `linha[:col]`). Desfazer: até 1000 passos e 32 MB; o passo que sai pelo
+  limite torna inalcançável o "salvo" de antes dele (não volta a parecer
+  limpo).
 - **Atalhos:** os do editor são ações `editor.*` do mapa do core
   (redefiníveis no `[keybindings]`, grupo "Editor" na tela Atalhos) e só
   valem com o foco no editor; os Ctrl+Shift da casca continuam vencendo.
@@ -270,7 +283,8 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   C/C++, Bash, JSON, YAML, TOML, Markdown, HTML, CSS, SQL
   (`tree-sitter-sequel`) e Dockerfile (`tree-sitter-containerfile`): os
   dois sem crate oficial. Cada gramática só é carregada quando abre o
-  primeiro arquivo da linguagem. Cada troca vira um `InputEdit` e o
+  primeiro arquivo da linguagem, numa tarefa de fundo junto com o
+  primeiro parse (até chegar, o texto aparece sem cor). Cada troca vira um `InputEdit` e o
   reparse é incremental (um por mudança, não por quadro); a consulta roda
   só nas linhas visíveis. Cores do tema do terminal em uso (paleta ANSI).
   Na sobreposição de capturas, o nó de dentro vence e, no mesmo nó, o
