@@ -9,8 +9,8 @@ use gpui::{
     prelude::FluentBuilder, px, rgb,
 };
 
-use super::actions::{Dragged, DropTarget};
 use super::chrome::{self, Side};
+use super::drag::{Dragged, DropTarget};
 use super::rows::{self, Ghost};
 use super::theme::{
     self, ACCENT, DIVIDER, GROUP_BG, HOVER, PILL_RADIUS, SELECTED, TEXT_DIM, WINDOW_BG,

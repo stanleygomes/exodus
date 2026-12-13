@@ -8,6 +8,7 @@ mod actions;
 mod card;
 mod chrome;
 mod confirm;
+mod drag;
 mod hub;
 pub mod keys;
 mod menu;
