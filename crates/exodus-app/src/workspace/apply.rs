@@ -8,7 +8,7 @@ use exodus_proto::{
     BlockEvent, BlockId, Event, SessionEvent, SessionId, SessionSummary, SessionView,
 };
 
-use super::agents::{AgentOutput, Signal, report};
+use super::agents::{Signal, report};
 use super::icons::{clean_pwd, foreground};
 use super::view::{empty_session, rebuild_tabs};
 use super::{Host, Tab, TabKey, Workspace};
@@ -272,37 +272,6 @@ impl Workspace {
         if let Some(dir) = find_tab_mut(hosts, key).and_then(|t| tab_cwd(t).map(str::to_owned)) {
             icons.invalidate(&key.host, &dir);
         }
-    }
-
-    fn set_app(&mut self, key: &TabKey, app: Option<String>) {
-        if let Some(tab) = find_tab_mut(&mut self.hosts, key) {
-            tab.app = app;
-        }
-    }
-
-    fn feed(&mut self, key: &TabKey, signal: Signal<'_>) {
-        let Self { hosts, agents, .. } = self;
-        if let Some(tab) = find_tab_mut(hosts, key) {
-            agents.feed(key, tab, signal);
-        }
-    }
-
-    /// Esquece no rastreador as abas que sumiram do modelo.
-    fn prune_agents(&mut self) {
-        let Self { hosts, agents, .. } = self;
-        agents.prune(|k| {
-            hosts
-                .iter()
-                .filter(|h| h.id == k.host)
-                .flat_map(|h| h.sessions.iter().filter(|s| s.id == k.session))
-                .any(|s| s.tabs.iter().any(|t| t.window == k.window))
-        });
-    }
-
-    /// O que a casca precisa fazer (notificar, retirar, gravar) desde a
-    /// última chamada.
-    pub fn take_agent_output(&mut self) -> AgentOutput {
-        self.agents.take_output()
     }
 
     /// O `ListDir` não saiu (host sem conexão): libera o pedido.

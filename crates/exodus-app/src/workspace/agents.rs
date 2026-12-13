@@ -13,6 +13,7 @@ use exodus_core::agents::{
 use exodus_proto::event::block::ProgramStatusRecord;
 use exodus_proto::{SessionId, WindowId};
 
+use super::apply::find_tab_mut;
 use super::order::{SortPrefs, session_order, tab_order};
 use super::{AgentState, Tab, TabKey};
 
@@ -268,6 +269,37 @@ impl Agents {
 }
 
 impl super::Workspace {
+    pub(super) fn set_app(&mut self, key: &TabKey, app: Option<String>) {
+        if let Some(tab) = find_tab_mut(&mut self.hosts, key) {
+            tab.app = app;
+        }
+    }
+
+    pub(super) fn feed(&mut self, key: &TabKey, signal: Signal<'_>) {
+        let Self { hosts, agents, .. } = self;
+        if let Some(tab) = find_tab_mut(hosts, key) {
+            agents.feed(key, tab, signal);
+        }
+    }
+
+    /// Esquece no rastreador as abas que sumiram do modelo.
+    pub(super) fn prune_agents(&mut self) {
+        let Self { hosts, agents, .. } = self;
+        agents.prune(|k| {
+            hosts
+                .iter()
+                .filter(|h| h.id == k.host)
+                .flat_map(|h| h.sessions.iter().filter(|s| s.id == k.session))
+                .any(|s| s.tabs.iter().any(|t| t.window == k.window))
+        });
+    }
+
+    /// O que a casca precisa fazer (notificar, retirar, gravar) desde a
+    /// última chamada.
+    pub fn take_agent_output(&mut self) -> AgentOutput {
+        self.agents.take_output()
+    }
+
     /// Modelo vazio com outro relógio para os agentes (testes).
     #[must_use]
     pub fn with_agent_clock(clock: ManualClock) -> Self {
