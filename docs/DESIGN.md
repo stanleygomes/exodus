@@ -320,10 +320,11 @@ enquanto o Exodus está aberto (o servidor não guarda passado).
 
 Acontece com frequência; tem de ser impossível não ver e rápido de resolver.
 
-1. **Linha da aba**: selo laranja com o motivo ("pergunta" / "permissão" /
-   "login") e, numa segunda linha em laranja, a `msg` do agente e a espera
-   ("Posso rodar cargo test? · há 4 min"), como no `mockup-v1.html`: numa linha
-   só, a pergunta não cabia ao lado do nome e do selo.
+1. **Linha da aba**: a `msg` do agente vira o **nome da linha**, sem
+   caminho ("Allow pnpm db:migrate?", como no Rex para Mac e iOS; dono,
+   2026-12-14), com o selo laranja do motivo ("pergunta" / "permissão" /
+   "login") à direita. Sem `msg`, o nome de sempre. Antes era uma segunda
+   linha laranja embaixo do nome.
 2. **Topo da lateral**: "N precisam de você"; clique vai para a primeira.
 3. **Ctrl+Shift+J** (`agent.next_waiting`): vai para a próxima aba em
    `blocked`, em qualquer sessão/host; repetir percorre as demais.
@@ -331,7 +332,7 @@ Acontece com frequência; tem de ser impossível não ver e rápido de resolver.
    suportado pela dock do Ubuntu e Dash to Dock; sem suporte = nada).
 5. **Notificação com ação "Abrir"** que foca a aba; residente até responder e
    retirada sozinha quando o agente sai de `blocked`.
-6. **Tempo esperando** ("esperando há 4 min") na linha da aba.
+6. **Tempo esperando** ("esperando há 4 min") na dica da linha.
 
 Tudo por evento, sem polling.
 

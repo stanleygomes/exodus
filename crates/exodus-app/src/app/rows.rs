@@ -13,7 +13,7 @@ use super::agents::DOTS_STEP_MS;
 use super::theme::{self, TEXT, TEXT_DIM};
 use crate::notify::center::block_reason;
 use crate::workspace::order::{display_name, titled};
-use crate::workspace::{AgentState, Tab, TabKind, elapsed};
+use crate::workspace::{AgentState, Tab, TabKind};
 
 /// Laranja de `blocked`, verde de `done`, vermelho de `error`.
 pub(super) const ORANGE: u32 = 0xf59e_0bff;
@@ -90,33 +90,14 @@ pub(super) fn secondary(tab: &Tab) -> String {
     compact_path(&tab.detection.path)
 }
 
-/// Segunda linha de quem está em `blocked`: a `msg` do agente (ou o
-/// título) e há quanto tempo espera, em laranja (DESIGN "Agente
-/// esperando resposta"). `None` fora de `blocked`.
-fn waiting_line(tab: &Tab, now_ms: i64) -> Option<Div> {
+/// A pergunta de quem está em `blocked` (a `msg` do agente), que vira o
+/// nome da linha, como no Rex ("Allow pnpm db:migrate?"; dono,
+/// 2026-12-14). Sem `msg`, a linha fica como está.
+fn question(tab: &Tab) -> Option<String> {
     if tab.agent != Some(AgentState::Blocked) {
         return None;
     }
-    let info = &tab.agent_info;
-    let msg = info
-        .msg
-        .clone()
-        .filter(|m| !m.is_empty())
-        .unwrap_or_else(|| secondary(tab));
-    let ago = info.since_ms.map(|t| elapsed::ago(now_ms - t));
-    let text = match ago {
-        Some(ago) if msg.is_empty() => ago,
-        Some(ago) => format!("{msg} · {ago}"),
-        None => msg,
-    };
-    Some(
-        div()
-            .min_w_0()
-            .truncate()
-            .text_size(px(12.0))
-            .text_color(theme::color(ORANGE_TEXT))
-            .child(text),
-    )
+    tab.agent_info.msg.clone().filter(|m| !m.trim().is_empty())
 }
 
 /// A linha do problema da conexão (laranja, uma linha).
@@ -140,8 +121,8 @@ fn compact_path(path: &str) -> String {
 
 /// Conteúdo da linha da aba (sem interação; quem chama põe clique,
 /// arrastar e o fundo de selecionada): ícone · nome · texto apagado. Em
-/// `blocked`, duas linhas: nome e selo; embaixo a pergunta e a espera.
-/// `problem` (conexão caída, programa que saiu) vira uma linha embaixo,
+/// `blocked`, a pergunta do agente no lugar do nome e sem caminho; a
+/// espera fica na dica. `problem` (conexão caída, programa que saiu) vira uma linha embaixo,
 /// só quando há.
 pub(super) fn tab_line(
     tab: &Tab,
@@ -149,19 +130,23 @@ pub(super) fn tab_line(
     hover_group: SharedString,
     problem: Option<String>,
 ) -> Div {
-    let waiting = waiting_line(tab, now_ms);
-    // Título como nome ocupa a linha toda; nome curto deixa espaço ao
-    // caminho.
+    let question = question(tab);
+    // Título ou pergunta como nome ocupa a linha toda; nome curto deixa
+    // espaço ao caminho.
+    let long = question.is_some() || titled(tab);
+    let text = question
+        .clone()
+        .unwrap_or_else(|| display_name(tab).to_owned());
     let name = div()
         .truncate()
         .map(|d| {
-            if titled(tab) {
+            if long {
                 d.min_w_0().flex_shrink_1()
             } else {
                 d.flex_none().max_w(px(140.0))
             }
         })
-        .child(display_name(tab).to_owned());
+        .child(text);
     let marks = div()
         .flex_none()
         .flex()
@@ -184,7 +169,7 @@ pub(super) fn tab_line(
                 .truncate()
                 .text_size(px(12.5))
                 .text_color(theme::color(TEXT_DIM))
-                .when(waiting.is_none(), |d| d.child(secondary(tab))),
+                .when(question.is_none(), |d| d.child(secondary(tab))),
         )
         .child(marks);
     div()
@@ -202,7 +187,6 @@ pub(super) fn tab_line(
                 .flex()
                 .flex_col()
                 .child(first)
-                .children(waiting)
                 .children(problem.map(problem_line)),
         )
 }
