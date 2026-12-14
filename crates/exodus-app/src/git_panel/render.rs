@@ -14,7 +14,7 @@ use super::target::Place;
 use super::ui::{self, button, c, dim};
 use super::view::{GitView, Screen, Tab};
 use crate::app::theme::{BORDER, SELECTED, TEXT, TEXT_DIM};
-use exodus_core::git::PullMode;
+use exodus_core::git::InProgress;
 
 impl GitView {
     fn empty(title: &str, hint: impl Into<SharedString>) -> AnyElement {
@@ -69,18 +69,15 @@ impl GitView {
             .into_any_element()
     }
 
+    /// A branch (clique troca) e o quanto ela está à frente/atrás. Sem
+    /// fetch/pull/push: enviar é o botão azul da caixa do commit (dono,
+    /// 2026-12-14).
     fn sync_bar(&self, cx: &mut Context<Self>) -> AnyElement {
         let branch = self.status.as_ref().map(|s| &s.branch);
         let name = branch
             .and_then(|b| b.head.clone())
             .unwrap_or_else(|| t!("git.detached").to_owned());
         let (ahead, behind) = branch.map_or((0, 0), |b| (b.ahead, b.behind));
-        let has_upstream = branch.is_some_and(|b| b.upstream.is_some());
-        let push_label = if has_upstream {
-            t!("git.push")
-        } else {
-            t!("git.publish")
-        };
         div()
             .h(px(32.0))
             .flex_none()
@@ -97,20 +94,46 @@ impl GitView {
             .when(behind > 0, |d| d.child(dim(format!("↓{behind}"))))
             .child(div().flex_1())
             .when_some(self.busy, |d, label| d.child(dim(label)))
-            .child(
-                button("git-fetch", t!("git.fetch"))
-                    .on_press(cx.listener(|v, _, _, cx| v.run_op(Op::Fetch, cx))),
-            )
-            .when(has_upstream, |d| {
-                d.child(button("git-pull", t!("git.pull")).on_press(
-                    cx.listener(|v, _, _, cx| v.run_op(Op::Pull(PullMode::FastForwardOnly), cx)),
-                ))
-            })
-            .child(
-                button("git-push", push_label)
-                    .on_press(cx.listener(|v, _, _, cx| v.run_op(Op::Push, cx))),
-            )
             .into_any_element()
+    }
+
+    /// Rebase/merge parado num conflito: continuar (sem conflito aberto)
+    /// ou abortar.
+    fn in_progress_banner(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let op = self.in_progress?;
+        let title = match op {
+            InProgress::Rebase => t!("git.in_progress_rebase"),
+            InProgress::Merge => t!("git.in_progress_merge"),
+        };
+        let open = self
+            .status
+            .as_ref()
+            .is_some_and(|s| !s.conflicts.is_empty());
+        let actions = div()
+            .flex()
+            .gap(px(4.0))
+            .child(
+                ui::primary("git-continue", t!("git.continue"), !open).on_press(cx.listener(
+                    move |v, _, _, cx| {
+                        if !open {
+                            v.run_op(Op::Continue(op), cx);
+                        }
+                    },
+                )),
+            )
+            .child(
+                button("git-abort", t!("git.abort"))
+                    .on_press(cx.listener(move |v, _, _, cx| v.run_op(Op::Abort(op), cx))),
+            );
+        Some(
+            banner(
+                ui::CONFIRM_BG,
+                title.to_owned(),
+                Some(t!("git.in_progress_detail").to_owned()),
+            )
+            .child(actions)
+            .into_any_element(),
+        )
     }
 
     fn tab_button(&self, tab: Tab, label: String, cx: &mut Context<Self>) -> AnyElement {
@@ -274,6 +297,7 @@ impl Render for GitView {
                 return root
                     .child(self.origin_bar())
                     .child(self.sync_bar(cx))
+                    .children(self.in_progress_banner(cx))
                     .child(self.tabs(cx))
                     .children(self.banners(cx))
                     .child(div().flex_1().min_h_0().child(body));

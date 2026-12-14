@@ -93,6 +93,7 @@ impl GitView {
         };
         tracing::debug!(files = super::groups::total(&snap.status), "git: status");
         self.set_status(snap.status);
+        self.in_progress = snap.in_progress;
         if let Some(stashes) = snap.stashes {
             self.set_stashes(stashes);
         }
@@ -179,6 +180,7 @@ impl GitView {
             }
             Op::StashPush { .. } => self.stash_field.update(cx, |f, cx| f.reset("", cx)),
             Op::Push => self.notice = Some(t!("git.done.push").into()),
+            Op::Sync => self.notice = Some(t!("git.done.sync").into()),
             Op::Fetch => self.notice = Some(t!("git.done.fetch").into()),
             Op::Pull(_) => self.notice = Some(t!("git.done.pull").into()),
             Op::Switch { .. } | Op::CreateBranch(_) | Op::RenameBranch { .. } => {
@@ -341,6 +343,9 @@ const fn changes_history(op: &Op) -> bool {
             | Op::Fetch
             | Op::Pull(_)
             | Op::Push
+            | Op::Sync
+            | Op::Continue(_)
+            | Op::Abort(_)
             | Op::Switch { .. }
             | Op::CreateBranch(_)
             | Op::RenameBranch { .. }

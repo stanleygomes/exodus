@@ -2,7 +2,7 @@
 //! e, se a tela precisa, o diff aberto, os stashes e as branches. Sem
 //! GPUI (testado contra repositórios temporários).
 
-use exodus_core::git::{Branch, FileDiff, GitError, Repo, StashEntry, Status};
+use exodus_core::git::{Branch, FileDiff, GitError, InProgress, Repo, StashEntry, Status};
 
 use super::diff_model::DiffSource;
 
@@ -22,6 +22,8 @@ pub struct Want {
 pub struct Snapshot {
     /// O status.
     pub status: Status,
+    /// Rebase ou merge parado num conflito.
+    pub in_progress: Option<InProgress>,
     /// O diff pedido (`Some(None)` = o arquivo não tem mais mudança ali).
     pub diff: Option<Option<FileDiff>>,
     /// Stashes, se pedidos.
@@ -58,6 +60,7 @@ pub fn load(repo: &Repo, want: &Want) -> Result<Snapshot, GitError> {
     };
     Ok(Snapshot {
         status,
+        in_progress: repo.in_progress()?,
         diff,
         stashes: want.stashes.then(|| repo.stashes()).transpose()?,
         branches: want.branches.then(|| repo.branches()).transpose()?,

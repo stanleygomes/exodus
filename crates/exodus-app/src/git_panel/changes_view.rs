@@ -85,7 +85,69 @@ impl GitView {
         }
     }
 
+    /// Nada para commitar: no lugar da caixa, o estado e o botão azul de
+    /// enviar (puxa com rebase e envia; dono, 2026-12-14).
+    fn push_box(&self, cx: &mut Context<Self>) -> AnyElement {
+        let branch = self.status.as_ref().map(|s| &s.branch);
+        let ahead = branch.map_or(0, |b| b.ahead);
+        let published = branch.is_some_and(|b| b.upstream.is_some());
+        let (state, label) = if !published {
+            (
+                t!("git.nothing_to_commit").to_owned(),
+                t!("git.publish").to_owned(),
+            )
+        } else if ahead > 0 {
+            (
+                t!("git.ahead", count = ahead),
+                t!("git.push_count", count = ahead),
+            )
+        } else {
+            (t!("git.synced").to_owned(), t!("git.push").to_owned())
+        };
+        div()
+            .flex_none()
+            .flex()
+            .items_center()
+            .gap(px(8.0))
+            .p(px(10.0))
+            .border_b_1()
+            .border_color(c(BORDER))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .flex_col()
+                    .child(
+                        div()
+                            .text_size(px(12.5))
+                            .text_color(c(TEXT))
+                            .child(t!("git.nothing_to_commit")),
+                    )
+                    .child(dim(state)),
+            )
+            .child(
+                ui::primary("git-sync", label, self.busy.is_none())
+                    .on_press(cx.listener(|v, _, _, cx| v.run_op(Op::Sync, cx))),
+            )
+            .into_any_element()
+    }
+
+    /// Há algo para commitar (ou o amend está ligado)?
+    fn has_work(&self) -> bool {
+        self.amend
+            || self.status.as_ref().is_some_and(|s| {
+                !s.staged.is_empty()
+                    || !s.changes.is_empty()
+                    || !s.untracked.is_empty()
+                    || !s.conflicts.is_empty()
+            })
+    }
+
     fn commit_box(&self, cx: &mut Context<Self>) -> AnyElement {
+        if !self.has_work() {
+            return self.push_box(cx);
+        }
         let text = self.message.read(cx).text();
         let counter = message::counter(&text);
         let staged = self.status.as_ref().map_or(0, |s| s.staged.len());

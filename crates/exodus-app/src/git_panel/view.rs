@@ -99,6 +99,8 @@ pub struct GitView {
     /// Muda a cada repositório aberto: resposta velha é ignorada.
     pub(super) generation: u64,
     pub(super) status: Option<Status>,
+    /// Rebase ou merge parado num conflito (faixa com continuar/abortar).
+    pub(super) in_progress: Option<exodus_core::git::InProgress>,
     pub(super) groups: Vec<Group>,
     pub(super) tab: Tab,
     pub(super) screen: Screen,
@@ -183,6 +185,7 @@ impl GitView {
             repo: None,
             generation: 0,
             status: None,
+            in_progress: None,
             groups: Vec::new(),
             tab: Tab::Changes,
             screen: Screen::Main,
@@ -272,6 +275,7 @@ impl GitView {
         self.generation += 1;
         self.repo = None;
         self.status = None;
+        self.in_progress = None;
         self.groups.clear();
         self.reset_screens();
         self.watcher = None;

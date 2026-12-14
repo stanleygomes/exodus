@@ -3,7 +3,9 @@
 //! relê o status no fim; os testes chamam [`run`] direto contra
 //! repositórios temporários. Sem GPUI.
 
-use exodus_core::git::{FileChange, FileDiff, GitError, PatchAction, PullMode, Repo, Resolution};
+use exodus_core::git::{
+    FileChange, FileDiff, GitError, InProgress, PatchAction, PullMode, Repo, Resolution,
+};
 
 /// Trechos de um arquivo escolhidos no diff: `(trecho, linhas)`, com
 /// `None` = o trecho inteiro.
@@ -51,6 +53,13 @@ pub enum Op {
     Pull(PullMode),
     /// `push` (publica a branch se não tem upstream).
     Push,
+    /// O botão único de enviar (dono, 2026-12-14): `pull --rebase
+    /// --autostash` e `push`. Conflito para no meio ([`InProgress`]).
+    Sync,
+    /// Continua o rebase/merge depois de resolver os conflitos.
+    Continue(InProgress),
+    /// Desiste do rebase/merge e volta como estava.
+    Abort(InProgress),
     /// Troca de branch (local, ou remota criando a local).
     Switch {
         /// Nome (`origin/x` se remota).
@@ -115,6 +124,9 @@ impl Op {
             Self::Fetch => t!("git.op.fetch"),
             Self::Pull(_) => t!("git.op.pull"),
             Self::Push => t!("git.op.push"),
+            Self::Sync => t!("git.op.sync"),
+            Self::Continue(_) => t!("git.op.continue"),
+            Self::Abort(_) => t!("git.op.abort"),
             Self::Commit { .. } => t!("git.op.commit"),
             Self::Switch { .. } | Self::CreateBranch(_) => t!("git.op.switch"),
             Self::StashPush { .. } => t!("git.op.stash_push"),
@@ -126,7 +138,7 @@ impl Op {
     /// Conversa com o remoto (pode demorar e pedir senha).
     #[must_use]
     pub const fn is_network(&self) -> bool {
-        matches!(self, Self::Fetch | Self::Pull(_) | Self::Push)
+        matches!(self, Self::Fetch | Self::Pull(_) | Self::Push | Self::Sync)
     }
 }
 
@@ -145,6 +157,9 @@ pub fn run(repo: &Repo, op: &Op) -> Result<(), GitError> {
         Op::Fetch => repo.fetch(),
         Op::Pull(mode) => repo.pull(*mode),
         Op::Push => repo.push(None),
+        Op::Sync => repo.sync(),
+        Op::Continue(op) => repo.continue_in_progress(*op),
+        Op::Abort(op) => repo.abort_in_progress(*op),
         Op::Switch { name, remote } if *remote => repo.switch_remote_branch(name),
         Op::Switch { name, .. } => repo.switch_branch(name),
         Op::CreateBranch(name) => repo.create_branch(name, None, true),

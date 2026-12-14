@@ -6,7 +6,9 @@ mod common;
 
 use std::sync::Arc;
 
-use exodus_core::git::{GitError, GitOutput, GitRunner, LocalRunner, PullMode, Repo, classify};
+use exodus_core::git::{
+    GitError, GitOutput, GitRunner, InProgress, LocalRunner, PullMode, Repo, classify,
+};
 
 #[test]
 fn branch_create_switch_rename_delete() {
@@ -214,6 +216,54 @@ fn diverged_branches_reject_ff_and_push_but_rebase_works() {
     r.one.push(None).expect("push after rebase");
     let state = r.one.sync_state().expect("state");
     assert_eq!((state.ahead, state.behind), (0, 0));
+}
+
+#[test]
+fn sync_rebases_under_the_remote_and_pushes() {
+    require_git!();
+    let r = remote_setup();
+    commit_in(&r.two, "two.txt", "2\n", "two");
+    r.two.push(None).expect("push two");
+    commit_in(&r.one, "one.txt", "1\n", "one");
+    // Local edit not committed: autostash keeps it.
+    std::fs::write(r.one.root().join("a.txt"), "dirty\n").expect("write");
+    r.one.sync().expect("sync");
+    let state = r.one.sync_state().expect("state");
+    assert_eq!((state.ahead, state.behind), (0, 0));
+    assert!(r.one.root().join("two.txt").exists());
+    let dirty = std::fs::read_to_string(r.one.root().join("a.txt")).expect("read");
+    assert_eq!(dirty, "dirty\n");
+    assert_eq!(r.one.in_progress().expect("state"), None);
+}
+
+#[test]
+fn sync_conflict_stops_in_a_rebase_that_continues_or_aborts() {
+    require_git!();
+    let r = remote_setup();
+    commit_in(&r.two, "a.txt", "theirs\n", "two");
+    r.two.push(None).expect("push two");
+    commit_in(&r.one, "a.txt", "ours\n", "one");
+    assert!(r.one.sync().is_err(), "conflict stops the sync");
+    assert_eq!(
+        r.one.in_progress().expect("state"),
+        Some(InProgress::Rebase)
+    );
+    assert_eq!(r.one.status().expect("status").conflicts.len(), 1);
+    // Abort: back to the local commit, nothing pushed.
+    r.one.abort_in_progress(InProgress::Rebase).expect("abort");
+    assert_eq!(r.one.in_progress().expect("state"), None);
+    let mine = std::fs::read_to_string(r.one.root().join("a.txt")).expect("read");
+    assert_eq!(mine, "ours\n");
+    // Again, now resolving and continuing.
+    assert!(r.one.sync().is_err());
+    std::fs::write(r.one.root().join("a.txt"), "both\n").expect("write");
+    r.one.mark_resolved("a.txt").expect("add");
+    r.one
+        .continue_in_progress(InProgress::Rebase)
+        .expect("continue");
+    assert_eq!(r.one.in_progress().expect("state"), None);
+    r.one.sync().expect("push after resolving");
+    assert_eq!(r.one.sync_state().expect("state").ahead, 0);
 }
 
 #[test]

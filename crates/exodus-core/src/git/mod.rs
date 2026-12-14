@@ -73,4 +73,4 @@ pub use stash::StashEntry;
 pub use status::{
     BranchInfo, ChangeKind, ConflictEntry, ConflictKind, FileChange, Status, parse_status,
 };
-pub use sync::{PullMode, SyncState};
+pub use sync::{InProgress, PullMode, SyncState};
