@@ -8,6 +8,7 @@
 //! - [`file`]: ler e gravar (binário, grande, mudança de fora).
 //! - [`path_link`]: caminhos `arq:linha:col` nas linhas do terminal.
 //! - [`saved`]: a lista das abas, restaurada sem ler os arquivos.
+//! - [`note`]: o modo nota (arquivo da pasta das notas, como documento).
 
 mod actions;
 pub mod changes;
@@ -18,7 +19,9 @@ mod find_bar;
 mod find_bar_view;
 pub mod keys;
 pub mod lang;
+pub mod note;
 pub mod path_link;
+mod render;
 pub mod saved;
 pub mod style;
 pub mod syntax;

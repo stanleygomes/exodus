@@ -370,12 +370,25 @@ da sessão e do host (mesmo recolhidos), para achar rápido o que precisa de voc
 
 ### Notas
 
+No jeito do Apple Notes (dono, 2026-12-14): o painel mostra só a lista; a
+nota abre numa **aba no centro**, como as outras (sem área fixa, sem pastas,
+sem fixar).
+
 - Globais (sem nota por projeto por enquanto), arquivos `.md` em
   `~/.config/exodus/notes/` — entram no backup junto com a config.
-- Lista de notas (nome = arquivo; ordenadas por modificação), criar, renomear,
-  apagar, buscar pelo título/conteúdo.
-- Editor de texto com realce leve de Markdown e alternância edição/prévia;
-  salva sozinho (debounce ~500 ms). Arquivo editado fora do app recarrega.
+- **Lista:** busca e "Nova" no topo; seções por data (Hoje, Ontem, Últimos
+  7 dias, Últimos 30 dias, o mês, o ano). Cada linha: título em negrito, a
+  data curta (hora, "Ontem", o dia da semana ou a data) e a prévia da
+  segunda linha. A nota da aba ativa fica marcada. Clique direito pergunta
+  se apaga (vai para `.trash/`; a aba dela fecha).
+- **Título = primeira linha** da nota (`#` some). Nota nova nasce vazia; o
+  nome do arquivo não aparece em lugar nenhum.
+- **Aba da nota:** o editor do Exodus em modo documento — fonte da
+  interface maior, coluna centralizada, sem números de linha, realce de
+  Markdown do editor. No topo só a data (clicar alterna editada/criada).
+  Salva sozinha depois de uma pausa (~500 ms, sem ●), e ao fechar a aba ou
+  o app. Arquivo editado fora recarrega; com edição local, o aviso do
+  editor pergunta qual fica.
 
 ### Git (nível "Source Control" do VS Code)
 

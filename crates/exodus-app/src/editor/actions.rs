@@ -83,7 +83,7 @@ impl EditorTab {
         self.write(false, cx) || !self.modified
     }
 
-    fn write(&mut self, force: bool, cx: &mut Context<Self>) -> bool {
+    pub(super) fn write(&mut self, force: bool, cx: &mut Context<Self>) -> bool {
         let Some(ed) = self.editor().cloned() else {
             return false;
         };

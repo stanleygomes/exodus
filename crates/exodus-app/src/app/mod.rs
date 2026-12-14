@@ -24,6 +24,7 @@ mod hub;
 pub mod keys;
 pub mod live;
 mod menu;
+mod notes;
 mod pane;
 mod pane_card;
 mod pane_drag;

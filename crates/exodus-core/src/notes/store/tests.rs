@@ -38,8 +38,8 @@ fn list_has_title_preview_and_modification_order() {
         .expect("mtime");
     let list = s.list().expect("list");
     assert_eq!(list[0].id, "plain");
-    assert_eq!(list[0].title, "plain");
-    assert_eq!(list[0].preview, "no heading here");
+    assert_eq!(list[0].title, "no heading here", "first line is the title");
+    assert_eq!(list[0].preview, "");
     assert_eq!(list[1].title, "Title A");
     assert_eq!(list[1].preview, "first body line");
 }
@@ -206,4 +206,20 @@ fn summary_and_head_read_only_the_start() {
         s.read_head("nope", 9),
         Err(NoteError::NotFound(_))
     ));
+}
+
+#[test]
+fn blank_note_is_empty_numbered_and_titled_by_its_first_line() {
+    let (_d, s) = store();
+    let a = s.create_blank("New note").expect("a");
+    let b = s.create_blank("New note").expect("b");
+    assert_eq!((a.as_str(), b.as_str()), ("New note", "New note 2"));
+    assert_eq!(s.read(&a).expect("read"), "");
+    assert_eq!(s.summary(&a).expect("s").title, "", "empty note: no title");
+    s.write(&a, "\n## Groceries\n\nmilk").expect("w");
+    let summary = s.summary(&a).expect("s");
+    assert_eq!(
+        (summary.title.as_str(), summary.preview.as_str()),
+        ("Groceries", "milk")
+    );
 }

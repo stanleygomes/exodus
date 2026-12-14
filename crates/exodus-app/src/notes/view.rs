@@ -1,7 +1,8 @@
-//! A vista das notas no painel direito: lista (com busca) ou a nota
-//! aberta (editor/prévia). Criada só no primeiro uso do painel; o estado
-//! mora em `NotesState`, aqui só a cola com o GPUI: editor, autosave por
-//! timer, vigia da pasta e flush ao sair do app.
+//! A lista das notas no painel direito, no jeito do Apple Notes: busca,
+//! "Nova" e as notas em seções por data. Clicar abre a nota numa aba no
+//! centro (a aba de editor em modo nota): a vista só avisa a casca
+//! ([`NotesEvent`]). O estado mora em `NotesState`; aqui só a cola com o
+//! GPUI: busca, vigia da pasta e a nota da aba ativa marcada.
 //!
 //! Ler a lista e buscar rodam em `background_spawn` (nunca na thread da
 //! UI). Com o painel fechado ou noutra aba, o vigia só junta os caminhos
@@ -10,49 +11,40 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use exodus_core::notes::{AUTOSAVE_DELAY, Resolution, SaveOutcome, SystemClock};
 use gpui::{
-    AppContext, Context, Entity, FocusHandle, Focusable, SharedString, Subscription, Task, Window,
+    AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, SharedString, Subscription,
+    Task, Window,
 };
 use notify::RecommendedWatcher;
 
-use super::markdown::Markdown;
-use super::preview::{self, Block};
-use super::state::{DiskChange, ListJob, NotesState};
+use super::state::{ListJob, NotesState};
 use super::style;
 use crate::text_edit::highlight::Plain;
 use crate::text_edit::{EditorEvent, TextEditor};
 
-/// Folga depois do debounce do core antes do `tick` (o timer pode
-/// acordar um pouco antes).
-const TICK_SLACK: Duration = Duration::from_millis(20);
 /// Junta rajadas de eventos do disco (um save = vários eventos).
 const DISK_DEBOUNCE: Duration = Duration::from_millis(120);
 /// Caminhos guardados com a vista escondida antes de virar "releia tudo".
 const MAX_PENDING: usize = 512;
 
-/// Tela das notas.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Screen {
-    List,
-    Note,
+/// O que a lista pede à casca.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NotesEvent {
+    /// Abrir a nota (arquivo) numa aba.
+    Open(PathBuf),
+    /// A nota foi para a lixeira: a aba dela fecha sem salvar.
+    Trashed(PathBuf),
 }
 
-/// As notas no painel.
+/// A lista das notas no painel.
 pub struct NotesView {
-    pub(super) state: Option<NotesState<SystemClock>>,
+    pub(super) state: Option<NotesState>,
     pub(super) error: Option<SharedString>,
-    pub(super) screen: Screen,
-    pub(super) preview: Option<Vec<Block>>,
-    pub(super) editor: Entity<TextEditor>,
     pub(super) search: Entity<TextEditor>,
-    pub(super) rename: Option<Entity<TextEditor>>,
-    pub(super) confirm_delete: bool,
-    pub(super) conflict: bool,
-    pub(super) mono: SharedString,
-    pub(super) focus: FocusHandle,
-    pub(super) rename_sub: Option<Subscription>,
-    save_task: Option<Task<()>>,
+    /// A nota da aba ativa (marcada na lista).
+    pub(super) active: Option<PathBuf>,
+    /// A nota que pede confirmação para apagar (clique direito).
+    pub(super) confirm: Option<String>,
     list_task: Option<Task<()>>,
     /// Painel aberto na aba Notas.
     visible: bool,
@@ -63,40 +55,24 @@ pub struct NotesView {
     _subs: Vec<Subscription>,
 }
 
+impl EventEmitter<NotesEvent> for NotesView {}
+
 impl NotesView {
     /// Abre a pasta `dir` (cria se faltar) e começa a vigiar.
-    pub fn new(dir: PathBuf, mono: SharedString, window: &Window, cx: &mut Context<Self>) -> Self {
-        let editor_style = style::editor(&mono);
-        let editor =
-            cx.new(|cx| TextEditor::new("", editor_style, Box::new(Markdown::default()), cx));
+    pub fn new(dir: &Path, window: &Window, cx: &mut Context<Self>) -> Self {
         let search_style = style::field(t!("notes.search"));
         let search = cx.new(|cx| TextEditor::new("", search_style, Box::new(Plain), cx));
-        let (state, error) = match NotesState::open(&dir, SystemClock::new()) {
+        let (state, error) = match NotesState::open(dir) {
             Ok(s) => (Some(s), None),
             Err(e) => (None, Some(t!("notes.unavailable_error", error = e).into())),
         };
-        let subs = vec![
-            cx.subscribe(&editor, Self::on_editor),
-            cx.subscribe_in(&search, window, Self::on_search),
-            cx.on_app_quit(|this: &mut Self, _| {
-                this.shutdown();
-                async {}
-            }),
-        ];
+        let subs = vec![cx.subscribe_in(&search, window, Self::on_search)];
         let mut view = Self {
             state,
             error,
-            screen: Screen::List,
-            preview: None,
-            editor,
             search,
-            rename: None,
-            confirm_delete: false,
-            conflict: false,
-            mono,
-            focus: cx.focus_handle(),
-            rename_sub: None,
-            save_task: None,
+            active: None,
+            confirm: None,
             list_task: None,
             visible: true,
             disk_pending: None,
@@ -104,7 +80,7 @@ impl NotesView {
             _watcher: None,
             _subs: subs,
         };
-        view.start_watch(&dir, window, cx);
+        view.start_watch(dir, window, cx);
         if let Some(job) = view.state.as_mut().map(NotesState::list_job) {
             view.relist(job, cx);
         }
@@ -128,10 +104,18 @@ impl NotesView {
 
     /// O painel mostrou ou escondeu as notas; ao mostrar, confere o que
     /// mudou na pasta enquanto estava escondida.
-    pub fn set_visible(&mut self, visible: bool, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn set_visible(&mut self, visible: bool, cx: &mut Context<Self>) {
         self.visible = visible;
         if let Some(paths) = self.disk_pending.take().filter(|_| visible) {
-            self.on_disk(&paths, window, cx);
+            self.on_disk(&paths, cx);
+        }
+    }
+
+    /// A nota da aba ativa mudou (`None` = a aba ativa não é nota).
+    pub fn set_active(&mut self, path: Option<PathBuf>, cx: &mut Context<Self>) {
+        if self.active != path {
+            self.active = path;
+            cx.notify();
         }
     }
 
@@ -155,10 +139,7 @@ impl NotesView {
                     }
                     paths.extend(more);
                 }
-                if this
-                    .update_in(cx, |v, w, cx| v.on_disk(&paths, w, cx))
-                    .is_err()
-                {
+                if this.update(cx, |v, cx| v.on_disk(&paths, cx)).is_err() {
                     break;
                 }
             }
@@ -180,98 +161,52 @@ impl NotesView {
         }
     }
 
-    /// Abre a nota `id` no editor.
-    pub fn open_note(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(state) = self.state.as_mut() else {
-            return;
-        };
-        let text = state.select(id);
-        let Some(text) = self.report(text) else {
-            return;
-        };
-        self.editor.update(cx, |e, cx| e.reset(&text, cx));
-        self.screen = Screen::Note;
-        self.conflict = false;
-        self.confirm_delete = false;
-        self.rename = None;
-        self.preview = None;
-        window.focus(&self.editor.focus_handle(cx), cx);
+    /// Pede à casca para abrir a nota `id`.
+    pub(super) fn open(&mut self, id: &str, cx: &mut Context<Self>) {
+        self.confirm = None;
+        let path = self.state.as_ref().map(|s| s.path(id));
+        if let Some(path) = path.and_then(|p| self.report(p)) {
+            cx.emit(NotesEvent::Open(path));
+        }
         cx.notify();
     }
 
-    /// Nota nova, aberta e com o foco no editor.
-    pub(super) fn create(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Nota nova (vazia), aberta numa aba.
+    pub(super) fn create(&mut self, cx: &mut Context<Self>) {
         let Some(state) = self.state.as_mut() else {
             return;
         };
         let created = state.create(t!("notes.default_title"));
-        if let Some(id) = self.report(created) {
-            self.open_note(&id, window, cx);
-        }
-    }
-
-    /// Volta à lista (salva antes).
-    pub(super) fn back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(state) = self.state.as_mut() {
-            let closed = state.close();
-            if self.report(closed).is_none() {
-                // Conflito sem resolver: fica na nota (o aviso está nela).
-                return cx.notify();
-            }
-        }
-        self.screen = Screen::List;
-        self.rename = None;
-        self.preview = None;
-        window.focus(&self.search.focus_handle(cx), cx);
-        cx.notify();
-    }
-
-    /// Edição ↔ prévia.
-    pub(super) fn toggle_preview(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.preview.take().is_none() {
-            self.preview = Some(preview::parse(&self.editor.read(cx).text()));
-        } else {
-            window.focus(&self.editor.focus_handle(cx), cx);
+        if let Some(path) = self.report(created) {
+            cx.emit(NotesEvent::Open(path));
         }
         cx.notify();
     }
 
-    /// Resolve o conflito.
-    pub(super) fn resolve(&mut self, how: Resolution, cx: &mut Context<Self>) {
+    /// Clique direito: pergunta se apaga (de novo: desiste).
+    pub(super) fn ask_delete(&mut self, id: &str, cx: &mut Context<Self>) {
+        self.confirm = (self.confirm.as_deref() != Some(id)).then(|| id.to_owned());
+        cx.notify();
+    }
+
+    /// Manda a nota para a lixeira e fecha a aba dela.
+    pub(super) fn delete(&mut self, id: &str, cx: &mut Context<Self>) {
+        self.confirm = None;
         let Some(state) = self.state.as_mut() else {
             return;
         };
-        let resolved = state.resolve(how);
-        if let Some(text) = self.report(resolved) {
-            if let Some(text) = text {
-                self.editor.update(cx, |e, cx| e.set_text(&text, cx));
-            }
-            self.conflict = false;
+        let deleted = state.delete(id);
+        if let Some(path) = self.report(deleted) {
+            cx.emit(NotesEvent::Trashed(path));
         }
         cx.notify();
-    }
-
-    fn on_editor(&mut self, editor: Entity<TextEditor>, e: &EditorEvent, cx: &mut Context<Self>) {
-        if *e != EditorEvent::Changed {
-            return;
-        }
-        let text = editor.read(cx).text();
-        if let Some(state) = self.state.as_mut() {
-            state.edit(&text);
-        }
-        self.save_task = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor()
-                .timer(AUTOSAVE_DELAY + TICK_SLACK)
-                .await;
-            let _ = this.update(cx, |v, cx| v.autosave(cx));
-        }));
     }
 
     fn on_search(
         &mut self,
         search: &Entity<TextEditor>,
         e: &EditorEvent,
-        window: &mut Window,
+        _: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let query = search.read(cx).text();
@@ -289,7 +224,7 @@ impl NotesView {
             }
             EditorEvent::Submit => {
                 if let Some(id) = self.first_note() {
-                    self.open_note(&id, window, cx);
+                    self.open(&id, cx);
                 }
             }
         }
@@ -300,53 +235,12 @@ impl NotesView {
         self.state.as_ref()?.notes().first().map(|n| n.id.clone())
     }
 
-    fn autosave(&mut self, cx: &mut Context<Self>) {
-        let Some(state) = self.state.as_mut() else {
-            return;
-        };
-        let ticked = state.tick();
-        match self.report(ticked) {
-            Some(SaveOutcome::Conflict) => self.conflict = true,
-            Some(SaveOutcome::Waiting) => {
-                // Editou de novo no meio: o timer da edição nova cuida.
-            }
-            _ => {}
-        }
-        cx.notify();
-    }
-
-    fn on_disk(&mut self, paths: &[PathBuf], window: &mut Window, cx: &mut Context<Self>) {
+    fn on_disk(&mut self, paths: &[PathBuf], cx: &mut Context<Self>) {
         if !self.visible {
             return self.defer_disk(paths);
         }
-        let Some(state) = self.state.as_mut() else {
-            return;
-        };
-        let changed = state.on_disk_change(paths);
-        let changed = self.report(changed).map(|(change, job)| {
-            if let Some(job) = job {
-                self.relist(job, cx);
-            }
-            change
-        });
-        match changed {
-            Some(DiskChange::Reloaded(text)) => {
-                self.editor.update(cx, |e, cx| e.set_text(&text, cx));
-                if self.preview.is_some() {
-                    self.preview = Some(preview::parse(&text));
-                }
-            }
-            Some(DiskChange::Conflict) => self.conflict = true,
-            Some(DiskChange::Removed) => {
-                self.screen = Screen::List;
-                self.rename = None;
-                self.rename_sub = None;
-                self.confirm_delete = false;
-                self.conflict = false;
-                self.preview = None;
-                window.focus(&self.search.focus_handle(cx), cx);
-            }
-            _ => {}
+        if let Some(job) = self.state.as_mut().and_then(|s| s.on_disk_change(paths)) {
+            self.relist(job, cx);
         }
         cx.notify();
     }
@@ -361,29 +255,11 @@ impl NotesView {
             Some(pending) => pending.extend_from_slice(paths),
         }
     }
-
-    /// Salva a nota aberta agora (fechar o app).
-    pub fn flush(&mut self) {
-        if let Some(state) = self.state.as_mut() {
-            let flushed = state.flush();
-            self.report(flushed);
-        }
-    }
-
-    /// Fim do app: salva, ou guarda a edição em conflito numa nota nova.
-    fn shutdown(&mut self) {
-        if let Some(state) = self.state.as_mut() {
-            state.shutdown();
-        }
-    }
 }
 
 impl Focusable for NotesView {
-    /// O que recebe o teclado: a busca na lista, o editor na nota.
+    /// O teclado vai para a busca.
     fn focus_handle(&self, cx: &gpui::App) -> FocusHandle {
-        match self.screen {
-            Screen::List => self.search.focus_handle(cx),
-            Screen::Note => self.editor.focus_handle(cx),
-        }
+        self.search.focus_handle(cx)
     }
 }

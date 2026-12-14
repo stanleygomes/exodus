@@ -10,15 +10,15 @@
 use std::path::PathBuf;
 
 use gpui::{
-    App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement,
-    IntoElement, ParentElement, Render, SharedString, Styled, Subscription, Task, Window, div, px,
+    App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, SharedString,
+    Subscription, Task, Window,
 };
 
 use super::file::{self, Loaded, Stamp};
 use super::lang::Lang;
 use super::style;
 use crate::text_edit::highlight::Plain;
-use crate::text_edit::{EditorEvent, TextEditor, rgba_color};
+use crate::text_edit::{EditorEvent, TextEditor};
 
 /// O que a aba avisa à casca.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -27,6 +27,8 @@ pub enum TabEvent {
     Modified(bool),
     /// Pode fechar (salvou ou o usuário descartou).
     Close,
+    /// O título da nota mudou (modo nota: a primeira linha).
+    Title(String),
 }
 
 /// O corpo da aba.
@@ -69,6 +71,8 @@ pub struct EditorTab {
     pub(super) goto: Option<(u32, u32)>,
     pub(super) modified: bool,
     pub(super) diff: Option<super::diff_pane::DiffPane>,
+    /// Modo nota (arquivo da pasta das notas): ver `note.rs`.
+    pub(super) note: Option<super::note::NoteMeta>,
     /// Fechar depois de salvar (Salvar e fechar).
     pub(super) close_after_save: bool,
     /// Busca de fundo em arquivo grande (a nova cancela a anterior).
@@ -103,6 +107,7 @@ impl EditorTab {
             goto,
             modified: false,
             diff: None,
+            note: None,
             close_after_save: false,
             find_task: None,
             _watch: None,
@@ -191,6 +196,7 @@ impl EditorTab {
                     .lang
                     .or_else(|| Lang::of_shebang(text.lines().next().unwrap_or("")));
                 self.build_editor(&text, window, cx);
+                self.note_loaded(cx);
                 self.start_watch(window, cx);
                 self.refresh_marks(cx);
             }
@@ -234,7 +240,7 @@ impl EditorTab {
 
     fn build_editor(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
         let theme = style::active_theme(cx);
-        let st = style::code_style(&self.mono, &theme, self.lang);
+        let st = self.style_for(&theme);
         let ro = self.read_only.is_some();
         let ed = cx.new(|cx| {
             let mut e = TextEditor::new(text, st, Box::new(Plain), cx);
@@ -246,6 +252,7 @@ impl EditorTab {
             EditorEvent::Changed => {
                 t.sync_modified(cx);
                 t.refresh_find(cx);
+                t.note_changed(cx);
             }
             EditorEvent::Escape => t.close_bar(window, cx),
             EditorEvent::Submit => {}
@@ -302,14 +309,17 @@ impl EditorTab {
             .is_some_and(|e| e.read(cx).model().is_modified());
         if now != self.modified {
             self.modified = now;
-            cx.emit(TabEvent::Modified(now));
+            // Nota salva sozinha: sem ● piscando a cada pausa.
+            cx.emit(TabEvent::Modified(now && self.note.is_none()));
         }
         cx.notify();
     }
 
     /// A casca quer fechar: sem mudança, fecha; com, pergunta.
     pub fn request_close(&mut self, cx: &mut Context<Self>) {
-        if self.modified {
+        if self.note.is_some() {
+            self.close_note(cx);
+        } else if self.modified {
             self.notice = Some(Notice::AskClose);
             cx.notify();
         } else {
@@ -317,7 +327,7 @@ impl EditorTab {
         }
     }
 
-    fn status_text(&self, cx: &App) -> String {
+    pub(super) fn status_text(&self, cx: &App) -> String {
         let mut parts = Vec::new();
         if let Some(ed) = self.editor() {
             let m = ed.read(cx).model();
@@ -352,48 +362,4 @@ impl Focusable for EditorTab {
             _ => self.focus.clone(),
         }
     }
-}
-
-impl Render for EditorTab {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = style::active_theme(cx);
-        self.follow_theme(&theme, cx);
-        let bg = rgba_color((crate::settings::themes::to_u32(theme.background) << 8) | 0xff);
-        let body = match (&self.diff, &self.body) {
-            (Some(_), _) => self.diff_body(window, cx),
-            (None, Body::Ready(ed)) => div()
-                .flex_1()
-                .min_h_0()
-                .child(ed.clone())
-                .into_any_element(),
-            (None, Body::Loading) => message(t!("editor.opening")).into_any_element(),
-            (None, Body::Message(m)) => message(m.clone()).into_any_element(),
-        };
-        let status = self.status_text(cx);
-        div()
-            .id("editor-tab")
-            .key_context("EditorTab")
-            .track_focus(&self.focus)
-            .capture_key_down(cx.listener(Self::on_key))
-            .size_full()
-            .flex()
-            .flex_col()
-            .bg(bg)
-            .child(self.header(status, cx))
-            .children(self.notice_bar(cx))
-            .children(self.bar_view(cx))
-            .child(body)
-    }
-}
-
-fn message(text: impl Into<SharedString>) -> gpui::Div {
-    div()
-        .flex_1()
-        .flex()
-        .items_center()
-        .justify_center()
-        .p(px(24.0))
-        .text_size(px(13.0))
-        .text_color(crate::app::theme::color(crate::app::theme::TEXT_DIM))
-        .child(text.into())
 }

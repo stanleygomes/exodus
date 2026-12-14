@@ -34,14 +34,15 @@ pub(super) struct EditorSlot {
     /// Arquivo pedido sem nenhuma aba para dar a sessão ("Editar atalhos"
     /// com o server vazio): abre quando a sessão criada chegar.
     waiting: Option<(PathBuf, Option<(u32, u32)>)>,
+    /// A pasta das notas (arquivo dela abre em modo nota).
+    pub(super) notes_dir: Option<PathBuf>,
 }
 
 impl EditorSlot {
     /// Lê a lista salva (só o JSON; nenhum arquivo é aberto).
     pub(super) fn load() -> Self {
-        let file = exodus_core::config::Paths::from_env()
-            .ok()
-            .map(|p| saved::file_in(p.state_dir()));
+        let paths = exodus_core::config::Paths::from_env().ok();
+        let file = paths.as_ref().map(|p| saved::file_in(p.state_dir()));
         let list = file.as_deref().map(saved::load).unwrap_or_default();
         let next = list
             .iter()
@@ -53,6 +54,7 @@ impl EditorSlot {
             saved: list,
             next,
             file,
+            notes_dir: paths.as_ref().map(exodus_core::config::Paths::notes_dir),
             ..Self::default()
         }
     }
@@ -77,6 +79,17 @@ impl EditorSlot {
             .collect();
         keys.sort_by(|a, b| a.window.as_str().cmp(b.window.as_str()));
         keys
+    }
+
+    /// Salva as notas com edição esperando o autosave (fechar o app).
+    pub(super) fn flush_notes(&self, cx: &mut gpui::App) {
+        for view in self.views.values() {
+            if view.read(cx).is_note() {
+                view.update(cx, |t, cx| {
+                    t.flush_note(cx);
+                });
+            }
+        }
     }
 
     /// Salva as abas `keys`; a primeira que não gravou (conflito, erro,
@@ -107,6 +120,7 @@ impl Root {
         }
         let placed = saved::restore(&mut self.ws, &mut self.editors.pending);
         for key in placed {
+            self.label_note(&key);
             let line = self
                 .editors
                 .saved
@@ -183,6 +197,7 @@ impl Root {
         let Some(key) = self.ws.add_editor(&origin.host, &origin.session, tab, pos) else {
             return;
         };
+        self.label_note(&key);
         if let Some(at) = at {
             self.editors.goto.insert(key.clone(), at);
         }
@@ -215,7 +230,14 @@ impl Root {
         let remote = key.host != LOCAL_HOST;
         let mono = self.font.family.clone();
         let file = PathBuf::from(path);
-        let view = cx.new(|cx| EditorTab::new(file, goto, remote, mono, window, cx));
+        let note = !remote && self.is_note(&file);
+        let view = cx.new(|cx| {
+            let mut tab = EditorTab::new(file, goto, remote, mono, window, cx);
+            if note {
+                tab.make_note();
+            }
+            tab
+        });
         // A aba pode mudar de sessão: acha a chave atual pelo ID.
         let id = key.window.clone();
         let sub = cx.subscribe_in(&view, window, move |r, _, e: &TabEvent, window, cx| {
@@ -229,6 +251,11 @@ impl Root {
                     }
                 }
                 TabEvent::Close => r.remove_editor(&k, window, cx),
+                TabEvent::Title(title) => {
+                    if r.ws.set_label(&k, title) {
+                        cx.notify();
+                    }
+                }
             }
         });
         self.editors.subs.insert(key.clone(), sub);
@@ -263,7 +290,7 @@ impl Root {
         }
     }
 
-    fn drop_editor(&mut self, key: &TabKey, cx: &mut Context<Self>) {
+    pub(super) fn drop_editor(&mut self, key: &TabKey, cx: &mut Context<Self>) {
         self.ws.remove_local(key);
         self.editors.views.remove(key);
         self.editors.subs.remove(key);

@@ -80,7 +80,7 @@ impl EditorTab {
     /// outro tema): cores e realce novos, sem reabrir.
     pub(super) fn follow_theme(&self, theme: &TermTheme, cx: &mut Context<Self>) {
         let Body::Ready(ed) = &self.body else { return };
-        let st = code_style(&self.mono, theme, self.lang);
+        let st = self.style_for(theme);
         let old = ed.read(cx).style();
         if (old.background, old.text, old.caret) == (st.background, st.text, st.caret) {
             return;

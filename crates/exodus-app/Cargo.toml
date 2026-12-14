@@ -23,8 +23,9 @@ exodus-proto = { path = "../exodus-proto" }
 exodus-term = { path = "../exodus-term" }
 gpui.workspace = true
 gpui_platform.workspace = true
+# Fuso local nas datas das notas; já vem pelo gpui (nada novo na árvore).
+jiff = "0.2"
 notify = "9"
-pulldown-cmark = { version = "0.13", default-features = false }
 ropey = { version = "1.6", default-features = false, features = ["simd"] }
 serde_json = "1"
 thiserror.workspace = true

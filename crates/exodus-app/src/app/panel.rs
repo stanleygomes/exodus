@@ -35,6 +35,8 @@ pub(super) struct PanelSlot {
     git_visible: bool,
     /// As notas foram avisadas de que estão na tela.
     notes_visible: bool,
+    /// A nota da aba ativa, como a lista sabe.
+    active_note: Option<std::path::PathBuf>,
     /// O painel (aba e bloco) cujo repositório o Git mostra: o chip dele
     /// fica azul.
     pub(super) git_source: Option<(TabKey, Option<BlockId>)>,
@@ -68,19 +70,11 @@ impl Root {
             self.panel.drag = None;
             self.focus_terminal(window, cx);
         } else {
-            let view = self.ensure_panel(cx);
+            let view = self.ensure_panel(window, cx);
             self.panel.open = true;
             view.update(cx, |p, cx| p.focus_content(window, cx));
         }
         tracing::debug!(open = self.panel.open, "painel");
-        cx.notify();
-    }
-
-    /// Abre a nota `id` no painel (Enter na busca global).
-    pub(super) fn open_note(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let view = self.ensure_panel(cx);
-        self.panel.open = true;
-        view.update(cx, |p, cx| p.open_note(id, window, cx));
         cx.notify();
     }
 
@@ -91,7 +85,7 @@ impl Root {
         }
     }
 
-    fn ensure_panel(&mut self, cx: &mut Context<Self>) -> Entity<PanelView> {
+    fn ensure_panel(&mut self, window: &Window, cx: &mut Context<Self>) -> Entity<PanelView> {
         if let Some(view) = &self.panel.view {
             return view.clone();
         }
@@ -100,10 +94,15 @@ impl Root {
         let dir = paths.map(exodus_core::config::Paths::notes_dir);
         let mono = self.font.family.clone();
         let view = cx.new(|cx| PanelView::new(tab, dir, mono, cx));
-        self.panel._sub = Some(cx.subscribe(&view, |r: &mut Self, _, e, cx| {
-            let PanelEvent::TabChanged(tab) = *e;
-            r.live.update(cx, |l, cx| l.edit(|c| c.panel.tab = tab, cx));
-        }));
+        self.panel._sub = Some(
+            cx.subscribe_in(&view, window, |r: &mut Self, _, e, window, cx| match e {
+                PanelEvent::TabChanged(tab) => {
+                    let tab = *tab;
+                    r.live.update(cx, |l, cx| l.edit(|c| c.panel.tab = tab, cx));
+                }
+                PanelEvent::Note(e) => r.on_note_event(e, window, cx),
+            }),
+        );
         self.panel.view = Some(view.clone());
         view
     }
@@ -220,7 +219,12 @@ impl Root {
         let notes = self.panel.open && tab == exodus_core::config::PanelTab::Notes;
         if self.panel.notes_visible != notes {
             self.panel.notes_visible = notes;
-            view.update(cx, |p, cx| p.set_notes_visible(notes, window, cx));
+            view.update(cx, |p, cx| p.set_notes_visible(notes, cx));
+        }
+        let note = self.active_note();
+        if self.panel.active_note != note {
+            self.panel.active_note.clone_from(&note);
+            view.update(cx, |p, cx| p.set_active_note(note, cx));
         }
         if view.read(cx).git_target() != &target {
             view.update(cx, |p, cx| p.set_git_target(target, window, cx));
@@ -272,7 +276,7 @@ impl Root {
             return self.toggle_panel(window, cx);
         }
         self.click_pane(key, block, cx);
-        let view = self.ensure_panel(cx);
+        let view = self.ensure_panel(window, cx);
         self.panel.open = true;
         view.update(cx, |p, cx| {
             p.set_tab(exodus_core::config::PanelTab::Git, window, cx)

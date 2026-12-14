@@ -122,6 +122,41 @@ impl Workspace {
         }
     }
 
+    /// Troca o lugar mostrado ao lado do nome (a pasta; numa nota,
+    /// "Notas").
+    pub fn set_place(&mut self, key: &TabKey, place: &str) {
+        if let Some(s) = self.session_mut(&key.host, &key.session)
+            && let Some(t) = s.tabs.iter_mut().find(|t| t.window == key.window)
+        {
+            place.clone_into(&mut t.detection.path);
+        }
+    }
+
+    /// Troca o nome da aba de editor (o título da nota); `true` se mudou.
+    pub fn set_label(&mut self, key: &TabKey, label: &str) -> bool {
+        let Some(s) = self.session_mut(&key.host, &key.session) else {
+            return false;
+        };
+        match s.tabs.iter_mut().find(|t| t.window == key.window) {
+            Some(t) if t.label != label => {
+                label.clone_into(&mut t.label);
+                label.clone_into(&mut t.detection.title);
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// As abas de editor de `path`, em qualquer sessão.
+    #[must_use]
+    pub fn editors_of(&self, path: &str) -> Vec<TabKey> {
+        self.editors()
+            .into_iter()
+            .filter(|(_, p, _)| p == path)
+            .map(|(k, ..)| k)
+            .collect()
+    }
+
     /// A aba de editor de `path` na sessão, se já existe.
     #[must_use]
     pub fn find_editor(&self, host: &str, session: &SessionId, path: &str) -> Option<TabKey> {

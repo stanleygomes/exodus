@@ -19,7 +19,7 @@ mod store;
 
 pub use clock::{Clock, ManualClock, SystemClock};
 pub use session::{AUTOSAVE_DELAY, External, NoteSession, Resolution, SaveOutcome};
-pub use store::{NoteStore, NoteSummary};
+pub use store::{NoteStore, NoteSummary, title_of};
 
 use std::io;
 

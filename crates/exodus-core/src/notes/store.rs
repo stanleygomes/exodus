@@ -22,7 +22,8 @@ static TMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 pub struct NoteSummary {
     /// File name without `.md`; stable key for the other operations.
     pub id: String,
-    /// First `# ` heading, or the file name.
+    /// First non-empty line, `#` dropped ([`title_of`]); empty for an
+    /// empty note.
     pub title: String,
     /// Last modification time of the file.
     pub modified: SystemTime,
@@ -98,6 +99,25 @@ impl NoteStore {
             }
         }
         Err(NoteError::InvalidName(title.to_owned()))
+    }
+
+    /// Creates an empty note (the title comes from its first line once
+    /// written) named after `stem`, numbered when taken. Returns the id.
+    pub fn create_blank(&self, stem: &str) -> Result<String, NoteError> {
+        let stem = sanitize(stem)?;
+        for n in 1.. {
+            let id = if n == 1 {
+                stem.clone()
+            } else {
+                format!("{stem} {n}")
+            };
+            match create_new(&self.path(&id)?, "") {
+                Ok(()) => return Ok(id),
+                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
+                Err(e) => return Err(e.into()),
+            }
+        }
+        Err(NoteError::InvalidName(stem))
     }
 
     /// Renames a note: the file follows the title, and a leading `# ` heading
@@ -220,7 +240,7 @@ fn summarize(path: &Path) -> Option<NoteSummary> {
     }
     let modified = fs::metadata(path).ok()?.modified().ok()?;
     let content = read_head(path, SUMMARY_BYTES).unwrap_or_default();
-    let (title, preview) = title_and_preview(&content, id);
+    let (title, preview) = title_and_preview(&content);
     Some(NoteSummary {
         id: id.to_owned(),
         title,
@@ -250,20 +270,28 @@ fn read_head(path: &Path, limit: u64) -> io::Result<String> {
     }
 }
 
-/// Title (first non-empty line if it is a `# ` heading, else `fallback`) and
-/// a preview (first non-empty line that is not the title heading).
-pub(crate) fn title_and_preview(content: &str, fallback: &str) -> (String, String) {
-    let mut lines = content.lines().map(str::trim).filter(|l| !l.is_empty());
-    let first = lines.next();
-    let heading = first
-        .and_then(|l| l.strip_prefix("# "))
+/// The title of a note, as Apple Notes does: its first non-empty line,
+/// heading marks (`#`) dropped. `None` for an empty note.
+#[must_use]
+pub fn title_of(content: &str) -> Option<String> {
+    content
+        .lines()
         .map(str::trim)
-        .filter(|t| !t.is_empty());
-    let (title, rest) = match heading {
-        Some(t) => (t.to_owned(), lines.next()),
-        None => (fallback.to_owned(), first),
-    };
-    let preview = rest
+        .find(|l| !l.is_empty())
+        .map(|l| l.trim_start_matches('#').trim())
+        .filter(|t| !t.is_empty())
+        .map(str::to_owned)
+}
+
+/// Title ([`title_of`], empty for an empty note: the UI names it) and
+/// preview (the next non-empty line).
+pub(crate) fn title_and_preview(content: &str) -> (String, String) {
+    let title = title_of(content).unwrap_or_default();
+    let preview = content
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .nth(1)
         .unwrap_or_default()
         .chars()
         .take(PREVIEW_CHARS)

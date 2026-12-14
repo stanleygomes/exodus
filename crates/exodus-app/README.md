@@ -231,23 +231,17 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   fechar devolve a mesma grade (`panel/width.rs`, testado). Medido com
   `EXODUS_TOUR=panel EXODUS_TRACE_FRAMES=1` (abre/fecha 10 vezes): grade
   93×30 ↔ 49×30, um resize por troca, quadro p99 ≤ 7,6 ms (debug).
-- **Notas** (`~/.config/exodus/notes/*.md`): lista por modificação com
-  título, prévia e "há N min"; busca (título e conteúdo); criar,
-  renomear e apagar (vai para `.trash/` do core). Editor mono opaco com
-  realce leve de Markdown (marcadores apagados, nada escondido) e
-  alternância edição/prévia (títulos, parágrafos, listas, código,
-  citações, links clicáveis). Autosave do core (500 ms) por timer; flush
-  ao trocar de nota, ao voltar à lista, ao sair do app (`on_app_quit`) e
-  ao soltar a vista (`Drop`). Vigia `notify` na pasta: sem edição local
-  recarrega; com edição, aviso "manter a minha / usar a do disco".
-  Nada de varrer a pasta na thread da UI: lista e busca rodam em
-  `background_spawn` (resposta velha descartada pela geração); salvar,
-  criar, renomear e apagar atualizam só a entrada (`NoteStore::summary`,
-  que lê 8 KB); o eco do próprio save no vigia não relê a lista; com o
-  painel fechado ou na aba Git o vigia só junta os caminhos e confere
-  ao voltar. Medido com 2500 notas (debug, cache quente): o Ctrl+Shift+K
-  fazia 31–58 ms de I/O na thread da UI e cada tecla da busca 35–87 ms;
-  agora zero, e atualizar a entrada salva custa 0,02 ms.
+- **Notas** (`~/.config/exodus/notes/*.md`): o painel é só a lista, no
+  jeito do Apple Notes (`notes/`): busca, "Nova" e seções por data no fuso
+  local (`notes/dates.rs`, `jiff`); título = primeira linha
+  (`exodus_core::notes::title_of`). A nota abre numa aba de editor em modo
+  nota (`editor/note.rs`): fonte da interface, coluna centralizada, data no
+  topo, autosave de 500 ms sem ●, flush ao fechar a aba e o app; mudança
+  de fora e conflito são os do editor. Nada de varrer a pasta na thread da
+  UI: lista e busca rodam em `background_spawn` (resposta velha
+  descartada pela geração); o vigia `notify` atualiza só a entrada da nota
+  salva (`NoteStore::summary`, 8 KB) e, com o painel fechado ou na aba
+  Git, só junta os caminhos e confere ao voltar.
 - **Editor** (`text_edit/`): rope (`ropey`), posições em bytes UTF-8,
   grafemas e palavras (`unicode-segmentation`); seleção com mouse
   (duplo = palavra, triplo = linha, Shift estende, arrastar rola),

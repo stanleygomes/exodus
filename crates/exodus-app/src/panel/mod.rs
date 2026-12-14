@@ -3,9 +3,9 @@
 //! (`panel.toggle`) abre e fecha; a casca (`app/panel.rs`) cuida da
 //! largura, do arrasto da borda e de salvar no `config.toml`.
 //!
-//! Carga sob demanda: a vista só nasce no primeiro Ctrl+Shift+E (ou ao
-//! abrir uma nota pela busca global), e as notas só quando a aba Notas
-//! aparece. O Git (`crate::git_panel`) também só nasce quando a aba Git
+//! Carga sob demanda: a vista só nasce no primeiro Ctrl+Shift+E, e as
+//! notas só quando a aba Notas aparece (a lista; a nota abre numa aba no
+//! centro, pedida pela casca via [`PanelEvent::Note`]). O Git (`crate::git_panel`) também só nasce quando a aba Git
 //! aparece; a casca manda o alvo (pasta/processo/host da aba focada) por
 //! [`PanelView::set_git_target`], guardado até lá.
 
@@ -18,18 +18,20 @@ use exodus_core::config::PanelTab;
 use gpui::{
     AnyElement, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable,
     InteractiveElement, IntoElement, MouseButton, ParentElement, Render, SharedString, Styled,
-    Window, div, prelude::FluentBuilder, px,
+    Subscription, Window, div, prelude::FluentBuilder, px,
 };
 
 use crate::app::theme::{self, BORDER, HOVER, SELECTED, TEXT, TEXT_DIM};
 use crate::git_panel::{GitTarget, GitView};
-use crate::notes::NotesView;
+use crate::notes::{NotesEvent, NotesView};
 
 /// O que o painel avisa à casca.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PanelEvent {
     /// O usuário trocou de aba (a casca salva no `config.toml`).
     TabChanged(PanelTab),
+    /// A lista de notas pediu algo (abrir numa aba, fechar a apagada).
+    Note(NotesEvent),
 }
 
 /// Conteúdo do painel (o cartão e a borda de arrastar são da casca).
@@ -41,6 +43,9 @@ pub struct PanelView {
     git_target: GitTarget,
     mono: SharedString,
     focus: FocusHandle,
+    /// A nota da aba ativa (passada à lista quando ela nasce).
+    active_note: Option<PathBuf>,
+    _notes_sub: Option<Subscription>,
 }
 
 impl EventEmitter<PanelEvent> for PanelView {}
@@ -61,6 +66,8 @@ impl PanelView {
             git_target: GitTarget::default(),
             mono,
             focus: cx.focus_handle(),
+            active_note: None,
+            _notes_sub: None,
         }
     }
 
@@ -86,14 +93,6 @@ impl PanelView {
         cx.notify();
     }
 
-    /// Abre a nota `id` na aba Notas.
-    pub fn open_note(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
-        self.set_tab(PanelTab::Notes, window, cx);
-        if let Some(notes) = self.ensure_notes(window, cx) {
-            notes.update(cx, |n, cx| n.open_note(id, window, cx));
-        }
-    }
-
     /// Põe o foco no conteúdo da aba.
     pub fn focus_content(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let target = match self.tab {
@@ -101,13 +100,6 @@ impl PanelView {
             PanelTab::Git => Some(self.ensure_git(window, cx).focus_handle(cx)),
         };
         window.focus(&target.unwrap_or_else(|| self.focus.clone()), cx);
-    }
-
-    /// Salva a nota aberta agora.
-    pub fn flush(&self, cx: &mut gpui::App) {
-        if let Some(notes) = &self.notes {
-            notes.update(cx, |n, _| n.flush());
-        }
     }
 
     /// A vista do Git, se já foi criada (o painel do diff desenha dela).
@@ -145,9 +137,17 @@ impl PanelView {
 
     /// As notas estão na tela (painel aberto na aba Notas)? Escondidas,
     /// o vigia da pasta só junta o que mudou.
-    pub fn set_notes_visible(&self, visible: bool, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn set_notes_visible(&self, visible: bool, cx: &mut Context<Self>) {
         if let Some(notes) = &self.notes {
-            notes.update(cx, |n, cx| n.set_visible(visible, window, cx));
+            notes.update(cx, |n, cx| n.set_visible(visible, cx));
+        }
+    }
+
+    /// A nota da aba ativa (marcada na lista; `None` = não é nota).
+    pub fn set_active_note(&mut self, path: Option<PathBuf>, cx: &mut Context<Self>) {
+        self.active_note.clone_from(&path);
+        if let Some(notes) = &self.notes {
+            notes.update(cx, |n, cx| n.set_active(path, cx));
         }
     }
 
@@ -168,8 +168,16 @@ impl PanelView {
     ) -> Option<Entity<NotesView>> {
         if self.notes.is_none() {
             let dir = self.notes_dir.clone()?;
-            let mono = self.mono.clone();
-            self.notes = Some(cx.new(|cx| NotesView::new(dir, mono, window, cx)));
+            let active = self.active_note.clone();
+            let notes = cx.new(|cx| {
+                let mut view = NotesView::new(&dir, window, cx);
+                view.set_active(active, cx);
+                view
+            });
+            self._notes_sub = Some(cx.subscribe(&notes, |_, _, e: &NotesEvent, cx| {
+                cx.emit(PanelEvent::Note(e.clone()));
+            }));
+            self.notes = Some(notes);
         }
         self.notes.clone()
     }

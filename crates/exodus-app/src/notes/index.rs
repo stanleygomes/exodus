@@ -41,9 +41,14 @@ pub fn search_items(dir: &Path) -> (Vec<Item>, HashMap<String, NoteInfo>) {
     for note in list.into_iter().take(MAX_NOTES) {
         // Só o começo: uma nota de 2 MB custa o mesmo que uma curta.
         let content = store.read_head(&note.id, MAX_CONTENT).unwrap_or_default();
-        items.push(Item::note(&note.id, &note.title, &content));
+        let title = if note.title.is_empty() {
+            t!("notes.untitled").to_owned()
+        } else {
+            note.title
+        };
+        items.push(Item::note(&note.id, &title, &content));
         let entry = NoteInfo {
-            title: note.title,
+            title,
             preview: note.preview,
         };
         info.insert(note.id, entry);
