@@ -12,7 +12,7 @@
 //!
 //! Com GPUI: [`hosts`] (a tela Hosts ligada à casca), [`live`] (o config como entidade observada pela casca) e
 //! [`window`] (a janela de Configurações, uma página por categoria) com as
-//! peças de [`widgets`].
+//! peças de [`widgets`] e o [`slider`].
 
 pub mod edit;
 pub mod host_form;
@@ -21,6 +21,7 @@ pub mod import;
 pub mod live;
 pub mod look;
 pub mod shortcuts;
+pub mod slider;
 pub mod store;
 pub mod themes;
 pub mod widgets;

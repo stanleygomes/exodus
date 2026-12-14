@@ -469,13 +469,11 @@ themes_hint = "~/.config/exodus/themes/ (formato do Ghostty)"
 version = "Versão"
 
 [settings.appearance]
-appearance = "Aparência"
 glass_compositor = "desfoque do compositor ({name})"
 glass_extension = "desfoque da extensão {name}"
 glass_none = "sem desfoque disponível: fundo sólido"
 glass_off = "Desligado"
 glass_on = "Ligado"
-glass_sidebar = "Vidro na lateral"
 intensity = "Intensidade"
 intensity_hint = "0 = sólido; o terminal fica sempre opaco"
 language_auto = "Automático"
@@ -613,7 +611,6 @@ section = "Não deixar o computador dormir"
 close_session = "Fecha a sessão"
 keep_session = "Mantém a sessão vazia"
 on_close_last = "Ao fechar a última aba"
-section_close_last = "Fechar a última aba"
 
 [settings.terminal]
 auto_font = "Automática (a primeira mono boa instalada)"

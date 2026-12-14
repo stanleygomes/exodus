@@ -3,7 +3,7 @@
 //! página Idioma, que é separada.
 
 use crate::press::Press;
-use exodus_core::config::{GlassMode, ThemeMode};
+use exodus_core::config::GlassMode;
 use gpui::{
     AnyElement, Context, ElementId, InteractiveElement, IntoElement, ParentElement, Styled, div,
     prelude::FluentBuilder, px, rgb,
@@ -12,9 +12,10 @@ use gpui::{
 use super::SettingsWindow;
 use crate::app::theme::{self, ACCENT, BORDER};
 use crate::i18n::{self, Locale};
-use crate::settings::edit::{Edit, GLASS_STEP};
+use crate::settings::edit::Edit;
+use crate::settings::slider::slider;
 use crate::settings::themes::{TermTheme, to_u32};
-use crate::settings::widgets::{card, choice, dim, row, section, segmented, stepper};
+use crate::settings::widgets::{card, choice, dim, footnote, radio, section};
 
 impl SettingsWindow {
     pub(super) fn appearance_page(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -28,16 +29,9 @@ impl SettingsWindow {
         };
         let support = live.glass_support().describe();
         let catalog = live.catalog().clone();
-        let mode = segmented(
-            "mode",
-            [
-                (ThemeMode::Auto, t!("settings.appearance.mode_auto")),
-                (ThemeMode::Light, t!("settings.appearance.mode_light")),
-                (ThemeMode::Dark, t!("settings.appearance.mode_dark")),
-            ]
-            .into_iter()
-            .map(|(m, l)| (l, a.mode == m, self.on(Edit::Mode(m), cx)))
-            .collect(),
+        let (light_now, dark_now) = (
+            catalog.resolve(&a.light_theme, false),
+            catalog.resolve(&a.dark_theme, true),
         );
         let dark: Vec<TermTheme> = catalog.by_darkness(true).cloned().collect();
         let light: Vec<TermTheme> = catalog.by_darkness(false).cloned().collect();
@@ -45,22 +39,19 @@ impl SettingsWindow {
             .flex()
             .flex_col()
             .child(section(t!("settings.appearance.section_mode")))
-            .child(card(vec![row(
-                t!("settings.appearance.appearance"),
-                Some(t!("settings.appearance.mode_hint", system = system)),
-                mode,
-            )]))
+            .child(self.mode_card(a.mode, (&light_now, &dark_now), showing_dark, cx))
+            .child(footnote(t!(
+                "settings.appearance.mode_hint",
+                system = system
+            )))
             .child(section(t!("settings.appearance.section_dark_theme")))
             .child(self.gallery(&dark, &a.dark_theme, (true, showing_dark), cx))
             .child(section(t!("settings.appearance.section_light_theme")))
             .child(self.gallery(&light, &a.light_theme, (false, showing_dark), cx))
-            .child(
-                div()
-                    .pt(px(6.0))
-                    .child(dim(t!("settings.appearance.themes_hint"))),
-            )
+            .child(footnote(t!("settings.appearance.themes_hint")))
             .child(section(t!("settings.appearance.section_glass")))
-            .child(self.glass_card(a.glass, a.glass_intensity, support, cx))
+            .child(self.glass_card(a.glass, a.glass_intensity, cx))
+            .child(footnote(support))
             .into_any_element()
     }
 
@@ -107,42 +98,42 @@ impl SettingsWindow {
         card(rows)
     }
 
-    fn glass_card(
-        &self,
-        mode: GlassMode,
-        intensity: u8,
-        support: String,
-        cx: &mut Context<Self>,
-    ) -> gpui::Div {
-        let modes = segmented(
-            "glass",
-            [
-                (GlassMode::Auto, t!("settings.appearance.mode_auto")),
-                (GlassMode::On, t!("settings.appearance.glass_on")),
-                (GlassMode::Off, t!("settings.appearance.glass_off")),
-            ]
-            .into_iter()
-            .map(|(m, l)| (l, mode == m, self.on(Edit::Glass(m), cx)))
-            .collect(),
+    /// Vidro: Automático / Ligado / Desligado com ✓ e a intensidade no
+    /// slider (0–20, de 2 em 2).
+    fn glass_card(&self, mode: GlassMode, intensity: u8, cx: &mut Context<Self>) -> gpui::Div {
+        let mut rows: Vec<AnyElement> = [
+            (GlassMode::Auto, t!("settings.appearance.mode_auto")),
+            (GlassMode::On, t!("settings.appearance.glass_on")),
+            (GlassMode::Off, t!("settings.appearance.glass_off")),
+        ]
+        .into_iter()
+        .enumerate()
+        .map(|(i, (m, l))| {
+            let id = ElementId::NamedInteger("glass".into(), i as u64);
+            choice(id, l, None, mode == m, self.on(Edit::Glass(m), cx))
+        })
+        .collect();
+        #[allow(clippy::cast_possible_truncation)]
+        let pick = self.pick(|i| Edit::SetGlassIntensity((i * 2) as u8));
+        let step = usize::from(intensity.min(20) / 2);
+        rows.push(
+            div()
+                .px(px(12.0))
+                .py(px(10.0))
+                .flex()
+                .flex_col()
+                .gap(px(6.0))
+                .child(t!("settings.appearance.intensity"))
+                .child(slider(
+                    "glass-intensity",
+                    (11, step),
+                    ("0".into(), "20".into()),
+                    pick,
+                ))
+                .child(dim(t!("settings.appearance.intensity_hint")))
+                .into_any_element(),
         );
-        let step = stepper(
-            "glass-intensity",
-            format!("{intensity}"),
-            self.on(Edit::GlassIntensity(-GLASS_STEP), cx),
-            self.on(Edit::GlassIntensity(GLASS_STEP), cx),
-        );
-        card(vec![
-            row(
-                t!("settings.appearance.glass_sidebar"),
-                Some(support),
-                modes,
-            ),
-            row(
-                t!("settings.appearance.intensity"),
-                Some(t!("settings.appearance.intensity_hint").into()),
-                step,
-            ),
-        ])
+        card(rows)
     }
 
     fn gallery(
@@ -171,9 +162,11 @@ impl SettingsWindow {
                     .flex()
                     .flex_col()
                     .gap(px(4.0))
+                    .items_center()
                     .on_press(self.on(edit, cx))
                     .child(preview(t, t.name == chosen))
-                    .child(dim(t.name.clone())),
+                    .child(div().text_size(px(12.0)).child(t.name.clone()))
+                    .child(radio(t.name == chosen)),
             );
         }
         grid

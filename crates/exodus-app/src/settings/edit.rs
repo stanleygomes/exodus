@@ -33,6 +33,10 @@ pub enum Edit {
     FontFamily(String),
     /// Tamanho da fonte, somando o passo (com sinal).
     FontSize(f64),
+    /// Tamanho da fonte escolhido no slider.
+    SetFontSize(f64),
+    /// Intensidade do vidro escolhida no slider, 0–20.
+    SetGlassIntensity(u8),
     /// Formato do cursor.
     Cursor(CursorStyle),
     /// Cursor piscante.
@@ -70,6 +74,10 @@ pub fn apply(edit: &Edit, c: &mut Config) {
         Edit::GlassIntensity(d) => {
             let v = (i16::from(c.appearance.glass_intensity) + d).clamp(0, 20);
             c.appearance.glass_intensity = u8::try_from(v).unwrap_or(12);
+        }
+        Edit::SetGlassIntensity(v) => c.appearance.glass_intensity = (*v).min(20),
+        Edit::SetFontSize(v) => {
+            c.terminal.font_size = v.clamp(FONT_RANGE.0, FONT_RANGE.1);
         }
         Edit::FontFamily(f) => c.terminal.font_family.clone_from(f),
         Edit::FontSize(d) => {

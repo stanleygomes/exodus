@@ -417,6 +417,17 @@ atrás, borda clara e sombra larga; Esc, Ctrl+W, × ou clique no véu fecham),
 **lista de categorias à esquerda e conteúdo à direita**, conteúdo em cartões agrupados (estilo iOS). Categorias v1: Hosts,
 Aparência, Terminal, Notificações, Atalhos, Sobre. Detalhe em PLAN.md §7.1.
 
+**Cara de iOS/Mac** (dono, 2026-12-14, com prints dos Ajustes do iPhone como
+referência): escolha única é **lista com ✓** no destaque (idioma, vidro,
+fonte, "ao fechar a última aba", suspensão), sem controle segmentado.
+Modo: duas miniaturas da janela (Claro/Escuro, nas cores do tema de cada
+lado) com nome e bolinha de seleção embaixo, e a linha **Automático** com
+chave. Tamanho da fonte e intensidade do vidro: **slider de passos** (`A`
+pequeno, trilho com um ponto por passo, bolinha branca, `A` grande; clicar
+ou arrastar). Chave ligada verde (`#34c759`). Dicas longas viram nota
+cinza embaixo do cartão. O véu atrás bloqueia o mouse (`occlude`): o
+clique não chega aos terminais.
+
 ## Idioma (2026-12-13)
 
 Interface em **inglês por padrão**, curto e no tom do macOS ("Close

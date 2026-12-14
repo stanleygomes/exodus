@@ -1,5 +1,5 @@
 //! Peças da janela de Configurações (DESIGN.md: cartões agrupados estilo
-//! iOS): cartão, linha, controle segmentado, chave liga/desliga e −/+.
+//! iOS): cartão, linha, lista com ✓, bolinha de seleção e chave.
 //! Os cliques chegam prontos (`cx.listener`) de quem monta a página.
 
 use crate::press::Press;
@@ -8,7 +8,7 @@ use gpui::{
     SharedString, Styled, Window, div, prelude::FluentBuilder, px,
 };
 
-use crate::app::theme::{self, ACCENT, BORDER, DIVIDER, GROUP_BG, HOVER, SELECTED, TEXT_DIM};
+use crate::app::theme::{self, ACCENT, BORDER, DIVIDER, GROUP_BG, HOVER, TEXT_DIM};
 
 /// Uma opção de lista de escolha única, como nos Ajustes do iOS: nome
 /// (e um detalhe apagado embaixo) à esquerda, ✓ no destaque na escolhida;
@@ -70,6 +70,16 @@ pub fn section(title: impl Into<SharedString>) -> Div {
         .child(title.into())
 }
 
+/// Nota embaixo de um cartão (como o texto cinza sob os grupos do iOS).
+pub fn footnote(text: impl Into<SharedString>) -> Div {
+    div()
+        .pt(px(6.0))
+        .px(px(12.0))
+        .text_size(px(11.5))
+        .text_color(theme::color(TEXT_DIM))
+        .child(text.into())
+}
+
 /// Cartão com as linhas separadas por um fio.
 pub fn card(rows: Vec<AnyElement>) -> Div {
     let n = rows.len();
@@ -126,35 +136,29 @@ pub fn row(
 /// Largura mínima do rótulo de uma linha.
 const LABEL_MIN: f32 = 140.0;
 
-/// Controle segmentado: uma opção por botão, a escolhida em destaque.
-pub fn segmented(id: &'static str, options: Vec<(&'static str, bool, OnClick)>) -> AnyElement {
-    let mut bar = div()
+/// Verde da chave ligada (o do iOS).
+const ON_GREEN: u32 = 0x34_c759ff;
+
+/// Bolinha de seleção, como embaixo das miniaturas do iOS: anel vazio;
+/// escolhida, cheia no destaque com ✓ branco.
+pub fn radio(on: bool) -> Div {
+    let base = div()
+        .flex_none()
+        .size(px(20.0))
+        .rounded_full()
         .flex()
-        .flex_row()
-        .p(px(2.0))
-        .gap(px(2.0))
-        .rounded(px(7.0))
-        .bg(theme::color(0x0000_0040));
-    for (i, (label, on, click)) in options.into_iter().enumerate() {
-        bar = bar.child(
-            div()
-                .id(ElementId::NamedInteger(id.into(), i as u64))
-                .px(px(10.0))
-                .h(px(24.0))
-                .flex()
-                .items_center()
-                .rounded(px(5.0))
-                .text_size(px(12.0))
-                .when(on, |d| d.bg(theme::color(SELECTED)))
-                .when(!on, |d| {
-                    d.text_color(theme::color(TEXT_DIM))
-                        .hover(|s| s.bg(theme::color(HOVER)))
-                })
-                .on_press(click)
-                .child(label),
-        );
+        .items_center()
+        .justify_center();
+    if on {
+        base.bg(theme::color(ACCENT)).child(
+            gpui::svg()
+                .data(crate::app::chrome::icon::CHECK)
+                .size(px(13.0))
+                .text_color(gpui::white()),
+        )
+    } else {
+        base.border_2().border_color(theme::color(0xffff_ff4d))
     }
-    bar.into_any_element()
 }
 
 /// Chave liga/desliga.
@@ -171,36 +175,11 @@ pub fn toggle(id: impl Into<ElementId>, on: bool, click: OnClick) -> AnyElement 
         .rounded_full()
         .flex()
         .flex_row()
-        .when(on, |d| d.bg(theme::color(ACCENT)).justify_end())
+        // Verde do iOS ligado (dono, 2026-12-14: "cara de iOS").
+        .when(on, |d| d.bg(theme::color(ON_GREEN)).justify_end())
         .when(!on, |d| d.bg(theme::color(0xffff_ff26)))
         .on_press(click)
         .child(knob)
-        .into_any_element()
-}
-
-/// −/+ com o valor no meio.
-pub fn stepper(id: &'static str, value: String, minus: OnClick, plus: OnClick) -> AnyElement {
-    let button = |n: u64, glyph: &'static str, click: OnClick| {
-        div()
-            .id(ElementId::NamedInteger(id.into(), n))
-            .size(px(24.0))
-            .rounded(px(6.0))
-            .flex()
-            .items_center()
-            .justify_center()
-            .bg(theme::color(0xffff_ff10))
-            .hover(|s| s.bg(theme::color(0xffff_ff24)))
-            .on_press(click)
-            .child(glyph)
-    };
-    div()
-        .flex()
-        .flex_row()
-        .items_center()
-        .gap(px(8.0))
-        .child(button(0, "−", minus))
-        .child(div().min_w(px(44.0)).flex().justify_center().child(value))
-        .child(button(1, "+", plus))
         .into_any_element()
 }
 

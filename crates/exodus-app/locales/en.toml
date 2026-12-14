@@ -469,13 +469,11 @@ themes_hint = "~/.config/exodus/themes/ (Ghostty format)"
 version = "Version"
 
 [settings.appearance]
-appearance = "Appearance"
 glass_compositor = "compositor blur ({name})"
 glass_extension = "blur from the {name} extension"
 glass_none = "no blur available: solid background"
 glass_off = "Off"
 glass_on = "On"
-glass_sidebar = "Sidebar Glass"
 intensity = "Intensity"
 intensity_hint = "0 = solid; the terminal is always opaque"
 language_auto = "Automatic"
@@ -613,7 +611,6 @@ section = "Keep the Computer Awake"
 close_session = "Closes the session"
 keep_session = "Keeps the empty session"
 on_close_last = "When closing the last tab"
-section_close_last = "Closing the Last Tab"
 
 [settings.terminal]
 auto_font = "Automatic (the first good monospace font installed)"

@@ -1,73 +1,65 @@
 //! Abas, Energia e Notificações: uma ou duas opções cada.
 
 use exodus_core::config::{CloseLastTab, InhibitSuspend};
-use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, div};
+use gpui::{AnyElement, Context, ElementId, IntoElement, ParentElement, Styled, div};
 
 use super::SettingsWindow;
 use crate::settings::edit::Edit;
-use crate::settings::widgets::{card, row, section, segmented, toggle};
+use crate::settings::widgets::{card, choice, footnote, row, section, toggle};
 
 impl SettingsWindow {
     pub(super) fn tabs_page(&self, cx: &mut Context<Self>) -> AnyElement {
         let now = self.live.read(cx).config().tabs.close_last;
-        let choice = segmented(
-            "close-last",
-            [
-                (
-                    CloseLastTab::CloseSession,
-                    t!("settings.tabs.close_session"),
-                ),
-                (CloseLastTab::KeepSession, t!("settings.tabs.keep_session")),
-            ]
-            .into_iter()
-            .map(|(v, l)| (l, now == v, self.on(Edit::CloseLast(v), cx)))
-            .collect(),
-        );
+        let rows = [
+            (
+                CloseLastTab::CloseSession,
+                t!("settings.tabs.close_session"),
+            ),
+            (CloseLastTab::KeepSession, t!("settings.tabs.keep_session")),
+        ]
+        .into_iter()
+        .enumerate()
+        .map(|(i, (v, l))| {
+            let id = ElementId::NamedInteger("close-last".into(), i as u64);
+            choice(id, l, None, now == v, self.on(Edit::CloseLast(v), cx))
+        })
+        .collect();
         div()
             .flex()
             .flex_col()
-            .child(section(t!("settings.tabs.section_close_last")))
-            .child(card(vec![row(
-                t!("settings.tabs.on_close_last"),
-                None,
-                choice,
-            )]))
+            .child(section(t!("settings.tabs.on_close_last")))
+            .child(card(rows))
             .into_any_element()
     }
 
     pub(super) fn power_page(&self, cx: &mut Context<Self>) -> AnyElement {
         let p = self.live.read(cx).config().power.clone();
-        let choice = segmented(
-            "inhibit",
-            [
-                (InhibitSuspend::Never, t!("settings.power.never")),
-                (
-                    InhibitSuspend::AgentWorking,
-                    t!("settings.power.agent_working"),
-                ),
-                (InhibitSuspend::Always, t!("settings.power.always")),
-            ]
-            .into_iter()
-            .map(|(v, l)| (l, p.inhibit_suspend == v, self.on(Edit::Inhibit(v), cx)))
-            .collect(),
-        );
+        let inhibit = [
+            (InhibitSuspend::Never, t!("settings.power.never")),
+            (
+                InhibitSuspend::AgentWorking,
+                t!("settings.power.agent_working"),
+            ),
+            (InhibitSuspend::Always, t!("settings.power.always")),
+        ]
+        .into_iter()
+        .enumerate()
+        .map(|(i, (v, l))| {
+            let id = ElementId::NamedInteger("inhibit".into(), i as u64);
+            let on = p.inhibit_suspend == v;
+            choice(id, l, None, on, self.on(Edit::Inhibit(v), cx))
+        })
+        .collect();
         let lid = toggle("lid", p.inhibit_lid, self.on(Edit::Lid(!p.inhibit_lid), cx));
         div()
             .flex()
             .flex_col()
+            .child(section(t!("settings.power.inhibit")))
+            .child(card(inhibit))
+            .child(footnote(t!("settings.power.inhibit_hint")))
             .child(section(t!("settings.power.section")))
-            .child(card(vec![
-                row(
-                    t!("settings.power.inhibit"),
-                    Some(t!("settings.power.inhibit_hint").into()),
-                    choice,
-                ),
-                row(
-                    t!("settings.power.lid"),
-                    Some(t!("settings.power.lid_hint").into()),
-                    lid,
-                ),
-            ]))
+            .child(card(vec![row(t!("settings.power.lid"), None, lid)]))
+            .child(footnote(t!("settings.power.lid_hint")))
             .into_any_element()
     }
 

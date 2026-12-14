@@ -26,6 +26,7 @@ mod hosts_page;
 mod import_page;
 mod info;
 mod keys_page;
+mod mode;
 mod pages;
 mod terminal;
 
@@ -186,6 +187,15 @@ impl SettingsWindow {
             this.live
                 .update(cx, |l, cx| l.edit(|c| apply(&edit, c), cx));
         }))
+    }
+
+    /// Escolher o passo `i` de um slider aplica `edit(i)`.
+    pub(crate) fn pick(&self, edit: impl Fn(usize) -> Edit + 'static) -> super::slider::Pick {
+        let live = self.live.clone();
+        std::rc::Rc::new(move |i, _, cx| {
+            let edit = edit(i);
+            live.update(cx, |l, cx| l.edit(|c| apply(&edit, c), cx));
+        })
     }
 
     fn go(&mut self, page: Page, cx: &mut Context<Self>) {
