@@ -36,7 +36,19 @@ impl SettingsWindow {
 
     pub(super) fn hosts_page(&self, cx: &mut Context<Self>) -> AnyElement {
         let lines = self.hosts.read(cx).lines().to_vec();
-        let rows = lines.iter().map(|l| self.host_row(l, cx)).collect();
+        let mut rows = Vec::new();
+        for l in &lines {
+            rows.push(self.host_row(l, cx));
+            // Renomear abre logo abaixo da máquina, à vista (lá embaixo, em
+            // "Adicionar", ficava fora da tela e parecia não funcionar).
+            if let Some(form) = self
+                .form
+                .as_ref()
+                .filter(|f| f.mode == Mode::Rename(l.id.clone()))
+            {
+                rows.extend(self.form_rows(form, cx));
+            }
+        }
         let dir = self.hosts.read(cx);
         let diags: Vec<AnyElement> = dir
             .diagnostics()
@@ -80,13 +92,17 @@ impl SettingsWindow {
             Tone::Waiting => WARN,
             Tone::Bad => BAD,
         };
+        // O status (às vezes uma frase longa de erro) encolhe e corta; o
+        // nome da máquina nunca.
         let state = div()
+            .flex_shrink_1()
+            .min_w_0()
             .flex()
             .flex_row()
             .items_center()
             .gap(px(6.0))
             .child(dot(color))
-            .child(dim(line.status.clone()));
+            .child(dim(line.status.clone()).min_w_0().truncate());
         let actions = match line.kind {
             LineKind::Local => vec![
                 dim(t!("settings.hosts.this_machine")).into_any_element(),
@@ -96,6 +112,7 @@ impl SettingsWindow {
             LineKind::Remote => self.row_actions(line, cx),
         };
         let control = div()
+            .min_w_0()
             .flex()
             .flex_row()
             .items_center()
@@ -143,7 +160,7 @@ impl SettingsWindow {
     }
 
     fn add_card(&self, cx: &mut Context<Self>) -> AnyElement {
-        let Some(form) = &self.form else {
+        let Some(form) = self.form.as_ref().filter(|f| f.mode == Mode::Add) else {
             let open = small_button(
                 "host-add",
                 t!("settings.hosts.section_add"),
@@ -156,6 +173,11 @@ impl SettingsWindow {
             )])
             .into_any_element();
         };
+        card(self.form_rows(form, cx)).into_any_element()
+    }
+
+    /// As linhas do formulário (nome, endereços, botões).
+    fn form_rows(&self, form: &HostForm, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let title = match &form.mode {
             Mode::Add => t!("settings.hosts.name"),
             Mode::Rename(_) => t!("settings.hosts.new_name"),
@@ -175,7 +197,7 @@ impl SettingsWindow {
             ));
         }
         rows.push(self.form_buttons(form, cx));
-        card(rows).into_any_element()
+        rows
     }
 
     fn form_buttons(&self, form: &HostForm, cx: &mut Context<Self>) -> AnyElement {

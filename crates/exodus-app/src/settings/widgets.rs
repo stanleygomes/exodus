@@ -49,9 +49,11 @@ pub fn row(
     hint: Option<String>,
     control: AnyElement,
 ) -> AnyElement {
+    // O rótulo nunca some espremido pelo controle (o nome do host virava
+    // uma letra por linha ao lado de um status longo).
     let text = div()
         .flex_1()
-        .min_w_0()
+        .min_w(px(LABEL_MIN))
         .flex()
         .flex_col()
         .gap(px(2.0))
@@ -71,9 +73,12 @@ pub fn row(
         .items_center()
         .gap(px(12.0))
         .child(text)
-        .child(div().flex_none().child(control))
+        .child(div().flex_shrink_1().min_w_0().child(control))
         .into_any_element()
 }
+
+/// Largura mínima do rótulo de uma linha.
+const LABEL_MIN: f32 = 140.0;
 
 /// Controle segmentado: uma opção por botão, a escolhida em destaque.
 pub fn segmented(id: &'static str, options: Vec<(&'static str, bool, OnClick)>) -> AnyElement {
