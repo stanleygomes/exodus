@@ -20,7 +20,7 @@ Seguir o **espírito** (layout, ritmo, sobriedade), desenhado por nós: nada de 
   lateral aberta não há barra: os cartões sobem até o topo e o topo da
   lateral, na altura do cabeçalho dos painéis, traz as três bolinhas
   (fechar `#ff5f57`, minimizar `#febc2e`, maximizar `#28c840`, 12 px), o
-  recolher lateral e, à direita, o botão do painel. Com o mouse no trio os
+  recolher lateral e, à direita, o `+` de host. Com o mouse no trio os
   símbolos aparecem; pressionado escurece; janela sem foco, cinza. Arrastam
   a janela: o topo da lateral, a faixa da margem de cima e o cabeçalho de
   um painel sozinho (com vários, o cabeçalho arrasta o painel). Ignora o
@@ -28,7 +28,9 @@ Seguir o **espírito** (layout, ritmo, sobriedade), desenhado por nós: nada de 
   (PLAN.md §9).
 - **Botão do painel** (dono, 2026-12-13): ícone "sidebar right" (SVG
   nosso, mesmo traço), dica "Painel (Ctrl+Shift+E)", aceso com o painel
-  aberto; no topo da lateral (recolhida, na barra).
+  aberto; no rodapé da lateral (recolhida, na barra). O próprio painel
+  tem um botão de esconder no canto do cabeçalho, ao lado de Git · Notas
+  (dono, 2026-12-14).
 - **Lateral recolhida = barra de abas** (dono, 2026-12-13; ref:
   `mac/IMG_8012`, `IMG_8014`). Com a lateral aberta não há barra (acima).
   Recolhida (Ctrl+Shift+B), volta uma barra com: as bolinhas da janela,
@@ -204,7 +206,7 @@ intensidade da transparência.
   tentativa.
 - Dicas (hover) com ~500 ms de atraso, **logo abaixo do ponteiro** (não em
   cima do texto da linha); somem ao sair da linha. Sem conteúdo, sem dica.
-- Rodapé discreto: configurações e ordenação.
+- Rodapé discreto: configurações, painel e ordenação.
 
 ## Linha da aba: ícone + rótulo (ref: `ios/IMG_8022`, `mac/IMG_8018`)
 
@@ -292,8 +294,9 @@ discreto à direita. Clicar abre a busca global (o modal); o campo não guarda
 texto, então é um botão: cursor de mãozinha, não o I (dono, 2026-12-14).
 Depois dele, o "N precisam de você".
 
-**Rodapé:** configurações à esquerda; à direita reabrir aba fechada (quando
-há) e `≡` (ordenação de sessões e abas). A lupa saiu daqui (o campo do topo
+**Rodapé** (dono, 2026-12-14): tudo à esquerda, botões de 32 px com ícone
+de 18 px: configurações, painel, `≡` (ordenação de sessões e abas) e
+reabrir aba fechada (quando há). A lupa saiu daqui (o campo do topo
 faz o papel). O "olho" do Rex fica fora da v1.
 
 ## Agentes: estado, atenção e histórico (ref: `ios/IMG_8023`)

@@ -64,6 +64,14 @@ impl Root {
             .on_press(cx.listener(|this, _, window, cx| this.toggle_panel(window, cx)))
     }
 
+    /// O mesmo botão do painel, no tamanho do rodapé da lateral.
+    pub(super) fn panel_footer_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        chrome::footer_button("panel-toggle", chrome::icon::PANEL)
+            .when(self.panel.open, |d| d.bg(theme::color(SELECTED)))
+            .tooltip(super::history_tip::text(t!("card.panel_tip")))
+            .on_press(cx.listener(|this, _, window, cx| this.toggle_panel(window, cx)))
+    }
+
     /// `+`: nova aba na sessão atual.
     pub(super) fn plus_button(
         &self,

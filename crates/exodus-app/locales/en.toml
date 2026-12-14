@@ -478,6 +478,7 @@ error = "Failed"
 open = "Open"
 
 [panel]
+hide = "Hide panel (Ctrl+Shift+E)"
 tab_git = "Git"
 tab_notes = "Notes"
 

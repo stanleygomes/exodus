@@ -48,7 +48,7 @@ impl Root {
             theme::solid(WINDOW_BG).into()
         };
         // Topo da lateral, como no Mac: as bolinhas da janela, recolher a
-        // lateral e o painel; na altura do cabeçalho dos painéis.
+        // lateral e o `+` de host; na altura do cabeçalho dos painéis.
         let top = chrome::draggable(
             div()
                 .h(px(theme::CARD_MARGIN + TITLEBAR_H))
@@ -68,8 +68,7 @@ impl Root {
                         .on_press(
                             cx.listener(|this, _, window, cx| this.open_add_host(window, cx)),
                         ),
-                )
-                .child(self.panel_button(cx)),
+                ),
         );
         let hosts: Vec<AnyElement> = (0..self.ws.hosts.len())
             .map(|i| self.host_block(i, cx))
@@ -310,28 +309,28 @@ impl Root {
 
     fn sidebar_footer(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let reopen = (self.closed > 0).then(|| {
-            chrome::svg_button("reopen", chrome::icon::REOPEN)
+            chrome::footer_button("reopen", chrome::icon::REOPEN)
                 .on_press(cx.listener(|this, _, _, cx| this.reopen(cx)))
         });
         div()
-            .h(px(36.0))
+            .h(px(44.0))
             .flex_none()
             .flex()
             .flex_row()
             .items_center()
             .px(px(8.0))
-            .gap(px(2.0))
+            .gap(px(4.0))
             .child(self.settings_button(cx))
-            .child(div().flex_1())
-            .children(reopen)
+            .child(self.panel_footer_button(cx))
             .child(
-                chrome::svg_button("sort", chrome::icon::SORT).on_press(cx.listener(
+                chrome::footer_button("sort", chrome::icon::SORT).on_press(cx.listener(
                     |this, _, _, cx| {
                         this.menu = !this.menu;
                         cx.notify();
                     },
                 )),
             )
+            .children(reopen)
     }
 }
 

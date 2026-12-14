@@ -73,7 +73,7 @@ impl Render for TextTip {
 }
 
 /// Monta a dica com `text`.
-pub(super) fn text(
+pub(crate) fn text(
     text: impl Into<SharedString>,
 ) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
     let text = text.into();

@@ -17,8 +17,8 @@ use std::path::PathBuf;
 use exodus_core::config::PanelTab;
 use gpui::{
     AnyElement, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable,
-    InteractiveElement, IntoElement, MouseButton, ParentElement, Render, SharedString, Styled,
-    Subscription, Window, div, prelude::FluentBuilder, px,
+    InteractiveElement, IntoElement, MouseButton, ParentElement, Render, SharedString,
+    StatefulInteractiveElement, Styled, Subscription, Window, div, prelude::FluentBuilder, px,
 };
 
 use crate::app::theme::{self, BORDER, HOVER, SELECTED, TEXT, TEXT_DIM};
@@ -32,6 +32,8 @@ pub enum PanelEvent {
     TabChanged(PanelTab),
     /// A lista de notas pediu algo (abrir numa aba, fechar a apagada).
     Note(NotesEvent),
+    /// O botão de esconder do cabeçalho (o mesmo do Ctrl+Shift+E).
+    Hide,
 }
 
 /// Conteúdo do painel (o cartão e a borda de arrastar são da casca).
@@ -249,7 +251,16 @@ impl Render for PanelView {
                     .border_b_1()
                     .border_color(theme::color(BORDER))
                     .child(self.tab_button(PanelTab::Git, t!("panel.tab_git"), cx))
-                    .child(self.tab_button(PanelTab::Notes, t!("panel.tab_notes"), cx)),
+                    .child(self.tab_button(PanelTab::Notes, t!("panel.tab_notes"), cx))
+                    .child(div().flex_1())
+                    .child(
+                        crate::app::chrome::small_svg_button(
+                            "panel-hide",
+                            crate::app::chrome::icon::PANEL,
+                        )
+                        .tooltip(crate::app::history_tip::text(t!("panel.hide")))
+                        .on_press(cx.listener(|_, _, _, cx| cx.emit(PanelEvent::Hide))),
+                    ),
             )
             .child(div().flex_1().min_h_0().child(body))
     }

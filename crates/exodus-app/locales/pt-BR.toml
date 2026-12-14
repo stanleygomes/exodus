@@ -478,6 +478,7 @@ error = "Deu erro"
 open = "Abrir"
 
 [panel]
+hide = "Esconder painel (Ctrl+Shift+E)"
 tab_git = "Git"
 tab_notes = "Notas"
 

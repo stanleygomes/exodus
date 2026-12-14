@@ -101,6 +101,7 @@ impl Root {
                     r.live.update(cx, |l, cx| l.edit(|c| c.panel.tab = tab, cx));
                 }
                 PanelEvent::Note(e) => r.on_note_event(e, window, cx),
+                PanelEvent::Hide => r.toggle_panel(window, cx),
             }),
         );
         self.panel.view = Some(view.clone());

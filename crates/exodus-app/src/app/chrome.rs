@@ -195,6 +195,14 @@ pub(crate) fn svg_button(
     svg_icon_button(id, svg_bytes, 26.0, 15.0)
 }
 
+/// Botão do rodapé da lateral (32 px, ícone de 18 px).
+pub(crate) fn footer_button(
+    id: impl Into<SharedString>,
+    svg_bytes: &'static [u8],
+) -> gpui::Stateful<Div> {
+    svg_icon_button(id, svg_bytes, 32.0, 18.0)
+}
+
 /// Botão pequeno dos cabeçalhos e linhas da lateral (20 px, ícone de
 /// 13 px), que em geral só aparece com o mouse em cima.
 pub(crate) fn small_svg_button(
