@@ -1,21 +1,37 @@
 # Exodus
 
-Native Linux client for Rex (Superlogical): machines, sessions and tabs in
-the sidebar, one terminal per tab, the same Rex sessions as on the Mac and
-iPhone. Rust + GPUI + libghostty-vt.
+A native Linux desktop client for Rex: machines,
+sessions and tabs in a sidebar, one GPU-rendered terminal per tab, and the same
+live sessions you see on the Mac and iPhone.
 
-> Independent project, not affiliated with Superlogical. Requires a Rex Server.
+![Exodus: sidebar with sessions, a terminal and the Git panel](docs/screenshots/main.png)
 
-**Status:** v1 complete (terminal, sidebar, agents, multiple machines,
-settings, notes, Git and editor), waiting for the first release
-([report](docs/REPORT.md), [milestones](docs/EXECUTION.md)).
+> Independent project, not affiliated with Superlogical. Requires a Rex server.
+
+## Features
+
+- **Terminals that outlive the window.** Sessions live on the Rex server, so
+  they survive restarts and stay in sync across devices.
+- **Fast rendering.** Built with Rust, [GPUI](https://www.gpui.rs) and
+  [libghostty-vt](https://ghostty.org).
+- **Multiple machines.** Local and remote Rex servers side by side, over
+  Tailscale or an SSH tunnel.
+- **Agent aware.** Detects Claude Code, Codex and other agents running in a tab
+  and shows when they are working, done or waiting for you.
+- **Git panel.** Changes, staging, commit, history, stash and a side-by-side diff
+  for the active tab's repository.
+- **Notes.** Markdown notes listed like Apple Notes, each opening in its own tab.
+- **Built-in editor** for quick edits, plus search across tabs, sessions and
+  notes (Ctrl+Shift+K).
+- English and Brazilian Portuguese, light and dark themes, rebindable shortcuts.
+
+![Notes open in a tab next to the notes list](docs/screenshots/notes.png)
 
 ## Requirements
 
-- Linux with Wayland or X11, glibc ≥ 2.35 (Ubuntu 22.04+)
-- `rex` installed (the server is optional: see [Ways to connect](#ways-to-connect))
-- Libraries (already on Ubuntu desktop): `libxcb1 libxkbcommon0
-  libxkbcommon-x11-0 libwayland-client0 libwayland-egl1 libegl1`
+- Linux on Wayland or X11, glibc 2.35+ (Ubuntu 22.04 or newer)
+- `rex` installed. A running server is optional:
+  Exodus starts one when none is found.
 
 ## Install
 
@@ -23,87 +39,71 @@ settings, notes, Git and editor), waiting for the first release
 curl -fsSL https://raw.githubusercontent.com/stanleygomes/exodus/master/bin/get.sh | bash
 ```
 
-Installs the latest release into `~/.local` (no sudo), after checking the
-system and that Rex is installed and its server is running. To remove:
+This installs the latest release into `~/.local` without sudo. Uninstall with
 `... | bash -s -- --uninstall`.
 
-No release published yet. Each release also ships three formats:
+> **No release has been published yet.** Until then, build from source.
 
-- `.deb`: `sudo apt install ./exodus-vX.Y.Z-linux-amd64.deb`
-- `.tar.gz`: `tar xzf exodus-*.tar.gz && exodus-*/install.sh`
-- AppImage: `chmod +x exodus-*.AppImage && ./exodus-*.AppImage` (needs `fuse3`)
-- From source: `make install` (into `~/.local`; `make uninstall` undoes it)
+Each release also ships a `.deb`, a `.tar.gz` and an AppImage.
 
-## Build
+## Build from source
 
 ```sh
 sudo apt install clang libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
   libvulkan-dev libfontconfig-dev libfreetype-dev libssl-dev libdbus-1-dev \
   libx11-xcb-dev libxcb1-dev
-# Rust via rustup (pinned in rust-toolchain.toml) and Zig 0.17.1 on PATH
-make run            # opens on your Rex
-make run-isolated   # opens on a throwaway, isolated Rex
+make install        # builds and installs into ~/.local (make uninstall undoes it)
 ```
 
-`make help` lists the rest (`check`, `test`, `bench`, `package`).
+You need Rust through `rustup` (the version is pinned in `rust-toolchain.toml`)
+and Zig 0.17.1 on `PATH`. The first build downloads libghostty-vt.
 
-## Ways to connect
+## Connecting
 
-Exodus is a view: the terminals live on a Rex server. Every way of using it
-comes down to which server it talks to.
+Exodus is a view: the terminals live on a Rex server.
 
-| Scenario | What you need | How |
-| --- | --- | --- |
-| **This machine, synced with the iPhone/Mac** | Rex as a service, on the tailnet | `rex server install`, then add `--tailscale` to the service (see below). Exodus opens on it; the phone sees the same sessions. |
-| **This machine, standalone** (no service, no Tailscale) | Only the `rex` binary | Just open Exodus. With no server running it starts one in the background (`rex server start`), invisibly. It keeps running after the window closes, so sessions survive; `rex server stop` ends it. |
-| **Remote machine over Tailscale** | Tailscale installed and logged in on *this* machine | Settings › Hosts › Add, with the `https://<name>.<tailnet>.ts.net` address. The `--tailscale` on a server only lets others reach *it*; to reach out, this machine needs its own Tailscale. |
-| **Remote machine without Tailscale** (e.g. a network that blocks it) | SSH (port 22) to the remote machine | Forward its socket and point Exodus at it (below). |
-
-Sync with the iPhone (Rex service on the tailnet):
+| Scenario | How |
+| --- | --- |
+| This machine only | Just open Exodus. It starts `rex server` in the background if needed; `rex server stop` ends it. |
+| This machine, synced with iPhone/Mac | `rex server install`, then run the service with `--tailscale`. |
+| Remote machine over Tailscale | Install and log in to Tailscale **on this machine**, then Settings › Hosts › Add with `https://<name>.<tailnet>.ts.net`. |
+| Remote machine over SSH | Forward the remote socket and point Exodus at it (below). |
 
 ```sh
-rex server install
-systemctl --user edit rex   # ExecStart=  then  ExecStart=/usr/bin/rex server run --tailscale
+ssh -N -L /tmp/rex-remote.sock:/run/user/<uid>/rex/server.sock my-server &
+exodus --endpoint unix:///tmp/rex-remote.sock
 ```
-
-Remote machine over SSH (the remote socket is `/run/user/<remote uid>/rex/server.sock`;
-`ssh host id -u` gives the uid):
-
-```sh
-ssh -N -L /tmp/rex-vps.sock:/run/user/1001/rex/server.sock my-vps &
-exodus --endpoint unix:///tmp/rex-vps.sock
-```
-
-Only SSH auth is involved; nothing is exposed on the remote machine. Check
-that the network lets SSH out with `nc -vz -w 5 <host> 22`.
-
-Not supported: Exodus without any Rex at all (the server owns the terminals,
-which is what makes sessions survive and sync), and Rex over plain HTTPS
-without a login in front (`--allow-anonymous` gives full access to anyone).
 
 ## Configuration
 
 | What | Where |
 | --- | --- |
-| Config (TOML, only what differs from the defaults) | `~/.config/exodus/config.toml` |
+| Settings (TOML, only what differs from the defaults) | `~/.config/exodus/config.toml` |
 | Notes | `~/.config/exodus/notes/*.md` |
 | Agent history | `~/.local/state/exodus/history.db` |
 
-Shortcuts use Ctrl+Shift: T new tab, W close, K search, F find in terminal,
-B sidebar, E panel. The full list is in Settings › Shortcuts; to rebind, use
-`[keybindings]` ("Edit Shortcuts" opens it in the Exodus editor; "Import from
-VS Code" brings yours).
+Main shortcuts (Ctrl+Shift+…): **T** new tab · **W** close · **K** search ·
+**F** find in terminal · **B** sidebar · **E** side panel. The full list and
+rebinding live in Settings › Shortcuts, which can also import your VS Code
+keybindings.
 
-## Language
+The language follows `LANG` (Portuguese when it starts with `pt`). Settings ›
+Language overrides it.
 
-English by default; Brazilian Portuguese when `LANG` starts with `pt`.
-Settings › Language (`[appearance] language`) overrides it and
-switches live. Adding a language: [crates/exodus-app/README.md](crates/exodus-app/README.md#idioma-i18n).
+## Development
 
-## Docs (Portuguese)
+```sh
+make run-isolated   # opens Exodus on a throwaway Rex server
+make check          # format, lints, tests, licenses, unused deps, typos (same as CI)
+make help           # every target
+```
 
-[Plan](docs/PLAN.md) · [Design](docs/DESIGN.md) · [Quality](docs/QUALITY.md) ·
-[Rex protocol](docs/phase0/SPEC.md) · [For agents](AGENTS.md)
+The workspace has four crates: `exodus-proto` (Rex protocol), `exodus-term`
+(safe wrapper over libghostty-vt), `exodus-core` (UI-free logic) and
+`exodus-app` (the GPUI app). Contributor rules are in [AGENTS.md](AGENTS.md).
+Design docs are written in Portuguese: [plan](docs/PLAN.md),
+[design](docs/DESIGN.md), [quality](docs/QUALITY.md) and
+[Rex protocol](docs/phase0/SPEC.md).
 
 ## License
 
