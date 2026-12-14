@@ -28,6 +28,10 @@ impl TerminalView {
         if is_modifier_only(&e.keystroke.key) {
             return;
         }
+        // Ctrl+V com imagem: o Exodus cola (ver `paste_image`).
+        if super::paste_image::is_ctrl_v(&e.keystroke) && self.paste_image(cx) {
+            return;
+        }
         self.send_key(&keys::to_key_input(&e.keystroke, e.is_held), cx);
     }
 
@@ -59,10 +63,31 @@ impl TerminalView {
 
     fn paste(&mut self, cx: &mut Context<Self>) {
         let Some(text) = cx.read_from_clipboard().and_then(|c| c.text()) else {
+            self.paste_image(cx);
             return;
         };
+        self.paste_text(&text, cx);
+    }
+
+    /// Imagem na área de transferência (host local): grava e cola o
+    /// caminho. `false` = não havia imagem (ou o host é remoto).
+    fn paste_image(&mut self, cx: &mut Context<Self>) -> bool {
+        if !matches!(self.endpoint, exodus_proto::Endpoint::Unix(_)) {
+            return false;
+        }
+        let Some(image) = super::paste_image::clipboard_image(cx) else {
+            return false;
+        };
+        match super::paste_image::save(&image) {
+            Ok(path) => self.paste_text(&path.to_string_lossy(), cx),
+            Err(e) => tracing::warn!(error = %e, "imagem colada não gravou"),
+        }
+        true
+    }
+
+    fn paste_text(&mut self, text: &str, cx: &mut Context<Self>) {
         // Pedaços em ordem: os pedidos vão na ordem das chamadas.
-        for part in paste::chunks(&text, paste::CHUNK_JSON_BYTES) {
+        for part in paste::chunks(text, paste::CHUNK_JSON_BYTES) {
             self.send_event(json!({ "type": "paste", "payload": { "text": part } }), cx);
         }
         self.term.scroll_to_bottom();

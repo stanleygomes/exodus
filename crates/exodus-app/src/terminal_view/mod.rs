@@ -24,6 +24,7 @@ mod look;
 pub mod metrics;
 mod paint;
 pub mod paste;
+mod paste_image;
 pub mod path_hover;
 pub mod resize;
 mod retry;
