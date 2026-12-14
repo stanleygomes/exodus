@@ -80,9 +80,8 @@ exodus --endpoint unix:///tmp/rex-remote.sock
 | Notes | `~/.config/exodus/notes/*.md` |
 | Agent history | `~/.local/state/exodus/history.db` |
 
-The full list and
-rebinding live in Settings › Shortcuts, which can also import your VS Code
-keybindings.
+Shortcuts and rebinding live in Settings › Shortcuts, which can also import
+your VS Code keybindings.
 
 The language follows `LANG` (Portuguese when it starts with `pt`). Settings ›
 Language overrides it.
