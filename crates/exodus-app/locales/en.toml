@@ -653,7 +653,12 @@ other = "{reason} ({count} failures in a row)"
 none = "none"
 placeholder = "find"
 
+[terminal.link]
+copy = "Copy Link"
+open_browser = "Open in Browser"
+
 [terminal.path]
+copy = "Copy Path"
 open_editor = "Open in Exodus Editor"
 open_external = "Open in $EDITOR (new tab)"
 open_folder = "Open Folder"

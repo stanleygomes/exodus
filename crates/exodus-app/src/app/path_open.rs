@@ -24,6 +24,14 @@ impl Root {
     ) {
         let hit = match e {
             PathEvent::Open(h) | PathEvent::External(h) | PathEvent::Folder(h) => h,
+            PathEvent::Copy(h) => {
+                // O caminho completo, se resolve; senão como está escrito.
+                let full = self.resolve_hit(key, h);
+                let text =
+                    full.map_or_else(|| h.path.clone(), |p| p.to_string_lossy().into_owned());
+                cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
+                return;
+            }
         };
         let Some(path) = self.resolve_hit(key, hit) else {
             return;
@@ -37,6 +45,7 @@ impl Root {
             PathEvent::External(_) => self.open_external(key, &path, hit, cx),
             PathEvent::Folder(_) if local => open_folder(&path, cx),
             PathEvent::Folder(_) => tracing::info!("abrir pasta de host remoto: sem suporte"),
+            PathEvent::Copy(_) => {}
         }
     }
 

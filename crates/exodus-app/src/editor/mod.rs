@@ -23,3 +23,4 @@ pub mod saved;
 pub mod style;
 pub mod syntax;
 pub mod tab;
+pub mod url_link;

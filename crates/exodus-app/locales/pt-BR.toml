@@ -653,7 +653,12 @@ other = "{reason} ({count} falhas seguidas)"
 none = "nenhum"
 placeholder = "buscar"
 
+[terminal.link]
+copy = "Copiar link"
+open_browser = "Abrir no navegador"
+
 [terminal.path]
+copy = "Copiar caminho"
 open_editor = "Abrir no editor do Exodus"
 open_external = "Abrir no $EDITOR (aba nova)"
 open_folder = "Abrir a pasta"

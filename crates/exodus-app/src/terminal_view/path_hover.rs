@@ -1,13 +1,15 @@
-//! Caminhos de arquivo na tela do terminal (M12): com Ctrl segurado, o
-//! caminho sob o mouse ganha sublinhado; Ctrl+clique abre no editor do
-//! Exodus; clique direito num caminho abre o menu (editor do Exodus,
-//! `$EDITOR` numa aba nova, pasta). Quem resolve o caminho contra a pasta
-//! da aba e age é a casca ([`PathEvent`]).
+//! Caminhos de arquivo e links na tela do terminal (M12; links: dono,
+//! 2026-12-14, como no Orca): com Ctrl segurado, o que está sob o mouse
+//! ganha sublinhado; Ctrl+clique abre (caminho no editor do Exodus, link
+//! no navegador); clique direito abre o menu. Caminho: editor do Exodus,
+//! `$EDITOR` numa aba nova, pasta, copiar. Link: navegador, copiar. Quem
+//! resolve o caminho contra a pasta da aba e age é a casca
+//! ([`PathEvent`]); o link a vista resolve sozinha.
 
 use std::ops::Range;
 
 use gpui::{
-    AnyElement, Context, EventEmitter, InteractiveElement, IntoElement, MouseButton,
+    AnyElement, ClipboardItem, Context, EventEmitter, InteractiveElement, IntoElement, MouseButton,
     MouseDownEvent, ParentElement, Pixels, Point, SharedString, Styled, anchored, deferred, div,
     px,
 };
@@ -15,6 +17,7 @@ use gpui::{
 use super::TerminalView;
 use crate::app::theme::{self, FLOAT_BORDER, FLOAT_TINT, HOVER, TEXT};
 use crate::editor::path_link::{self, PathHit};
+use crate::editor::url_link::{self, UrlHit};
 
 /// O que fazer com o caminho clicado.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -25,6 +28,32 @@ pub enum PathEvent {
     External(PathHit),
     /// Abrir a pasta que contém o arquivo.
     Folder(PathHit),
+    /// Copiar o caminho completo.
+    Copy(PathHit),
+}
+
+/// O que está sob o mouse: caminho ou link.
+#[derive(Debug, Clone)]
+enum Hit {
+    Path(PathHit),
+    Url(UrlHit),
+}
+
+impl Hit {
+    fn cols(&self) -> Range<usize> {
+        match self {
+            Self::Path(h) => h.cols.clone(),
+            Self::Url(h) => h.cols.clone(),
+        }
+    }
+}
+
+/// Uma linha do menu: avisa a casca, abre o link ou copia.
+#[derive(Clone)]
+enum Act {
+    Emit(PathEvent),
+    Browse(String),
+    Copy(String),
 }
 
 impl EventEmitter<PathEvent> for TerminalView {}
@@ -34,20 +63,24 @@ impl EventEmitter<PathEvent> for TerminalView {}
 pub(super) struct PathHover {
     /// Linha da tela e colunas sublinhadas.
     pub underline: Option<(u16, Range<usize>)>,
-    menu: Option<(Point<Pixels>, PathHit)>,
+    menu: Option<(Point<Pixels>, Hit)>,
 }
 
 impl TerminalView {
-    fn path_at(&self, p: Point<Pixels>) -> Option<(u16, PathHit)> {
+    fn path_at(&self, p: Point<Pixels>) -> Option<(u16, Hit)> {
         let at = self.cell_at(p)?;
         let row = self.row_chars(at.row);
-        path_link::find_at(&row, usize::from(at.col)).map(|h| (at.row, h))
+        let col = usize::from(at.col);
+        let hit = url_link::find_at(&row, col)
+            .map(Hit::Url)
+            .or_else(|| path_link::find_at(&row, col).map(Hit::Path));
+        hit.map(|h| (at.row, h))
     }
 
     /// Mouse andou (ou Ctrl mudou): liga/desliga o sublinhado.
     pub(super) fn hover_path(&mut self, p: Point<Pixels>, ctrl: bool, cx: &mut Context<Self>) {
         let now = if ctrl {
-            self.path_at(p).map(|(row, h)| (row, h.cols))
+            self.path_at(p).map(|(row, h)| (row, h.cols()))
         } else {
             None
         };
@@ -69,10 +102,11 @@ impl TerminalView {
         if !e.modifiers.control || e.modifiers.shift {
             return false;
         }
-        let Some((_, hit)) = self.path_at(e.position) else {
-            return false;
-        };
-        cx.emit(PathEvent::Open(hit));
+        match self.path_at(e.position) {
+            Some((_, Hit::Path(hit))) => cx.emit(PathEvent::Open(hit)),
+            Some((_, Hit::Url(hit))) => cx.open_url(&hit.url),
+            None => return false,
+        }
         true
     }
 
@@ -86,10 +120,10 @@ impl TerminalView {
         true
     }
 
-    /// O menu do caminho, se aberto.
+    /// O menu do caminho ou do link, se aberto.
     pub(super) fn path_menu(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let (at, hit) = self.paths.menu.clone()?;
-        let item = |id: &'static str, label: &'static str, ev: PathEvent| {
+        let item = |id: &'static str, label: &'static str, act: Act| {
             div()
                 .id(id)
                 .px(px(10.0))
@@ -103,12 +137,22 @@ impl TerminalView {
                     cx.listener(move |v, _, _, cx| {
                         cx.stop_propagation();
                         v.paths.menu = None;
-                        cx.emit(ev.clone());
+                        match act.clone() {
+                            Act::Emit(ev) => cx.emit(ev),
+                            Act::Browse(url) => cx.open_url(&url),
+                            Act::Copy(text) => {
+                                cx.write_to_clipboard(ClipboardItem::new_string(text))
+                            }
+                        }
                         cx.notify();
                     }),
                 )
         };
-        let title: SharedString = hit.path.clone().into();
+        let (title, entries) = entries(hit);
+        let items: Vec<_> = entries
+            .into_iter()
+            .map(|(id, label, act)| item(id, label, act))
+            .collect();
         let panel = div()
             .id("path-menu")
             .w(px(260.0))
@@ -128,26 +172,54 @@ impl TerminalView {
                     .opacity(0.6)
                     .child(title),
             )
-            .child(item(
-                "path-open",
-                t!("terminal.path.open_editor"),
-                PathEvent::Open(hit.clone()),
-            ))
-            .child(item(
-                "path-ext",
-                t!("terminal.path.open_external"),
-                PathEvent::External(hit.clone()),
-            ))
-            .child(item(
-                "path-dir",
-                t!("terminal.path.open_folder"),
-                PathEvent::Folder(hit),
-            ))
+            .children(items)
             .on_mouse_down_out(cx.listener(|v, _, _, cx| {
                 v.paths.menu = None;
                 cx.notify();
             }));
         Some(deferred(anchored().position(at).child(panel)).into_any_element())
+    }
+}
+
+/// O título do menu e as linhas: `(id, rótulo, ação)`.
+fn entries(hit: Hit) -> (SharedString, Vec<(&'static str, &'static str, Act)>) {
+    match hit {
+        Hit::Path(h) => (
+            h.path.clone().into(),
+            vec![
+                (
+                    "path-open",
+                    t!("terminal.path.open_editor"),
+                    Act::Emit(PathEvent::Open(h.clone())),
+                ),
+                (
+                    "path-ext",
+                    t!("terminal.path.open_external"),
+                    Act::Emit(PathEvent::External(h.clone())),
+                ),
+                (
+                    "path-dir",
+                    t!("terminal.path.open_folder"),
+                    Act::Emit(PathEvent::Folder(h.clone())),
+                ),
+                (
+                    "path-copy",
+                    t!("terminal.path.copy"),
+                    Act::Emit(PathEvent::Copy(h)),
+                ),
+            ],
+        ),
+        Hit::Url(h) => (
+            h.url.clone().into(),
+            vec![
+                (
+                    "link-open",
+                    t!("terminal.link.open_browser"),
+                    Act::Browse(h.url.clone()),
+                ),
+                ("link-copy", t!("terminal.link.copy"), Act::Copy(h.url)),
+            ],
+        ),
     }
 }
 
