@@ -1,14 +1,12 @@
-//! Decoração própria da janela (client-side): botões na posição do
-//! `button-layout` do GNOME (o GPUI lê do portal; padrão
-//! `:minimize,maximize,close`), arrastar pela área vazia do topo (duplo
-//! clique maximiza, botão direito abre o menu da janela) e bordas de
-//! redimensionar. Com decoração do servidor, nada disso é desenhado.
+//! Decoração própria da janela (client-side): arrastar pela área vazia
+//! do topo (duplo clique maximiza, botão direito abre o menu da janela) e
+//! bordas de redimensionar. Os botões da janela ficam à esquerda, como no
+//! Mac (`traffic.rs`). Com decoração do servidor, nada disso é desenhado.
 
-use crate::press::Press;
 use gpui::{
-    AnyElement, App, BoxShadow, Corners, CursorStyle, Decorations, Div, InteractiveElement,
-    IntoElement, MouseButton, ParentElement, ResizeEdge, SharedString, Styled, Window,
-    WindowButton, WindowButtonLayout, div, hsla, point, prelude::FluentBuilder, px,
+    AnyElement, BoxShadow, Corners, CursorStyle, Decorations, Div, InteractiveElement, IntoElement,
+    MouseButton, ParentElement, ResizeEdge, SharedString, Styled, Window, div, hsla, point,
+    prelude::FluentBuilder, px,
 };
 
 use super::theme::{self, HOVER, TEXT};
@@ -20,15 +18,6 @@ pub(super) const SHADOW: f32 = 12.0;
 pub(super) const WINDOW_RADIUS: f32 = 10.0;
 /// Largura da borda de redimensionar (a faixa da sombra).
 const EDGE: f32 = SHADOW;
-
-/// Lado da barra de título.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Side {
-    /// Esquerda.
-    Left,
-    /// Direita.
-    Right,
-}
 
 /// Decoração própria e sem lado colado (janela solta)?
 fn client_free(window: &Window) -> Option<bool> {
@@ -75,7 +64,7 @@ pub(crate) fn window_frame(window: &mut Window) -> (Div, Div, f32) {
 }
 
 /// Torna `bar` a área de arrastar a janela.
-pub(crate) fn draggable(bar: Div) -> Div {
+pub(crate) fn draggable<E: InteractiveElement>(bar: E) -> E {
     // no-pointer: the empty title bar moves the window, it is not a button.
     bar.on_mouse_down(MouseButton::Left, |e, window, _| {
         if e.click_count >= 2 {
@@ -88,76 +77,6 @@ pub(crate) fn draggable(bar: Div) -> Div {
     .on_mouse_down(MouseButton::Right, |e, window, _| {
         window.show_window_menu(e.position)
     })
-}
-
-/// Os botões da janela de um lado (vazio com decoração do servidor).
-pub(crate) fn window_buttons(side: Side, window: &Window, cx: &App) -> Option<Div> {
-    client_free(window)?;
-    let layout = cx
-        .button_layout()
-        .unwrap_or_else(WindowButtonLayout::linux_default);
-    let buttons = match side {
-        Side::Left => layout.left,
-        Side::Right => layout.right,
-    };
-    let buttons: Vec<WindowButton> = buttons.into_iter().flatten().collect();
-    if buttons.is_empty() {
-        return None;
-    }
-    let maximized = window.is_maximized();
-    Some(
-        div()
-            .flex()
-            .flex_row()
-            .items_center()
-            .gap(px(6.0))
-            .px(px(8.0))
-            .children(buttons.into_iter().map(|b| button(b, maximized))),
-    )
-}
-
-fn button(b: WindowButton, maximized: bool) -> impl IntoElement {
-    let glyph: AnyElement = match b {
-        WindowButton::Minimize => div()
-            .w(px(9.0))
-            .h(px(1.5))
-            .bg(theme::color(TEXT))
-            .into_any_element(),
-        WindowButton::Maximize => div()
-            .size(px(if maximized { 7.0 } else { 9.0 }))
-            .border_1()
-            .border_color(theme::color(TEXT))
-            .rounded(px(1.5))
-            .into_any_element(),
-        WindowButton::Close => div()
-            .text_size(px(15.0))
-            .mt(px(-1.0))
-            .child("×")
-            .into_any_element(),
-    };
-    div()
-        .id(b.id())
-        .size(px(24.0))
-        .rounded_full()
-        .flex()
-        .items_center()
-        .justify_center()
-        .bg(theme::color(0xffff_ff10))
-        .hover(|s| s.bg(theme::color(0xffff_ff24)))
-        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .on_press(move |_, window, cx| {
-            cx.stop_propagation();
-            match b {
-                WindowButton::Minimize => window.minimize_window(),
-                WindowButton::Maximize => window.zoom_window(),
-                // Na janela principal, o Root pergunta se há ● (`quit`).
-                WindowButton::Close => match window.root::<super::Root>().flatten() {
-                    Some(root) => root.update(cx, |r, cx| r.request_close_window(window, cx)),
-                    None => window.remove_window(),
-                },
-            }
-        })
-        .child(glyph)
 }
 
 /// Ícones da casca (SVG nossos, traço de 1,5 px numa grade de 16; o

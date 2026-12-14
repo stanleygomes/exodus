@@ -9,7 +9,7 @@ use gpui::{
     prelude::FluentBuilder, px,
 };
 
-use super::chrome::{self, Side};
+use super::chrome;
 use super::drag::{Dragged, DropTarget};
 use super::rows::{self, Ghost};
 use super::theme::{
@@ -47,16 +47,22 @@ impl Root {
         } else {
             theme::solid(WINDOW_BG).into()
         };
+        // Topo da lateral, como no Mac: as bolinhas da janela, recolher a
+        // lateral e o painel; na altura do cabeçalho dos painéis.
         let top = chrome::draggable(
             div()
-                .h(px(TITLEBAR_H))
+                .h(px(theme::CARD_MARGIN + TITLEBAR_H))
+                .pt(px(theme::CARD_MARGIN))
                 .flex_none()
                 .flex()
                 .flex_row()
                 .items_center()
+                .gap(px(4.0))
                 .px(px(8.0))
-                .children(chrome::window_buttons(Side::Left, window, cx))
-                .child(self.sidebar_toggle(cx)),
+                .children(super::traffic::traffic_lights(window))
+                .child(self.sidebar_toggle(cx))
+                .child(div().flex_1())
+                .child(self.panel_button(cx)),
         );
         let hosts: Vec<AnyElement> = (0..self.ws.hosts.len())
             .map(|i| self.host_block(i, cx))

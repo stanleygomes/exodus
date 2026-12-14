@@ -8,7 +8,7 @@ use gpui::{
     prelude::FluentBuilder, px,
 };
 
-use super::chrome::{self, Side};
+use super::chrome;
 use super::pane_card::PANE_RADIUS;
 use super::theme::{self, BORDER, CARD_BG, CARD_MARGIN, SELECTED, TEXT_DIM};
 use super::{Root, TITLEBAR_H, TabKey};
@@ -31,21 +31,18 @@ impl Root {
             .flex_row()
             .items_center()
             .gap(px(8.0));
-        let bar = if self.sidebar {
-            bar.pl(px(CARD_MARGIN))
-                .child(div().flex_1())
-                .child(self.panel_button(cx))
-        } else {
-            // Lateral recolhida: as abas da sessão na barra (`tabstrip`).
-            bar.pl(px(4.0))
-                .gap(px(4.0))
-                .children(chrome::window_buttons(Side::Left, window, cx))
-                .child(self.sidebar_toggle(cx))
-                .child(self.tab_strip(cx))
-                .child(self.plus_button("main-plus", cx))
-                .child(self.panel_button(cx))
-        };
-        chrome::draggable(bar.children(chrome::window_buttons(Side::Right, window, cx)))
+        // Só com a lateral recolhida (aberta, os botões ficam nela): as
+        // bolinhas da janela e as abas da sessão (`tabstrip`).
+        let bar = bar
+            .pl(px(8.0))
+            .pr(px(CARD_MARGIN))
+            .gap(px(4.0))
+            .children(super::traffic::traffic_lights(window))
+            .child(self.sidebar_toggle(cx))
+            .child(self.tab_strip(cx))
+            .child(self.plus_button("main-plus", cx))
+            .child(self.panel_button(cx));
+        chrome::draggable(bar)
     }
 
     /// Recolhe/mostra a lateral (Ctrl+Shift+B).

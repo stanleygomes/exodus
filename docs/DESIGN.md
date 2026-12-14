@@ -15,20 +15,25 @@ Seguir o **espírito** (layout, ritmo, sobriedade), desenhado por nós: nada de 
   no cabeçalho dele (ver "Multiplexador"). O estado da conexão (conectando, reconectando,
   saiu, fechado) aparece só quando há problema, como uma linha laranja na
   linha da aba na lateral.
-- **Barra de título própria** (client-side decorations): botões de janela na
-  posição do `button-layout` do GNOME (hoje à direita), desenhados no estilo do
-  app; ícone de recolher lateral (o `+` do topo saiu em 2026-12-14: criava
-  aba só na máquina local; agora cada host e cada sessão têm o seu). Sem
-  tecla Command: atalhos em
-  Ctrl+Shift (PLAN.md §9).
-- **Botão do painel** (dono, 2026-12-13): à direita, antes dos botões da
-  janela, nos dois modos da barra: ícone "sidebar right" (SVG nosso, mesmo
-  traço), dica "Painel (Ctrl+Shift+E)", aceso com o painel aberto.
+- **Sem barra de título, botões à esquerda como no Mac** (dono, 2026-12-14,
+  em teste: "pra eu ver como fica e decidimos"). Decoração própria; com a
+  lateral aberta não há barra: os cartões sobem até o topo e o topo da
+  lateral, na altura do cabeçalho dos painéis, traz as três bolinhas
+  (fechar `#ff5f57`, minimizar `#febc2e`, maximizar `#28c840`, 12 px), o
+  recolher lateral e, à direita, o botão do painel. Com o mouse no trio os
+  símbolos aparecem; pressionado escurece; janela sem foco, cinza. Arrastam
+  a janela: o topo da lateral, a faixa da margem de cima e o cabeçalho de
+  um painel sozinho (com vários, o cabeçalho arrasta o painel). Ignora o
+  `button-layout` do GNOME. Sem tecla Command: atalhos em Ctrl+Shift
+  (PLAN.md §9).
+- **Botão do painel** (dono, 2026-12-13): ícone "sidebar right" (SVG
+  nosso, mesmo traço), dica "Painel (Ctrl+Shift+E)", aceso com o painel
+  aberto; no topo da lateral (recolhida, na barra).
 - **Lateral recolhida = barra de abas** (dono, 2026-12-13; ref:
-  `mac/IMG_8012`, `IMG_8014`). Com a lateral aberta a barra fica como
-  acima. Recolhida (Ctrl+Shift+B), a barra mostra: abrir lateral, as abas
-  da **sessão atual** como pílulas, `+` (Ctrl+T), painel e os botões
-  da janela.
+  `mac/IMG_8012`, `IMG_8014`). Com a lateral aberta não há barra (acima).
+  Recolhida (Ctrl+Shift+B), volta uma barra com: as bolinhas da janela,
+  abrir lateral, as abas da **sessão atual** como pílulas, `+` (Ctrl+T) e
+  o painel.
   - Pílula de 32 px, texto de 15 px, ícone de 18 px + nome + caminho
     apagado (sem caminho quando o nome é o título); largura do conteúdo
     entre 132 e 240 px. A ativa tem fundo destacado e ícone colorido; as
@@ -49,8 +54,9 @@ Seguir o **espírito** (layout, ritmo, sobriedade), desenhado por nós: nada de 
   na árvore de divisões que o Rex manda (`session.view`: `split` com
   direção e proporção). A casca só desenha; toda mudança vai ao Rex e a
   view nova refaz a tela.
-  - Cada painel é um cartão (raio 14) com cabeçalho de 30 px: à esquerda
-    ícone (14 px), nome e caminho apagado; à direita dividir →, dividir ↓,
+  - Cada painel é um cartão (raio 14) com cabeçalho de 38 px (dono,
+    2026-12-14, como no print do Rex): à esquerda ícone (17 px), nome em
+    14 px médio e caminho apagado; à direita dividir →, dividir ↓,
     maximizar/restaurar e fechar. No painel focado os botões ficam sempre
     à vista e o nome forte; nos outros, nome apagado e botões no hover.
     Com mais de um painel, o focado tem a borda no destaque a 45%.

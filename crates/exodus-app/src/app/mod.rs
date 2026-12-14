@@ -41,6 +41,7 @@ mod tabstrip;
 pub mod theme;
 mod tour;
 mod tour_shots;
+mod traffic;
 
 use exodus_core::config::{Config, GlassMode, Paths};
 use exodus_core::keymap::Keymap;
@@ -289,7 +290,17 @@ impl Render for Root {
             .bg(theme::solid(WINDOW_BG))
             .rounded_r(px(corner))
             .when(!self.sidebar, |d| d.rounded_l(px(corner)))
-            .child(self.main_titlebar(window, cx))
+            // Lateral aberta: sem barra; os botões da janela ficam no topo
+            // da lateral e só uma faixa da margem arrasta a janela.
+            .map(|d| {
+                if self.sidebar {
+                    d.child(chrome::draggable(
+                        div().flex_none().h(px(theme::CARD_MARGIN)),
+                    ))
+                } else {
+                    d.child(self.main_titlebar(window, cx))
+                }
+            })
             .child(
                 div()
                     .flex_1()

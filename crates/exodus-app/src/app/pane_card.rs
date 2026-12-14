@@ -29,9 +29,9 @@ pub(super) const GAP: f32 = 6.0;
 /// Raio dos cartões dos painéis (bem arredondado; dono, 2026-12-14).
 pub(super) const PANE_RADIUS: f32 = 14.0;
 /// Altura do cabeçalho do painel.
-const HEAD_H: f32 = 30.0;
+const HEAD_H: f32 = 38.0;
 /// Ícone do cabeçalho.
-const HEAD_ICON: f32 = 14.0;
+const HEAD_ICON: f32 = 17.0;
 
 impl Root {
     /// A árvore de painéis da aba `key` (terminal do Rex).
@@ -291,15 +291,17 @@ impl Root {
                     cx.new(|_| super::rows::Ghost(d.label.clone()))
                 })
             })
+            // Painel sozinho: o cabeçalho arrasta a janela (não há barra).
+            .when(!multi, chrome::draggable)
             .flex_none()
             .h(px(HEAD_H))
-            .pl(px(12.0))
-            .pr(px(6.0))
+            .pl(px(14.0))
+            .pr(px(8.0))
             .flex()
             .flex_row()
             .items_center()
-            .gap(px(7.0))
-            .text_size(px(12.5))
+            .gap(px(8.0))
+            .text_size(px(14.0))
             .child(sized_badge(&pane.detection, false, HEAD_ICON))
             // Nome e caminho só com a sobra (base 0): os botões vêm
             // primeiro. Num painel estreito o nome de 240 px empurrava os
@@ -316,8 +318,9 @@ impl Root {
                         div()
                             .flex_shrink_1()
                             .min_w_0()
-                            .max_w(px(240.0))
+                            .max_w(px(260.0))
                             .truncate()
+                            .font_weight(gpui::FontWeight::MEDIUM)
                             .text_color(theme::color(if strong { TEXT } else { TEXT_DIM }))
                             .child(display_name(pane).to_owned()),
                     )
@@ -348,7 +351,7 @@ impl Root {
         };
         let at = Some((key.clone(), block.clone()));
         let button = |name: &str, svg: &'static [u8], tip: String| {
-            chrome::small_svg_button(format!("pane-{name}:{block}"), svg)
+            chrome::svg_icon_button(format!("pane-{name}:{block}"), svg, 26.0, 15.0)
                 .tooltip(super::history_tip::text(tip))
         };
         let (a1, a2, a3, a4) = (at.clone(), at.clone(), at.clone(), at);
@@ -363,7 +366,7 @@ impl Root {
             .flex()
             .flex_row()
             .items_center()
-            .gap(px(2.0))
+            .gap(px(4.0))
             .child(
                 button(
                     "right",
