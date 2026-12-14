@@ -1,6 +1,7 @@
 //! Cores e peças pequenas do painel Git: botões de texto e de ícone,
 //! selo de estado do arquivo, cores do diff e paleta do grafo. Tudo
-//! opaco sobre o cartão (regra do vidro).
+//! opaco sobre o cartão (regra do vidro). Medidas e cantos seguem a
+//! lateral (dono, 2026-12-14: "mais cara de Apple").
 
 use gpui::{
     Div, Hsla, InteractiveElement, MouseButton, ParentElement, SharedString, Stateful, Styled, div,
@@ -33,8 +34,37 @@ pub const HUNK_BG: u32 = 0x3b82_f614;
 pub const PROBLEM_BG: u32 = 0x3a16_16ff;
 /// Fundo das confirmações.
 pub const CONFIRM_BG: u32 = 0x3a28_10ff;
-/// Altura de uma linha do diff e da lista.
+/// Altura de uma linha do diff.
 pub const ROW_H: f32 = 20.0;
+/// Altura de uma linha da lista de arquivos (como as da lateral).
+pub const LIST_ROW_H: f32 = 28.0;
+
+/// Ícones do Git (SVG nossos, traço de 1,5 px numa grade de 16).
+pub mod icon {
+    macro_rules! ui {
+        ($name:literal) => {
+            include_bytes!(concat!("../../assets/ui/", $name, ".svg"))
+        };
+    }
+    /// Stage.
+    pub const STAGE: &[u8] = ui!("plus");
+    /// Unstage.
+    pub const UNSTAGE: &[u8] = ui!("git-minus");
+    /// Descartar.
+    pub const DISCARD: &[u8] = ui!("git-discard");
+    /// Branch.
+    pub const BRANCH: &[u8] = ui!("git-branch");
+    /// Enviar.
+    pub const PUSH: &[u8] = ui!("git-push");
+    /// Trecho anterior.
+    pub const UP: &[u8] = ui!("git-push");
+    /// Próximo trecho.
+    pub const DOWN: &[u8] = ui!("git-pull");
+    /// Abrir lista.
+    pub const CHEVRON: &[u8] = ui!("chevron-down");
+    /// Marcado.
+    pub const CHECK: &[u8] = ui!("check");
+}
 /// Altura de uma linha do histórico.
 pub const LOG_ROW_H: f32 = 24.0;
 
@@ -84,12 +114,12 @@ fn base(id: impl Into<gpui::ElementId>, label: impl Into<SharedString>) -> State
     div()
         .id(id)
         .flex_none()
-        .h(px(22.0))
-        .px(px(7.0))
-        .rounded(px(5.0))
+        .h(px(24.0))
+        .px(px(8.0))
+        .rounded(px(7.0))
         .flex()
         .items_center()
-        .text_size(px(12.0))
+        .text_size(px(12.5))
         .text_color(c(TEXT_DIM))
         .cursor_pointer()
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -104,7 +134,10 @@ pub fn primary(
 ) -> Stateful<Div> {
     let b = base(id, label)
         .justify_center()
-        .px(px(12.0))
+        .h(px(28.0))
+        .px(px(14.0))
+        .rounded(px(8.0))
+        .text_size(px(13.0))
         .font_weight(gpui::FontWeight::MEDIUM);
     if on {
         b.bg(c(ACCENT))
@@ -115,14 +148,77 @@ pub fn primary(
     }
 }
 
-/// Selo de uma letra (estado do arquivo).
+/// Selo de uma letra (estado do arquivo): quadradinho arredondado com
+/// fundo na cor do estado, como os ícones da lateral.
 pub fn badge(letter: char) -> Div {
+    let color = letter_color(letter);
     div()
         .flex_none()
-        .w(px(14.0))
-        .text_size(px(11.0))
-        .text_color(c(letter_color(letter)))
+        .size(px(16.0))
+        .rounded(px(4.0))
+        .flex()
+        .items_center()
+        .justify_center()
+        .bg(crate::app::theme::with_alpha(color >> 8, 0.18))
+        .text_size(px(10.0))
+        .font_weight(gpui::FontWeight::BOLD)
+        .text_color(c(color))
         .child(SharedString::from(letter.to_string()))
+}
+
+/// Botão de ícone das linhas (22 px, ícone de 14 px), alinhado ao centro
+/// da linha; `tip` no hover.
+pub fn icon_button(
+    id: impl Into<SharedString>,
+    svg: &'static [u8],
+    tip: &'static str,
+) -> Stateful<Div> {
+    use gpui::{AppContext as _, StatefulInteractiveElement};
+    crate::app::chrome::svg_icon_button(id, svg, 22.0, 14.0)
+        .cursor_pointer()
+        .tooltip(move |_, cx| gpui::AnyView::from(cx.new(|_| Tip(tip))))
+}
+
+/// A dica dos botões de ícone.
+struct Tip(&'static str);
+
+impl gpui::Render for Tip {
+    fn render(
+        &mut self,
+        _: &mut gpui::Window,
+        _: &mut gpui::Context<Self>,
+    ) -> impl gpui::IntoElement {
+        div()
+            .px(px(8.0))
+            .py(px(4.0))
+            .rounded(px(6.0))
+            .bg(c(crate::app::theme::FLOAT_TINT << 8 | 0xff))
+            .border_1()
+            .border_color(c(crate::app::theme::FLOAT_BORDER))
+            .text_size(px(12.0))
+            .text_color(c(TEXT))
+            .child(self.0)
+    }
+}
+
+/// Título de seção da lista (como os grupos da lateral).
+pub fn section(title: impl Into<SharedString>, count: usize) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(6.0))
+        .text_size(px(12.0))
+        .font_weight(gpui::FontWeight::SEMIBOLD)
+        .text_color(c(TEXT_DIM))
+        .child(title.into())
+        .child(
+            div()
+                .px(px(6.0))
+                .rounded(px(8.0))
+                .bg(c(crate::app::theme::GROUP_BG))
+                .text_size(px(11.0))
+                .child(SharedString::from(count.to_string())),
+        )
 }
 
 /// Texto secundário pequeno.

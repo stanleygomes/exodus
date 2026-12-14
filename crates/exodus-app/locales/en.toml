@@ -249,6 +249,9 @@ not_found = "note not found: {name}"
 counter = "{current} of {total}"
 
 [git]
+discard_tip = "Discard Changes"
+stage_tip = "Stage"
+unstage_tip = "Unstage"
 abort = "Abort"
 ahead = "{count} to push"
 continue = "Continue"
@@ -295,8 +298,6 @@ search = "Search branches"
 
 [git.commit]
 amend = "Amend"
-amend_off = "☐ Amend"
-amend_on = "☑ Amend"
 commit = "Commit"
 count = "Commit ({count})"
 need_message = "Write the commit message."
@@ -332,6 +333,8 @@ deleted_by_them = "deleted by them"
 deleted_by_us = "deleted by us"
 
 [git.diff]
+next_hunk = "Next Change"
+prev_hunk = "Previous Change"
 binary = "Binary file: no text diff."
 discard_hunk = "Discard Hunk"
 discard_lines = "Discard Lines"

@@ -20,6 +20,7 @@
 pub mod branches;
 mod branches_view;
 mod changes_view;
+mod commit_view;
 mod conflict_view;
 mod detail_view;
 pub mod diff_model;
@@ -27,6 +28,7 @@ pub mod diff_pane;
 mod diff_rows;
 mod diff_view;
 pub mod groups;
+mod header;
 pub mod history;
 mod history_view;
 pub mod human;

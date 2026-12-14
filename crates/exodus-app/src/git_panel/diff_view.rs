@@ -74,11 +74,12 @@ impl GitView {
             .child(dim(format!("−{removed}")).text_color(c(ui::REMOVED)))
             .child(div().flex_1())
             .child(
-                button("git-diff-prev", "↑")
+                ui::icon_button("git-diff-prev", ui::icon::UP, t!("git.diff.prev_hunk"))
                     .on_press(cx.listener(|v, _, _, cx| v.nav_hunk(-1, cx))),
             )
             .child(
-                button("git-diff-next", "↓").on_press(cx.listener(|v, _, _, cx| v.nav_hunk(1, cx))),
+                ui::icon_button("git-diff-next", ui::icon::DOWN, t!("git.diff.next_hunk"))
+                    .on_press(cx.listener(|v, _, _, cx| v.nav_hunk(1, cx))),
             )
             .child(
                 button("git-diff-mode", mode).on_press(cx.listener(move |v, _, _, cx| {

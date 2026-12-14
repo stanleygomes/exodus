@@ -1,23 +1,23 @@
-//! Aba Mudanças: a caixa do commit (contador de 72, amend, Ctrl+Enter) e
-//! a lista em grupos, com stage/unstage num clique (botão no hover),
-//! descartar com confirmação e clique no arquivo para abrir o diff.
+//! Aba Mudanças: a caixa do commit (`commit_view.rs`) e a lista em
+//! grupos, no jeito da lateral (linhas de 28 px, cantos arredondados, o
+//! arquivo aberto no diff marcado), com stage/unstage/descartar em ícones
+//! no hover e clique no arquivo para abrir o diff no painel dele.
 
 use crate::press::Press;
 use std::ops::Range;
 
 use exodus_core::git::{ChangeKind, FileChange};
 use gpui::{
-    AnyElement, Context, InteractiveElement, IntoElement, KeyDownEvent, ParentElement,
-    SharedString, Styled, Window, div, prelude::FluentBuilder, px, uniform_list,
+    AnyElement, Context, InteractiveElement, IntoElement, ParentElement, SharedString, Styled, div,
+    prelude::FluentBuilder, px, uniform_list,
 };
 
 use super::diff_model::DiffSource;
 use super::groups::{Entry, GroupKind};
-use super::message;
 use super::ops::Op;
-use super::ui::{self, ROW_H, badge, button, c, dim};
+use super::ui::{self, badge, button, c, dim, icon};
 use super::view::GitView;
-use crate::app::theme::{BORDER, HOVER, TEXT, TEXT_DIM};
+use crate::app::theme::{self, ACCENT, HOVER, ROW_SELECTED, TEXT, TEXT_DIM};
 
 /// Uma linha da lista: cabeçalho do grupo ou arquivo.
 #[derive(Debug, Clone, Copy)]
@@ -34,171 +34,6 @@ impl GitView {
             rows.extend((0..group.entries.len()).map(|e| ListRow::Entry(g, e)));
         }
         rows
-    }
-
-    /// Commit (ou amend) com a mensagem da caixa.
-    pub(super) fn commit(&mut self, cx: &mut Context<Self>) {
-        let text = self.message.read(cx).text();
-        if text.trim().is_empty() {
-            self.notice = Some(t!("git.commit.need_message").into());
-            return cx.notify();
-        }
-        let staged = self.status.as_ref().is_some_and(|s| s.has_staged());
-        if !staged && !self.amend {
-            self.notice = Some(t!("git.commit.nothing_staged").into());
-            return cx.notify();
-        }
-        self.run_op(
-            Op::Commit {
-                message: text,
-                amend: self.amend,
-            },
-            cx,
-        );
-    }
-
-    /// Liga/desliga o amend; ligado com a caixa vazia, traz a última
-    /// mensagem.
-    fn toggle_amend(&mut self, cx: &mut Context<Self>) {
-        self.amend = !self.amend;
-        if self.amend && self.message.read(cx).text().trim().is_empty() {
-            self.spawn_git(
-                cx,
-                |repo| repo.last_message(),
-                |v, result, cx| match result {
-                    Ok(Some(msg)) if v.amend => {
-                        v.message.update(cx, |m, cx| m.reset(msg.trim_end(), cx));
-                    }
-                    Ok(_) => {}
-                    Err(e) => v.report(&e),
-                },
-            );
-        }
-        cx.notify();
-    }
-
-    fn on_message_key(&mut self, e: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
-        let k = &e.keystroke;
-        if k.key == "enter" && k.modifiers.control {
-            cx.stop_propagation();
-            self.commit(cx);
-        }
-    }
-
-    /// Nada para commitar: no lugar da caixa, o estado e o botão azul de
-    /// enviar (puxa com rebase e envia; dono, 2026-12-14).
-    fn push_box(&self, cx: &mut Context<Self>) -> AnyElement {
-        let branch = self.status.as_ref().map(|s| &s.branch);
-        let ahead = branch.map_or(0, |b| b.ahead);
-        let published = branch.is_some_and(|b| b.upstream.is_some());
-        let (state, label) = if !published {
-            (
-                t!("git.nothing_to_commit").to_owned(),
-                t!("git.publish").to_owned(),
-            )
-        } else if ahead > 0 {
-            (
-                t!("git.ahead", count = ahead),
-                t!("git.push_count", count = ahead),
-            )
-        } else {
-            (t!("git.synced").to_owned(), t!("git.push").to_owned())
-        };
-        div()
-            .flex_none()
-            .flex()
-            .items_center()
-            .gap(px(8.0))
-            .p(px(10.0))
-            .border_b_1()
-            .border_color(c(BORDER))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .flex()
-                    .flex_col()
-                    .child(
-                        div()
-                            .text_size(px(12.5))
-                            .text_color(c(TEXT))
-                            .child(t!("git.nothing_to_commit")),
-                    )
-                    .child(dim(state)),
-            )
-            .child(
-                ui::primary("git-sync", label, self.busy.is_none())
-                    .on_press(cx.listener(|v, _, _, cx| v.run_op(Op::Sync, cx))),
-            )
-            .into_any_element()
-    }
-
-    /// Há algo para commitar (ou o amend está ligado)?
-    fn has_work(&self) -> bool {
-        self.amend
-            || self.status.as_ref().is_some_and(|s| {
-                !s.staged.is_empty()
-                    || !s.changes.is_empty()
-                    || !s.untracked.is_empty()
-                    || !s.conflicts.is_empty()
-            })
-    }
-
-    fn commit_box(&self, cx: &mut Context<Self>) -> AnyElement {
-        if !self.has_work() {
-            return self.push_box(cx);
-        }
-        let text = self.message.read(cx).text();
-        let counter = message::counter(&text);
-        let staged = self.status.as_ref().map_or(0, |s| s.staged.len());
-        let label = if self.amend {
-            t!("git.commit.amend").to_owned()
-        } else if staged > 0 {
-            t!("git.commit.count", count = staged)
-        } else {
-            t!("git.commit.commit").to_owned()
-        };
-        let ready = !text.trim().is_empty() && (staged > 0 || self.amend);
-        let check = if self.amend {
-            t!("git.commit.amend_on")
-        } else {
-            t!("git.commit.amend_off")
-        };
-        div()
-            .flex_none()
-            .flex()
-            .flex_col()
-            .gap(px(4.0))
-            .p(px(8.0))
-            .border_b_1()
-            .border_color(c(BORDER))
-            .child(
-                div()
-                    .h(px(76.0))
-                    .rounded(px(6.0))
-                    .border_1()
-                    .border_color(c(if counter.warn { ui::REMOVED } else { BORDER }))
-                    .overflow_hidden()
-                    .capture_key_down(cx.listener(Self::on_message_key))
-                    .child(self.message.clone()),
-            )
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(6.0))
-                    .child(dim(counter.text).when(counter.warn, |d| d.text_color(c(ui::REMOVED))))
-                    .child(div().flex_1())
-                    .child(
-                        button("git-amend", check)
-                            .on_press(cx.listener(|v, _, _, cx| v.toggle_amend(cx))),
-                    )
-                    .child(
-                        ui::primary("git-commit", label, ready)
-                            .on_press(cx.listener(|v, _, _, cx| v.commit(cx))),
-                    ),
-            )
-            .into_any_element()
     }
 
     /// O corpo da aba Mudanças.
@@ -267,25 +102,38 @@ impl GitView {
             .id(id.clone())
             .group(id.clone())
             .w_full()
-            .h(px(ROW_H + 4.0))
+            .h(px(30.0))
             .flex()
-            .items_center()
-            .gap(px(6.0))
-            .px(px(8.0))
-            .text_size(px(11.0))
-            .text_color(c(TEXT_DIM))
-            .child(SharedString::from(kind.title().to_uppercase()))
-            .child(SharedString::from(group.entries.len().to_string()))
+            .items_end()
+            .pb(px(4.0))
+            .px(px(14.0))
+            .child(ui::section(kind.title(), group.entries.len()))
             .child(div().flex_1())
             .when_some(action, |d, (label, op)| {
                 d.child(
                     button(SharedString::from(format!("git-group-act-{g}")), label)
+                        .h(px(20.0))
+                        .text_size(px(12.0))
+                        .text_color(c(ACCENT))
                         .invisible()
                         .group_hover(id, |s| s.visible())
                         .on_press(cx.listener(move |v, _, _, cx| v.run_op(op.clone(), cx))),
                 )
             })
             .into_any_element()
+    }
+
+    /// O arquivo está aberto no painel do diff?
+    fn is_open(&self, kind: GroupKind, entry: &Entry) -> bool {
+        let source = match kind {
+            GroupKind::Staged => DiffSource::Staged,
+            GroupKind::Changes => DiffSource::Unstaged,
+            GroupKind::Untracked => DiffSource::Untracked,
+            GroupKind::Conflicts => return false,
+        };
+        self.diff
+            .as_ref()
+            .is_some_and(|d| d.source == source && d.file.path() == entry.path)
     }
 
     fn entry_row(&self, g: usize, e: usize, cx: &mut Context<Self>) -> AnyElement {
@@ -298,43 +146,56 @@ impl GitView {
         };
         let id = SharedString::from(format!("git-entry-{g}-{e}"));
         let open = entry.clone();
-        div()
+        let on = self.is_open(kind, &entry);
+        let row = div()
             .id(id.clone())
             .group(id.clone())
-            .w_full()
-            .h(px(ROW_H))
+            .h_full()
             .flex()
             .items_center()
-            .gap(px(4.0))
-            .pl(px(14.0))
-            .pr(px(6.0))
-            .text_size(px(12.5))
+            .gap(px(8.0))
+            .px(px(8.0))
+            .rounded(px(theme::ROW_RADIUS - 3.0))
+            .text_size(px(13.0))
             .cursor_pointer()
-            .hover(|s| s.bg(c(HOVER)))
+            .map(|d| {
+                if on {
+                    d.bg(c(ROW_SELECTED)).text_color(theme::on_selected(TEXT))
+                } else {
+                    d.text_color(c(TEXT)).hover(|s| s.bg(c(HOVER)))
+                }
+            })
             .on_press(cx.listener(move |v, _, _, cx| v.open_entry(kind, &open, cx)))
             .child(badge(entry.letter))
             .child(
                 div()
                     .flex_none()
-                    .text_color(c(TEXT))
+                    .max_w(px(220.0))
+                    .truncate()
                     .child(SharedString::from(entry.name().to_owned())),
             )
             .child(
-                dim(entry.folder().to_owned())
+                div()
                     .flex_1()
                     .min_w_0()
-                    .overflow_hidden()
-                    .whitespace_nowrap()
-                    .text_ellipsis(),
+                    .truncate()
+                    .text_size(px(12.0))
+                    .text_color(if on {
+                        theme::on_selected(TEXT_DIM)
+                    } else {
+                        c(TEXT_DIM)
+                    })
+                    .child(SharedString::from(entry.folder().to_owned())),
             )
-            .child(
-                div()
-                    .flex()
-                    .gap(px(2.0))
-                    .invisible()
-                    .group_hover(id, |s| s.visible())
-                    .children(self.entry_actions(kind, &entry, g, e, cx)),
-            )
+            .child(ui::hover_actions(
+                id,
+                self.entry_actions(kind, &entry, g, e, cx),
+            ));
+        div()
+            .w_full()
+            .h(px(ui::LIST_ROW_H))
+            .px(px(6.0))
+            .child(row)
             .into_any_element()
     }
 
@@ -352,7 +213,7 @@ impl GitView {
         if let Some(change) = entry.change.clone().filter(|_| kind != GroupKind::Staged) {
             let question = discard_question(&change);
             out.push(
-                button(id("discard"), "↶")
+                ui::icon_button(id("discard"), icon::DISCARD, t!("git.discard_tip"))
                     .on_press(cx.listener(move |v, _, _, cx| {
                         v.ask(
                             &question,
@@ -364,13 +225,12 @@ impl GitView {
                     .into_any_element(),
             );
         }
-        let (label, op) = match kind {
-            GroupKind::Staged => ("−", Op::Unstage(path)),
-            _ => ("+", Op::Stage(path)),
+        let (svg, tip, op) = match kind {
+            GroupKind::Staged => (icon::UNSTAGE, t!("git.unstage_tip"), Op::Unstage(path)),
+            _ => (icon::STAGE, t!("git.stage_tip"), Op::Stage(path)),
         };
         out.push(
-            button(id("stage"), label)
-                .text_size(px(14.0))
+            ui::icon_button(id("stage"), svg, tip)
                 .on_press(cx.listener(move |v, _, _, cx| v.run_op(op.clone(), cx)))
                 .into_any_element(),
         );
