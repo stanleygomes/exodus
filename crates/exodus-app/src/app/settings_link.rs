@@ -203,6 +203,9 @@ impl Root {
         Some(
             div()
                 .id("settings-backdrop")
+                // Sem isto o clique atravessava o véu e chegava aos
+                // terminais de trás (dono, 2026-12-14).
+                .occlude()
                 .absolute()
                 .size_full()
                 .flex()

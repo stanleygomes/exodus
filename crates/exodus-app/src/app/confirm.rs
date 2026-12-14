@@ -158,6 +158,8 @@ impl Root {
             );
         div()
             .id("confirm-backdrop")
+            // O véu segura o mouse: nada atrás recebe o clique.
+            .occlude()
             .absolute()
             .size_full()
             .flex()
