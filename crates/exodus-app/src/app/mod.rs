@@ -12,6 +12,7 @@ mod badge;
 mod card;
 pub(crate) mod chrome;
 mod confirm;
+mod diff_card;
 mod drag;
 mod editors;
 mod fleet;

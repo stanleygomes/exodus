@@ -40,6 +40,8 @@ pub(super) struct PanelSlot {
     pub(super) git_source: Option<(TabKey, Option<BlockId>)>,
     /// Branch de cada pasta, para o chip do cabeçalho dos painéis.
     pub(super) chips: super::git_chip::Chips,
+    /// O painel do diff ao lado do terminal (criado no primeiro diff).
+    pub(super) diff_pane: Option<Entity<crate::git_panel::DiffPane>>,
     _sub: Option<Subscription>,
 }
 
@@ -209,6 +211,9 @@ impl Root {
         let Some(view) = self.panel.view.clone() else {
             return;
         };
+        if let Some(git) = view.read(cx).git().cloned() {
+            self.sync_diff_pane(git, cx);
+        }
         let target = self.follow_or_stick(view.read(cx).git_target());
         let tab = view.read(cx).tab();
         let visible = self.panel.open && tab == exodus_core::config::PanelTab::Git;

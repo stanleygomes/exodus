@@ -224,14 +224,13 @@ impl GitView {
         )
     }
 
-    fn body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    fn body(&mut self, cx: &mut Context<Self>) -> AnyElement {
         match self.screen {
             Screen::Main => match self.tab {
                 Tab::Changes => self.changes_body(cx),
                 Tab::History => self.history_body(cx),
                 Tab::Stash => self.stash_body(cx),
             },
-            Screen::Diff => self.diff_body(window, cx),
             Screen::Conflict => self.conflict_body(cx),
             Screen::Detail => self.detail_body(cx),
             Screen::Branches => self.branches_body(cx),
@@ -274,7 +273,7 @@ fn banner(bg: u32, title: String, detail: Option<String>) -> gpui::Div {
 }
 
 impl Render for GitView {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let root = div()
             .id("git")
             .track_focus(&self.focus)
@@ -293,7 +292,7 @@ impl Render for GitView {
             ),
             Place::Repo(_) if self.repo.is_none() => Self::empty(t!("editor.opening"), ""),
             Place::Repo(_) => {
-                let body = self.body(window, cx);
+                let body = self.body(cx);
                 return root
                     .child(self.origin_bar())
                     .child(self.sync_bar(cx))

@@ -86,6 +86,7 @@ impl Root {
             .map(|(k, t)| self.pane_tree(k, t, cx));
         let body = match (tree, self.active_view()) {
             (Some(tree), _) => {
+                let tree = self.with_diff_pane(tree, cx);
                 return self.card_frame(div().size_full().flex().child(tree), false);
             }
             (None, Some(view)) => div().size_full().child(view.any_view()),

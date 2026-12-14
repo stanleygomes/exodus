@@ -110,6 +110,12 @@ impl PanelView {
         }
     }
 
+    /// A vista do Git, se já foi criada (o painel do diff desenha dela).
+    #[must_use]
+    pub const fn git(&self) -> Option<&Entity<GitView>> {
+        self.git.as_ref()
+    }
+
     /// O alvo do Git (aba focada) que a casca viu por último.
     #[must_use]
     pub const fn git_target(&self) -> &GitTarget {

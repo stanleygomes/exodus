@@ -23,6 +23,7 @@ mod changes_view;
 mod conflict_view;
 mod detail_view;
 pub mod diff_model;
+pub mod diff_pane;
 mod diff_rows;
 mod diff_view;
 pub mod groups;
@@ -41,6 +42,7 @@ mod view;
 pub mod watch;
 pub mod words;
 
+pub use diff_pane::DiffPane;
 pub use target::GitTarget;
 pub use view::GitView;
 

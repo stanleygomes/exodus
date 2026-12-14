@@ -102,7 +102,7 @@ impl GitView {
         }
         match snap.diff {
             Some(Some(file)) => self.replace_diff(file),
-            Some(None) if self.screen == Screen::Diff => self.close_diff(),
+            Some(None) if self.diff.is_some() => self.close_diff(),
             _ => {}
         }
         if self.tab == Tab::History && self.history.commits.is_empty() {
@@ -122,10 +122,9 @@ impl GitView {
         }
     }
 
-    /// Fecha o diff e volta à tela de antes.
+    /// Fecha o diff (o painel dele some).
     pub(super) fn close_diff(&mut self) {
         self.diff = None;
-        self.screen = self.back.clone();
     }
 
     /// Mostra o erro na faixa do topo.
@@ -256,13 +255,10 @@ impl GitView {
         );
     }
 
-    /// Põe o diff na tela (lembrando de onde veio).
+    /// Abre o diff: ele vai para um painel ao lado do terminal (dono,
+    /// 2026-12-14: no painel do Git ficava apertado); o Git fica na lista.
     pub(super) fn show_diff(&mut self, doc: DiffDoc) {
-        if self.screen != Screen::Diff {
-            self.back = self.screen.clone();
-        }
         self.diff = Some(doc);
-        self.screen = Screen::Diff;
         self.diff_scroll = gpui::UniformListScrollHandle::new();
     }
 

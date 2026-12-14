@@ -43,8 +43,6 @@ pub enum Tab {
 pub enum Screen {
     /// A aba escolhida.
     Main,
-    /// Um diff aberto (`DiffDoc`).
-    Diff,
     /// Um arquivo em conflito.
     Conflict,
     /// Arquivos de um commit ou stash.
@@ -104,8 +102,6 @@ pub struct GitView {
     pub(super) groups: Vec<Group>,
     pub(super) tab: Tab,
     pub(super) screen: Screen,
-    /// Para onde o "voltar" do diff leva.
-    pub(super) back: Screen,
     pub(super) layout: Layout,
     pub(super) diff: Option<DiffDoc>,
     pub(super) diff_scroll: UniformListScrollHandle,
@@ -189,7 +185,6 @@ impl GitView {
             groups: Vec::new(),
             tab: Tab::Changes,
             screen: Screen::Main,
-            back: Screen::Main,
             layout: Layout::Unified,
             diff: None,
             diff_scroll: UniformListScrollHandle::new(),

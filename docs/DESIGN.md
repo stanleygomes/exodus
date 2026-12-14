@@ -401,11 +401,17 @@ outro não, não dava para saber de quem era o Git):
   contagem; ações por arquivo (abrir diff, stage, unstage, descartar com
   confirmação) e por grupo (stage all, unstage all).
 - **Diff**: lado a lado ou unificado, realce de sintaxe, navegar entre trechos;
-  **stage/unstage por trecho e por linha selecionada**.
+  **stage/unstage por trecho e por linha selecionada**. Abre num **painel
+  próprio à direita dos terminais** (dono, 2026-12-14: no painel do Git
+  ficava apertado), com maximizar e fechar; clicar em outro arquivo troca o
+  diff no mesmo painel.
 - **Commit**: caixa de mensagem (primeira linha com contador de 72), commit,
   amend; aviso se nada staged.
-- **Sincronizar**: branch atual com ↑/↓ (ahead/behind), fetch, pull, push,
-  publicar branch nova.
+- **Sincronizar** (dono, 2026-12-14): sem fetch/pull/push soltos. O botão
+  azul é **Commit** enquanto há o que commitar e vira **Push** quando não há:
+  puxa com rebase (`--autostash`) e envia; branch nova é publicada. Conflito
+  para o rebase no meio e uma faixa oferece **Continuar** (sem conflito
+  aberto) ou **Abortar** (volta como estava).
 - **Branches**: trocar, criar, apagar, renomear; busca rápida.
 - **Stash**: criar (com mensagem), aplicar, pop, apagar, ver diff.
 - **Histórico**: log com grafo de branches, ver commit (arquivos + diff),

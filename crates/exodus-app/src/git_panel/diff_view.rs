@@ -17,7 +17,7 @@ use super::diff_model::{DiffSource, Layout, Row};
 use super::diff_rows::LineCell;
 use super::ui::{self, ROW_H, button, c, dim};
 use super::view::GitView;
-use crate::app::theme::{BORDER, TEXT};
+use crate::app::theme::BORDER;
 
 /// Texto do botão de cada ação.
 fn action_label(action: PatchAction, hunk: bool) -> &'static str {
@@ -32,6 +32,24 @@ fn action_label(action: PatchAction, hunk: bool) -> &'static str {
 }
 
 impl GitView {
+    /// O arquivo do diff aberto, se há (o painel do diff existe enquanto
+    /// houver um).
+    #[must_use]
+    pub fn diff_path(&self) -> Option<&str> {
+        self.diff.as_ref().map(|d| d.file.path())
+    }
+
+    /// Fecha o diff (o × do painel dele).
+    pub fn close_diff_pane(&mut self, cx: &mut Context<Self>) {
+        self.close_diff();
+        cx.notify();
+    }
+
+    /// O conteúdo do painel do diff (`super::diff_pane`).
+    pub fn diff_pane_body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        self.diff_body(window, cx)
+    }
+
     fn diff_header(&self, cx: &mut Context<Self>) -> AnyElement {
         let Some(doc) = &self.diff else {
             return div().into_any_element();
@@ -52,25 +70,9 @@ impl GitView {
             .px(px(6.0))
             .border_b_1()
             .border_color(c(BORDER))
-            .child(
-                button("git-diff-back", "←").on_press(cx.listener(|v, _, _, cx| {
-                    v.close_diff();
-                    cx.notify();
-                })),
-            )
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .overflow_hidden()
-                    .whitespace_nowrap()
-                    .text_ellipsis()
-                    .text_size(px(12.5))
-                    .text_color(c(TEXT))
-                    .child(SharedString::from(doc.file.path().to_owned())),
-            )
             .child(dim(format!("+{added}")).text_color(c(ui::ADDED)))
             .child(dim(format!("−{removed}")).text_color(c(ui::REMOVED)))
+            .child(div().flex_1())
             .child(
                 button("git-diff-prev", "↑")
                     .on_press(cx.listener(|v, _, _, cx| v.nav_hunk(-1, cx))),
