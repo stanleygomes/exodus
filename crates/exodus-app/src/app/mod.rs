@@ -24,6 +24,8 @@ pub mod live;
 mod menu;
 mod pane;
 mod pane_card;
+mod pane_drag;
+mod pane_narrow;
 mod panel;
 mod panes;
 mod path_open;

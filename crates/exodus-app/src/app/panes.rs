@@ -28,6 +28,10 @@ pub(super) struct Panes {
     followed: Option<PaneKey>,
     /// A divisória sendo arrastada.
     pub(super) drag: Option<SplitDrag>,
+    /// Área estreita: só o painel focado e a cápsula (`pane_narrow.rs`).
+    pub(super) narrow: bool,
+    /// Onde o painel arrastado cairia (`pane_drag.rs`).
+    pub(super) drop: Option<(BlockId, super::pane_drag::Zone)>,
     /// Onde cada divisão foi desenhada (ID → retângulo), do último quadro.
     pub(super) bounds: Rc<RefCell<HashMap<String, Bounds<Pixels>>>>,
 }
@@ -46,12 +50,14 @@ pub(super) struct SplitDrag {
 }
 
 /// O que um pedido de painel faz, para o log.
-type Pending = std::pin::Pin<Box<dyn Future<Output = exodus_proto::Result<()>> + Send>>;
+pub(super) type Pending = std::pin::Pin<Box<dyn Future<Output = exodus_proto::Result<()>> + Send>>;
 
 impl Root {
     /// Antes de desenhar: cria as vistas dos painéis na tela, diz a cada
     /// vista se está na tela (dono do tamanho) e segue o foco do Rex.
     pub(super) fn ensure_pane_views(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.clear_stale_drop(cx);
+        self.follow_narrow(window);
         let Some(key) = self.active.clone() else {
             return;
         };

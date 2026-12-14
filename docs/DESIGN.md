@@ -67,6 +67,14 @@ Seguir o **espírito** (layout, ritmo, sobriedade), desenhado por nós: nada de 
     Ctrl+Alt+Shift+setas move a divisória mais próxima 5% (como no tmux).
     Ctrl+T e Ctrl+Shift+T abrem aba nova; quem precisar do Ctrl+T no shell
     desliga com `"ctrl+t" = "none"`.
+  - **Arrastar o painel** pelo cabeçalho (com mais de um): solto na borda
+    de outro painel, vai para aquele lado (`session.move_block`); no meio
+    (40% central), os dois trocam de lugar (`session.swap_blocks`).
+    Enquanto arrasta, o painel de baixo mostra em azul onde ele cai.
+  - **Área estreita** (menos de 560 px, ex.: painel direito aberto em
+    janela pequena): só o painel focado, e embaixo uma cápsula flutuante
+    com o ícone de cada painel para trocar (como o Rex no iPhone). Largo
+    de novo, volta a árvore.
   - Desempenho: uma vista viva por painel na tela (limite de 12 vistas; as
     da aba na tela nunca saem). Todo painel na tela vira dono do tamanho
     com a janela ativa (os outros clients seguem o tamanho dele).

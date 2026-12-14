@@ -7,14 +7,15 @@
 use crate::press::Press;
 use exodus_proto::BlockId;
 use gpui::{
-    AnyElement, Context, CursorStyle, Div, InteractiveElement, IntoElement, MouseButton,
-    MouseDownEvent, MouseMoveEvent, ParentElement, SharedString, StatefulInteractiveElement,
-    Styled, Window, canvas, div, prelude::FluentBuilder, px,
+    AnyElement, AppContext, Context, CursorStyle, Div, InteractiveElement, IntoElement,
+    MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement, SharedString,
+    StatefulInteractiveElement, Styled, Window, canvas, div, prelude::FluentBuilder, px,
 };
 
 use super::badge::sized_badge;
 use super::chrome::{self, icon};
 use super::live::PaneKey;
+use super::pane_drag::PaneDrag;
 use super::panes::SplitDrag;
 use super::rows::secondary;
 use super::theme::{self, ACCENT, BORDER, CARD_BG, TEXT, TEXT_DIM};
@@ -38,6 +39,9 @@ impl Root {
         let multi = tab.layout.as_ref().is_some_and(|l| l.len() > 1);
         if let Some(z) = &tab.zoomed {
             return self.pane_card(key, tab, z, multi, cx);
+        }
+        if multi && self.panes.narrow {
+            return self.narrow_tree(key, tab, cx);
         }
         match &tab.layout {
             Some(l) => self.pane_node(key, tab, l, multi, cx),
@@ -200,7 +204,7 @@ impl Root {
     }
 
     /// Um painel: cartão com cabeçalho e o terminal.
-    fn pane_card(
+    pub(super) fn pane_card(
         &self,
         key: &TabKey,
         tab: &Tab,
@@ -218,9 +222,15 @@ impl Root {
         } else {
             theme::color(BORDER)
         };
+        let (b2, b3) = (block.clone(), block.clone());
         div()
             .id(SharedString::from(format!("pane-card:{block}")))
             .group(group.clone())
+            .relative()
+            .on_drag_move::<PaneDrag>(
+                cx.listener(move |this, e, _, cx| this.pane_drag_move(&b2, e, cx)),
+            )
+            .on_drop(cx.listener(move |this, d: &PaneDrag, _, cx| this.drop_pane(d, &b3, cx)))
             .size_full()
             .min_w_0()
             .min_h_0()
@@ -244,6 +254,7 @@ impl Root {
                     .min_h_0()
                     .children(view.map(|v| div().size_full().child(v.any_view()))),
             )
+            .children(self.drop_overlay(block))
             .into_any_element()
     }
 
@@ -259,8 +270,13 @@ impl Root {
         multi: bool,
         group: SharedString,
         cx: &mut Context<Self>,
-    ) -> Div {
+    ) -> gpui::Stateful<Div> {
         let pane = tab.pane(block).unwrap_or(tab);
+        let drag = PaneDrag {
+            tab: key.clone(),
+            block: block.clone(),
+            label: display_name(pane).to_owned().into(),
+        };
         let strong = focused || !multi;
         let buttons = self.pane_buttons(key, tab, block, cx);
         let buttons = if strong {
@@ -269,6 +285,12 @@ impl Root {
             chrome::show_on_hover(buttons, group)
         };
         div()
+            .id(SharedString::from(format!("pane-head:{block}")))
+            .when(multi, |d| {
+                d.on_drag(drag, |d, _, _, cx| {
+                    cx.new(|_| super::rows::Ghost(d.label.clone()))
+                })
+            })
             .flex_none()
             .h(px(HEAD_H))
             .pl(px(12.0))

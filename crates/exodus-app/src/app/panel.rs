@@ -99,7 +99,7 @@ impl Root {
     }
 
     /// Largura do painel nesta janela.
-    fn panel_width(&self, window: &Window) -> f32 {
+    pub(super) fn panel_width(&self, window: &Window) -> f32 {
         let side = if self.sidebar { SIDEBAR_W } else { 0.0 };
         let main = f32::from(window.viewport_size().width) - side;
         width::clamp(self.panel.width, main)

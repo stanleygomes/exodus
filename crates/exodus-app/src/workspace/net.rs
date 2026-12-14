@@ -227,6 +227,39 @@ pub fn zoom_block(
     async move { fut.await.map(|_| ()) }
 }
 
+/// `session.move_block`: põe o painel `block` ao lado de `anchor`
+/// (`vertical` = em cima/embaixo; `before` = esquerda/cima).
+pub fn move_block(
+    control: &Control,
+    session: &SessionId,
+    block: &BlockId,
+    anchor: &BlockId,
+    vertical: bool,
+    before: bool,
+) -> impl Future<Output = Result<()>> + Send + use<> {
+    let payload = json!({
+        "session_id": session,
+        "block_id": block,
+        "anchor_block_id": anchor,
+        "direction": if vertical { "vertical" } else { "horizontal" },
+        "side": if before { "before" } else { "after" },
+    });
+    let fut = control.request("session.move_block", payload);
+    async move { fut.await.map(|_| ()) }
+}
+
+/// `session.swap_blocks`: troca os painéis `a` e `b` de lugar.
+pub fn swap_blocks(
+    control: &Control,
+    session: &SessionId,
+    a: &BlockId,
+    b: &BlockId,
+) -> impl Future<Output = Result<()>> + Send + use<> {
+    let payload = json!({ "session_id": session, "block_id": a, "other_block_id": b });
+    let fut = control.request("session.swap_blocks", payload);
+    async move { fut.await.map(|_| ()) }
+}
+
 /// `block.close` que dá para desfazer: fecha o painel `block` (o último
 /// da janela fecha a janela junto).
 pub fn close_block(
