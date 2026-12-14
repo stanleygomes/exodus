@@ -11,6 +11,7 @@
 //! config + protocolo do compositor ou extensão do GNOME); sem vidro,
 //! tudo é sólido.
 
+pub mod chrome;
 mod light;
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -120,7 +121,9 @@ pub fn resolve(rgba_hex: u32) -> u32 {
 /// [`resolve`] com o modo dado (testes, prévia).
 #[must_use]
 pub fn resolve_in(light: bool, rgba_hex: u32) -> u32 {
-    if light {
+    if let Some(c) = chrome::swap(rgba_hex) {
+        c
+    } else if light {
         light::resolve(rgba_hex)
     } else {
         rgba_hex

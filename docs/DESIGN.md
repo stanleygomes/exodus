@@ -441,3 +441,25 @@ no [README da crate](../crates/exodus-app/README.md#idioma-i18n)).
 | raio cartão / pílula | 10 px / 8 px | — |
 | fonte UI | Inter 13 px (lateral 14 px) | — |
 | largura da lateral | 264 px | — |
+
+### Tema da casca por parâmetros (dono, 2026-12-14)
+
+Um tema é um arquivo só (formato do Ghostty, em `~/.config/exodus/themes/`):
+as chaves de sempre pintam o terminal e as `exodus-*` pintam a casca.
+Tema novo = copiar um arquivo e trocar cores, sem código.
+
+| Chave | Pinta | Sem a chave |
+| --- | --- | --- |
+| `exodus-sidebar` | janela e lateral | token "fundo janela" |
+| `exodus-card` | cartão dos painéis | fundo do terminal (importado) / token |
+| `exodus-selected` | aba selecionada | véu (branco 11%) |
+| `exodus-text` | texto principal | token |
+| `exodus-text-dim` | texto secundário | véu (branco 60%) |
+| `exodus-accent` | foco, botões, links | token |
+
+Hover, bordas e divisórias continuam véus (branco no escuro, preto no
+claro), então acompanham qualquer fundo. Embutido **Slate** (escuro): lateral
+`#272a32`, aba selecionada `#373a41`, cartão `#0d1018`, texto `#f4f7ff`,
+secundário `#a0a4a9`. As cores vieram do print do Rex no iPad; o cinza
+secundário do print (`#8c9095`) foi clareado para passar 4,5:1 sobre a aba
+selecionada (teste em `settings/themes.rs`).

@@ -110,6 +110,10 @@ impl Root {
     pub(super) fn apply_look(&mut self, cx: &mut Context<Self>) {
         let look = self.live.read(cx).look();
         super::theme::follow_mode(&self.config, self.live.read(cx).system_dark(), cx);
+        // Cores da casca do tema em uso (chaves `exodus-*`).
+        if super::theme::chrome::set(&look.theme.chrome) {
+            cx.refresh_windows();
+        }
         let font = self.term_font(&look);
         self.font = font.clone();
         cx.set_global(ActiveLook(look.clone()));
