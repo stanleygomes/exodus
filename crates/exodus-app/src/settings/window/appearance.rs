@@ -20,6 +20,7 @@ impl SettingsWindow {
     pub(super) fn appearance_page(&self, cx: &mut Context<Self>) -> AnyElement {
         let live = self.live.read(cx);
         let a = live.config().appearance.clone();
+        let showing_dark = crate::settings::look::is_dark(a.mode, live.system_dark());
         let system = if live.system_dark() {
             t!("settings.appearance.system_dark")
         } else {
@@ -50,9 +51,9 @@ impl SettingsWindow {
                 mode,
             )]))
             .child(section(t!("settings.appearance.section_dark_theme")))
-            .child(self.gallery(&dark, &a.dark_theme, true, cx))
+            .child(self.gallery(&dark, &a.dark_theme, (true, showing_dark), cx))
             .child(section(t!("settings.appearance.section_light_theme")))
-            .child(self.gallery(&light, &a.light_theme, false, cx))
+            .child(self.gallery(&light, &a.light_theme, (false, showing_dark), cx))
             .child(
                 div()
                     .pt(px(6.0))
@@ -141,12 +142,16 @@ impl SettingsWindow {
         &self,
         themes: &[TermTheme],
         chosen: &str,
-        dark: bool,
+        (dark, showing_dark): (bool, bool),
         cx: &mut Context<Self>,
     ) -> gpui::Div {
         let mut grid = div().flex().flex_row().flex_wrap().gap(px(10.0));
         for (i, t) in themes.iter().enumerate() {
-            let edit = if dark {
+            // Do lado que não está na tela, o clique também fixa o modo
+            // nesse lado: senão nada mudaria à vista.
+            let edit = if dark != showing_dark {
+                Edit::ShowTheme(t.name.clone(), dark)
+            } else if dark {
                 Edit::DarkTheme(t.name.clone())
             } else {
                 Edit::LightTheme(t.name.clone())

@@ -291,3 +291,20 @@ fn fonte_e_tema_refletem_no_terminal_aberto() {
     assert_eq!(frame.background(), light.background);
     assert_ne!(frame.background(), Rgb::new(0xff, 0, 0));
 }
+
+#[test]
+fn tema_do_lado_fora_da_tela_tambem_troca_o_modo() {
+    use exodus_core::config::ThemeMode;
+    let mut c = Config::default();
+    assert_eq!(c.appearance.mode, ThemeMode::Auto);
+    apply_edit(&Edit::ShowTheme("Paper".into(), false), &mut c);
+    assert_eq!(
+        (c.appearance.light_theme.as_str(), c.appearance.mode),
+        ("Paper", ThemeMode::Light)
+    );
+    apply_edit(&Edit::ShowTheme("Slate".into(), true), &mut c);
+    assert_eq!(
+        (c.appearance.dark_theme.as_str(), c.appearance.mode),
+        ("Slate", ThemeMode::Dark)
+    );
+}

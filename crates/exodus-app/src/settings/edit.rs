@@ -19,6 +19,10 @@ pub enum Edit {
     LightTheme(String),
     /// Tema usado no modo escuro.
     DarkTheme(String),
+    /// Tema de um lado (`true` = escuro) e o modo fixado nesse lado: o
+    /// clique num tema do lado que não está em uso (dono, 2026-12-14:
+    /// "clicar no light theme não altera o tema").
+    ShowTheme(String, bool),
     /// Vidro Automático / Ligado / Desligado.
     Glass(GlassMode),
     /// Idioma da interface (`auto` ou a etiqueta de um catálogo).
@@ -53,6 +57,14 @@ pub fn apply(edit: &Edit, c: &mut Config) {
         Edit::Mode(m) => c.appearance.mode = *m,
         Edit::LightTheme(t) => c.appearance.light_theme.clone_from(t),
         Edit::DarkTheme(t) => c.appearance.dark_theme.clone_from(t),
+        Edit::ShowTheme(t, true) => {
+            c.appearance.dark_theme.clone_from(t);
+            c.appearance.mode = ThemeMode::Dark;
+        }
+        Edit::ShowTheme(t, false) => {
+            c.appearance.light_theme.clone_from(t);
+            c.appearance.mode = ThemeMode::Light;
+        }
         Edit::Glass(g) => c.appearance.glass = *g,
         Edit::Language(l) => c.appearance.language.clone_from(l),
         Edit::GlassIntensity(d) => {
