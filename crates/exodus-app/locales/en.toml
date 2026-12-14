@@ -466,7 +466,7 @@ settings_hint = "only what differs from the defaults"
 tagline = "Independent Linux client for Rex Personal Server."
 themes = "Themes"
 themes_hint = "~/.config/exodus/themes/ (Ghostty format)"
-version = "Version"
+version_line = "Version {version} ({commit})"
 
 [settings.appearance]
 glass_compositor = "compositor blur ({name})"

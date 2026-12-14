@@ -1,11 +1,47 @@
-//! Sobre (versão, licença, links, arquivos).
+//! Sobre: o logo, o nome e a versão em destaque no topo (dono,
+//! 2026-12-14), depois licença, código e arquivos.
+
+use std::sync::Arc;
 
 use gpui::{
-    AnyElement, ClickEvent, Context, IntoElement, ParentElement, SharedString, Styled, div, px,
+    AnyElement, ClickEvent, Context, Image, ImageFormat, IntoElement, ParentElement, Styled, div,
+    img, px,
 };
 
 use super::SettingsWindow;
 use crate::settings::widgets::{card, dim, row, section, small_button};
+
+/// O ícone do app (o mesmo do `.desktop`), colorido: vai por `img()`,
+/// porque `svg()` pinta numa cor só.
+static LOGO: std::sync::LazyLock<Arc<Image>> = std::sync::LazyLock::new(|| {
+    Arc::new(Image::from_bytes(
+        ImageFormat::Svg,
+        include_bytes!(
+            "../../../../../assets/linux/icons/hicolor/scalable/apps/dev.exodus.Exodus.svg"
+        )
+        .to_vec(),
+    ))
+});
+
+/// Logo, nome e versão no meio, como o Sobre do Mac.
+fn hero(version: String) -> impl IntoElement {
+    div()
+        .pt(px(8.0))
+        .pb(px(10.0))
+        .flex()
+        .flex_col()
+        .items_center()
+        .gap(px(6.0))
+        .child(img(LOGO.clone()).size(px(88.0)))
+        .child(
+            div()
+                .text_size(px(22.0))
+                .font_weight(gpui::FontWeight::SEMIBOLD)
+                .child("Exodus"), // no-i18n: nome do app
+        )
+        .child(dim(version))
+        .child(dim(t!("settings.about.tagline")))
+}
 
 /// Repositório (do `Cargo.toml`).
 const REPO: &str = env!("CARGO_PKG_REPOSITORY");
@@ -30,13 +66,12 @@ impl SettingsWindow {
         div()
             .flex()
             .flex_col()
-            .child(section("Exodus")) // no-i18n: nome do app
+            .child(hero(t!(
+                "settings.about.version_line",
+                version = version,
+                commit = commit
+            )))
             .child(card(vec![
-                row(
-                    t!("settings.about.version"),
-                    None,
-                    dim(SharedString::from(format!("{version} ({commit})"))).into_any_element(),
-                ),
                 row(
                     t!("settings.about.license"),
                     None,
@@ -57,7 +92,6 @@ impl SettingsWindow {
                     div().into_any_element(),
                 ),
             ]))
-            .child(div().pt(px(12.0)).child(dim(t!("settings.about.tagline"))))
             .into_any_element()
     }
 }

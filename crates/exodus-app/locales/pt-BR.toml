@@ -466,7 +466,7 @@ settings_hint = "só o que difere do padrão"
 tagline = "Client Linux independente do Rex Personal Server."
 themes = "Temas"
 themes_hint = "~/.config/exodus/themes/ (formato do Ghostty)"
-version = "Versão"
+version_line = "Versão {version} ({commit})"
 
 [settings.appearance]
 glass_compositor = "desfoque do compositor ({name})"
