@@ -460,7 +460,7 @@ no [README da crate](../crates/exodus-app/README.md#idioma-i18n)).
 | texto secundário | branco 45% | preto 45% |
 | destaque | `#3b82f6` | `#2563eb` |
 | raio cartão / pílula | 10 px / 8 px | — |
-| fonte UI | Inter 13 px (lateral 14 px) | — |
+| fonte UI | Inter 13 px (lateral 14 px), embutida no binário (OFL) | — |
 | largura da lateral | 264 px | — |
 
 ### Tema da casca por parâmetros (dono, 2026-12-14)

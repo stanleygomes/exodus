@@ -334,6 +334,7 @@ impl Render for Root {
 
 /// Abre a janela. Erro ao abrir fica no log.
 pub fn open_window(endpoint: exodus_proto::Endpoint, pick: Pick, font: TermFont, cx: &mut App) {
+    crate::fonts::load(cx);
     let mut boot = Boot::load();
     let bounds = Bounds::centered(None, window_size(boot.bench.as_ref()), cx);
     let paths = boot.paths.take();

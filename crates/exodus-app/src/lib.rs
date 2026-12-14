@@ -25,6 +25,7 @@ pub mod cli;
 pub mod connection;
 pub mod editor;
 pub mod fleet;
+pub mod fonts;
 pub mod git_panel;
 pub mod glass;
 pub mod icons;

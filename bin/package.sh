@@ -37,10 +37,11 @@ bin=build/stage/exodus
 install -m 0755 "$target/release/exodus" "$bin"
 strip "$bin"
 
-# licenses <pasta>: atribuição dos ícones embutidos no binário (CC-BY, MIT)
+# licenses <pasta>: atribuição do que vai embutido no binário (ícones CC-BY e MIT, Inter OFL)
 licenses() {
   install -D -m 0644 crates/exodus-app/assets/simple-icons/LICENSE.md "$1/simple-icons.md"
   install -D -m 0644 crates/exodus-app/assets/devicon/LICENSE.md "$1/devicon.md"
+  install -D -m 0644 crates/exodus-app/assets/fonts/inter/LICENSE.txt "$1/inter.txt"
 }
 
 tarball() {
