@@ -16,6 +16,7 @@
 //! - [`agents`]: estado dos agentes (`exodus_core::agents`), atenção,
 //!   notificações e histórico.
 
+mod agent_titles;
 pub mod agents;
 mod apply;
 pub mod editors;
@@ -131,6 +132,9 @@ pub struct Tab {
     pub agent_info: AgentInfo,
     /// Ícone, nome e caminho da linha.
     pub detection: Detection,
+    /// Título que o agente deu à conversa num arquivo dele (Antigravity;
+    /// ver `exodus_core::agent_title`), quando o terminal não tem.
+    pub agent_title: Option<String>,
     /// Os outros painéis da janela (splits feitos em outro client), na
     /// ordem do layout: cada um com o que se sabe do bloco dele (o ícone
     /// empilhado da lateral). Vazio = um painel só.

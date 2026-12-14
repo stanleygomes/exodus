@@ -185,7 +185,14 @@ Formato da linha: **ícone · nome · caminho apagado** (`Antigravity ~/…/solo
 programa (agente ou runtime) pôs um título no terminal (OSC 0/2), o título
 é o nome e o ícone diz quem é ("Contexto rex-linux-client" com o ícone do
 Claude), sem caminho; título de shell parado não conta. Nome dado à janela
-vence os dois. Caminho sempre com `~` no lugar do home e cortado **no meio**,
+vence os dois. **Antigravity** (dono, 2026-12-14; como o Orca faz): o `agy`
+não põe título no terminal, mas dá um título à conversa num SQLite dele
+(`~/.gemini/antigravity-cli/conversation_summaries.db`). Cada `agy` em
+execução segura `presence/<id da conversa>.lock`; pelo pid do painel o
+Exodus acha o lock em `/proc/<pid>/fd` e lê o título (só leitura). Esse
+título vence o do terminal. Relê quando muda o conjunto de painéis com
+`agy` e quando a pasta dele muda (`notify`, sem polling). Só no host
+local; `agy` recém-aberto, sem mensagem, ainda não tem título. Caminho sempre com `~` no lugar do home e cortado **no meio**,
 guardando o fim (`~/…/exodus-demo`): a mesma regra vale no editor, no Git e na
 busca (`path_text.rs`). Num agente com título, o título no lugar do caminho.
 O rótulo automático do Rex (`Window 698ce153`) nunca aparece: vale o nome do

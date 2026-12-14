@@ -5,6 +5,7 @@
 //! desenho (`chrome`, `sidebar`, `rows`, `card`, `search`, `menu`).
 
 mod actions;
+mod agent_titles;
 mod agents;
 mod attention;
 mod badge;
@@ -98,6 +99,8 @@ pub struct Root {
     /// Confirmação de fechar a sessão aberta.
     confirm: Option<confirm::Confirm>,
     menu: bool,
+    /// Títulos de conversa do Antigravity (vigia e último conjunto).
+    agent_titles: agent_titles::AgentTitles,
     /// Abas com a lista dos painéis aberta na lateral.
     panes_open: std::collections::HashSet<TabKey>,
     font: TermFont,
@@ -175,6 +178,7 @@ impl Root {
             confirm: None,
             menu: false,
             panes_open: std::collections::HashSet::new(),
+            agent_titles: agent_titles::AgentTitles::default(),
             focus: cx.focus_handle(),
             window_title: SharedString::default(),
             view_error: None,

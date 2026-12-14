@@ -90,3 +90,24 @@ fn ordem_do_layout_nao_pula_quando_o_foco_muda() {
     ws.apply_view(H, &view(3, "b1", &["b1"]));
     assert_eq!(layout(tab(&ws)), ["b1"]);
 }
+
+#[test]
+fn titulo_do_antigravity_vira_o_nome_e_some_com_o_processo() {
+    let mut ws = Workspace::new();
+    ws.add_host(H, "desktop");
+    ws.apply_view(H, &view(1, "b1", &["b1", "b2"]));
+    let agy = json!({"generation": 1, "foreground": {"pid": 42, "name": "agy"}});
+    ws.apply_event(H, &ev("b2", "process_changed", agy));
+    let panes = ws.antigravity_panes(H);
+    assert_eq!(panes.len(), 1);
+    assert_eq!((panes[0].0.as_str(), panes[0].1), ("b2", 42));
+    let title = (panes[0].0.clone(), "S3 Sandbox Migration".to_owned());
+    assert!(ws.set_agent_titles(H, std::slice::from_ref(&title)));
+    assert!(!ws.set_agent_titles(H, &[title]), "igual não muda nada");
+    assert_eq!(
+        crate::workspace::order::display_name(&tab(&ws).panes[0]),
+        "S3 Sandbox Migration"
+    );
+    assert!(ws.set_agent_titles(H, &[]));
+    assert_eq!(tab(&ws).panes[0].agent_title, None);
+}

@@ -301,6 +301,7 @@ impl Root {
     /// outra aba se a ativa sumiu, foca a aba esperada quando ela chega.
     pub(super) fn model_changed(&mut self, cx: &mut Context<Self>) {
         self.restore_editors();
+        self.sync_agent_titles(cx);
         let (ws, active) = (&self.ws, self.active.as_ref());
         // Host recolhido segue conectado, mas sem streams de terminal: só
         // a aba na tela fica viva.

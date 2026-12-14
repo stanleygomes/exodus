@@ -27,6 +27,7 @@ fn new_tab(window: &WindowView, block: Option<BlockId>, icons: &mut IconState, h
         detection: placeholder_detection(),
         panes: Vec::new(),
         focus_pos: 0,
+        agent_title: None,
     };
     tab.detection = icons.detect(host, &tab).0;
     tab

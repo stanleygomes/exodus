@@ -57,13 +57,16 @@ impl SortPrefs {
 }
 
 /// Nome mostrado na linha, como no Rex: o rótulo dado à janela, se
-/// houver; senão o título que o programa pôs no terminal (OSC 0/2), e o
-/// ícone diz quem é; senão o nome da detecção (agente, processo ou
+/// houver; senão o título da conversa que o agente guarda num arquivo
+/// dele (`agent_title`, como faz o Orca); senão o título que o programa
+/// pôs no terminal (OSC 0/2), e o ícone diz quem é; senão o nome da detecção (agente, processo ou
 /// shell). Título de shell parado não conta: ele só copia a pasta.
 #[must_use]
 pub fn display_name(tab: &Tab) -> &str {
     if named(tab) {
         &tab.label
+    } else if let Some(t) = &tab.agent_title {
+        t
     } else if titled(tab) {
         &tab.title
     } else {
@@ -76,11 +79,13 @@ fn named(tab: &Tab) -> bool {
     !tab.label.is_empty() && !is_auto_label(&tab.label, tab.window.as_str())
 }
 
-/// O nome da aba é o título do terminal (ver [`display_name`])?
+/// O nome da aba é um título (do agente ou do terminal; ver
+/// [`display_name`])?
 #[must_use]
 pub fn titled(tab: &Tab) -> bool {
     let program = matches!(tab.detection.source, Source::Agent | Source::Runtime);
-    !named(tab) && program && !tab.title.is_empty() && tab.title != tab.detection.title
+    let terminal = program && !tab.title.is_empty() && tab.title != tab.detection.title;
+    !named(tab) && (tab.agent_title.is_some() || terminal)
 }
 
 /// O rótulo é o que o Rex põe sozinho numa janela nova (`Window` + o fim
