@@ -12,6 +12,8 @@ pub enum Action {
     TabNew,
     /// `tab.close`
     TabClose,
+    /// `pane.new`: a new pane (tab above the terminal) in the current tab.
+    PaneNew,
     /// `tab.reopen`
     TabReopen,
     /// `tab.next`
@@ -50,9 +52,14 @@ pub enum Action {
     None,
 }
 
-const SIMPLE: [(Action, &str, &str); 17] = [
+const SIMPLE: [(Action, &str, &str); 18] = [
     (Action::TabNew, "tab.new", "Open a new tab"),
     (Action::TabClose, "tab.close", "Close the current tab"),
+    (
+        Action::PaneNew,
+        "pane.new",
+        "Open a new pane (tab above the terminal)",
+    ),
     (
         Action::TabReopen,
         "tab.reopen",
@@ -186,7 +193,7 @@ mod tests {
         for action in Action::all() {
             assert_eq!(Action::parse(&action.name()), Some(action), "{action}");
         }
-        assert_eq!(Action::all().len(), 27 + EditorAction::ALL.len());
+        assert_eq!(Action::all().len(), 28 + EditorAction::ALL.len());
     }
 
     #[test]

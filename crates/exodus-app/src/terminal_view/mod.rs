@@ -143,6 +143,13 @@ pub struct Busy;
 
 impl gpui::EventEmitter<Busy> for TerminalView {}
 
+/// O estado da conexão mudou ([`TerminalView::status`]): a lateral mostra
+/// o problema na linha da aba.
+#[derive(Debug, Clone, Copy)]
+pub struct StatusChanged;
+
+impl gpui::EventEmitter<StatusChanged> for TerminalView {}
+
 impl TerminalView {
     /// O motor do terminal (pode falhar ao alocar); crie antes da vista.
     pub fn new_term() -> anyhow::Result<Term> {
@@ -287,9 +294,9 @@ impl TerminalView {
     /// Um evento; `false` = o stream precisa ser reaberto.
     fn apply_one(&mut self, event: DataEvent, cx: &mut Context<Self>) -> bool {
         match apply(&mut self.term, event) {
-            Ok(Applied::Exit(code)) => self.status = Status::Exited(code),
+            Ok(Applied::Exit(code)) => self.set_status(Status::Exited(code), cx),
             Ok(Applied::Snapshot) => {
-                self.status = Status::Live;
+                self.set_status(Status::Live, cx);
                 self.reapply_theme(Applied::Snapshot);
             }
             Ok(Applied::Theme) => self.reapply_theme(Applied::Theme),
@@ -325,6 +332,7 @@ impl TerminalView {
     fn set_status(&mut self, status: Status, cx: &mut Context<Self>) {
         if self.status != status {
             self.status = status;
+            cx.emit(StatusChanged);
             cx.notify();
         }
     }

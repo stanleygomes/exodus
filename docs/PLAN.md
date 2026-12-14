@@ -352,7 +352,8 @@ notificações, commit no app, celular via Rex, remoto via Rex).
 - [x] Atalhos: Linux não tem Command. Super é do GNOME (abre o overview, Super+H
       etc.) → **atalhos do app em Ctrl+Shift** (padrão de terminal Linux; Ctrl
       sozinho é do programa no terminal). Proposta v1:
-      Ctrl+Shift+T nova aba · Ctrl+Shift+W fecha aba · Ctrl+Shift+N nova sessão ·
+      Ctrl+Shift+T nova aba · Ctrl+Shift+W fecha aba · Ctrl+T novo painel
+      (aba acima do terminal; dono, 2026-12-14) · Ctrl+Shift+N nova sessão ·
       Ctrl+Shift+K troca rápida de sessão · Ctrl+PgUp/PgDn aba anterior/próxima ·
       Alt+1..9 ir para aba · Ctrl+Shift+C/V copiar/colar · Ctrl+Shift+B recolhe
       lateral · Ctrl+, configurações · Ctrl+Shift+=/−/0 zoom da fonte.

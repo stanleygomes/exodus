@@ -1,25 +1,24 @@
-//! Coluna principal: a barra de título (ícone + sessão › nome — título +
-//! fechar, no lugar do cabeçalho do cartão) e o cartão inset do terminal,
+//! Coluna principal: a barra de título (abas dos painéis ou, com a
+//! lateral recolhida, as abas da sessão) e o cartão inset do terminal,
 //! sempre opaco.
 
 use crate::press::Press;
 use gpui::{
-    Context, FontWeight, IntoElement, ParentElement, StatefulInteractiveElement, Styled, Window,
-    div, prelude::FluentBuilder, px,
+    Context, IntoElement, ParentElement, StatefulInteractiveElement, Styled, Window, div,
+    prelude::FluentBuilder, px,
 };
 
 use super::chrome::{self, Side};
 use super::theme::{self, BORDER, CARD_BG, CARD_MARGIN, CARD_RADIUS, SELECTED, TEXT_DIM};
-use super::{Root, TITLEBAR_H};
+use super::{Root, TITLEBAR_H, TabKey};
 use crate::terminal_view::Status;
-use crate::workspace::order::display_name;
 
 impl Root {
     /// Barra de título da coluna principal (arrasta a janela). Com a
-    /// lateral aberta, o que a aba ativa é (ícone, sessão › nome, título);
-    /// recolhida, as abas da sessão como pílulas e o `+`. Nos dois casos o
-    /// botão do painel e os da janela. Ela faz o papel do cabeçalho do
-    /// cartão (que saiu).
+    /// lateral aberta, as abas dos painéis da aba ativa e o `+` delas
+    /// (`pane_strip`); recolhida, as abas da sessão como pílulas e o `+`
+    /// (os painéis descem para o topo do cartão). Nos dois casos o botão
+    /// do painel e os da janela.
     pub(super) fn main_titlebar(
         &self,
         window: &mut Window,
@@ -33,8 +32,9 @@ impl Root {
             .items_center()
             .gap(px(8.0));
         let bar = if self.sidebar {
-            bar.pl(px(CARD_MARGIN + 4.0))
-                .child(self.tab_heading(cx))
+            // As abas dos painéis no lugar do antigo `sessão › nome`.
+            bar.pl(px(CARD_MARGIN))
+                .child(self.pane_tabs(cx))
                 .child(self.panel_button(cx))
         } else {
             // Lateral recolhida: as abas da sessão na barra (`tabstrip`).
@@ -47,63 +47,6 @@ impl Root {
                 .child(self.panel_button(cx))
         };
         chrome::draggable(bar.children(chrome::window_buttons(Side::Right, window, cx)))
-    }
-
-    /// Ícone, `sessão › nome — título` e o estado da conexão da aba
-    /// ativa. Sem ×: fechar fica na lateral e no atalho (um × ao lado do
-    /// título parecia solto).
-    fn tab_heading(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let tab = self.active.as_ref().and_then(|k| self.ws.tab(k));
-        let session = self.active.as_ref().and_then(|k| {
-            let host = self.ws.hosts.iter().find(|h| h.id == k.host)?;
-            let s = host.sessions.iter().find(|s| s.id == k.session)?;
-            Some(s.label.to_lowercase())
-        });
-        let name = tab.map(|t| display_name(t).to_owned());
-        let title = tab
-            .map(|t| t.title.clone())
-            .filter(|t| !t.is_empty() && Some(t) != name.as_ref());
-        let dim = theme::color(TEXT_DIM);
-        div()
-            .flex_1()
-            .min_w_0()
-            .flex()
-            .flex_row()
-            .items_center()
-            .gap(px(8.0))
-            .text_size(px(14.0))
-            .children(tab.map(|t| super::badge::sized_badge(&t.detection, false, 18.0)))
-            .child(
-                div()
-                    .min_w_0()
-                    .truncate()
-                    .children(session.map(|s| {
-                        div()
-                            .text_color(dim)
-                            .child(format!("{s}  ›  "))
-                            .into_any_element()
-                    }))
-                    .flex()
-                    .flex_row()
-                    .child(
-                        div()
-                            .flex_none()
-                            .font_weight(FontWeight::MEDIUM)
-                            .children(name),
-                    )
-                    .children(title.map(|t| {
-                        div()
-                            .min_w_0()
-                            .truncate()
-                            .text_color(dim)
-                            .child(format!("  —  {t}"))
-                    })),
-            )
-            .children(
-                self.status_text(cx)
-                    .map(|s| div().flex_none().text_color(dim).child(s)),
-            )
-            .child(div().flex_1())
     }
 
     /// Recolhe/mostra a lateral (Ctrl+Shift+B).
@@ -137,7 +80,7 @@ impl Root {
 
     /// O cartão do terminal, com a barra de painéis no topo.
     pub(super) fn card(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let strip = self.pane_strip(cx);
+        let strip = (!self.sidebar).then(|| self.pane_strip(cx)).flatten();
         let body = match self.active_view() {
             Some(view) => div().size_full().child(view.any_view()),
             None => div()
@@ -185,8 +128,10 @@ impl Root {
         }
     }
 
-    fn status_text(&self, cx: &Context<Self>) -> Option<String> {
-        let view = self.active_view()?;
+    /// O problema da conexão da aba `key` (só quando há), para a linha
+    /// da lateral.
+    pub(super) fn problem_text(&self, key: &TabKey, cx: &Context<Self>) -> Option<String> {
+        let view = self.views.get(key)?;
         let view = view.terminal()?;
         match view.read(cx).status() {
             Status::Connecting => Some(t!("status.connecting").to_owned()),

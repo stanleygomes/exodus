@@ -178,6 +178,38 @@ pub fn focus_block(
     async move { fut.await.map(|_| ()) }
 }
 
+/// `session.new_split`: um painel novo (shell) ao lado do focado da
+/// janela `window`, já focado. A view nova chega como
+/// `session_view_changed`.
+pub fn new_split(
+    control: &Control,
+    session: &SessionId,
+    window: &WindowId,
+) -> impl Future<Output = Result<()>> + Send + use<> {
+    let payload = json!({
+        "session_id": session,
+        "window_id": window,
+        "direction": "horizontal",
+        "side": "after",
+        "focus": true,
+        "layout": { "block": { "flavor": "com.superlogical.terminal.shell" } },
+    });
+    let fut = control.request("session.new_split", payload);
+    async move { fut.await.map(|_| ()) }
+}
+
+/// `block.close` que dá para desfazer: fecha o painel `block` (o último
+/// da janela fecha a janela junto).
+pub fn close_block(
+    control: &Control,
+    session: &SessionId,
+    block: &BlockId,
+) -> impl Future<Output = Result<()>> + Send + use<> {
+    let payload = json!({ "session_id": session, "block_id": block, "undoable": true });
+    let fut = control.request("block.close", payload);
+    async move { fut.await.map(|_| ()) }
+}
+
 /// `session.destroy` que dá para desfazer.
 pub fn destroy_session(
     control: &Control,

@@ -4,9 +4,10 @@ use super::action::Action;
 use super::key::Key;
 
 /// Defaults as `(key text, action)`, in display order.
-const TABLE: [(&str, Action); 16] = [
+const TABLE: [(&str, Action); 17] = [
     ("ctrl+shift+t", Action::TabNew),
     ("ctrl+shift+w", Action::TabClose),
+    ("ctrl+t", Action::PaneNew),
     ("ctrl+shift+pageup", Action::TabPrev),
     ("ctrl+shift+pagedown", Action::TabNext),
     ("ctrl+shift+n", Action::SessionNew),

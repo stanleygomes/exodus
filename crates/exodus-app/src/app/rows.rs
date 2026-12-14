@@ -119,6 +119,16 @@ fn waiting_line(tab: &Tab, now_ms: i64) -> Option<Div> {
     )
 }
 
+/// A linha do problema da conexão (laranja, uma linha).
+fn problem_line(text: String) -> Div {
+    div()
+        .min_w_0()
+        .truncate()
+        .text_size(px(12.0))
+        .text_color(theme::color(ORANGE_TEXT))
+        .child(text)
+}
+
 /// Laranja do texto de quem espera (mais claro que o selo, lê bem em
 /// tamanho pequeno).
 const ORANGE_TEXT: u32 = 0xfbbf_24e6;
@@ -131,7 +141,14 @@ fn compact_path(path: &str) -> String {
 /// Conteúdo da linha da aba (sem interação; quem chama põe clique,
 /// arrastar e o fundo de selecionada): ícone · nome · texto apagado. Em
 /// `blocked`, duas linhas: nome e selo; embaixo a pergunta e a espera.
-pub(super) fn tab_line(tab: &Tab, now_ms: i64, hover_group: SharedString) -> Div {
+/// `problem` (conexão caída, programa que saiu) vira uma linha embaixo,
+/// só quando há.
+pub(super) fn tab_line(
+    tab: &Tab,
+    now_ms: i64,
+    hover_group: SharedString,
+    problem: Option<String>,
+) -> Div {
     let waiting = waiting_line(tab, now_ms);
     // Título como nome ocupa a linha toda; nome curto deixa espaço ao
     // caminho.
@@ -185,7 +202,8 @@ pub(super) fn tab_line(tab: &Tab, now_ms: i64, hover_group: SharedString) -> Div
                 .flex()
                 .flex_col()
                 .child(first)
-                .children(waiting),
+                .children(waiting)
+                .children(problem.map(problem_line)),
         )
 }
 

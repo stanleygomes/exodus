@@ -71,6 +71,7 @@ pub const fn group(action: Action) -> Group {
     match action {
         Action::TabNew
         | Action::TabClose
+        | Action::PaneNew
         | Action::TabReopen
         | Action::TabNext
         | Action::TabPrev
@@ -97,6 +98,7 @@ pub fn label(action: Action) -> String {
         Action::Editor(e) => editor_label(e),
         Action::TabNew => t!("action.tab_new"),
         Action::TabClose => t!("action.tab_close"),
+        Action::PaneNew => t!("action.pane_new"),
         Action::TabReopen => t!("action.tab_reopen"),
         Action::TabNext => t!("action.tab_next"),
         Action::TabPrev => t!("action.tab_prev"),

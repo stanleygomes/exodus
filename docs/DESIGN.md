@@ -9,12 +9,11 @@ Seguir o **espírito** (layout, ritmo, sobriedade), desenhado por nós: nada de 
 - **Fundo único escuro**; barra lateral sem separador duro, mesma família de cor.
 - **Área do terminal = cartão inset**: margem ~8 px da borda da janela, cantos
   arredondados (~10 px), borda de 1 px sutil. É o que dá a cara "Apple".
-- **Barra de título faz o papel do cabeçalho do cartão** (QA visual,
-  2026-12-13): ícone + `sessão › nome — título` e os botões da janela. Sem
-  × ao lado do título (dono, 2026-12-13: parecia solto; fechar fica na
-  lateral, nas pílulas e no Ctrl+Shift+W). Um cabeçalho dentro do cartão repetia a mesma linha e
-  roubava 30 px do terminal; o `mockup-v1.html` já fazia assim. No Rex o
-  cabeçalho fica dentro do cartão porque os botões do macOS estão na lateral.
+- **Sem breadcrumb** (dono, 2026-12-14): o antigo `sessão › nome — título`
+  da barra repetia a lateral e gastava espaço. No lugar dele ficam as abas
+  dos painéis (abaixo). O estado da conexão (conectando, reconectando,
+  saiu, fechado) aparece só quando há problema, como uma linha laranja na
+  linha da aba na lateral.
 - **Barra de título própria** (client-side decorations): botões de janela na
   posição do `button-layout` do GNOME (hoje à direita), desenhados no estilo do
   app; ícones: recolher lateral, `+` nova aba. Sem tecla Command: atalhos em
@@ -41,13 +40,24 @@ Seguir o **espírito** (layout, ritmo, sobriedade), desenhado por nós: nada de 
   - Não coube: a fila rola (roda do mouse) e a ativa sempre fica à vista;
     aba nova aparece e é focada na hora. Área vazia da barra arrasta a
     janela, duplo clique maximiza. Ctrl+Shift+PgUp/PgDn e Alt+N seguem.
-- **Barra de painéis** (dono, 2026-12-14; ref: Orca): no topo do cartão,
-  os painéis da aba ativa como abas, na ordem do layout do Rex (não pula
-  quando o foco muda). Barra de 34 px com borda de baixo; aba de 26 px,
-  ícone de 14 px + nome em 13 px, até 220 px. A focada tem fundo
-  destacado; as outras, texto apagado. Clique foca o painel
-  (`session.focus_block`) e o terminal passa a ser o dele. Sempre aparece
-  em aba de terminal, mesmo com um painel só; editor não tem.
+- **Abas dos painéis** (dono, 2026-12-14; ref: Orca): os painéis da aba
+  ativa como abas, na ordem do layout do Rex (não pula quando o foco
+  muda). Lateral aberta: na barra de título, no lugar do breadcrumb.
+  Recolhida: a barra tem as pílulas da sessão, e estas descem para uma
+  faixa de 34 px no topo do cartão. Aba de 28 px, ícone de 14 px + nome
+  em 13 px, entre 96 e 220 px; a focada tem fundo destacado, as outras
+  texto apagado.
+  - Clique foca o painel (`session.focus_block`) e o terminal passa a
+    ser o dele. × no hover e botão do meio fecham (`block.close`, dá para
+    desfazer); o último painel fecha a aba com as regras da lateral.
+  - `+` logo depois da última aba e **Ctrl+T** (`pane.new`) abrem um
+    painel novo (`session.new_split`, shell ao lado do focado, já
+    focado). Ctrl+T sai do terminal de propósito (pedido do dono); quem
+    precisar dele no shell desliga com `"ctrl+t" = "none"`.
+  - Não coube: a fila rola (roda do mouse) e a focada fica à vista. O
+    resto da barra continua arrastando a janela.
+  - Sempre aparecem em aba de terminal, mesmo com um painel só; editor
+    não tem.
 - Terminal com respiro interno generoso (~12 px), fonte mono, sem barra de rolagem
   visível até rolar.
 - **Vidro (decidido 2026-12-13)**: ver seção "Vidro" abaixo. O cartão do

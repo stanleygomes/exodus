@@ -96,6 +96,7 @@ const fn is_shell(action: Action) -> bool {
         action,
         Action::TabNew
             | Action::TabClose
+            | Action::PaneNew
             | Action::TabReopen
             | Action::TabNext
             | Action::TabPrev
@@ -126,6 +127,7 @@ mod tests {
         let cases = [
             ("ctrl-shift-t", Some(Action::TabNew)),
             ("ctrl-shift-w", Some(Action::TabClose)),
+            ("ctrl-t", Some(Action::PaneNew)),
             ("ctrl-shift-n", Some(Action::SessionNew)),
             ("ctrl-shift-k", Some(Action::SessionSwitch)),
             ("ctrl-shift-b", Some(Action::SidebarToggle)),
@@ -134,7 +136,7 @@ mod tests {
             // Do terminal, não da casca.
             ("ctrl-shift-c", None),
             ("ctrl-shift-f", None),
-            ("ctrl-t", None),
+            ("ctrl-r", None),
             ("a", None),
         ];
         for (text, want) in cases {

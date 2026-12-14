@@ -131,6 +131,8 @@ pub struct Root {
     editors: editors::EditorSlot,
     /// A barra de abas (lateral recolhida).
     strip: tabstrip::Strip,
+    /// Rolagem das abas dos painéis.
+    pane_strip: pane_strip::PaneStrip,
 }
 
 impl Root {
@@ -191,6 +193,7 @@ impl Root {
             zoom: 0.0,
             editors: editors::EditorSlot::load(),
             strip: tabstrip::Strip::default(),
+            pane_strip: pane_strip::PaneStrip::default(),
         };
         root.connect_host(LOCAL_HOST, None, cx);
         root.fleet_init(cx);
@@ -269,6 +272,7 @@ impl Render for Root {
         self.maybe_tour(window, cx);
         self.fleet_frame(window, cx);
         self.follow_strip();
+        self.follow_pane_strip();
         let (outer, inner, corner) = chrome::window_frame(window);
         self.corner = corner;
         let main = div()

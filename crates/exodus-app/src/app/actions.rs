@@ -49,6 +49,7 @@ impl Root {
                     self.close_tab(&key, cx);
                 }
             }
+            Action::PaneNew => self.new_pane(cx),
             Action::TabReopen => self.reopen(cx),
             Action::TabNext => self.cycle(1),
             Action::TabPrev => self.cycle(-1),
