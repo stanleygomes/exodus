@@ -1,4 +1,4 @@
-//! O ícone da aba (DESIGN.md "Os ícones"): quadrado arredondado na cor
+//! O ícone da aba (DESIGN.md "Os ícones"): retângulo arredondado na cor
 //! da marca com acabamento de ícone de app do macOS (gradiente vertical
 //! sutil, mais claro em cima, e borda de 1 px mais clara), como o `>_` do
 //! Rex. Aba com splits ganha o ícone empilhado: o painel focado na
@@ -42,19 +42,29 @@ pub fn shade(rgb: u32, amount: f32) -> u32 {
     mix(16) | mix(8) | mix(0)
 }
 
-/// Raio dos cantos em fração do lado (squircle do iOS, ~22%).
+/// Raio dos cantos em fração da altura (squircle do iOS, ~22%).
 const CORNER: f32 = 0.22;
+/// Largura do ícone em relação à altura (dono, 2026-12-14: retângulo um
+/// pouco mais largo que alto, não quadrado).
+const ASPECT: f32 = 1.3;
 
-/// O quadrado de fundo: gradiente de cima (mais claro) para baixo e borda
-/// de 1 px mais clara que a cor. Lado travado (mínimo e máximo iguais):
-/// nunca estica nem encolhe num flex.
+/// Largura do ícone de altura `side`.
+pub(super) fn width_of(side: f32) -> f32 {
+    (side * ASPECT).round()
+}
+
+/// O retângulo de fundo: gradiente de cima (mais claro) para baixo e
+/// borda de 1 px mais clara que a cor. Tamanho travado (mínimo e máximo
+/// iguais): nunca estica nem encolhe num flex.
 fn tile(bg: u32, side: f32) -> Div {
     let side = side.round();
+    let w = width_of(side);
     div()
         .flex_none()
-        .size(px(side))
-        .min_w(px(side))
-        .max_w(px(side))
+        .w(px(w))
+        .h(px(side))
+        .min_w(px(w))
+        .max_w(px(w))
         .min_h(px(side))
         .max_h(px(side))
         .rounded(px((side * CORNER).round()))
@@ -179,7 +189,8 @@ pub(super) fn tab_badge_with(tab: &Tab, side: f32, mono: bool) -> AnyElement {
     div()
         .relative()
         .flex_none()
-        .size(px(side.round()))
+        .w(px(width_of(side.round())))
+        .h(px(side.round()))
         .children(cards)
         .child(div().absolute().top_0().left_0().child(badge(
             &tab.detection,
