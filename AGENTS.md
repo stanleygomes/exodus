@@ -1,69 +1,57 @@
 # Exodus
 
-Client desktop para Linux (Rust + GPUI) do Rex Server. Projeto independente da
+Client desktop Linux do Rex (Rust + GPUI). Projeto independente da
 Superlogical. O dono não lê Rust: **qualidade é o que a máquina checa**.
 
-## Leia antes de mexer
+## Docs
 
-| O quê | Doc |
+[Plano](docs/PLAN.md) · [Design](docs/DESIGN.md) ·
+[Qualidade (a lei)](docs/QUALITY.md) · [Marcos](docs/EXECUTION.md) ·
+[Protocolo do Rex](docs/phase0/SPEC.md)
+
+## Estrutura
+
+| Crate | Papel |
 | --- | --- |
-| Plano, fases, metas de desempenho | [docs/PLAN.md](docs/PLAN.md) |
-| Visual e interação | [docs/DESIGN.md](docs/DESIGN.md) |
-| Regras de qualidade (a lei) | [docs/QUALITY.md](docs/QUALITY.md) |
-| Marcos e critério de pronto | [docs/EXECUTION.md](docs/EXECUTION.md) |
-| Protocolo do Rex | [docs/phase0/SPEC.md](docs/phase0/SPEC.md) |
+| `exodus-proto` | Protocolo Rex (control + data). Sem UI. |
+| `exodus-term` | libghostty-vt (Zig 0.17) com API segura. |
+| `exodus-core` | Lógica sem UI: config, atalhos, agentes, hosts, notas, git. |
+| `exodus-app` | GPUI, binário `exodus`. |
 
-## Estrutura (workspace do Cargo)
+Dependências só descem (`app → core → proto`, `app → term`), checado em
+`crates/exodus-app/tests/structure.rs`. `bench/` mede desempenho;
+`tests/fixtures/` guarda tráfego gravado do Rex.
 
-- `crates/exodus-proto`: protocolo Rex (control + data). Sem UI, sem GPU.
-- `crates/exodus-term`: libghostty-vt (crate `ghostty-vt`, Zig 0.17) + API segura.
-- `crates/exodus-app`: GPUI, binário `exodus`.
-- `bench/` (desempenho), `tests/fixtures/` (tráfego gravado do Rex).
-- **Dependências só descem:** `app -> term, proto`. `proto` e `term` não se
-  conhecem (teste em `crates/exodus-app/tests/structure.rs`).
+## Comandos
 
-## Toolchain
+- `make check`: fmt, clippy `-D warnings`, testes, `cargo deny`, machete e
+  typos. É o CI: vermelho não commita.
+- `make run-isolated` (Rex descartável), `make run` (Rex real), `make help`.
+- Toolchain fixo em `rust-toolchain.toml`, Zig 0.17.1 em `~/.local/zig` (o
+  `Makefile` já põe no `PATH`).
 
-Rust fixo em `rust-toolchain.toml`, Zig 0.17.1 em `~/.local/zig`. O `Makefile`
-já põe `~/.cargo/bin` e `~/.local/zig` no `PATH`. Primeiro build baixa o
-código da libghostty-vt (precisa de rede).
+## Regras de código (viram erro)
 
-## `make check` é obrigatório (é o mesmo do CI)
-
-`fmt --check` · `clippy -D warnings` · `test` · `cargo deny` · `cargo machete` ·
-`typos`. Vermelho = não commita. Outros: `make run` (Rex real),
-`make run-isolated` (Rex descartável), `make test`, `make fmt`, `make bench`,
-`make help`.
-
-## Lints (viram erro; `Cargo.toml` + `clippy.toml`)
-
-- Sem `unwrap`/`expect`/`panic!` fora de teste: erro vira `Result`.
-- `unsafe` só em `exodus-term/src/ffi/`, sempre com `// SAFETY:`.
+- Sem `unwrap`/`expect`/`panic!`, `println!`/`dbg!` fora de teste: use
+  `Result` e `tracing`.
+- `unsafe` só em `exodus-term/src/ffi/`, com `// SAFETY:`.
 - Função ≤ 60 linhas, complexidade cognitiva ≤ 15, arquivo ≤ 400 linhas.
-- Sem `println!`/`eprintln!`/`dbg!`: log com `tracing`.
-- Todo item `pub` documentado (`missing_docs`).
-- Erros: `thiserror` nas libs, `anyhow` só no app.
-- Dependência nova precisa de motivo no commit; licença só compatível com MIT
-  (`deny.toml`, nunca GPL).
+- Todo item `pub` documentado. `thiserror` nas libs, `anyhow` só no app.
+- Texto de UI via `t!` com chave em `locales/en.toml` e `pt-BR.toml`.
+- Dependência nova: motivo no commit, licença compatível com MIT (nunca GPL).
 
 ## Testes
 
-- **Nunca contra o Rex do dono** (nem as sessões dele). Teste de integração
-  sobe um server próprio e descartável:
+- **Nunca contra o Rex do dono** nem as sessões dele. Integração sobe um
+  server próprio:
   `rex server run --listen unix://<tmp>/rex.sock --state-dir <tmp> --restore=false --exit-empty`.
-  Sem server próprio = teste falha, nunca cai no real.
+  Sem server próprio, o teste falha; nunca cai no real.
 - Protocolo também offline, com `tests/fixtures/`.
 
-## Git
+## Git e release
 
-- Conventional Commits **em português**, imperativo, linha ≤ 72 caracteres
-  (tipo e escopo inclusos), sem emoji, sem `Co-Authored-By`.
-- Um commit por mudança lógica. `git add <arquivos>` (nunca `-A`).
-- `master` sempre verde; push direto no `master`, nunca `--force`.
-
-## Release
-Só manual: Actions › `release` › Run workflow (versão vazia = automática pelos
-Conventional Commits: feat → minor, fix/perf → patch, `!` → major). Atualiza o
-`CHANGELOG.md` (commit no master), cria a tag
-`vX.Y.Z`, a release com changelog e anexa o `.tar.gz` Linux (`bin/package.sh`).
-`make release-preview` mostra o que sairia. **Não lançar antes da v1 fechada.**
+- Conventional Commits em português, imperativo, linha ≤ 72 caracteres, sem
+  emoji, sem `Co-Authored-By`. Um commit por mudança; `git add <arquivos>`.
+- `master` sempre verde, push direto, nunca `--force`.
+- Release só manual (Actions › `release`); `make release-preview` mostra o que
+  sairia. **Não lançar antes da v1 fechada.**
