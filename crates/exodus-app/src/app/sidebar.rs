@@ -15,7 +15,7 @@ use super::rows::{self, Ghost};
 use super::theme::{
     self, ACCENT, HOVER, PILL_RADIUS, ROW_RADIUS, ROW_SELECTED, TEXT_DIM, WINDOW_BG,
 };
-use super::{Root, SIDEBAR_W, TITLEBAR_H};
+use super::{LOCAL_HOST, Root, SIDEBAR_W, TITLEBAR_H};
 use crate::workspace::agents::core_key;
 use crate::workspace::order::{display_name, session_order, tab_order};
 use crate::workspace::{Host, Session, Tab, TabKey};
@@ -106,7 +106,7 @@ impl Root {
                 this.ws.toggle_host(&host_id);
                 this.model_changed(cx);
             }))
-            .child(rows::host_icon())
+            .child(rows::host_icon(rows::host_kind(host.id == LOCAL_HOST)))
             .child(
                 div()
                     .flex_1()

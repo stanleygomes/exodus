@@ -191,27 +191,69 @@ pub(super) fn tab_line(
         )
 }
 
-/// Ícone do host (notebook desenhado).
-pub(super) fn host_icon() -> Div {
-    div()
-        .flex()
-        .flex_col()
-        .items_center()
-        .child(
-            div()
-                .w(px(13.0))
-                .h(px(9.0))
-                .rounded(px(2.0))
-                .border_1()
-                .border_color(theme::color(TEXT)),
-        )
-        .child(
-            div()
-                .w(px(16.0))
-                .h(px(1.5))
-                .rounded(px(1.0))
-                .bg(theme::color(TEXT)),
-        )
+/// Tipo de máquina, para o ícone do host (dono, 2026-12-14; como no
+/// Rex: monitor, servidor, notebook).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum HostKind {
+    /// Notebook.
+    Laptop,
+    /// Desktop (monitor).
+    Desktop,
+    /// Servidor (host remoto).
+    Server,
+}
+
+/// `chassis_type` do SMBIOS (`/sys/class/dmi/id`) que são portáteis:
+/// portable, laptop, notebook, sub notebook, convertible, detachable.
+const LAPTOP_CHASSIS: [u32; 6] = [8, 9, 10, 14, 31, 32];
+
+/// O tipo do host: remoto é servidor; o local, notebook ou desktop pelo
+/// `chassis_type` (lido uma vez).
+pub(super) fn host_kind(local: bool) -> HostKind {
+    static LOCAL: std::sync::OnceLock<HostKind> = std::sync::OnceLock::new();
+    if !local {
+        return HostKind::Server;
+    }
+    *LOCAL.get_or_init(|| {
+        let chassis = std::fs::read_to_string("/sys/class/dmi/id/chassis_type").ok();
+        kind_of_chassis(chassis.as_deref())
+    })
+}
+
+fn kind_of_chassis(chassis: Option<&str>) -> HostKind {
+    match chassis.and_then(|c| c.trim().parse::<u32>().ok()) {
+        Some(c) if LAPTOP_CHASSIS.contains(&c) => HostKind::Laptop,
+        Some(_) => HostKind::Desktop,
+        None => HostKind::Laptop,
+    }
+}
+
+/// Ícone do host, desenhado: notebook, monitor ou servidor.
+pub(super) fn host_icon(kind: HostKind) -> Div {
+    let outline = |w: f32, h: f32| {
+        div()
+            .w(px(w))
+            .h(px(h))
+            .rounded(px(2.0))
+            .border_1()
+            .border_color(theme::color(TEXT))
+    };
+    let bar = |w: f32| {
+        div()
+            .w(px(w))
+            .h(px(1.5))
+            .rounded(px(1.0))
+            .bg(theme::color(TEXT))
+    };
+    let icon = div().w(px(16.0)).flex().flex_col().items_center();
+    match kind {
+        HostKind::Laptop => icon.child(outline(13.0, 9.0)).child(bar(16.0)),
+        HostKind::Desktop => icon.gap(px(1.0)).child(outline(15.0, 10.0)).child(bar(7.0)),
+        HostKind::Server => icon
+            .gap(px(1.5))
+            .child(outline(15.0, 5.5))
+            .child(outline(15.0, 5.5)),
+    }
 }
 
 /// Fantasma do que está sendo arrastado.
@@ -230,5 +272,17 @@ impl Render for Ghost {
             .text_color(theme::color(TEXT))
             .font_family(theme::UI_FONT)
             .child(self.0.clone())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{HostKind, kind_of_chassis};
+
+    #[test]
+    fn chassis_diz_notebook_ou_desktop() {
+        assert_eq!(kind_of_chassis(Some("10\n")), HostKind::Laptop);
+        assert_eq!(kind_of_chassis(Some("3\n")), HostKind::Desktop);
+        assert_eq!(kind_of_chassis(None), HostKind::Laptop);
     }
 }

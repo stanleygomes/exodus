@@ -138,8 +138,9 @@ intensidade da transparência.
 
 ## Barra lateral (ref: `mac/IMG_8016`, `IMG_8018`)
 
-- Agrupada por **host** (ícone de notebook/servidor + nome: "desktop",
-  "vps"). 24 px entre um host e o seguinte.
+- Agrupada por **host** (ícone pelo tipo, como no Rex; dono, 2026-12-14:
+  notebook ou monitor para o local, pelo `chassis_type` do SMBIOS; servidor
+  para remoto + nome: "desktop", "vps"). 24 px entre um host e o seguinte.
 - Embaixo, **sessões** como rótulo pequeno (12,5 px seminegrito), cor apagada,
   minúsculo.
 - Embaixo de cada sessão, **abas** como linhas: ícone do processo + título.
@@ -200,7 +201,7 @@ busca (`path_text.rs`). Num agente com título, o título no lugar do caminho.
 O rótulo automático do Rex (`Window 698ce153`) nunca aparece: vale o nome do
 agente, do processo ou do shell. Cabeçalho da sessão: nome apagado + `+` (nova
 aba) + `⌄` (recolher), os dois **só no hover** (recolhida, o `›` fica). Cabeçalho
-do host: ícone (notebook/servidor) + nome em destaque + `+` (nova sessão
+do host: ícone (notebook/monitor/servidor) + nome em destaque + `+` (nova sessão
 naquele host, só no hover e só com conexão; dono, 2026-12-14). Ícones da casca são SVG
 nossos (traço de 1,5 px, grade de 16), nunca glifo de fonte.
 
