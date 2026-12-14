@@ -46,6 +46,8 @@ pub const GROUP_BG: u32 = 0xffff_ff0a;
 pub const DIVIDER: u32 = 0xffff_ff0f;
 /// Raio do cartão do terminal.
 pub const CARD_RADIUS: f32 = 10.0;
+/// Raio dos cartões dos painéis (bem arredondado; dono, 2026-12-14).
+pub const PANE_RADIUS: f32 = 14.0;
 /// Raio da pílula/cartões da lateral.
 pub const PILL_RADIUS: f32 = 8.0;
 /// Margem do cartão até a borda.

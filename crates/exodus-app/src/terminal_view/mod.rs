@@ -34,7 +34,7 @@ use exodus_proto::{Control, DataEvent, KeyInput};
 use exodus_term::Term;
 use gpui::{
     App, Context, FocusHandle, Focusable, InteractiveElement, IntoElement, ParentElement, Render,
-    SharedString, Styled, Task, Window, div,
+    SharedString, Styled, Task, Window, div, px,
 };
 
 use crate::connection::{Applied, Pick, Target, apply};
@@ -357,6 +357,10 @@ impl Render for TerminalView {
             .relative()
             .size_full()
             .bg(bg)
+            // O fundo é retângulo e o GPUI não recorta filho pelo canto do
+            // cartão: sem isto o canto de baixo saía reto (dono,
+            // 2026-12-14, visível no Slate). Raio de dentro da borda de 1 px.
+            .rounded_b(px(crate::app::theme::PANE_RADIUS - 1.0))
             .cursor(gpui::CursorStyle::IBeam)
             .on_key_down(cx.listener(Self::on_key_down))
             .on_mouse_down(gpui::MouseButton::Left, cx.listener(Self::on_left_down))

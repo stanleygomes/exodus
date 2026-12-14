@@ -26,8 +26,8 @@ use crate::workspace::order::display_name;
 
 /// Espaço entre dois painéis (é a alça de redimensionar).
 pub(super) const GAP: f32 = 6.0;
-/// Raio dos cartões dos painéis (bem arredondado; dono, 2026-12-14).
-pub(super) const PANE_RADIUS: f32 = 14.0;
+/// Raio dos cartões dos painéis (ver [`theme::PANE_RADIUS`]).
+pub(super) const PANE_RADIUS: f32 = theme::PANE_RADIUS;
 /// Altura do cabeçalho do painel.
 const HEAD_H: f32 = 38.0;
 /// Ícone do cabeçalho.
