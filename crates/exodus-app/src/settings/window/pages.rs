@@ -16,6 +16,7 @@ impl SettingsWindow {
         let page = match self.page {
             Page::Hosts => self.hosts_page(cx),
             Page::Appearance => self.appearance_page(cx),
+            Page::Language => self.language_page(cx),
             Page::Terminal => self.terminal_page(cx),
             Page::Tabs => self.tabs_page(cx),
             Page::Power => self.power_page(cx),

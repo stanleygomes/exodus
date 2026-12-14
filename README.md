@@ -63,7 +63,7 @@ VS Code" brings yours).
 ## Language
 
 English by default; Brazilian Portuguese when `LANG` starts with `pt`.
-Settings › Appearance › Language (`[appearance] language`) overrides it and
+Settings › Language (`[appearance] language`) overrides it and
 switches live. Adding a language: [crates/exodus-app/README.md](crates/exodus-app/README.md#idioma-i18n).
 
 ## Docs (Portuguese)

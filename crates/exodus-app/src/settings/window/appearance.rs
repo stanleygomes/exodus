@@ -1,5 +1,6 @@
 //! Aparência: modo Automático/Claro/Escuro, tema claro e escuro (galeria
-//! com prévia `Aa ~/ ▮` + paleta) e o Vidro com a intensidade.
+//! com prévia `Aa ~/ ▮` + paleta) e o Vidro com a intensidade. Também a
+//! página Idioma, que é separada.
 
 use crate::press::Press;
 use exodus_core::config::{GlassMode, ThemeMode};
@@ -48,8 +49,6 @@ impl SettingsWindow {
                 Some(t!("settings.appearance.mode_hint", system = system)),
                 mode,
             )]))
-            .child(section(t!("settings.appearance.section_language")))
-            .child(self.language_card(&a.language, cx))
             .child(section(t!("settings.appearance.section_dark_theme")))
             .child(self.gallery(&dark, &a.dark_theme, true, cx))
             .child(section(t!("settings.appearance.section_light_theme")))
@@ -64,8 +63,18 @@ impl SettingsWindow {
             .into_any_element()
     }
 
-    /// Idioma: Automático (segue `LANG`) ou um dos catálogos, cada um com o
-    /// nome no próprio idioma. Troca ao vivo.
+    /// Página Idioma (dono, 2026-12-14: não é parte da Aparência):
+    /// Automático (segue `LANG`) ou um dos catálogos, cada um com o nome
+    /// no próprio idioma. Troca ao vivo.
+    pub(super) fn language_page(&self, cx: &mut Context<Self>) -> AnyElement {
+        let chosen = self.live.read(cx).config().appearance.language.clone();
+        div()
+            .flex()
+            .flex_col()
+            .child(self.language_card(&chosen, cx))
+            .into_any_element()
+    }
+
     fn language_card(&self, chosen: &str, cx: &mut Context<Self>) -> gpui::Div {
         let current = Locale::resolve(chosen);
         let auto = Locale::from_tag(chosen).is_none();

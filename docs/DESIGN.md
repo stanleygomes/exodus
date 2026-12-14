@@ -382,7 +382,7 @@ Aparência, Terminal, Notificações, Atalhos, Sobre. Detalhe em PLAN.md §7.1.
 
 Interface em **inglês por padrão**, curto e no tom do macOS ("Close
 Session", "No Results", "1 min ago"); `pt-BR` é o texto original. Segue
-o `LANG` (pt* → pt-BR, resto → en) e Configurações › Aparência › Idioma
+o `LANG` (pt* → pt-BR, resto → en) e Configurações › Idioma
 (Automático / English / Português (Brasil)) troca ao vivo. Plural e
 tempo relativo vêm do catálogo, nunca de concatenação. Para acrescentar
 um idioma: um `locales/<tag>.toml` em `crates/exodus-app` (passo a passo

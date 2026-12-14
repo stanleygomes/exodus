@@ -35,6 +35,8 @@ pub enum Page {
     Hosts,
     /// Aparência.
     Appearance,
+    /// Idioma.
+    Language,
     /// Terminal.
     Terminal,
     /// Abas.
@@ -51,9 +53,10 @@ pub enum Page {
 
 impl Page {
     /// Todas, na ordem.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Hosts,
         Self::Appearance,
+        Self::Language,
         Self::Terminal,
         Self::Tabs,
         Self::Power,
@@ -68,6 +71,7 @@ impl Page {
         match self {
             Self::Hosts => t!("settings.page.hosts"),
             Self::Appearance => t!("settings.page.appearance"),
+            Self::Language => t!("settings.page.language"),
             Self::Terminal => t!("settings.page.terminal"),
             Self::Tabs => t!("settings.page.tabs"),
             Self::Power => t!("settings.page.power"),
@@ -87,6 +91,7 @@ impl Page {
         match self {
             Self::Hosts => ui!("hosts"),
             Self::Appearance => ui!("appearance"),
+            Self::Language => ui!("language"),
             Self::Terminal => ui!("terminal"),
             Self::Tabs => ui!("tabs"),
             Self::Power => ui!("power"),
