@@ -301,21 +301,34 @@ impl Root {
             .gap(px(7.0))
             .text_size(px(12.5))
             .child(sized_badge(&pane.detection, false, HEAD_ICON))
-            .child(
-                div()
-                    .flex_none()
-                    .max_w(px(240.0))
-                    .truncate()
-                    .text_color(theme::color(if strong { TEXT } else { TEXT_DIM }))
-                    .child(display_name(pane).to_owned()),
-            )
+            // Nome e caminho só com a sobra (base 0): os botões vêm
+            // primeiro. Num painel estreito o nome de 240 px empurrava os
+            // botões para fora do cartão e não dava para fechar.
             .child(
                 div()
                     .flex_1()
                     .min_w_0()
-                    .truncate()
-                    .text_color(theme::color(TEXT_DIM))
-                    .child(secondary(pane)),
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .gap(px(7.0))
+                    .child(
+                        div()
+                            .flex_shrink_1()
+                            .min_w_0()
+                            .max_w(px(240.0))
+                            .truncate()
+                            .text_color(theme::color(if strong { TEXT } else { TEXT_DIM }))
+                            .child(display_name(pane).to_owned()),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .text_color(theme::color(TEXT_DIM))
+                            .child(secondary(pane)),
+                    ),
             )
             .child(buttons)
     }
@@ -341,7 +354,12 @@ impl Root {
         let (a1, a2, a3, a4) = (at.clone(), at.clone(), at.clone(), at);
         div()
             .id(SharedString::from(format!("pane-buttons:{block}")))
-            .flex_none()
+            // Sem espaço nem para os botões, cortam pela esquerda: o ×
+            // (o último) fica sempre à vista.
+            .flex_shrink_1()
+            .min_w_0()
+            .overflow_hidden()
+            .justify_end()
             .flex()
             .flex_row()
             .items_center()
