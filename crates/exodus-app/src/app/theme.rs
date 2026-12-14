@@ -30,9 +30,10 @@ pub const TEXT_DIM: u32 = 0xffff_ff99;
 pub const ACCENT: u32 = 0x3b82_f6ff;
 /// Seleção na lateral (branco 8%).
 pub const SELECTED: u32 = 0xffff_ff14;
-/// Aba selecionada na lateral (dono, 2026-12-14; como no Rex): mais
-/// destacada que [`SELECTED`]. Escuro, branco 11%; claro, branco opaco
-/// com sombra suave sobre a lateral cinza (`light.rs`, [`row_shadow`]).
+/// Item selecionado na lateral e no menu das configurações (dono,
+/// 2026-12-14): mais destacado que [`SELECTED`]. Escuro, branco 11%;
+/// claro, pílula azul sólida com texto branco, como no Mac (`light.rs`,
+/// [`on_selected`]).
 pub const ROW_SELECTED: u32 = 0xffff_ff1c;
 /// Raio da pílula da aba na lateral (bem arredondada, como no Rex).
 pub const ROW_RADIUS: f32 = 11.0;
@@ -92,20 +93,16 @@ pub fn follow_mode(config: &exodus_core::config::Config, system_dark: bool, cx: 
     }
 }
 
-/// Sombra da pílula selecionada: só no claro (no escuro a pílula clara
-/// já se destaca).
+/// Cor do texto `token` dentro do item selecionado ([`ROW_SELECTED`]):
+/// no claro a pílula é azul, então todo texto vira branco (branco
+/// translúcido não passa 4,5:1 nesse azul); no escuro fica o token.
 #[must_use]
-pub fn row_shadow() -> Vec<gpui::BoxShadow> {
-    if !is_light() {
-        return Vec::new();
+pub fn on_selected(token: u32) -> Hsla {
+    if is_light() {
+        solid(0xFF_FFFF)
+    } else {
+        color(token)
     }
-    vec![gpui::BoxShadow {
-        color: gpui::hsla(0.0, 0.0, 0.0, 0.10),
-        offset: gpui::point(gpui::px(0.0), gpui::px(1.0)),
-        blur_radius: gpui::px(3.0),
-        spread_radius: gpui::px(0.0),
-        inset: false,
-    }]
 }
 
 /// A casca está no modo claro?
@@ -191,13 +188,12 @@ mod tests {
 
     /// Camadas da lateral sobre o vidro: cartão da sessão, seleção e
     /// hover (seleção e hover não se somam: o hover troca o fundo).
-    const SIDEBAR_LAYERS: [&[u32]; 6] = [
+    const SIDEBAR_LAYERS: [&[u32]; 5] = [
         &[],
         &[GROUP_BG],
         &[GROUP_BG, SELECTED],
         &[GROUP_BG, HOVER],
         &[SELECTED],
-        &[ROW_SELECTED],
     ];
     /// Camadas dos flutuantes (linha selecionada ou com hover).
     const FLOAT_LAYERS: [&[u32]; 3] = [&[], &[SELECTED], &[HOVER]];
@@ -231,10 +227,21 @@ mod tests {
     }
 
     #[test]
+    fn branco_na_pilula_azul_do_claro_passa_4_5() {
+        let pill = resolve_in(true, ROW_SELECTED) >> 8;
+        assert!(contrast(0xFF_FFFF, pill) >= 4.5);
+    }
+
+    #[test]
     fn texto_sobre_vidro_passa_4_5_no_pior_caso_nos_dois_modos() {
         for light in [false, true] {
             let mut backgrounds =
                 worst_cases(light, WINDOW_BG, SIDEBAR_MIN_OPACITY, &SIDEBAR_LAYERS);
+            if !light {
+                // No claro a pílula é azul opaca com texto branco (abaixo).
+                let selected: &[&[u32]] = &[&[ROW_SELECTED]];
+                backgrounds.extend(worst_cases(light, WINDOW_BG, SIDEBAR_MIN_OPACITY, selected));
+            }
             backgrounds.extend(worst_cases(light, FLOAT_TINT, FLOAT_OPACITY, &FLOAT_LAYERS));
             backgrounds.extend(worst_cases(light, CARD_BG, 1.0, &FLOAT_LAYERS));
             for bg in backgrounds {

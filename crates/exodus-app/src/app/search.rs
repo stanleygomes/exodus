@@ -262,7 +262,8 @@ impl Root {
                 let now = self.ws.agent_now_ms();
                 (
                     tab.map(|t| {
-                        rows::tab_line(t, now, "search-row".into(), None).into_any_element()
+                        rows::tab_line(t, (now, false), "search-row".into(), None)
+                            .into_any_element()
                     }),
                     session,
                 )

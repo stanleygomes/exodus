@@ -18,7 +18,7 @@ use super::host_form::HostForm;
 use super::hosts::HostDirectory;
 use super::live::LiveConfig;
 use super::widgets::OnClick;
-use crate::app::theme::{self, HOVER, SELECTED, TEXT, TEXT_DIM, UI_FONT, WINDOW_BG};
+use crate::app::theme::{self, HOVER, TEXT, TEXT_DIM, UI_FONT, WINDOW_BG};
 
 mod appearance;
 mod files;
@@ -260,7 +260,10 @@ impl SettingsWindow {
                     .items_center()
                     .gap(px(10.0))
                     .rounded(px(theme::PILL_RADIUS))
-                    .when(on, |d| d.bg(theme::color(SELECTED)))
+                    .when(on, |d| {
+                        d.bg(theme::color(theme::ROW_SELECTED))
+                            .text_color(theme::on_selected(TEXT))
+                    })
                     .when(!on, |d| d.hover(|s| s.bg(theme::color(HOVER))))
                     .on_press(cx.listener(move |this, _, _, cx| this.go(page, cx)))
                     .child(
@@ -268,7 +271,11 @@ impl SettingsWindow {
                             .data(page.icon())
                             .flex_none()
                             .size(px(16.0))
-                            .text_color(theme::color(if on { TEXT } else { TEXT_DIM })),
+                            .text_color(if on {
+                                theme::on_selected(TEXT)
+                            } else {
+                                theme::color(TEXT_DIM)
+                            }),
                     )
                     .child(div().flex_1().child(page.title())),
             );

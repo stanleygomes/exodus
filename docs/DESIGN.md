@@ -172,8 +172,9 @@ intensidade da transparência.
   só a aba ativa tem o fundo arredondado. Linha de 38 px (mais respiro, como
   no Rex; dono, 2026-12-14), ícone de 22 px, nome em 14 px.
 - Selecionada = pílula bem arredondada (raio 11): no escuro, branco 11%; no
-  claro, **branca opaca com sombra suave** sobre a lateral cinza, como no Rex
-  (`ROW_SELECTED`). Ela não muda no hover. `•••` aparece no hover (menu:
+  claro, **azul sólida com texto branco**, como nos Ajustes do Mac (dono,
+  2026-12-14; `ROW_SELECTED`, `theme::on_selected`). O menu das
+  configurações usa a mesma pílula. Ela não muda no hover. `•••` aparece no hover (menu:
   renomear, fechar).
 - **Ponto azul no ícone** = aba com atividade/notificação não vista (bell). Some ao
   focar. É a ponte com as notificações nativas. Fica **no canto de cima à

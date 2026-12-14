@@ -123,14 +123,16 @@ fn compact_path(path: &str) -> String {
 /// arrastar e o fundo de selecionada): ícone · nome · texto apagado. Em
 /// `blocked`, a pergunta do agente no lugar do nome e sem caminho; a
 /// espera fica na dica. `problem` (conexão caída, programa que saiu) vira uma linha embaixo,
-/// só quando há.
+/// só quando há. `selected`: texto da pílula selecionada
+/// ([`theme::on_selected`]).
 pub(super) fn tab_line(
     tab: &Tab,
-    now_ms: i64,
+    (now_ms, selected): (i64, bool),
     hover_group: SharedString,
     problem: Option<String>,
 ) -> Div {
     let question = question(tab);
+    let dim = dim_text(selected);
     // Título ou pergunta como nome ocupa a linha toda; nome curto deixa
     // espaço ao caminho.
     let long = question.is_some() || titled(tab);
@@ -168,7 +170,7 @@ pub(super) fn tab_line(
                 .min_w_0()
                 .truncate()
                 .text_size(px(12.5))
-                .text_color(theme::color(TEXT_DIM))
+                .text_color(dim)
                 .when(question.is_none(), |d| d.child(secondary(tab))),
         )
         .child(marks);
@@ -179,6 +181,7 @@ pub(super) fn tab_line(
         .gap(px(10.0))
         .min_w_0()
         .flex_1()
+        .when(selected, |d| d.text_color(theme::on_selected(theme::TEXT)))
         .child(super::badge::tab_badge(tab))
         .child(
             div()
@@ -189,6 +192,15 @@ pub(super) fn tab_line(
                 .child(first)
                 .children(problem.map(problem_line)),
         )
+}
+
+/// O texto apagado da linha: branco 80% na pílula azul do claro.
+fn dim_text(selected: bool) -> gpui::Hsla {
+    if selected {
+        theme::on_selected(TEXT_DIM)
+    } else {
+        theme::color(TEXT_DIM)
+    }
 }
 
 /// Tipo de máquina, para o ícone do host (dono, 2026-12-14; como no

@@ -287,11 +287,9 @@ impl Root {
             .items_center()
             .gap(px(4.0))
             .rounded(px(ROW_RADIUS))
-            .when(selected, |d| {
-                d.bg(theme::color(ROW_SELECTED)).shadow(theme::row_shadow())
-            })
+            .when(selected, |d| d.bg(theme::color(ROW_SELECTED)))
             // A selecionada não troca de fundo no hover (no claro viraria
-            // cinza em cima da pílula branca).
+            // cinza em cima da pílula azul).
             .when(!selected, |d| d.hover(|st| st.bg(theme::color(HOVER))))
             .on_press(cx.listener(move |this, _, window, cx| this.activate(&k1, window, cx)))
             .on_drag(drag, |d, _, _, cx| cx.new(|_| Ghost(d.label.clone())))
@@ -302,7 +300,7 @@ impl Root {
             .when_some(tip, |d, tip| d.tooltip(tip))
             .child(rows::tab_line(
                 tab,
-                now,
+                (now, selected),
                 group.clone(),
                 self.problem_text(&key, cx),
             ))

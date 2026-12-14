@@ -56,9 +56,9 @@ const FAINT: u32 = 0x40;
 /// A cor `0xRRGGBBAA` (tokens escuros) no modo claro.
 pub(super) fn resolve(rgba_hex: u32) -> u32 {
     if rgba_hex == super::ROW_SELECTED {
-        // A aba selecionada no claro é uma pílula branca (com sombra),
-        // não um véu escuro.
-        return 0xFFFF_FFFF;
+        // O item selecionado no claro é a pílula azul do Mac (dono,
+        // 2026-12-14), não um véu escuro; o texto vira branco.
+        return (ACCENTS[0].1 << 8) | 0xFF;
     }
     if rgba_hex == super::FLOAT_SHINE {
         // O brilho do topo dos flutuantes continua branco (é luz, não véu).
@@ -93,6 +93,8 @@ mod tests {
         assert_eq!(resolve(SELECTED), 0x0000_000f);
         assert_eq!(resolve(TEXT), 0x1d1d_1fff);
         assert_eq!(resolve(TEXT_DIM), 0x0000_0099);
+        // Selecionado: pílula azul, que segura texto branco.
+        assert_eq!(resolve(super::super::ROW_SELECTED), 0x2563_ebff);
         // Opacidade de quem chama fica; branco opaco e marca ficam.
         assert_eq!(resolve(0x3b82_f633), 0x2563_eb33);
         assert_eq!(resolve(0xffff_ffff), 0xffff_ffff);
