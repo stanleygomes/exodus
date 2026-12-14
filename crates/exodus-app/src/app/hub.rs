@@ -115,8 +115,8 @@ impl Root {
     ) -> Vec<(TabKey, gpui::Entity<crate::terminal_view::TerminalView>)> {
         self.views
             .iter()
-            .filter(|(k, _)| k.host == host)
-            .filter_map(|(k, v)| Some((k.clone(), v.terminal()?.clone())))
+            .filter(|(k, _)| k.tab.host == host)
+            .filter_map(|(k, v)| Some((k.tab.clone(), v.terminal()?.clone())))
             .collect()
     }
 

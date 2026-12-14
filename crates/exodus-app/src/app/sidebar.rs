@@ -222,18 +222,7 @@ impl Root {
             let rows: Vec<AnyElement> = tab_order(s, self.prefs.tabs)
                 .into_iter()
                 .enumerate()
-                .flat_map(|(row_pos, i)| {
-                    let tab = &s.tabs[i];
-                    let key = TabKey {
-                        host: host.id.clone(),
-                        session: s.id.clone(),
-                        window: tab.window.clone(),
-                    };
-                    let panes = self
-                        .pane_list(tab, &key, cx)
-                        .map(IntoElement::into_any_element);
-                    std::iter::once(self.tab_row(host, s, tab, row_pos, cx)).chain(panes)
-                })
+                .map(|(row_pos, i)| self.tab_row(host, s, &s.tabs[i], row_pos, cx))
                 .collect();
             // Lista plana como no Rex: só a aba ativa tem fundo.
             div().flex().flex_col().gap(px(2.0)).children(rows)
@@ -304,9 +293,6 @@ impl Root {
                 group.clone(),
                 self.problem_text(&key, cx),
             ))
-            .when(!tab.panes.is_empty(), |d| {
-                self.pane_controls(d, &tab.window, &key, &group, cx)
-            })
             .child(close_button(&tab.window, k2, group, cx))
             .into_any_element()
     }

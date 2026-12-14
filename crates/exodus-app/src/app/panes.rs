@@ -1,0 +1,248 @@
+//! O multiplexador (dono, 2026-12-14; como o Rex): os painéis da aba na
+//! tela lado a lado, cada um com a vista dele. O layout é do Rex (a
+//! árvore de `session.view`); a casca só desenha (`pane_card.rs`) e pede
+//! as mudanças: dividir, fechar, maximizar, foco por direção e
+//! redimensionar (atalho ou arrastar a divisória). A view nova volta
+//! como `session_view_changed` e refaz a tela.
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use exodus_proto::BlockId;
+use gpui::{
+    AppContext, Bounds, Context, InteractiveElement, Pixels, Styled, Window, prelude::FluentBuilder,
+};
+
+use super::Root;
+use super::live::PaneKey;
+use crate::workspace::layout::{Border, Dir};
+use crate::workspace::net::{close_block, focus_block, new_split, resize_pane, zoom_block};
+use crate::workspace::{TabKey, TabKind};
+
+/// Estado do multiplexador na casca.
+#[derive(Default)]
+pub(super) struct Panes {
+    /// O painel focado que a casca seguiu por último (o foco do Rex
+    /// mudou = o teclado vai para o painel novo).
+    followed: Option<PaneKey>,
+    /// A divisória sendo arrastada.
+    pub(super) drag: Option<SplitDrag>,
+    /// Onde cada divisão foi desenhada (ID → retângulo), do último quadro.
+    pub(super) bounds: Rc<RefCell<HashMap<String, Bounds<Pixels>>>>,
+}
+
+/// Uma divisória sendo arrastada.
+#[derive(Debug, Clone)]
+pub(super) struct SplitDrag {
+    /// A aba.
+    pub(super) tab: TabKey,
+    /// ID da divisão.
+    pub(super) split: String,
+    /// Proporção na tela agora (0..1).
+    pub(super) ratio: f32,
+    /// Mexeu (só então manda ao Rex).
+    pub(super) moved: bool,
+}
+
+/// O que um pedido de painel faz, para o log.
+type Pending = std::pin::Pin<Box<dyn Future<Output = exodus_proto::Result<()>> + Send>>;
+
+impl Root {
+    /// Antes de desenhar: cria as vistas dos painéis na tela, diz a cada
+    /// vista se está na tela (dono do tamanho) e segue o foco do Rex.
+    pub(super) fn ensure_pane_views(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(key) = self.active.clone() else {
+            return;
+        };
+        let Some(tab) = self.ws.tab(&key) else {
+            return;
+        };
+        if !matches!(tab.kind, TabKind::Terminal) {
+            return;
+        }
+        let blocks = tab.visible_blocks();
+        let focused = PaneKey::new(&key, tab.block.as_ref());
+        for b in &blocks {
+            self.pane_view(&key, b.clone(), window, cx);
+        }
+        let terms: Vec<_> = self
+            .views
+            .iter()
+            .filter_map(|(k, v)| {
+                let shown = k.tab == key && k.block.as_ref().is_some_and(|b| blocks.contains(b));
+                Some((shown, v.terminal()?.clone()))
+            })
+            .collect();
+        for (shown, t) in terms {
+            t.update(cx, |t, cx| t.set_shown(shown, cx));
+        }
+        self.follow_focus(focused, window, cx);
+    }
+
+    /// O Rex mudou o painel focado da aba na tela: o teclado vai junto,
+    /// se estava num painel dela (não rouba de busca, diálogo, editor).
+    fn follow_focus(&mut self, focused: PaneKey, window: &mut Window, cx: &mut Context<Self>) {
+        if self.panes.followed.as_ref() == Some(&focused) {
+            return;
+        }
+        let was_here = self
+            .views
+            .iter()
+            .any(|(k, v)| k.tab == focused.tab && v.focus_handle(cx).is_focused(window));
+        let first = self
+            .panes
+            .followed
+            .as_ref()
+            .is_none_or(|f| f.tab != focused.tab);
+        self.panes.followed = Some(focused.clone());
+        if !(was_here || first) {
+            return;
+        }
+        if let Some(v) = self.views.get(&focused) {
+            window.focus(&v.focus_handle(cx), cx);
+        }
+    }
+
+    /// Clique num painel: o Rex passa a focar o bloco dele (o teclado já
+    /// foi pela vista).
+    pub(super) fn click_pane(&mut self, key: &TabKey, block: &BlockId, cx: &mut Context<Self>) {
+        let focused = self.ws.tab(key).and_then(|t| t.block.as_ref());
+        if focused == Some(block) {
+            return;
+        }
+        if let Some(control) = self.control(&key.host) {
+            self.send(
+                Box::pin(focus_block(&control, &key.session, block)),
+                "focar o painel",
+                cx,
+            );
+        }
+    }
+
+    /// A aba na tela e o painel focado dela (só terminal do Rex).
+    fn focused_pane(&self) -> Option<(TabKey, BlockId)> {
+        let key = self.active.clone().filter(|k| !k.is_local())?;
+        let block = self.ws.tab(&key)?.block.clone()?;
+        Some((key, block))
+    }
+
+    /// Divide o painel `block` (focado, se `None`): à direita, ou embaixo
+    /// com `vertical`.
+    pub(super) fn split_pane(
+        &mut self,
+        at: Option<(TabKey, BlockId)>,
+        vertical: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let Some((key, block)) = at.or_else(|| self.focused_pane()) else {
+            return;
+        };
+        if let Some(control) = self.control(&key.host) {
+            let fut = new_split(&control, &key.session, &block, vertical);
+            self.send(Box::pin(fut), "dividir o painel", cx);
+        }
+    }
+
+    /// Fecha o painel (focado, se `None`); o último fecha a aba (com as
+    /// regras e a confirmação de `close_tab`).
+    pub(super) fn close_pane(&mut self, at: Option<(TabKey, BlockId)>, cx: &mut Context<Self>) {
+        let Some((key, block)) = at.or_else(|| self.focused_pane()) else {
+            if let Some(key) = self.active.clone() {
+                self.close_tab(&key, cx);
+            }
+            return;
+        };
+        let single = self.ws.tab(&key).is_none_or(|t| t.panes.is_empty());
+        if single {
+            return self.close_tab(&key, cx);
+        }
+        if let Some(control) = self.control(&key.host) {
+            let fut = close_block(&control, &key.session, &block);
+            self.send(Box::pin(fut), "fechar o painel", cx);
+        }
+    }
+
+    /// Maximiza o painel (focado, se `None`) ou volta ao layout.
+    pub(super) fn zoom_pane(&mut self, at: Option<(TabKey, BlockId)>, cx: &mut Context<Self>) {
+        let Some((key, block)) = at.or_else(|| self.focused_pane()) else {
+            return;
+        };
+        if let Some(control) = self.control(&key.host) {
+            let fut = zoom_block(&control, &key.session, &block);
+            self.send(Box::pin(fut), "maximizar o painel", cx);
+        }
+    }
+
+    /// Foca o painel vizinho na direção `dir` (pela árvore, sem dar volta).
+    pub(super) fn focus_dir(&mut self, dir: Dir, cx: &mut Context<Self>) {
+        let Some((key, block)) = self.focused_pane() else {
+            return;
+        };
+        let next = self
+            .ws
+            .tab(&key)
+            .filter(|t| t.zoomed.is_none())
+            .and_then(|t| t.layout.as_ref()?.neighbor(&block, dir).cloned());
+        if let Some(next) = next {
+            self.click_pane(&key, &next, cx);
+        }
+    }
+
+    /// Move a divisória mais próxima do painel focado para `dir`.
+    pub(super) fn resize_dir(&mut self, dir: Dir, cx: &mut Context<Self>) {
+        let Some((key, block)) = self.focused_pane() else {
+            return;
+        };
+        let border = self
+            .ws
+            .tab(&key)
+            .filter(|t| t.zoomed.is_none())
+            .and_then(|t| t.layout.as_ref()?.border_for(&block, dir));
+        if let Some(border) = border {
+            self.send_border(&key, &border, cx);
+        }
+    }
+
+    /// Manda a divisória nova ao Rex.
+    pub(super) fn send_border(&mut self, key: &TabKey, border: &Border, cx: &mut Context<Self>) {
+        if let Some(control) = self.control(&key.host) {
+            let fut = resize_pane(&control, &key.session, border);
+            self.send(Box::pin(fut), "redimensionar o painel", cx);
+        }
+    }
+
+    /// Enquanto arrasta uma divisória ou a borda do painel, a raiz ouve
+    /// o mouse (o arrasto pode sair do elemento que começou).
+    pub(super) fn drag_listeners(
+        &self,
+        d: gpui::Stateful<gpui::Div>,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
+        d.when(self.panes.drag.is_some(), |d| {
+            d.on_mouse_move(cx.listener(Self::on_split_drag))
+                .on_mouse_up(
+                    gpui::MouseButton::Left,
+                    cx.listener(|r, _, _, cx| r.end_split_drag(cx)),
+                )
+        })
+        .when(self.panel.dragging(), |d| {
+            d.cursor(gpui::CursorStyle::ResizeLeftRight)
+                .on_mouse_move(cx.listener(Self::on_panel_drag))
+                .on_mouse_up(
+                    gpui::MouseButton::Left,
+                    cx.listener(|r, _, w, cx| r.end_panel_drag(w, cx)),
+                )
+        })
+    }
+
+    /// Roda o pedido fora da thread da UI; erro só vai ao log.
+    fn send(&self, fut: Pending, what: &'static str, cx: &mut Context<Self>) {
+        cx.background_spawn(async move {
+            if let Err(e) = fut.await {
+                tracing::warn!(error = %e, what, "pedido de painel falhou");
+            }
+        })
+        .detach();
+    }
+}

@@ -9,7 +9,7 @@ use crate::keymap::EditorAction as E;
 const VSCODE: &str = r#"// Place your key bindings in this file to override the defaults
 [
     // editor
-    { "key": "ctrl+shift+d", "command": "editor.action.copyLinesDownAction",
+    { "key": "ctrl+shift+y", "command": "editor.action.copyLinesDownAction",
       "when": "editorTextFocus && !editorReadonly" },
     { "key": "ctrl+alt+s", "command": "workbench.action.files.save" },
     { "key": "cmd+/", "command": "editor.action.commentLine", "when": "editorTextFocus" },
@@ -63,7 +63,7 @@ fn maps_compatible_bindings() {
     let plan = plan_of(VSCODE);
     let ready: Vec<String> = plan.ready.iter().map(Entry::to_toml).collect();
     for line in [
-        "\"ctrl+shift+d\" = \"editor.copy_line_down\"",
+        "\"ctrl+shift+y\" = \"editor.copy_line_down\"",
         "\"ctrl+alt+s\" = \"editor.save\"",
         "\"super+/\" = \"editor.toggle_comment\"",
         "\"ctrl+d\" = \"none\"",
@@ -77,7 +77,7 @@ fn maps_compatible_bindings() {
             "{line} missing: {ready:#?}"
         );
     }
-    let editor = plan.ready.iter().find(|e| e.key == key("ctrl+shift+d"));
+    let editor = plan.ready.iter().find(|e| e.key == key("ctrl+shift+y"));
     assert_eq!(editor.unwrap().context, Context::Editor);
     let term = plan.ready.iter().find(|e| e.key == key("ctrl+alt+shift+f"));
     assert_eq!(term.unwrap().context, Context::Terminal);

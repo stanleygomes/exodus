@@ -12,8 +12,30 @@ pub enum Action {
     TabNew,
     /// `tab.close`
     TabClose,
-    /// `pane.new`: a new pane (tab above the terminal) in the current tab.
-    PaneNew,
+    /// `pane.split_right`
+    PaneSplitRight,
+    /// `pane.split_down`
+    PaneSplitDown,
+    /// `pane.close`
+    PaneClose,
+    /// `pane.zoom`
+    PaneZoom,
+    /// `pane.focus_left`
+    PaneFocusLeft,
+    /// `pane.focus_right`
+    PaneFocusRight,
+    /// `pane.focus_up`
+    PaneFocusUp,
+    /// `pane.focus_down`
+    PaneFocusDown,
+    /// `pane.resize_left`
+    PaneResizeLeft,
+    /// `pane.resize_right`
+    PaneResizeRight,
+    /// `pane.resize_up`
+    PaneResizeUp,
+    /// `pane.resize_down`
+    PaneResizeDown,
     /// `tab.reopen`
     TabReopen,
     /// `tab.next`
@@ -52,13 +74,64 @@ pub enum Action {
     None,
 }
 
-const SIMPLE: [(Action, &str, &str); 18] = [
+const SIMPLE: [(Action, &str, &str); 29] = [
     (Action::TabNew, "tab.new", "Open a new tab"),
     (Action::TabClose, "tab.close", "Close the current tab"),
     (
-        Action::PaneNew,
-        "pane.new",
-        "Open a new pane (tab above the terminal)",
+        Action::PaneSplitRight,
+        "pane.split_right",
+        "Split the focused pane to the right",
+    ),
+    (
+        Action::PaneSplitDown,
+        "pane.split_down",
+        "Split the focused pane downward",
+    ),
+    (
+        Action::PaneClose,
+        "pane.close",
+        "Close the focused pane (the last one closes the tab)",
+    ),
+    (
+        Action::PaneZoom,
+        "pane.zoom",
+        "Maximize the focused pane or restore the layout",
+    ),
+    (
+        Action::PaneFocusLeft,
+        "pane.focus_left",
+        "Focus the pane on the left",
+    ),
+    (
+        Action::PaneFocusRight,
+        "pane.focus_right",
+        "Focus the pane on the right",
+    ),
+    (Action::PaneFocusUp, "pane.focus_up", "Focus the pane above"),
+    (
+        Action::PaneFocusDown,
+        "pane.focus_down",
+        "Focus the pane below",
+    ),
+    (
+        Action::PaneResizeLeft,
+        "pane.resize_left",
+        "Move the pane border left",
+    ),
+    (
+        Action::PaneResizeRight,
+        "pane.resize_right",
+        "Move the pane border right",
+    ),
+    (
+        Action::PaneResizeUp,
+        "pane.resize_up",
+        "Move the pane border up",
+    ),
+    (
+        Action::PaneResizeDown,
+        "pane.resize_down",
+        "Move the pane border down",
     ),
     (
         Action::TabReopen,
@@ -193,7 +266,7 @@ mod tests {
         for action in Action::all() {
             assert_eq!(Action::parse(&action.name()), Some(action), "{action}");
         }
-        assert_eq!(Action::all().len(), 28 + EditorAction::ALL.len());
+        assert_eq!(Action::all().len(), 39 + EditorAction::ALL.len());
     }
 
     #[test]

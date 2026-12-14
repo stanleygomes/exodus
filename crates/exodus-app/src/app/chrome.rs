@@ -191,6 +191,14 @@ pub(crate) mod icon {
     pub(crate) const GEAR: &[u8] = ui!("gear");
     /// Nota.
     pub(crate) const NOTE: &[u8] = ui!("note");
+    /// Dividir o painel à direita.
+    pub(crate) const SPLIT_RIGHT: &[u8] = ui!("split-right");
+    /// Dividir o painel embaixo.
+    pub(crate) const SPLIT_DOWN: &[u8] = ui!("split-down");
+    /// Maximizar o painel.
+    pub(crate) const MAXIMIZE: &[u8] = ui!("maximize");
+    /// Voltar o painel maximizado ao layout.
+    pub(crate) const RESTORE: &[u8] = ui!("restore");
     /// `>_` do terminal genérico (traço, como no Rex).
     pub(crate) const PROMPT: &[u8] = ui!("prompt");
 }

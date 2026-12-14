@@ -6,7 +6,7 @@
 use exodus_term::Term;
 
 use super::proc::rss_mb;
-use crate::app::tabs::MAX_LIVE_TERMINALS;
+use crate::app::live::MAX_LIVE_TERMINALS;
 
 /// Abas simuladas.
 pub const TABS: usize = 20;

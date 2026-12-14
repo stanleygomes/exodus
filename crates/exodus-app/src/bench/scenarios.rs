@@ -7,7 +7,7 @@ use exodus_proto::KeyInput;
 use super::driver::Driver;
 use super::report::{Row, line, print, stats};
 use super::{Mode, proc, ram};
-use crate::app::tabs::MAX_LIVE_TERMINALS;
+use crate::app::live::MAX_LIVE_TERMINALS;
 
 const LIVE_LIMIT: Duration = Duration::from_secs(20);
 const CMD_LIMIT: Duration = Duration::from_secs(90);

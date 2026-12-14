@@ -27,6 +27,8 @@ fn new_tab(window: &WindowView, block: Option<BlockId>, icons: &mut IconState, h
         detection: placeholder_detection(),
         panes: Vec::new(),
         focus_pos: 0,
+        layout: None,
+        zoomed: None,
         agent_title: None,
     };
     tab.detection = icons.detect(host, &tab).0;
@@ -41,6 +43,16 @@ fn placeholder_detection() -> exodus_core::detect::Detection {
         path: String::new(),
         source: exodus_core::detect::Source::Terminal,
     }
+}
+
+/// A árvore de painéis da camada `tiled` (a primeira, se nenhuma disser).
+fn tiled_layout(window: &WindowView) -> Option<super::layout::PaneLayout> {
+    let layer = window
+        .layers
+        .iter()
+        .find(|l| l.kind == "tiled")
+        .or_else(|| window.layers.first())?;
+    super::layout::PaneLayout::from_node(layer.layout.as_ref()?)
 }
 
 /// Bloco que recebe digitação na janela (ou o primeiro).
@@ -121,6 +133,8 @@ pub(super) fn rebuild_tabs(
             session: &session.id,
         };
         sync_panes(&mut tab, pool, ctx, &mut effects);
+        tab.layout = tiled_layout(window);
+        tab.zoomed = window.zoomed_block_id.clone();
         session.tabs.push(tab);
     }
     for (pos, tab) in locals {
@@ -178,6 +192,8 @@ fn sync_panes(tab: &mut Tab, mut pool: Vec<Tab>, ctx: PaneCtx<'_>, effects: &mut
         })
         .map(|mut p| {
             p.panes.clear();
+            p.layout = None;
+            p.zoomed = None;
             p
         })
         .collect();

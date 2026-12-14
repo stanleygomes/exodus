@@ -1,133 +1,29 @@
-//! Abas: um `TerminalView` por aba, criado na primeira visita e mantido
-//! vivo enquanto estiver entre as [`MAX_LIVE_TERMINALS`] mais recentes
-//! (cada `Term` com histórico custa ~11 MB). A aba que sai da lista solta
-//! a vista e o `Term`; ao voltar, o stream reabre com snapshot (tela e
-//! histórico recente vêm do Rex). Aba escondida não está na árvore de
-//! elementos: não desenha, e o `notify` dela não redesenha a janela.
+//! Abas: as vistas dos painéis da aba na tela (`live.rs`), criadas na
+//! primeira visita. Aba escondida não está na árvore de elementos: não
+//! desenha, e o `notify` dela não redesenha a janela.
 
 use std::time::Instant;
 
-use exodus_proto::WindowId;
-use gpui::{AnyView, App, AppContext, Context, Entity, FocusHandle, Focusable, Window};
+use exodus_proto::{BlockId, WindowId};
+use gpui::{AppContext, Context, Entity, Window};
 
 use super::Root;
+use super::live::{PaneKey, TabView};
 use crate::connection::Target;
-use crate::editor::tab::EditorTab;
 use crate::terminal_view::{Link, TerminalView};
 use crate::workspace::order::{session_order, tab_order};
 use crate::workspace::{TabKey, TabKind};
 
-/// Quantas vistas de terminal ficam vivas (a ativa sempre fica).
-pub const MAX_LIVE_TERMINALS: usize = 8;
-
-/// Lista "mais recente por último" com limite.
-#[derive(Debug)]
-pub struct Lru<V> {
-    items: Vec<(TabKey, V)>,
-    cap: usize,
-}
-
-impl<V> Lru<V> {
-    /// Lista vazia com limite `cap` (no mínimo 1).
-    #[must_use]
-    pub fn new(cap: usize) -> Self {
-        Self {
-            items: Vec::new(),
-            cap: cap.max(1),
-        }
-    }
-
-    /// O valor de `key`.
-    #[must_use]
-    pub fn get(&self, key: &TabKey) -> Option<&V> {
-        self.items.iter().find(|(k, _)| k == key).map(|(_, v)| v)
-    }
-
-    /// Marca `key` como o mais recente.
-    pub fn touch(&mut self, key: &TabKey) {
-        if let Some(i) = self.items.iter().position(|(k, _)| k == key) {
-            let item = self.items.remove(i);
-            self.items.push(item);
-        }
-    }
-
-    /// Põe `key` como o mais recente; devolve o que saiu pelo limite.
-    pub fn insert(&mut self, key: TabKey, value: V) -> Vec<(TabKey, V)> {
-        self.items.retain(|(k, _)| *k != key);
-        self.items.push((key, value));
-        let extra = self.items.len().saturating_sub(self.cap);
-        self.items.drain(..extra).collect()
-    }
-
-    /// Fica só com o que `keep` aceita.
-    pub fn retain(&mut self, mut keep: impl FnMut(&TabKey, &V) -> bool) {
-        self.items.retain(|(k, v)| keep(k, v));
-    }
-
-    /// Itens, do mais antigo ao mais recente.
-    pub fn iter(&self) -> impl Iterator<Item = (&TabKey, &V)> {
-        self.items.iter().map(|(k, v)| (k, v))
-    }
-
-    /// Quantos itens.
-    #[must_use]
-    pub fn len(&self) -> usize {
-        self.items.len()
-    }
-
-    /// Vazia?
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.items.is_empty()
-    }
-}
-
-/// A vista de uma aba viva: terminal do Rex ou editor local.
-#[derive(Clone)]
-pub enum TabView {
-    /// Terminal do Rex.
-    Terminal(Entity<TerminalView>),
-    /// Editor de arquivo (M12).
-    Editor(Entity<EditorTab>),
-}
-
-impl TabView {
-    /// Quem recebe o teclado.
-    pub fn focus_handle(&self, cx: &App) -> FocusHandle {
-        match self {
-            Self::Terminal(v) => v.focus_handle(cx),
-            Self::Editor(v) => v.focus_handle(cx),
-        }
-    }
-
-    /// A vista de terminal, se for uma.
-    #[must_use]
-    pub fn terminal(&self) -> Option<&Entity<TerminalView>> {
-        match self {
-            Self::Terminal(v) => Some(v),
-            Self::Editor(_) => None,
-        }
-    }
-
-    /// Para pôr na árvore de elementos.
-    #[must_use]
-    pub fn any_view(&self) -> AnyView {
-        match self {
-            Self::Terminal(v) => v.clone().into(),
-            Self::Editor(v) => v.clone().into(),
-        }
-    }
-}
-
 impl Root {
-    /// Mostra a aba `key` (cria a vista se preciso) e passa o foco a ela.
+    /// Mostra a aba `key` (cria as vistas dos painéis se preciso) e passa
+    /// o foco ao painel focado.
     pub(super) fn activate(&mut self, key: &TabKey, window: &mut Window, cx: &mut Context<Self>) {
         let started = Instant::now();
+        self.active = Some(key.clone());
         let Some(view) = self.view_for(key, window, cx) else {
             return;
         };
-        self.views.touch(key);
-        self.active = Some(key.clone());
+        self.ensure_pane_views(window, cx);
         window.focus(&view.focus_handle(cx), cx);
         self.ws.mark_seen(key);
         self.watch_hidden(cx);
@@ -139,8 +35,8 @@ impl Root {
         cx.notify();
     }
 
-    /// A vista viva da aba, ou uma nova (terminal: só se tiver bloco; a
-    /// vista velha de outro bloco é trocada).
+    /// A vista do painel focado da aba, ou uma nova (terminal: só se
+    /// tiver bloco).
     fn view_for(
         &mut self,
         key: &TabKey,
@@ -156,28 +52,33 @@ impl Root {
             }
             TabKind::Terminal => {
                 let block = tab.block.clone()?;
-                let stale = self
-                    .views
-                    .get(key)
-                    .and_then(TabView::terminal)
-                    .is_some_and(|v| v.read(cx).shared_target().is_none_or(|t| t.block != block));
-                if stale {
-                    self.views.retain(|k, _| k != key);
-                }
-                match self.views.get(key) {
-                    Some(v) => Some(v.clone()),
-                    None => self
-                        .create_view(key, block, window, cx)
-                        .map(TabView::Terminal),
-                }
+                self.pane_view(key, block, window, cx)
+                    .map(TabView::Terminal)
             }
         }
+    }
+
+    /// A vista viva do painel `block` da aba `key`, ou uma nova.
+    pub(super) fn pane_view(
+        &mut self,
+        key: &TabKey,
+        block: BlockId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<Entity<TerminalView>> {
+        let pk = PaneKey::new(key, Some(&block));
+        if let Some(v) = self.views.get(&pk).and_then(TabView::terminal) {
+            let v = v.clone();
+            self.views.touch(&pk);
+            return Some(v);
+        }
+        self.create_view(key, block, window, cx)
     }
 
     fn create_view(
         &mut self,
         key: &TabKey,
-        block: exodus_proto::BlockId,
+        block: BlockId,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<Entity<TerminalView>> {
@@ -188,6 +89,7 @@ impl Root {
             .map(|s| s.label.clone())
             .unwrap_or_default();
         let term = self.new_term()?;
+        let pk = PaneKey::new(key, Some(&block));
         let target = Target {
             session: key.session.clone(),
             block,
@@ -196,31 +98,41 @@ impl Root {
         let font = self.font.clone();
         let link = Link { control, target };
         let view = cx.new(|cx| TerminalView::new_shared(term, link, font, window, cx));
-        let k = key.clone();
-        cx.subscribe_in(&view, window, move |r, _, e, window, cx| {
-            r.on_path_event(&k, e, window, cx);
-        })
-        .detach();
-        cx.subscribe(&view, |r, _, _: &crate::terminal_view::Busy, cx| {
-            r.watch_hidden(cx);
-        })
-        .detach();
-        cx.subscribe(
-            &view,
-            |_, _, _: &crate::terminal_view::StatusChanged, cx| {
-                cx.notify();
-            },
-        )
-        .detach();
+        self.subscribe_view(key, &view, window, cx);
+        let active = self.active.clone();
         let dropped = self
             .views
-            .insert(key.clone(), TabView::Terminal(view.clone()))
+            .insert(pk, TabView::Terminal(view.clone()), |k| {
+                active.as_ref() == Some(&k.tab)
+            })
             .len();
         tracing::debug!(dropped, live = self.views.len(), "vista de terminal criada");
         if let Some(cfg) = self.bench.take() {
             crate::bench::start(cfg, &view, window.window_handle(), cx);
         }
         Some(view)
+    }
+
+    fn subscribe_view(
+        &self,
+        key: &TabKey,
+        view: &Entity<TerminalView>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let k = key.clone();
+        cx.subscribe_in(view, window, move |r, _, e, window, cx| {
+            r.on_path_event(&k, e, window, cx);
+        })
+        .detach();
+        cx.subscribe(view, |r, _, _: &crate::terminal_view::Busy, cx| {
+            r.watch_hidden(cx);
+        })
+        .detach();
+        cx.subscribe(view, |_, _, _: &crate::terminal_view::StatusChanged, cx| {
+            cx.notify();
+        })
+        .detach();
     }
 
     /// Motor de terminal novo; erro vira texto no cartão.
@@ -235,11 +147,16 @@ impl Root {
         }
     }
 
-    /// A vista da aba ativa.
+    /// A vista do painel focado da aba ativa.
     pub(super) fn active_view(&self) -> Option<TabView> {
-        let key = self.active.as_ref()?;
+        self.tab_view(self.active.as_ref()?)
+    }
+
+    /// A vista viva do painel focado da aba `key`.
+    pub(super) fn tab_view(&self, key: &TabKey) -> Option<TabView> {
+        let block = self.ws.tab(key).and_then(|t| t.block.as_ref());
         self.views
-            .get(key)
+            .get(&PaneKey::new(key, block))
             .cloned()
             .or_else(|| self.editors.view(key).cloned().map(TabView::Editor))
     }
@@ -305,9 +222,13 @@ impl Root {
         let (ws, active) = (&self.ws, self.active.as_ref());
         // Host recolhido segue conectado, mas sem streams de terminal: só
         // a aba na tela fica viva.
+        // Painel que saiu da aba (fechado, movido) solta a vista.
         self.views.retain(|k, _| {
-            ws.tab(k).is_some()
-                && (active == Some(k) || !ws.host(&k.host).is_some_and(|h| h.collapsed))
+            let Some(tab) = ws.tab(&k.tab) else {
+                return false;
+            };
+            let here = k.block.as_ref().is_none_or(|b| tab.pane(b).is_some());
+            here && (active == Some(&k.tab) || !ws.host(&k.tab.host).is_some_and(|h| h.collapsed))
         });
         if let Some(active) = self.active.clone()
             && self.ws.tab(&active).is_none()
@@ -365,32 +286,5 @@ impl Root {
             window,
         };
         self.tab_ready(&key).then_some(key)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn k(n: u8) -> TabKey {
-        TabKey {
-            host: "local".into(),
-            session: exodus_proto::SessionId("session:a".into()),
-            window: WindowId(format!("window:{n}")),
-        }
-    }
-
-    #[test]
-    fn lru_solta_o_mais_antigo_e_toque_renova() {
-        let mut lru = Lru::new(2);
-        assert!(lru.insert(k(1), 1).is_empty());
-        assert!(lru.insert(k(2), 2).is_empty());
-        lru.touch(&k(1));
-        let out = lru.insert(k(3), 3);
-        assert_eq!(out, vec![(k(2), 2)]);
-        assert_eq!(lru.len(), 2);
-        assert!(lru.get(&k(1)).is_some() && lru.get(&k(2)).is_none());
-        lru.retain(|key, _| *key != k(1));
-        assert_eq!(lru.iter().map(|(_, v)| *v).collect::<Vec<_>>(), vec![3]);
     }
 }

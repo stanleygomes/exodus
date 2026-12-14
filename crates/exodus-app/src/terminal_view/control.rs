@@ -26,10 +26,21 @@ impl TerminalView {
         self.take_ownership(cx);
     }
 
+    /// Painel na tela (`true`) ou fora dela: na tela, vira dono do
+    /// tamanho com a janela ativa, como o focado (vários lado a lado).
+    pub fn set_shown(&mut self, shown: bool, cx: &mut Context<Self>) {
+        if self.shown == shown {
+            return;
+        }
+        self.shown = shown;
+        self.take_ownership(cx);
+    }
+
     /// Vira dono do bloco (o tamanho passa a seguir esta janela), só se a
-    /// janela estiver ativa e o terminal com foco: não rouba de quem usa.
+    /// janela estiver ativa e o terminal com foco ou na tela: não rouba
+    /// de quem usa.
     pub(super) fn take_ownership(&mut self, cx: &mut Context<Self>) {
-        if !(self.active && self.focused) {
+        if !(self.active && (self.focused || self.shown)) {
             return;
         }
         let Some(link) = self.link.clone() else {

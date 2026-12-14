@@ -1,24 +1,24 @@
-//! Coluna principal: a barra de título (abas dos painéis ou, com a
-//! lateral recolhida, as abas da sessão) e o cartão inset do terminal,
-//! sempre opaco.
+//! Coluna principal: a barra de título (vazia, só arrasta a janela; com
+//! a lateral recolhida, as abas da sessão) e os painéis da aba na tela,
+//! cada um num cartão opaco (`pane_card.rs`).
 
 use crate::press::Press;
 use gpui::{
-    Context, IntoElement, ParentElement, StatefulInteractiveElement, Styled, Window, div,
+    Context, Div, IntoElement, ParentElement, StatefulInteractiveElement, Styled, Window, div,
     prelude::FluentBuilder, px,
 };
 
 use super::chrome::{self, Side};
-use super::theme::{self, BORDER, CARD_BG, CARD_MARGIN, CARD_RADIUS, SELECTED, TEXT_DIM};
+use super::pane_card::PANE_RADIUS;
+use super::theme::{self, BORDER, CARD_BG, CARD_MARGIN, SELECTED, TEXT_DIM};
 use super::{Root, TITLEBAR_H, TabKey};
 use crate::terminal_view::Status;
+use crate::workspace::TabKind;
 
 impl Root {
     /// Barra de título da coluna principal (arrasta a janela). Com a
-    /// lateral aberta, as abas dos painéis da aba ativa e o `+` delas
-    /// (`pane_strip`); recolhida, as abas da sessão como pílulas e o `+`
-    /// (os painéis descem para o topo do cartão). Nos dois casos o botão
-    /// do painel e os da janela.
+    /// lateral recolhida, as abas da sessão como pílulas e o `+`. Nos
+    /// dois casos o botão do painel e os da janela.
     pub(super) fn main_titlebar(
         &self,
         window: &mut Window,
@@ -32,9 +32,8 @@ impl Root {
             .items_center()
             .gap(px(8.0));
         let bar = if self.sidebar {
-            // As abas dos painéis no lugar do antigo `sessão › nome`.
             bar.pl(px(CARD_MARGIN))
-                .child(self.pane_tabs(cx))
+                .child(div().flex_1())
                 .child(self.panel_button(cx))
         } else {
             // Lateral recolhida: as abas da sessão na barra (`tabstrip`).
@@ -78,12 +77,22 @@ impl Root {
             .on_press(cx.listener(|this, _, _, cx| this.new_tab(None, cx)))
     }
 
-    /// O cartão do terminal, com a barra de painéis no topo.
+    /// Os painéis da aba na tela (terminal: a árvore do multiplexador;
+    /// editor: um cartão), ou o texto de vazio/erro num cartão.
     pub(super) fn card(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let strip = (!self.sidebar).then(|| self.pane_strip(cx)).flatten();
-        let body = match self.active_view() {
-            Some(view) => div().size_full().child(view.any_view()),
-            None => div()
+        let tab = self
+            .active
+            .as_ref()
+            .and_then(|k| Some((k, self.ws.tab(k)?)));
+        let tree = tab
+            .filter(|(_, t)| matches!(t.kind, TabKind::Terminal) && self.active_view().is_some())
+            .map(|(k, t)| self.pane_tree(k, t, cx));
+        let body = match (tree, self.active_view()) {
+            (Some(tree), _) => {
+                return self.card_frame(div().size_full().flex().child(tree), false);
+            }
+            (None, Some(view)) => div().size_full().child(view.any_view()),
+            (None, None) => div()
                 .size_full()
                 .flex()
                 .items_center()
@@ -92,6 +101,12 @@ impl Root {
                 .text_color(theme::color(TEXT_DIM))
                 .child(self.empty_text()),
         };
+        self.card_frame(body, true)
+    }
+
+    /// A moldura da área: margens e, com `card`, um cartão opaco em volta
+    /// (editor e vazio; os painéis trazem o cartão deles).
+    fn card_frame(&self, body: Div, card: bool) -> Div {
         div()
             .flex_1()
             .min_h_0()
@@ -99,19 +114,20 @@ impl Root {
             .pl(px(CARD_MARGIN))
             .when(!self.panel.open, |d| d.pr(px(CARD_MARGIN)))
             .pb(px(CARD_MARGIN))
-            .child(
+            .child(if card {
                 div()
                     .size_full()
                     .flex()
                     .flex_col()
-                    .rounded(px(CARD_RADIUS))
+                    .rounded(px(PANE_RADIUS))
                     .border_1()
                     .border_color(theme::color(BORDER))
                     .overflow_hidden()
                     .bg(theme::solid(CARD_BG))
-                    .children(strip)
-                    .child(div().flex_1().min_h_0().child(body)),
-            )
+                    .child(div().flex_1().min_h_0().child(body))
+            } else {
+                body
+            })
     }
 
     fn empty_text(&self) -> String {
@@ -131,7 +147,7 @@ impl Root {
     /// O problema da conexão da aba `key` (só quando há), para a linha
     /// da lateral.
     pub(super) fn problem_text(&self, key: &TabKey, cx: &Context<Self>) -> Option<String> {
-        let view = self.views.get(key)?;
+        let view = self.tab_view(key)?;
         let view = view.terminal()?;
         match view.read(cx).status() {
             Status::Connecting => Some(t!("status.connecting").to_owned()),

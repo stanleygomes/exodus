@@ -178,23 +178,52 @@ pub fn focus_block(
     async move { fut.await.map(|_| ()) }
 }
 
-/// `session.new_split`: um painel novo (shell) ao lado do focado da
-/// janela `window`, já focado. A view nova chega como
+/// `session.new_split`: um painel novo (shell) à direita (`vertical` =
+/// embaixo) do painel `anchor`, já focado. A view nova chega como
 /// `session_view_changed`.
 pub fn new_split(
     control: &Control,
     session: &SessionId,
-    window: &WindowId,
+    anchor: &BlockId,
+    vertical: bool,
 ) -> impl Future<Output = Result<()>> + Send + use<> {
     let payload = json!({
         "session_id": session,
-        "window_id": window,
-        "direction": "horizontal",
+        "anchor_id": anchor,
+        "direction": if vertical { "vertical" } else { "horizontal" },
         "side": "after",
         "focus": true,
         "layout": { "block": { "flavor": "com.superlogical.terminal.shell" } },
     });
     let fut = control.request("session.new_split", payload);
+    async move { fut.await.map(|_| ()) }
+}
+
+/// `session.resize_pane`: move a divisória `border`.
+pub fn resize_pane(
+    control: &Control,
+    session: &SessionId,
+    border: &super::layout::Border,
+) -> impl Future<Output = Result<()>> + Send + use<> {
+    let payload = json!({
+        "session_id": session,
+        "direction": if border.vertical { "vertical" } else { "horizontal" },
+        "before_block_id": border.before,
+        "after_block_id": border.after,
+        "ratio": border.ratio,
+    });
+    let fut = control.request("session.resize_pane", payload);
+    async move { fut.await.map(|_| ()) }
+}
+
+/// `session.zoom_block`: maximiza o painel `block` ou volta ao layout.
+pub fn zoom_block(
+    control: &Control,
+    session: &SessionId,
+    block: &BlockId,
+) -> impl Future<Output = Result<()>> + Send + use<> {
+    let payload = json!({ "session_id": session, "block_id": block });
+    let fut = control.request("session.zoom_block", payload);
     async move { fut.await.map(|_| ()) }
 }
 

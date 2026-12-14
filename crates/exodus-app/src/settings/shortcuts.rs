@@ -11,6 +11,8 @@ use exodus_core::keymap::{Action, EditorAction, Issue, Key, Keymap};
 pub enum Group {
     /// Abas.
     Tabs,
+    /// Painéis da aba (multiplexador).
+    Panes,
     /// Sessões, busca global e agentes.
     Sessions,
     /// Terminal: buscar, copiar, colar, fonte.
@@ -23,8 +25,9 @@ pub enum Group {
 
 impl Group {
     /// Todos, na ordem da tela.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Tabs,
+        Self::Panes,
         Self::Sessions,
         Self::Terminal,
         Self::Window,
@@ -36,6 +39,7 @@ impl Group {
     pub fn title(self) -> &'static str {
         match self {
             Self::Tabs => t!("settings.keys.group.tabs"),
+            Self::Panes => t!("settings.keys.group.panes"),
             Self::Sessions => t!("settings.keys.group.sessions"),
             Self::Terminal => t!("settings.keys.group.terminal"),
             Self::Window => t!("settings.keys.group.window"),
@@ -71,11 +75,22 @@ pub const fn group(action: Action) -> Group {
     match action {
         Action::TabNew
         | Action::TabClose
-        | Action::PaneNew
         | Action::TabReopen
         | Action::TabNext
         | Action::TabPrev
         | Action::TabGoto(_) => Group::Tabs,
+        Action::PaneSplitRight
+        | Action::PaneSplitDown
+        | Action::PaneClose
+        | Action::PaneZoom
+        | Action::PaneFocusLeft
+        | Action::PaneFocusRight
+        | Action::PaneFocusUp
+        | Action::PaneFocusDown
+        | Action::PaneResizeLeft
+        | Action::PaneResizeRight
+        | Action::PaneResizeUp
+        | Action::PaneResizeDown => Group::Panes,
         Action::SessionNew | Action::SessionSwitch | Action::AgentNextWaiting => Group::Sessions,
         Action::TerminalFind
         | Action::Copy
@@ -98,7 +113,18 @@ pub fn label(action: Action) -> String {
         Action::Editor(e) => editor_label(e),
         Action::TabNew => t!("action.tab_new"),
         Action::TabClose => t!("action.tab_close"),
-        Action::PaneNew => t!("action.pane_new"),
+        Action::PaneSplitRight => t!("action.pane_split_right"),
+        Action::PaneSplitDown => t!("action.pane_split_down"),
+        Action::PaneClose => t!("action.pane_close"),
+        Action::PaneZoom => t!("action.pane_zoom"),
+        Action::PaneFocusLeft => t!("action.pane_focus_left"),
+        Action::PaneFocusRight => t!("action.pane_focus_right"),
+        Action::PaneFocusUp => t!("action.pane_focus_up"),
+        Action::PaneFocusDown => t!("action.pane_focus_down"),
+        Action::PaneResizeLeft => t!("action.pane_resize_left"),
+        Action::PaneResizeRight => t!("action.pane_resize_right"),
+        Action::PaneResizeUp => t!("action.pane_resize_up"),
+        Action::PaneResizeDown => t!("action.pane_resize_down"),
         Action::TabReopen => t!("action.tab_reopen"),
         Action::TabNext => t!("action.tab_next"),
         Action::TabPrev => t!("action.tab_prev"),
@@ -299,8 +325,10 @@ mod tests {
         let rows = rows(&Keymap::defaults());
         assert!(rows.iter().all(|r| !r.customized && r.conflict.is_none()));
         let new = rows.iter().find(|r| r.action == Action::TabNew).unwrap();
-        assert_eq!(new.key.as_deref(), Some("Ctrl+Shift+T"));
-        assert_eq!(new.toml, "\"ctrl+shift+t\" = \"tab.new\"");
+        assert_eq!(new.key.as_deref(), Some("Ctrl+T"));
+        assert_eq!(new.toml, "\"ctrl+t\" = \"tab.new\"");
+        let close = rows.iter().find(|r| r.action == Action::PaneClose).unwrap();
+        assert_eq!(close.group, Group::Panes);
         let reopen = rows.iter().find(|r| r.action == Action::TabReopen).unwrap();
         assert_eq!(reopen.key, None, "sem tecla padrão, mas na lista");
         let groups: Vec<Group> = rows.iter().map(|r| r.group).collect();
@@ -318,8 +346,8 @@ mod tests {
         ]);
         let rows = rows(&km);
         let new: Vec<&Row> = rows.iter().filter(|r| r.action == Action::TabNew).collect();
-        assert_eq!(new.len(), 2, "padrão continua e a nova entra");
-        assert!(new[1].customized && new[1].key.as_deref() == Some("Ctrl+Shift+Y"));
+        assert_eq!(new.len(), 3, "os dois padrões continuam e a nova entra");
+        assert!(new[2].customized && new[2].key.as_deref() == Some("Ctrl+Shift+Y"));
         let goto1 = rows
             .iter()
             .find(|r| r.action == Action::TabGoto(1))

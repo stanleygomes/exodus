@@ -7,11 +7,12 @@ Seguir o **espírito** (layout, ritmo, sobriedade), desenhado por nós: nada de 
 ## Janela principal (ref: `mac/IMG_8016`, `IMG_8017`, `IMG_8018`)
 
 - **Fundo único escuro**; barra lateral sem separador duro, mesma família de cor.
-- **Área do terminal = cartão inset**: margem ~8 px da borda da janela, cantos
-  arredondados (~10 px), borda de 1 px sutil. É o que dá a cara "Apple".
+- **Área do terminal = cartões inset**: margem ~8 px da borda da janela,
+  cantos bem arredondados (14 px, como no Rex para iOS; dono, 2026-12-14),
+  borda de 1 px sutil. Cada painel é um cartão (ver "Multiplexador").
 - **Sem breadcrumb** (dono, 2026-12-14): o antigo `sessão › nome — título`
-  da barra repetia a lateral e gastava espaço. No lugar dele ficam as abas
-  dos painéis (abaixo). O estado da conexão (conectando, reconectando,
+  da barra repetia a lateral e gastava espaço. O nome de cada painel fica
+  no cabeçalho dele (ver "Multiplexador"). O estado da conexão (conectando, reconectando,
   saiu, fechado) aparece só quando há problema, como uma linha laranja na
   linha da aba na lateral.
 - **Barra de título própria** (client-side decorations): botões de janela na
@@ -26,7 +27,7 @@ Seguir o **espírito** (layout, ritmo, sobriedade), desenhado por nós: nada de 
 - **Lateral recolhida = barra de abas** (dono, 2026-12-13; ref:
   `mac/IMG_8012`, `IMG_8014`). Com a lateral aberta a barra fica como
   acima. Recolhida (Ctrl+Shift+B), a barra mostra: abrir lateral, as abas
-  da **sessão atual** como pílulas, `+` (Ctrl+Shift+T), painel e os botões
+  da **sessão atual** como pílulas, `+` (Ctrl+T), painel e os botões
   da janela.
   - Pílula de 32 px, texto de 15 px, ícone de 18 px + nome + caminho
     apagado (sem caminho quando o nome é o título); largura do conteúdo
@@ -42,24 +43,33 @@ Seguir o **espírito** (layout, ritmo, sobriedade), desenhado por nós: nada de 
   - Não coube: a fila rola (roda do mouse) e a ativa sempre fica à vista;
     aba nova aparece e é focada na hora. Área vazia da barra arrasta a
     janela, duplo clique maximiza. Ctrl+Shift+PgUp/PgDn e Alt+N seguem.
-- **Abas dos painéis** (dono, 2026-12-14; ref: Orca): os painéis da aba
-  ativa como abas, na ordem do layout do Rex (não pula quando o foco
-  muda). Lateral aberta: na barra de título, no lugar do breadcrumb.
-  Recolhida: a barra tem as pílulas da sessão, e estas descem para uma
-  faixa de 34 px no topo do cartão. Aba de 28 px, ícone de 14 px + nome
-  em 13 px, entre 96 e 220 px; a focada tem fundo destacado, as outras
-  texto apagado.
-  - Clique foca o painel (`session.focus_block`) e o terminal passa a
-    ser o dele. × no hover e botão do meio fecham (`block.close`, dá para
-    desfazer); o último painel fecha a aba com as regras da lateral.
-  - `+` logo depois da última aba e **Ctrl+T** (`pane.new`) abrem um
-    painel novo (`session.new_split`, shell ao lado do focado, já
-    focado). Ctrl+T sai do terminal de propósito (pedido do dono); quem
-    precisar dele no shell desliga com `"ctrl+t" = "none"`.
-  - Não coube: a fila rola (roda do mouse) e a focada fica à vista. O
-    resto da barra continua arrastando a janela.
-  - Sempre aparecem em aba de terminal, mesmo com um painel só; editor
-    não tem.
+- **Multiplexador** (dono, 2026-12-14; como o Rex para Mac e iOS, no lugar
+  das abas de painel): a hierarquia é host › sessão › aba (item da
+  lateral) › painéis, e os painéis da aba aparecem **juntos, lado a lado**,
+  na árvore de divisões que o Rex manda (`session.view`: `split` com
+  direção e proporção). A casca só desenha; toda mudança vai ao Rex e a
+  view nova refaz a tela.
+  - Cada painel é um cartão (raio 14) com cabeçalho de 30 px: à esquerda
+    ícone (14 px), nome e caminho apagado; à direita dividir →, dividir ↓,
+    maximizar/restaurar e fechar. No painel focado os botões ficam sempre
+    à vista e o nome forte; nos outros, nome apagado e botões no hover.
+    Com mais de um painel, o focado tem a borda no destaque a 45%.
+  - Espaço de 6 px entre os cartões = alça: arrastar move a divisória (a
+    tela segue na hora; o terminal pede o tamanho novo pelo debounce de
+    60 ms e o Rex recebe `session.resize_pane` ao soltar); duplo clique
+    volta a 50/50. Limite de 10% a 90%.
+  - Clique num painel foca (`session.focus_block`); quando o foco do Rex
+    muda, o teclado vai junto (se estava num painel da aba).
+  - Atalhos: Ctrl+Shift+D divide à direita, Ctrl+Alt+Shift+D embaixo,
+    Ctrl+Shift+Enter maximiza/restaura (`zoom_block`), Ctrl+Shift+W fecha
+    o painel (o último fecha a aba com as regras da lateral),
+    Ctrl+Alt+setas foca o vizinho (pela árvore, sem dar volta),
+    Ctrl+Alt+Shift+setas move a divisória mais próxima 5% (como no tmux).
+    Ctrl+T e Ctrl+Shift+T abrem aba nova; quem precisar do Ctrl+T no shell
+    desliga com `"ctrl+t" = "none"`.
+  - Desempenho: uma vista viva por painel na tela (limite de 12 vistas; as
+    da aba na tela nunca saem). Todo painel na tela vira dono do tamanho
+    com a janela ativa (os outros clients seguem o tamanho dele).
 - Terminal com respiro interno generoso (~12 px), fonte mono, sem barra de rolagem
   visível até rolar.
 - **Vidro (decidido 2026-12-13)**: ver seção "Vidro" abaixo. O cartão do
@@ -252,18 +262,10 @@ nossos (traço de 1,5 px, grade de 16), nunca glifo de fonte.
 
 - `•••` animado = **agente trabalhando** (só os pontos, como no Rex; o
   tempo fica na dica) (`program_status` = `working`; ver seção Agentes).
-- Ícone empilhado (cartões atrás) = a aba tem mais de um painel (splits feitos
-  em outro client); o Linux mostra só o focado, e os outros ficam na barra
-  de painéis acima do terminal (ver "Janela principal"). Cartões do mesmo tamanho,
+- Ícone empilhado (cartões atrás) = a aba tem mais de um painel (ver
+  "Multiplexador"). Cartões do mesmo tamanho,
   mais escuros, deslocados 3 px para cima e para a direita (a borda só de
   cima, de 4 px, lia como um risco solto acima do ícone).
-- **Painéis aninhados** (dono, 2026-12-14; ref: Orca): aba com splits tem
-  `›` no hover; clicar nele ou no ícone empilhado abre, logo abaixo da
-  linha, a lista dos painéis (recuo de 40 px, linha de 28 px, ícone de
-  14 px + nome em 13 px, o focado da aba ativa com fundo). Aberta, o `⌄`
-  fica sempre visível e a lista só fecha nele: clicar fora não fecha.
-  Clicar num painel ativa a aba e foca o painel. Substitui o menu
-  flutuante "Painéis".
 - Ponto azul no ícone = bell/aviso não visto.
 
 ### Topo e rodapé da lateral
@@ -414,7 +416,6 @@ no [README da crate](../crates/exodus-app/README.md#idioma-i18n)).
 - Onboarding / tela de boas-vindas.
 - Layout alternativo com abas no topo (`mac/IMG_8014`, `IMG_8013`): só barra
   lateral.
-- Splits e painéis múltiplos.
 - Popover de abas agrupadas (`mac/IMG_8015`).
 - Painel de arquivos (árvore, criar/apagar/renomear): fora até o dono detalhar.
 - Ícone do app alternativo, canal de update, "Remote Control", Integrations,

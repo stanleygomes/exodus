@@ -113,6 +113,8 @@ pub struct TerminalView {
     active: bool,
     /// O terminal tem o foco do teclado.
     focused: bool,
+    /// Painel na tela (aba ativa): vira dono do tamanho mesmo sem foco.
+    shown: bool,
     /// Texto em composição no IME.
     preedit: Option<String>,
     /// Cursor piscante (timer só com foco).
@@ -221,6 +223,7 @@ impl TerminalView {
             pending_keys: Bounded::new(MAX_PENDING_KEYS),
             active: window.is_window_active(),
             focused: false,
+            shown: false,
             preedit: None,
             blink: blink::Blink::default(),
             scroll_rest: 0.0,

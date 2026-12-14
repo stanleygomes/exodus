@@ -23,6 +23,7 @@ pub mod editors;
 pub mod elapsed;
 pub mod find;
 pub mod icons;
+pub mod layout;
 pub mod net;
 pub mod order;
 mod panes;
@@ -132,6 +133,11 @@ pub struct Tab {
     pub agent_info: AgentInfo,
     /// Ícone, nome e caminho da linha.
     pub detection: Detection,
+    /// A árvore de painéis da janela (o layout `tiled` do Rex); `None`
+    /// nos painéis de `panes` e nas abas de editor.
+    pub layout: Option<layout::PaneLayout>,
+    /// Painel maximizado (`zoom_block`), se houver.
+    pub zoomed: Option<BlockId>,
     /// Título que o agente deu à conversa num arquivo dele (Antigravity;
     /// ver `exodus_core::agent_title`), quando o terminal não tem.
     pub agent_title: Option<String>,

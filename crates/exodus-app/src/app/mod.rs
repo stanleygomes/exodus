@@ -20,11 +20,12 @@ mod history_tip;
 mod host_status;
 mod hub;
 pub mod keys;
+pub mod live;
 mod menu;
 mod pane;
-mod pane_list;
-mod pane_strip;
+mod pane_card;
 mod panel;
+mod panes;
 mod path_open;
 mod quit;
 mod rows;
@@ -72,7 +73,7 @@ pub struct Root {
     hosts: Vec<hub::HostConn>,
     /// Lista de hosts do Rex principal e a tela Hosts (M8).
     fleet: fleet::Fleet,
-    views: tabs::Lru<tabs::TabView>,
+    views: live::Lru<live::PaneKey, live::TabView>,
     /// Aba na tela.
     active: Option<TabKey>,
     /// Aba a mostrar no próximo desenho (de tarefas sem `Window`).
@@ -101,8 +102,8 @@ pub struct Root {
     menu: bool,
     /// Títulos de conversa do Antigravity (vigia e último conjunto).
     agent_titles: agent_titles::AgentTitles,
-    /// Abas com a lista dos painéis aberta na lateral.
-    panes_open: std::collections::HashSet<TabKey>,
+    /// O multiplexador (painéis lado a lado).
+    panes: panes::Panes,
     font: TermFont,
     glass: bool,
     focus: FocusHandle,
@@ -134,8 +135,6 @@ pub struct Root {
     editors: editors::EditorSlot,
     /// A barra de abas (lateral recolhida).
     strip: tabstrip::Strip,
-    /// Rolagem das abas dos painéis.
-    pane_strip: pane_strip::PaneStrip,
 }
 
 impl Root {
@@ -161,7 +160,7 @@ impl Root {
             glass: config.appearance.glass == GlassMode::On,
             config,
             hosts: vec![hub::HostConn::new(LOCAL_HOST, endpoint)],
-            views: tabs::Lru::new(tabs::MAX_LIVE_TERMINALS),
+            views: live::Lru::new(live::MAX_LIVE_TERMINALS),
             active: None,
             want: None,
             pending: None,
@@ -177,7 +176,7 @@ impl Root {
             search: None,
             confirm: None,
             menu: false,
-            panes_open: std::collections::HashSet::new(),
+            panes: panes::Panes::default(),
             agent_titles: agent_titles::AgentTitles::default(),
             focus: cx.focus_handle(),
             window_title: SharedString::default(),
@@ -197,7 +196,6 @@ impl Root {
             zoom: 0.0,
             editors: editors::EditorSlot::load(),
             strip: tabstrip::Strip::default(),
-            pane_strip: pane_strip::PaneStrip::default(),
         };
         root.connect_host(LOCAL_HOST, None, cx);
         root.fleet_init(cx);
@@ -276,7 +274,7 @@ impl Render for Root {
         self.maybe_tour(window, cx);
         self.fleet_frame(window, cx);
         self.follow_strip();
-        self.follow_pane_strip();
+        self.ensure_pane_views(window, cx);
         let (outer, inner, corner) = chrome::window_frame(window);
         self.corner = corner;
         let main = div()
@@ -307,14 +305,7 @@ impl Render for Root {
             .track_focus(&self.focus)
             .key_context("Exodus")
             .capture_key_down(cx.listener(Self::on_capture_key))
-            .when(self.panel.dragging(), |d| {
-                d.cursor(gpui::CursorStyle::ResizeLeftRight)
-                    .on_mouse_move(cx.listener(Self::on_panel_drag))
-                    .on_mouse_up(
-                        gpui::MouseButton::Left,
-                        cx.listener(|r, _, w, cx| r.end_panel_drag(w, cx)),
-                    )
-            })
+            .map(|d| self.drag_listeners(d, cx))
             .when_some(self.side_pane.as_ref().filter(|_| self.sidebar), |d, p| {
                 d.child(pane::cached(p))
             })

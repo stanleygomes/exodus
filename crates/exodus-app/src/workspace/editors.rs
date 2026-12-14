@@ -67,6 +67,8 @@ pub fn editor_tab(window: WindowId, path: &str, home: Option<&str>) -> Tab {
         },
         panes: Vec::new(),
         focus_pos: 0,
+        layout: None,
+        zoomed: None,
         agent_title: None,
     }
 }

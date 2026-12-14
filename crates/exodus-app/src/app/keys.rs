@@ -96,7 +96,18 @@ const fn is_shell(action: Action) -> bool {
         action,
         Action::TabNew
             | Action::TabClose
-            | Action::PaneNew
+            | Action::PaneSplitRight
+            | Action::PaneSplitDown
+            | Action::PaneClose
+            | Action::PaneZoom
+            | Action::PaneFocusLeft
+            | Action::PaneFocusRight
+            | Action::PaneFocusUp
+            | Action::PaneFocusDown
+            | Action::PaneResizeLeft
+            | Action::PaneResizeRight
+            | Action::PaneResizeUp
+            | Action::PaneResizeDown
             | Action::TabReopen
             | Action::TabNext
             | Action::TabPrev
@@ -126,8 +137,11 @@ mod tests {
         let map = Keymap::defaults();
         let cases = [
             ("ctrl-shift-t", Some(Action::TabNew)),
-            ("ctrl-shift-w", Some(Action::TabClose)),
-            ("ctrl-t", Some(Action::PaneNew)),
+            ("ctrl-shift-w", Some(Action::PaneClose)),
+            ("ctrl-t", Some(Action::TabNew)),
+            ("ctrl-shift-d", Some(Action::PaneSplitRight)),
+            ("ctrl-alt-left", Some(Action::PaneFocusLeft)),
+            ("ctrl-alt-shift-down", Some(Action::PaneResizeDown)),
             ("ctrl-shift-n", Some(Action::SessionNew)),
             ("ctrl-shift-k", Some(Action::SessionSwitch)),
             ("ctrl-shift-b", Some(Action::SidebarToggle)),

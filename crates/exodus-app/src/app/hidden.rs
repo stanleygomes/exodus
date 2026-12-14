@@ -59,17 +59,25 @@ impl Root {
 
     /// Solta as escondidas que gastaram demais; `false` = parar de checar.
     fn check_hidden(&mut self, cx: &mut Context<Self>) -> bool {
-        let spent: Vec<(TabKey, Duration)> = self
+        // Por aba: a soma dos painéis dela (a aba escondida sai inteira).
+        let mut spent: Vec<(TabKey, Duration)> = Vec::new();
+        let terms: Vec<_> = self
             .views
             .iter()
-            .filter_map(|(k, v)| Some((k.clone(), v.terminal()?.clone())))
-            .map(|(k, t)| (k, t.update(cx, |t, _| t.take_busy())))
+            .filter_map(|(k, v)| Some((k.tab.clone(), v.terminal()?.clone())))
             .collect();
+        for (tab, t) in terms {
+            let d = t.update(cx, |t, _| t.take_busy());
+            match spent.iter_mut().find(|(k, _)| *k == tab) {
+                Some((_, sum)) => *sum += d,
+                None => spent.push((tab, d)),
+            }
+        }
         let drop = over_budget(&spent, self.active.as_ref());
         for key in &drop {
             tracing::info!(window = %key.window, "aba escondida inundando: soltando o stream");
         }
-        self.views.retain(|k, _| !drop.contains(k));
+        self.views.retain(|k, _| !drop.contains(&k.tab));
         self.hidden_watch = self.views.len() > 1 && keep_checking(&spent, self.active.as_ref());
         self.hidden_watch
     }

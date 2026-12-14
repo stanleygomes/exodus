@@ -2,7 +2,7 @@
 //! depois dela), criar a vista só quando a aba é focada, ● de modificado,
 //! fechar perguntando se há mudança e a lista salva em
 //! `~/.local/state/exodus/editors.json`. A vista de editor não entra no
-//! limite de terminais vivos ([`super::tabs::Lru`]): soltá-la perderia o
+//! limite de terminais vivos ([`super::live::Lru`]): soltá-la perderia o
 //! que não foi salvo.
 
 use std::collections::HashMap;

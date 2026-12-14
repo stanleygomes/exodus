@@ -13,6 +13,7 @@ use gpui::{Context, KeyDownEvent, Window};
 use super::{Root, keys};
 use crate::connection::NEW_SESSION_LABEL;
 use crate::workspace::TabKey;
+use crate::workspace::layout::Dir;
 use crate::workspace::net::{close_window, destroy_session, undo_close};
 
 impl Root {
@@ -49,7 +50,18 @@ impl Root {
                     self.close_tab(&key, cx);
                 }
             }
-            Action::PaneNew => self.new_pane(cx),
+            Action::PaneSplitRight => self.split_pane(None, false, cx),
+            Action::PaneSplitDown => self.split_pane(None, true, cx),
+            Action::PaneClose => self.close_pane(None, cx),
+            Action::PaneZoom => self.zoom_pane(None, cx),
+            Action::PaneFocusLeft => self.focus_dir(Dir::Left, cx),
+            Action::PaneFocusRight => self.focus_dir(Dir::Right, cx),
+            Action::PaneFocusUp => self.focus_dir(Dir::Up, cx),
+            Action::PaneFocusDown => self.focus_dir(Dir::Down, cx),
+            Action::PaneResizeLeft => self.resize_dir(Dir::Left, cx),
+            Action::PaneResizeRight => self.resize_dir(Dir::Right, cx),
+            Action::PaneResizeUp => self.resize_dir(Dir::Up, cx),
+            Action::PaneResizeDown => self.resize_dir(Dir::Down, cx),
             Action::TabReopen => self.reopen(cx),
             Action::TabNext => self.cycle(1),
             Action::TabPrev => self.cycle(-1),
