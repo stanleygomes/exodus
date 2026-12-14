@@ -14,7 +14,7 @@ use crate::app::theme::{self, ACCENT, BORDER};
 use crate::i18n::{self, Locale};
 use crate::settings::edit::{Edit, GLASS_STEP};
 use crate::settings::themes::{TermTheme, to_u32};
-use crate::settings::widgets::{card, dim, row, section, segmented, stepper};
+use crate::settings::widgets::{card, choice, dim, row, section, segmented, stepper};
 
 impl SettingsWindow {
     pub(super) fn appearance_page(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -76,28 +76,35 @@ impl SettingsWindow {
             .into_any_element()
     }
 
+    /// Lista com ✓, como Ajustes › Idioma no iOS (dono, 2026-12-14):
+    /// Automático (com o idioma do sistema embaixo) e um por catálogo,
+    /// cada um no próprio idioma.
     fn language_card(&self, chosen: &str, cx: &mut Context<Self>) -> gpui::Div {
         let current = Locale::resolve(chosen);
         let auto = Locale::from_tag(chosen).is_none();
-        let mut options = vec![(
-            t!("settings.appearance.language_auto"),
-            auto,
-            self.on(Edit::Language("auto".into()), cx),
-        )];
-        for l in Locale::all() {
-            let name = i18n::text_in(l, const { i18n::key("meta.language_name") });
-            let edit = Edit::Language(l.tag().into());
-            options.push((name, !auto && l == current, self.on(edit, cx)));
-        }
-        let hint = t!(
+        let system = t!(
             "settings.appearance.language_hint",
             name = i18n::text_in(Locale::detect(), const { i18n::key("meta.language_name") })
         );
-        card(vec![row(
-            t!("settings.appearance.language"),
-            Some(hint),
-            segmented("language", options),
-        )])
+        let mut rows = vec![choice(
+            "language-auto",
+            t!("settings.appearance.language_auto"),
+            Some(system),
+            auto,
+            self.on(Edit::Language("auto".into()), cx),
+        )];
+        for (i, l) in Locale::all().enumerate() {
+            let name = i18n::text_in(l, const { i18n::key("meta.language_name") });
+            let edit = Edit::Language(l.tag().into());
+            rows.push(choice(
+                ElementId::NamedInteger("language".into(), i as u64),
+                name,
+                None,
+                !auto && l == current,
+                self.on(edit, cx),
+            ));
+        }
+        card(rows)
     }
 
     fn glass_card(

@@ -10,6 +10,52 @@ use gpui::{
 
 use crate::app::theme::{self, ACCENT, BORDER, DIVIDER, GROUP_BG, HOVER, SELECTED, TEXT_DIM};
 
+/// Uma opção de lista de escolha única, como nos Ajustes do iOS: nome
+/// (e um detalhe apagado embaixo) à esquerda, ✓ no destaque na escolhida;
+/// a linha inteira é o clique. Vão num [`card`], uma por linha.
+pub fn choice(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    detail: Option<String>,
+    on: bool,
+    click: OnClick,
+) -> AnyElement {
+    div()
+        .id(id)
+        .min_h(px(44.0))
+        .px(px(12.0))
+        .py(px(6.0))
+        .flex()
+        .flex_row()
+        .items_center()
+        .gap(px(10.0))
+        .rounded(px(theme::CARD_RADIUS))
+        .hover(|s| s.bg(theme::color(HOVER)))
+        .on_press(click)
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .gap(px(2.0))
+                .child(label.into())
+                .children(detail.map(|d| dim(d).text_size(px(11.5)))),
+        )
+        .child(
+            gpui::svg()
+                .data(crate::app::chrome::icon::CHECK)
+                .flex_none()
+                .size(px(16.0))
+                .text_color(if on {
+                    theme::color(ACCENT)
+                } else {
+                    gpui::transparent_black()
+                }),
+        )
+        .into_any_element()
+}
+
 /// Um clique já ligado à janela.
 pub type OnClick = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
 

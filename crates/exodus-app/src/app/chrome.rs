@@ -106,6 +106,8 @@ pub(crate) mod icon {
     pub(crate) const SORT: &[u8] = ui!("sort");
     /// Fechar.
     pub(crate) const CLOSE: &[u8] = ui!("close");
+    /// Marcado (a escolha numa lista, como no iOS).
+    pub(crate) const CHECK: &[u8] = ui!("check");
     /// Aberto.
     pub(crate) const CHEVRON_DOWN: &[u8] = ui!("chevron-down");
     /// Recolhido.
