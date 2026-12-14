@@ -59,7 +59,7 @@ impl Root {
                 .items_center()
                 .gap(px(4.0))
                 .px(px(8.0))
-                .children(super::traffic::traffic_lights(window))
+                .children(super::traffic::traffic_lights(window, cx))
                 .child(self.sidebar_toggle(cx))
                 .child(div().flex_1())
                 .child(

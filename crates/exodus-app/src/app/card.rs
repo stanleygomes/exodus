@@ -37,7 +37,7 @@ impl Root {
             .pl(px(8.0))
             .pr(px(CARD_MARGIN))
             .gap(px(4.0))
-            .children(super::traffic::traffic_lights(window))
+            .children(super::traffic::traffic_lights(window, cx))
             .child(self.sidebar_toggle(cx))
             .child(self.tab_strip(cx))
             .child(self.plus_button("main-plus", cx))

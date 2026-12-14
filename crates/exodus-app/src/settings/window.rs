@@ -290,7 +290,9 @@ impl SettingsWindow {
     }
 
     /// Coluna da esquerda: fechar, categorias e o config.toml.
-    fn side(&self, cx: &mut Context<Self>) -> gpui::Div {
+    fn side(&self, window: &mut Window, cx: &mut Context<Self>) -> gpui::Div {
+        let on_close = cx.listener(|_, _, _, cx| cx.emit(CloseSettings));
+        let close = crate::app::traffic::close_dot("settings-close", window, cx, on_close);
         div()
             .w(px(SIDE_W))
             .h_full()
@@ -306,10 +308,7 @@ impl SettingsWindow {
                     .flex()
                     .items_center()
                     .px(px(10.0))
-                    .child(crate::app::traffic::close_dot(
-                        "settings-close",
-                        cx.listener(|_, _, _, cx| cx.emit(CloseSettings)),
-                    )),
+                    .child(close),
             )
             .child(self.nav(cx))
             .child(div().flex_1())
@@ -340,8 +339,8 @@ impl SettingsWindow {
 pub(crate) const WARN: u32 = 0xf5_9e0bff;
 
 impl Render for SettingsWindow {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let side = self.side(cx);
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let side = self.side(window, cx);
         let body: AnyElement = self.page_body(cx);
         let main = div()
             .flex_1()
