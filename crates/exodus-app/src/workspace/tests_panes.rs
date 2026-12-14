@@ -71,3 +71,22 @@ fn foco_troca_de_painel_e_fechar_o_split_some() {
     ws.apply_view(H, &view(3, "b1", &["b1"]));
     assert!(tab(&ws).panes.is_empty());
 }
+
+fn layout(t: &Tab) -> Vec<&str> {
+    t.layout_panes()
+        .iter()
+        .filter_map(|p| p.block.as_ref().map(|b| b.as_str()))
+        .collect()
+}
+
+#[test]
+fn ordem_do_layout_nao_pula_quando_o_foco_muda() {
+    let mut ws = Workspace::new();
+    ws.add_host(H, "desktop");
+    ws.apply_view(H, &view(1, "b2", &["b1", "b2", "b3"]));
+    assert_eq!(layout(tab(&ws)), ["b1", "b2", "b3"]);
+    ws.apply_view(H, &view(2, "b3", &["b1", "b2", "b3"]));
+    assert_eq!(layout(tab(&ws)), ["b1", "b2", "b3"]);
+    ws.apply_view(H, &view(3, "b1", &["b1"]));
+    assert_eq!(layout(tab(&ws)), ["b1"]);
+}

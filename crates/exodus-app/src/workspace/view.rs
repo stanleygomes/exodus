@@ -26,6 +26,7 @@ fn new_tab(window: &WindowView, block: Option<BlockId>, icons: &mut IconState, h
         agent_info: super::AgentInfo::default(),
         detection: placeholder_detection(),
         panes: Vec::new(),
+        focus_pos: 0,
     };
     tab.detection = icons.detect(host, &tab).0;
     tab
@@ -143,21 +144,25 @@ struct PaneCtx<'a> {
     session: &'a SessionId,
 }
 
-/// Os outros blocos da janela (fora o focado), na ordem do layout.
-fn other_blocks(window: &WindowView, focused: Option<&BlockId>) -> Vec<BlockId> {
-    window
+/// Os outros blocos da janela (fora o focado), na ordem do layout, e a
+/// posição do focado entre eles.
+fn other_blocks(window: &WindowView, focused: Option<&BlockId>) -> (Vec<BlockId>, usize) {
+    let all: Vec<BlockId> = window
         .layers
         .iter()
         .flat_map(|l| l.blocks.iter())
         .filter_map(|b| b.block_id.clone())
-        .filter(|b| Some(b) != focused)
-        .collect()
+        .collect();
+    let pos = all.iter().position(|b| Some(b) == focused).unwrap_or(0);
+    let others = all.into_iter().filter(|b| Some(b) != focused).collect();
+    (others, pos)
 }
 
 /// Põe os painéis da aba em dia com a janela: o que já se sabia de cada
 /// bloco (`pool`) fica; bloco novo nasce e pede os dados dele.
 fn sync_panes(tab: &mut Tab, mut pool: Vec<Tab>, ctx: PaneCtx<'_>, effects: &mut Vec<Effect>) {
-    let blocks = other_blocks(ctx.window, tab.block.as_ref());
+    let (blocks, focus_pos) = other_blocks(ctx.window, tab.block.as_ref());
+    tab.focus_pos = focus_pos;
     tab.panes = blocks
         .into_iter()
         .map(|b| {

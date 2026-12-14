@@ -22,6 +22,7 @@ pub mod keys;
 mod menu;
 mod pane;
 mod pane_menu;
+mod pane_strip;
 mod panel;
 mod path_open;
 mod quit;
@@ -286,7 +287,7 @@ impl Render for Root {
                     .min_h_0()
                     .flex()
                     .flex_row()
-                    .child(self.card())
+                    .child(self.card(cx))
                     .children(self.panel_area(window, cx)),
             );
         let content = inner

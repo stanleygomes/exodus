@@ -135,6 +135,21 @@ pub struct Tab {
     /// ordem do layout: cada um com o que se sabe do bloco dele (o ícone
     /// empilhado da lateral). Vazio = um painel só.
     pub panes: Vec<Self>,
+    /// Posição do painel focado no layout da janela (entre os `panes`):
+    /// a barra de painéis mostra todos na ordem do layout, sem pular
+    /// quando o foco muda.
+    pub focus_pos: usize,
+}
+
+impl Tab {
+    /// Todos os painéis da janela na ordem do layout (o focado incluso).
+    #[must_use]
+    pub fn layout_panes(&self) -> Vec<&Self> {
+        let at = self.focus_pos.min(self.panes.len());
+        let mut all: Vec<&Self> = self.panes.iter().collect();
+        all.insert(at, self);
+        all
+    }
 }
 
 /// Uma sessão.

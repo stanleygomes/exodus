@@ -135,8 +135,9 @@ impl Root {
             .on_press(cx.listener(|this, _, _, cx| this.new_tab(None, cx)))
     }
 
-    /// O cartão do terminal.
-    pub(super) fn card(&self) -> impl IntoElement + use<> {
+    /// O cartão do terminal, com a barra de painéis no topo.
+    pub(super) fn card(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let strip = self.pane_strip(cx);
         let body = match self.active_view() {
             Some(view) => div().size_full().child(view.any_view()),
             None => div()
@@ -165,6 +166,7 @@ impl Root {
                     .border_color(theme::color(BORDER))
                     .overflow_hidden()
                     .bg(theme::solid(CARD_BG))
+                    .children(strip)
                     .child(div().flex_1().min_h_0().child(body)),
             )
     }

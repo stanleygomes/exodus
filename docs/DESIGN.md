@@ -41,6 +41,13 @@ Seguir o **espírito** (layout, ritmo, sobriedade), desenhado por nós: nada de 
   - Não coube: a fila rola (roda do mouse) e a ativa sempre fica à vista;
     aba nova aparece e é focada na hora. Área vazia da barra arrasta a
     janela, duplo clique maximiza. Ctrl+Shift+PgUp/PgDn e Alt+N seguem.
+- **Barra de painéis** (dono, 2026-12-14; ref: Orca): no topo do cartão,
+  os painéis da aba ativa como abas, na ordem do layout do Rex (não pula
+  quando o foco muda). Barra de 34 px com borda de baixo; aba de 26 px,
+  ícone de 14 px + nome em 13 px, até 220 px. A focada tem fundo
+  destacado; as outras, texto apagado. Clique foca o painel
+  (`session.focus_block`) e o terminal passa a ser o dele. Sempre aparece
+  em aba de terminal, mesmo com um painel só; editor não tem.
 - Terminal com respiro interno generoso (~12 px), fonte mono, sem barra de rolagem
   visível até rolar.
 - **Vidro (decidido 2026-12-13)**: ver seção "Vidro" abaixo. O cartão do
@@ -208,8 +215,9 @@ nossos (traço de 1,5 px, grade de 16), nunca glifo de fonte.
 
 - Glifos do **Simple Icons** (simpleicons.org, SVG CC0) em **branco**, sobre
   **fundo na cor da marca** (o próprio Simple Icons fornece o hex), num
-  quadradinho arredondado (squircle) como no iOS: 1:1 exato (lado travado),
-  cantos de ~22%, glifo centralizado sem esticar. Agentes: logo em cores sobre
+  **retângulo arredondado** um pouco mais largo que alto (dono, 2026-12-14:
+  largura = 1,3 × altura, tamanho travado), cantos de ~22% da altura, glifo
+  centralizado sem esticar. Agentes: logo em cores sobre
   branco, como o Antigravity no print, quando a marca é colorida.
 - Embutidos no binário (SVG → atlas na GPU), mapa `tecnologia → (svg, cor)` num
   arquivo de dados único, fácil de estender.
@@ -220,7 +228,8 @@ nossos (traço de 1,5 px, grade de 16), nunca glifo de fonte.
 - `•••` animado = **agente trabalhando** (só os pontos, como no Rex; o
   tempo fica na dica) (`program_status` = `working`; ver seção Agentes).
 - Ícone empilhado (cartões atrás) = a aba tem mais de um painel (splits feitos
-  em outro client); o Linux mostra só o focado. Cartões do mesmo tamanho,
+  em outro client); o Linux mostra só o focado, e os outros ficam na barra
+  de painéis acima do terminal (ver "Janela principal"). Cartões do mesmo tamanho,
   mais escuros, deslocados 3 px para cima e para a direita (a borda só de
   cima, de 4 px, lia como um risco solto acima do ícone).
 - Ponto azul no ícone = bell/aviso não visto.

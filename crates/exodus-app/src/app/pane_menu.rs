@@ -44,14 +44,20 @@ impl Root {
             return;
         };
         cx.notify();
-        let focused = self.ws.tab(&menu.key).and_then(|t| t.block.clone());
+        self.focus_pane(&menu.key, block, cx);
+    }
+
+    /// Foca o painel `block` da aba `key` (`session.focus_block`); a view
+    /// nova troca o terminal mostrado.
+    pub(super) fn focus_pane(&self, key: &TabKey, block: BlockId, cx: &mut Context<Self>) {
+        let focused = self.ws.tab(key).and_then(|t| t.block.clone());
         if focused.as_ref() == Some(&block) {
             return;
         }
-        let Some(control) = self.control(&menu.key.host) else {
+        let Some(control) = self.control(&key.host) else {
             return;
         };
-        let fut = focus_block(&control, &menu.key.session, &block);
+        let fut = focus_block(&control, &key.session, &block);
         cx.background_spawn(async move {
             if let Err(e) = fut.await {
                 tracing::warn!(error = %e, "focar o painel falhou");
@@ -156,7 +162,7 @@ impl Root {
             .left(px(6.0))
             .top_0()
             .bottom_0()
-            .w(px(26.0))
+            .w(px(super::badge::width_of(22.0) + 4.0))
             .cursor_pointer()
             .on_press(cx.listener(move |this, e: &ClickEvent, _, cx| {
                 cx.stop_propagation();
