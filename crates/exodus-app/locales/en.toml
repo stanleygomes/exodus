@@ -607,18 +607,10 @@ section_close_last = "Closing the Last Tab"
 
 [settings.terminal]
 auto_font = "Automatic (the first good monospace font installed)"
-bar = "Bar"
-blink = "Blink"
-blink_hint = "saved; blinking isn’t drawn yet"
-block = "Block"
 preview = "~/projects $ cargo run ▮"
-section_cursor = "Cursor"
 section_family = "Family"
 section_font = "Font"
-shape = "Shape"
-shape_hint = "unless the program asks for another"
 size = "Size"
-underline = "Underline"
 
 [sidebar]
 new_session_name = "session {n}"

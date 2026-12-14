@@ -1,8 +1,9 @@
-//! Terminal: fonte (lista das mono instaladas), tamanho com prévia ao
-//! vivo, formato do cursor e piscar.
+//! Terminal: fonte (lista das mono instaladas) e tamanho com prévia ao
+//! vivo. O cursor (formato e piscar) saiu da tela por enquanto (dono,
+//! 2026-12-14); `[terminal] cursor_style` e `cursor_blink` seguem no
+//! config.
 
 use crate::press::Press;
-use exodus_core::config::CursorStyle;
 use gpui::{
     AnyElement, Context, ElementId, InteractiveElement, IntoElement, ParentElement,
     StatefulInteractiveElement, Styled, div, prelude::FluentBuilder, px, rgb,
@@ -14,7 +15,7 @@ use crate::settings::edit::Edit;
 use crate::settings::live::AutoMono;
 use crate::settings::look::{AUTO_FAMILY, Look};
 use crate::settings::themes::to_u32;
-use crate::settings::widgets::{card, row, section, segmented, stepper, toggle};
+use crate::settings::widgets::{card, row, section, stepper};
 
 /// Prévia ao vivo: o tema e a fonte em uso (`monospace` = a mono que a
 /// casca detectou, a mesma do terminal).
@@ -45,22 +46,6 @@ impl SettingsWindow {
             self.on(Edit::FontSize(-1.0), cx),
             self.on(Edit::FontSize(1.0), cx),
         );
-        let cursor = segmented(
-            "cursor",
-            [
-                (CursorStyle::Block, t!("settings.terminal.block")),
-                (CursorStyle::Bar, t!("settings.terminal.bar")),
-                (CursorStyle::Underline, t!("settings.terminal.underline")),
-            ]
-            .into_iter()
-            .map(|(s, l)| (l, t.cursor_style == s, self.on(Edit::Cursor(s), cx)))
-            .collect(),
-        );
-        let blink = toggle(
-            "blink",
-            t.cursor_blink,
-            self.on(Edit::Blink(!t.cursor_blink), cx),
-        );
         let auto = cx
             .try_global::<AutoMono>()
             .map_or_else(|| "DejaVu Sans Mono".into(), |m| m.0.clone()); // no-i18n: fonte
@@ -75,19 +60,6 @@ impl SettingsWindow {
             ]))
             .child(section(t!("settings.terminal.section_family")))
             .child(self.font_list(&t.font_family, cx))
-            .child(section(t!("settings.terminal.section_cursor")))
-            .child(card(vec![
-                row(
-                    t!("settings.terminal.shape"),
-                    Some(t!("settings.terminal.shape_hint").into()),
-                    cursor,
-                ),
-                row(
-                    t!("settings.terminal.blink"),
-                    Some(t!("settings.terminal.blink_hint").into()),
-                    blink,
-                ),
-            ]))
             .into_any_element()
     }
 

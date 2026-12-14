@@ -607,18 +607,10 @@ section_close_last = "Fechar a última aba"
 
 [settings.terminal]
 auto_font = "Automática (a primeira mono boa instalada)"
-bar = "Barra"
-blink = "Piscar"
-blink_hint = "guardado; o pisca ainda não é desenhado"
-block = "Bloco"
 preview = "~/projetos $ cargo run ▮"
-section_cursor = "Cursor"
 section_family = "Família"
 section_font = "Fonte"
-shape = "Formato"
-shape_hint = "quando o programa não pede outro"
 size = "Tamanho"
-underline = "Sublinhado"
 
 [sidebar]
 new_session_name = "sessão {n}"
