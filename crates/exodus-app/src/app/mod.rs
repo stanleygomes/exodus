@@ -41,7 +41,7 @@ mod tabstrip;
 pub mod theme;
 mod tour;
 mod tour_shots;
-mod traffic;
+pub(crate) mod traffic;
 
 use exodus_core::config::{Config, GlassMode, Paths};
 use exodus_core::keymap::Keymap;

@@ -18,7 +18,6 @@ use super::host_form::HostForm;
 use super::hosts::HostDirectory;
 use super::live::LiveConfig;
 use super::widgets::OnClick;
-use crate::app::chrome;
 use crate::app::theme::{self, HOVER, SELECTED, TEXT, TEXT_DIM, UI_FONT, WINDOW_BG};
 
 mod appearance;
@@ -271,8 +270,35 @@ impl SettingsWindow {
             .child(t!("settings.open_config"))
     }
 
-    /// Faixa do topo do conteúdo: o título da página e o ×.
-    fn top_bar(&self, cx: &mut Context<Self>) -> gpui::Div {
+    /// Coluna da esquerda: fechar, categorias e o config.toml.
+    fn side(&self, cx: &mut Context<Self>) -> gpui::Div {
+        div()
+            .w(px(SIDE_W))
+            .h_full()
+            .flex_none()
+            .flex()
+            .flex_col()
+            // Fechar como a janela: a bolinha vermelha no canto de cima à
+            // esquerda (dono, 2026-12-14).
+            .child(
+                div()
+                    .h(px(TOP_H))
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .px(px(10.0))
+                    .child(crate::app::traffic::close_dot(
+                        "settings-close",
+                        cx.listener(|_, _, _, cx| cx.emit(CloseSettings)),
+                    )),
+            )
+            .child(self.nav(cx))
+            .child(div().flex_1())
+            .child(self.footer(cx))
+    }
+
+    /// Faixa do topo do conteúdo: o título da página.
+    fn top_bar(&self) -> gpui::Div {
         div()
             .h(px(TOP_H))
             .flex_none()
@@ -288,10 +314,6 @@ impl SettingsWindow {
                     .font_weight(gpui::FontWeight::SEMIBOLD)
                     .child(self.page.title()),
             )
-            .child(
-                chrome::svg_button("settings-close", chrome::icon::CLOSE)
-                    .on_press(cx.listener(|_, _, _, cx| cx.emit(CloseSettings))),
-            )
     }
 }
 
@@ -300,16 +322,7 @@ pub(crate) const WARN: u32 = 0xf5_9e0bff;
 
 impl Render for SettingsWindow {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let side = div()
-            .w(px(SIDE_W))
-            .h_full()
-            .flex_none()
-            .flex()
-            .flex_col()
-            .child(div().h(px(TOP_H)).flex_none())
-            .child(self.nav(cx))
-            .child(div().flex_1())
-            .child(self.footer(cx));
+        let side = self.side(cx);
         let body: AnyElement = self.page_body(cx);
         let main = div()
             .flex_1()
@@ -318,7 +331,7 @@ impl Render for SettingsWindow {
             .flex()
             .flex_col()
             .bg(theme::solid(theme::CARD_BG))
-            .child(self.top_bar(cx))
+            .child(self.top_bar())
             .child(
                 div()
                     .id("settings-body")

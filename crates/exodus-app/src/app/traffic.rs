@@ -56,9 +56,32 @@ pub(crate) fn traffic_lights(window: &Window) -> Option<gpui::Stateful<Div>> {
     )
 }
 
-fn light(b: WindowButton, active: bool, maximized: bool) -> impl IntoElement {
-    let (fill, ink) = colors(b);
-    // Sem foco: cinza, como no Mac (o hover acende de novo).
+/// Só a bolinha vermelha, para fechar um painel por cima do app (as
+/// Configurações), no mesmo lugar e jeito das da janela.
+pub(crate) fn close_dot(
+    group: &'static str,
+    on_close: impl Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App) + 'static,
+) -> gpui::Stateful<Div> {
+    let (fill, ink) = colors(WindowButton::Close);
+    div().id(group).group(group).flex_none().px(px(6.0)).child(
+        dot(
+            SharedString::from(format!("{group}-dot")),
+            fill,
+            true,
+            group,
+        )
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .on_press(move |e, window, cx| {
+            cx.stop_propagation();
+            on_close(e, window, cx);
+        })
+        .child(glyph_in(WindowButton::Close, ink, false, group)),
+    )
+}
+
+/// A bolinha sem símbolo nem ação: cor, apagada sem foco, acende no
+/// hover do `group`, escurece pressionada.
+fn dot(id: SharedString, fill: u32, active: bool, group: &'static str) -> gpui::Stateful<Div> {
     let rest = if active {
         theme::with_alpha(fill, 1.0)
     } else {
@@ -67,7 +90,7 @@ fn light(b: WindowButton, active: bool, maximized: bool) -> impl IntoElement {
     let lit = theme::with_alpha(fill, 1.0);
     let pressed = theme::with_alpha(darker(fill), 1.0);
     div()
-        .id(SharedString::from(format!("traffic-{}", b.id())))
+        .id(id)
         .size(px(DOT))
         .rounded_full()
         .flex()
@@ -76,18 +99,32 @@ fn light(b: WindowButton, active: bool, maximized: bool) -> impl IntoElement {
         .bg(rest)
         .border_1()
         .border_color(gpui::hsla(0.0, 0.0, 0.0, 0.12))
-        .group_hover(GROUP, move |s| s.bg(lit))
+        .group_hover(group, move |s| s.bg(lit))
         .active(move |s| s.bg(pressed))
-        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .on_press(move |_, window, cx| {
-            cx.stop_propagation();
-            act(b, window, cx);
-        })
-        .child(glyph(b, ink, maximized))
+}
+
+fn light(b: WindowButton, active: bool, maximized: bool) -> impl IntoElement {
+    let (fill, ink) = colors(b);
+    dot(
+        SharedString::from(format!("traffic-{}", b.id())),
+        fill,
+        active,
+        GROUP,
+    )
+    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+    .on_press(move |_, window, cx| {
+        cx.stop_propagation();
+        act(b, window, cx);
+    })
+    .child(glyph(b, ink, maximized))
 }
 
 /// O símbolo: invisível até o mouse chegar no trio.
 fn glyph(b: WindowButton, ink: u32, maximized: bool) -> impl IntoElement {
+    glyph_in(b, ink, maximized, GROUP)
+}
+
+fn glyph_in(b: WindowButton, ink: u32, maximized: bool, group: &'static str) -> impl IntoElement {
     let ink = theme::with_alpha(ink, 1.0);
     let text = match b {
         WindowButton::Close => "×",                 // no-i18n: símbolo
@@ -100,7 +137,7 @@ fn glyph(b: WindowButton, ink: u32, maximized: bool) -> impl IntoElement {
         .line_height(px(DOT))
         .font_weight(gpui::FontWeight::BOLD)
         .text_color(gpui::transparent_black())
-        .group_hover(GROUP, move |s| s.text_color(ink))
+        .group_hover(group, move |s| s.text_color(ink))
         .child(text)
 }
 
