@@ -184,7 +184,7 @@ impl Root {
 /// escuro o fundo é quase preto e 33% some (#16171b vira #0f0f12, o print
 /// do QA não mostrava), então lá o véu é 60%: o texto do terminal e da
 /// lateral apaga e o diálogo fica na frente.
-fn scrim(light: bool) -> u32 {
+pub(super) fn scrim(light: bool) -> u32 {
     if light { 0x0000_0055 } else { 0x0000_0099 }
 }
 

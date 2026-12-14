@@ -10,14 +10,16 @@ use std::sync::Arc;
 
 use exodus_core::config::Section;
 use gpui::{
-    Context, Entity, IntoElement, ParentElement, Styled, WindowAppearance,
+    AnyElement, AppContext, Context, Entity, Focusable, InteractiveElement, IntoElement,
+    ParentElement, StatefulInteractiveElement, Styled, Window, WindowAppearance,
     WindowBackgroundAppearance, div, prelude::FluentBuilder, px,
 };
 
 use super::Root;
+use super::theme;
 use crate::settings::live::{ActiveKeymap, ActiveLook, AutoMono, ConfigEvent, LiveConfig};
 use crate::settings::look::Look;
-use crate::settings::window::{self as settings_window, WARN};
+use crate::settings::window::{CloseSettings, SettingsWindow, WARN};
 use crate::terminal_view::font::TermFont;
 use crate::workspace::AgentState;
 use crate::workspace::order::SortPrefs;
@@ -55,7 +57,7 @@ impl Root {
         self.apply_glass(window, cx);
         self.sync_power(cx);
         if std::env::var("EXODUS_SETTINGS").is_ok_and(|v| v == "1") {
-            self.open_settings(cx);
+            self.open_settings(window, cx);
         }
     }
 
@@ -171,21 +173,54 @@ impl Root {
             .update(&self.live.read(cx).config().power, working);
     }
 
-    /// Ctrl+, e o ⚙: abre a janela (ou traz a aberta para a frente).
-    pub(super) fn open_settings(&mut self, cx: &mut Context<Self>) {
-        if let Some(handle) = self.settings_win
-            && settings_window::raise(handle, cx)
-        {
-            return;
+    /// Ctrl+, e o ⚙: abre as Configurações por cima do app (já
+    /// abertas, só devolve o foco a elas).
+    pub(super) fn open_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.settings.is_none() {
+            let (live, hosts) = (self.live.clone(), self.fleet.directory.clone());
+            let view = cx.new(|cx| SettingsWindow::new(live, hosts, cx));
+            let sub = cx.subscribe_in(&view, window, |this, _, _: &CloseSettings, window, cx| {
+                this.close_settings(window, cx);
+            });
+            self.settings = Some((view, sub));
         }
-        let task = settings_window::open(self.live.clone(), self.fleet.directory.clone(), cx);
-        cx.spawn(async move |this, cx| match task.await {
-            Ok(handle) => {
-                let _ = this.update(cx, |r, _| r.settings_win = Some(handle));
-            }
-            Err(e) => tracing::warn!(error = %e, "janela de Configurações não abriu"),
-        })
-        .detach();
+        if let Some((view, _)) = &self.settings {
+            window.focus(&view.focus_handle(cx), cx);
+        }
+        cx.notify();
+    }
+
+    /// Fecha as Configurações e devolve o foco ao app.
+    pub(super) fn close_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.settings = None;
+        window.focus(&self.focus, cx);
+        cx.notify();
+    }
+
+    /// O véu escuro e o painel no meio; clique no véu fecha.
+    pub(super) fn settings_overlay(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let (view, _) = self.settings.as_ref()?;
+        Some(
+            div()
+                .id("settings-backdrop")
+                .absolute()
+                .size_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(self.corner))
+                .bg(theme::color(super::confirm::scrim(theme::is_light())))
+                // no-pointer: clicking outside the panel only closes it.
+                .on_click(cx.listener(|this, _, window, cx| this.close_settings(window, cx)))
+                .child(
+                    div()
+                        .id("settings-panel")
+                        // no-pointer: only keeps the click inside the panel.
+                        .on_click(|_, _, cx| cx.stop_propagation())
+                        .child(view.clone()),
+                )
+                .into_any_element(),
+        )
     }
 
     /// O ⚙ do rodapé: abre as Configurações; com aviso no `config.toml`
@@ -195,7 +230,7 @@ impl Root {
         let problems = self.live.read(cx).store().problem_count();
         super::chrome::svg_button("settings", super::chrome::icon::GEAR)
             .relative()
-            .on_press(cx.listener(|this, _, _, cx| this.open_settings(cx)))
+            .on_press(cx.listener(|this, _, window, cx| this.open_settings(window, cx)))
             .when(problems > 0, |d| {
                 d.child(
                     div()

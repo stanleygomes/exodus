@@ -194,13 +194,10 @@ impl Root {
                         shoot(cx, name).await;
                         continue;
                     }
-                    Step::Target(settings) => {
-                        target = this
-                            .update(cx, |r, _| r.settings_win.map(Into::into))
-                            .ok()
-                            .flatten()
-                            .filter(|_| settings)
-                            .unwrap_or(main);
+                    // As Configurações abrem por cima da janela principal:
+                    // a captura é sempre dela.
+                    Step::Target(_) => {
+                        target = main;
                         continue;
                     }
                     _ => {}
@@ -244,7 +241,7 @@ fn run_step(
             }
         }
         Step::Open(path) => r.open_editor(path.clone(), None, None, window, cx),
-        Step::Settings => r.open_settings(cx),
+        Step::Settings => r.open_settings(window, cx),
         _ => {}
     });
 }

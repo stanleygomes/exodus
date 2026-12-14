@@ -124,7 +124,8 @@ pub struct Root {
     /// O config ao vivo (`settings_link`).
     live: gpui::Entity<LiveConfig>,
     settings_subs: Vec<Subscription>,
-    settings_win: Option<gpui::WindowHandle<SettingsWindow>>,
+    /// As Configurações abertas por cima (e a escuta do fechar).
+    settings: Option<(gpui::Entity<SettingsWindow>, gpui::Subscription)>,
     /// Trava de suspensão.
     power: crate::power::Power,
     /// Família detectada para a fonte "monospace" do config.
@@ -193,7 +194,7 @@ impl Root {
             font,
             live,
             settings_subs: Vec::new(),
-            settings_win: None,
+            settings: None,
             power: crate::power::Power::default(),
             zoom: 0.0,
             editors: editors::EditorSlot::load(),
@@ -314,7 +315,8 @@ impl Render for Root {
             .child(main)
             .when(self.menu, |d| d.child(self.sort_menu(cx)))
             .when(self.search.is_some(), |d| d.child(self.search_panel(cx)))
-            .when(self.confirm.is_some(), |d| d.child(self.confirm_panel(cx)));
+            .when(self.confirm.is_some(), |d| d.child(self.confirm_panel(cx)))
+            .children(self.settings_overlay(cx));
         outer.child(content).children(chrome::resize_edges(window))
     }
 }

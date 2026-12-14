@@ -23,8 +23,10 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.confirm.is_some() {
-            return; // o diálogo responde (Enter/Esc) e engole o resto
+        if self.confirm.is_some() || self.settings.is_some() {
+            // O diálogo ou as Configurações respondem (Esc, Ctrl+W fecha
+            // o painel, não a aba de trás).
+            return;
         }
         let alt_screen = self
             .active_view()
@@ -71,7 +73,7 @@ impl Root {
             Action::SidebarToggle => self.sidebar = !self.sidebar,
             Action::PanelToggle => self.toggle_panel(window, cx),
             Action::AgentNextWaiting => self.next_waiting(),
-            Action::Settings => self.open_settings(cx),
+            Action::Settings => self.open_settings(window, cx),
             Action::FontBigger => self.zoom_font(Some(1.0), cx),
             Action::FontSmaller => self.zoom_font(Some(-1.0), cx),
             Action::FontReset => self.zoom_font(None, cx),

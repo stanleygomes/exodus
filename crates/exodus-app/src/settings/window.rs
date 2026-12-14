@@ -1,14 +1,16 @@
-//! A janela de Configurações (DESIGN.md "Configurações", layout do Mac):
-//! janela própria, categorias à esquerda, conteúdo em cartões à direita.
+//! As Configurações (DESIGN.md "Configurações", layout do Mac): painel
+//! por cima da janela principal, com véu escuro atrás (dono, 2026-12-14:
+//! a janela própria se misturava com o app atrás, sem contraste);
+//! categorias à esquerda, conteúdo em cartões à direita.
 //! Cada controle vira um [`Edit`] aplicado na [`LiveConfig`], que grava
 //! pelo vigia; a casca recebe o evento e aplica na hora.
 
 use crate::press::Press;
 use gpui::{
-    AnyElement, App, AppContext, Bounds, ClickEvent, Context, ElementId, Entity, FocusHandle,
-    InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Render,
-    StatefulInteractiveElement, Styled, Subscription, Task, TitlebarOptions, Window, WindowBounds,
-    WindowDecorations, WindowHandle, WindowOptions, div, prelude::FluentBuilder, px, size,
+    AnyElement, AppContext, ClickEvent, Context, ElementId, Entity, EventEmitter, FocusHandle,
+    Focusable, InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Render,
+    StatefulInteractiveElement, Styled, Subscription, Window, div, prelude::FluentBuilder, px,
+    relative,
 };
 
 use super::edit::{Edit, apply};
@@ -16,7 +18,7 @@ use super::host_form::HostForm;
 use super::hosts::HostDirectory;
 use super::live::LiveConfig;
 use super::widgets::OnClick;
-use crate::app::chrome::{self, Side};
+use crate::app::chrome;
 use crate::app::theme::{self, HOVER, SELECTED, TEXT, TEXT_DIM, UI_FONT, WINDOW_BG};
 
 mod appearance;
@@ -127,9 +129,30 @@ pub struct SettingsWindow {
 
 const SIDE_W: f32 = 200.0;
 const TOP_H: f32 = 44.0;
+/// Tamanho do painel (encolhe com a janela, até 92%/90%).
+const PANEL_W: f32 = 780.0;
+const PANEL_H: f32 = 560.0;
+/// Raio do painel.
+const RADIUS: f32 = 14.0;
+
+/// Pede para fechar as Configurações (Esc, Ctrl+W, o ×, clique fora).
+pub struct CloseSettings;
+
+impl EventEmitter<CloseSettings> for SettingsWindow {}
+
+impl Focusable for SettingsWindow {
+    fn focus_handle(&self, _: &gpui::App) -> FocusHandle {
+        self.focus.clone()
+    }
+}
 
 impl SettingsWindow {
-    fn new(live: Entity<LiveConfig>, hosts: Entity<HostDirectory>, cx: &mut Context<Self>) -> Self {
+    /// O painel, para a janela principal mostrar por cima.
+    pub fn new(
+        live: Entity<LiveConfig>,
+        hosts: Entity<HostDirectory>,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let sub = cx.observe(&live, |_, _, cx| cx.notify());
         let host_sub = cx.observe(&hosts, Self::hosts_changed);
         let fonts = cx.background_spawn(async { pages::mono_families() });
@@ -174,16 +197,16 @@ impl SettingsWindow {
         cx.notify();
     }
 
-    fn on_key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+    fn on_key(&mut self, e: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
         let k = &e.keystroke;
         let plain = !(k.modifiers.control || k.modifiers.alt || k.modifiers.platform);
         if self.page == Page::Hosts && self.form.is_some() {
             return self.form_key(e, cx);
         }
         match k.key.as_str() {
-            "escape" if self.query.is_empty() => window.remove_window(),
+            "escape" if self.query.is_empty() => cx.emit(CloseSettings),
             "escape" => self.query.clear(),
-            "w" if k.modifiers.control => window.remove_window(),
+            "w" if k.modifiers.control => cx.emit(CloseSettings),
             _ if self.page != Page::Shortcuts => return,
             "backspace" => {
                 self.query.pop();
@@ -248,18 +271,27 @@ impl SettingsWindow {
             .child(t!("settings.open_config"))
     }
 
-    fn top_bar(&self, side: Side, window: &Window, cx: &App) -> gpui::Div {
-        let buttons = chrome::window_buttons(side, window, cx);
-        chrome::draggable(
-            div()
-                .h(px(TOP_H))
-                .flex_none()
-                .flex()
-                .flex_row()
-                .items_center(),
-        )
-        .when(side == Side::Right, |d| d.child(div().flex_1()))
-        .children(buttons)
+    /// Faixa do topo do conteúdo: o título da página e o ×.
+    fn top_bar(&self, cx: &mut Context<Self>) -> gpui::Div {
+        div()
+            .h(px(TOP_H))
+            .flex_none()
+            .flex()
+            .flex_row()
+            .items_center()
+            .pl(px(24.0))
+            .pr(px(10.0))
+            .child(
+                div()
+                    .flex_1()
+                    .text_size(px(15.0))
+                    .font_weight(gpui::FontWeight::SEMIBOLD)
+                    .child(self.page.title()),
+            )
+            .child(
+                chrome::svg_button("settings-close", chrome::icon::CLOSE)
+                    .on_press(cx.listener(|_, _, _, cx| cx.emit(CloseSettings))),
+            )
     }
 }
 
@@ -267,15 +299,14 @@ impl SettingsWindow {
 pub(crate) const WARN: u32 = 0xf5_9e0bff;
 
 impl Render for SettingsWindow {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let (outer, inner, corner) = chrome::window_frame(window);
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let side = div()
             .w(px(SIDE_W))
             .h_full()
             .flex_none()
             .flex()
             .flex_col()
-            .child(self.top_bar(Side::Left, window, cx))
+            .child(div().h(px(TOP_H)).flex_none())
             .child(self.nav(cx))
             .child(div().flex_1())
             .child(self.footer(cx));
@@ -287,17 +318,7 @@ impl Render for SettingsWindow {
             .flex()
             .flex_col()
             .bg(theme::solid(theme::CARD_BG))
-            .rounded_r(px(corner))
-            .child(
-                self.top_bar(Side::Right, window, cx).child(
-                    div()
-                        .absolute()
-                        .left(px(24.0))
-                        .text_size(px(15.0))
-                        .font_weight(gpui::FontWeight::SEMIBOLD)
-                        .child(self.page.title()),
-                ),
-            )
+            .child(self.top_bar(cx))
             .child(
                 div()
                     .id("settings-body")
@@ -308,10 +329,25 @@ impl Render for SettingsWindow {
                     .pb(px(24.0))
                     .child(body),
             );
-        let content = inner
+        div()
             .id("settings")
+            .w(px(PANEL_W))
+            .max_w(relative(0.92))
+            .h(px(PANEL_H))
+            .max_h(relative(0.9))
             .flex()
             .flex_row()
+            .rounded(px(RADIUS))
+            .overflow_hidden()
+            .border_1()
+            .border_color(theme::color(theme::FLOAT_BORDER))
+            .shadow(vec![gpui::BoxShadow {
+                color: gpui::hsla(0.0, 0.0, 0.0, 0.45),
+                offset: gpui::point(px(0.0), px(12.0)),
+                blur_radius: px(40.0),
+                spread_radius: px(0.0),
+                inset: false,
+            }])
             .bg(theme::solid(WINDOW_BG))
             .font_family(UI_FONT)
             .text_size(px(13.0))
@@ -319,43 +355,6 @@ impl Render for SettingsWindow {
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::on_key))
             .child(side)
-            .child(main);
-        outer.child(content).children(chrome::resize_edges(window))
+            .child(main)
     }
-}
-
-/// Traz a janela aberta para a frente; `false` se ela já fechou.
-pub fn raise(handle: WindowHandle<SettingsWindow>, cx: &mut App) -> bool {
-    handle
-        .update(cx, |_, window, _| window.activate_window())
-        .is_ok()
-}
-
-/// Abre a janela; a tarefa devolve o handle (para não abrir duas).
-pub fn open(
-    live: Entity<LiveConfig>,
-    hosts: Entity<HostDirectory>,
-    cx: &mut App,
-) -> Task<anyhow::Result<WindowHandle<SettingsWindow>>> {
-    let options = WindowOptions {
-        window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
-            None,
-            size(px(780.0), px(560.0)),
-            cx,
-        ))),
-        titlebar: Some(TitlebarOptions {
-            title: Some(t!("settings.window_title").into()),
-            ..Default::default()
-        }),
-        app_id: Some("dev.exodus.Exodus".into()),
-        window_decorations: Some(WindowDecorations::Client),
-        window_min_size: Some(size(px(600.0), px(400.0))),
-        ..Default::default()
-    };
-    cx.open_window(options, move |window, cx| {
-        let view = cx.new(|cx| SettingsWindow::new(live, hosts, cx));
-        let focus = view.read(cx).focus.clone();
-        window.focus(&focus, cx);
-        view
-    })
 }

@@ -455,7 +455,6 @@ session = "session {label}"
 not_saved = "not saved: {error}"
 open_config = "Open config.toml"
 warnings_title = "config.toml warnings (everything else still applies)"
-window_title = "Settings — Exodus"
 
 [settings.about]
 code = "Source Code"

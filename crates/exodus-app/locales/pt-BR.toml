@@ -455,7 +455,6 @@ session = "sessão {label}"
 not_saved = "não gravado: {error}"
 open_config = "Abrir config.toml"
 warnings_title = "Avisos do config.toml (o resto vale normalmente)"
-window_title = "Configurações — Exodus"
 
 [settings.about]
 code = "Código"

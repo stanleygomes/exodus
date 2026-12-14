@@ -405,8 +405,10 @@ credenciais, gitleaks).
 
 ## Configurações (ref: `mac/IMG_8019`, `ios/*`)
 
-Layout macOS: **janela própria com lista de categorias à esquerda e conteúdo à
-direita**, conteúdo em cartões agrupados (estilo iOS). Categorias v1: Hosts,
+Layout macOS: **painel por cima da janela principal** (dono, 2026-12-14: a
+janela própria tinha o mesmo fundo do app e sumia atrás; agora véu escuro
+atrás, borda clara e sombra larga; Esc, Ctrl+W, × ou clique no véu fecham),
+**lista de categorias à esquerda e conteúdo à direita**, conteúdo em cartões agrupados (estilo iOS). Categorias v1: Hosts,
 Aparência, Terminal, Notificações, Atalhos, Sobre. Detalhe em PLAN.md §7.1.
 
 ## Idioma (2026-12-13)
