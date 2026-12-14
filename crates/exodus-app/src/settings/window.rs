@@ -315,23 +315,10 @@ impl SettingsWindow {
             .child(self.footer(cx))
     }
 
-    /// Faixa do topo do conteúdo: o título da página.
+    /// Faixa do topo do conteúdo, vazia: sem título (dono, 2026-12-14:
+    /// a página já está marcada na lista à esquerda).
     fn top_bar(&self) -> gpui::Div {
-        div()
-            .h(px(TOP_H))
-            .flex_none()
-            .flex()
-            .flex_row()
-            .items_center()
-            .pl(px(24.0))
-            .pr(px(10.0))
-            .child(
-                div()
-                    .flex_1()
-                    .text_size(px(15.0))
-                    .font_weight(gpui::FontWeight::SEMIBOLD)
-                    .child(self.page.title()),
-            )
+        div().h(px(TOP_H)).flex_none()
     }
 }
 
