@@ -16,7 +16,9 @@ Seguir o **espírito** (layout, ritmo, sobriedade), desenhado por nós: nada de 
   linha da aba na lateral.
 - **Barra de título própria** (client-side decorations): botões de janela na
   posição do `button-layout` do GNOME (hoje à direita), desenhados no estilo do
-  app; ícones: recolher lateral, `+` nova aba. Sem tecla Command: atalhos em
+  app; ícone de recolher lateral (o `+` do topo saiu em 2026-12-14: criava
+  aba só na máquina local; agora cada host e cada sessão têm o seu). Sem
+  tecla Command: atalhos em
   Ctrl+Shift (PLAN.md §9).
 - **Botão do painel** (dono, 2026-12-13): à direita, antes dos botões da
   janela, nos dois modos da barra: ícone "sidebar right" (SVG nosso, mesmo
@@ -189,7 +191,8 @@ busca (`path_text.rs`). Num agente com título, o título no lugar do caminho.
 O rótulo automático do Rex (`Window 698ce153`) nunca aparece: vale o nome do
 agente, do processo ou do shell. Cabeçalho da sessão: nome apagado + `+` (nova
 aba) + `⌄` (recolher), os dois **só no hover** (recolhida, o `›` fica). Cabeçalho
-do host: ícone (notebook/servidor) + nome em destaque. Ícones da casca são SVG
+do host: ícone (notebook/servidor) + nome em destaque + `+` (nova sessão
+naquele host, só no hover e só com conexão; dono, 2026-12-14). Ícones da casca são SVG
 nossos (traço de 1,5 px, grade de 16), nunca glifo de fonte.
 
 ### Qual ícone (prioridade, o primeiro que casar vence)
@@ -248,7 +251,7 @@ nossos (traço de 1,5 px, grade de 16), nunca glifo de fonte.
 
 ### Topo e rodapé da lateral
 
-**Topo** (dono, 2026-12-13): abaixo da barra (recolher lateral, `+`) e acima
+**Topo** (dono, 2026-12-13): abaixo da barra (recolher lateral) e acima
 dos hosts, o **campo de busca** no estilo do macOS: fundo sutil, cantos
 arredondados, 28 px de altura, lupa, "Buscar" e o atalho (Ctrl+Shift+K)
 discreto à direita. Clicar abre a busca global (o modal); o campo não guarda

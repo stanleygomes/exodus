@@ -54,9 +54,7 @@ impl Root {
                 .items_center()
                 .px(px(8.0))
                 .children(chrome::window_buttons(Side::Left, window, cx))
-                .child(self.sidebar_toggle(cx))
-                .child(div().flex_1())
-                .child(self.plus_button("side-plus", cx)),
+                .child(self.sidebar_toggle(cx)),
         );
         let hosts: Vec<AnyElement> = (0..self.ws.hosts.len())
             .map(|i| self.host_block(i, cx))
@@ -116,6 +114,7 @@ impl Root {
             )
             .children(self.host_attention(host))
             .children(super::host_status::status_tag(&host.status))
+            .children(self.host_plus(host, &group, cx))
             .child(
                 chrome::small_svg_button(format!("host-fold:{}", host.id), chevron(host.collapsed))
                     .when(!host.collapsed, |d| {
@@ -342,4 +341,28 @@ fn close_button(
     let button = chrome::small_svg_button(format!("tab-close:{window}"), chrome::icon::CLOSE);
     chrome::show_on_hover(button, group)
         .on_press(cx.listener(move |this, _, _, cx| this.close_tab(&key, cx)))
+}
+
+impl Root {
+    /// `+` do host (no hover): sessão nova naquele host. Só com conexão.
+    fn host_plus(
+        &self,
+        host: &Host,
+        group: &SharedString,
+        cx: &mut Context<Self>,
+    ) -> Option<impl IntoElement + use<>> {
+        self.control(&host.id)?;
+        let id = host.id.clone();
+        let n = host.sessions.len() + 1;
+        let button = chrome::small_svg_button(format!("host-new:{}", host.id), chrome::icon::PLUS)
+            .invisible()
+            .group_hover(group.clone(), |st| st.visible())
+            .tooltip(super::history_tip::text(t!("action.session_new")))
+            .on_press(cx.listener(move |this, _, _, cx| {
+                cx.stop_propagation();
+                let label = t!("sidebar.new_session_name", n = n);
+                this.create_session(&id, &label, cx);
+            }));
+        Some(button)
+    }
 }
