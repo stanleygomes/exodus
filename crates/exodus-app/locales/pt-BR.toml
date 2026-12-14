@@ -453,19 +453,13 @@ session = "sessão {label}"
 
 [settings]
 not_saved = "não gravado: {error}"
-open_config = "Abrir config.toml"
 warnings_title = "Avisos do config.toml (o resto vale normalmente)"
 
 [settings.about]
 code = "Código"
 license = "Licença"
 open = "Abrir"
-section_files = "Arquivos"
-settings = "Configurações"
-settings_hint = "só o que difere do padrão"
 tagline = "Client Linux independente do Rex Personal Server."
-themes = "Temas"
-themes_hint = "~/.config/exodus/themes/ (formato do Ghostty)"
 version_line = "Versão {version} ({commit})"
 
 [settings.appearance]
@@ -586,7 +580,16 @@ only_unfocused_hint = "o agente esperando resposta avisa sempre"
 section = "Notificações nativas"
 sound = "Som"
 
+[settings.files]
+config = "Configurações"
+folder = "Pasta de configuração"
+hint = "O config.toml guarda só o que difere do padrão. Temas no formato do Ghostty vão na pasta de temas."
+open = "Abrir"
+open_folder = "Abrir pasta"
+themes = "Temas"
+
 [settings.page]
+files = "Arquivos"
 language = "Idioma"
 about = "Sobre"
 appearance = "Aparência"

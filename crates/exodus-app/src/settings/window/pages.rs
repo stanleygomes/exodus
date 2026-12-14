@@ -22,6 +22,7 @@ impl SettingsWindow {
             Page::Power => self.power_page(cx),
             Page::Notifications => self.notifications_page(cx),
             Page::Shortcuts => self.shortcuts_page(cx),
+            Page::Files => self.files_page(cx),
             Page::About => self.about_page(cx),
         };
         div()

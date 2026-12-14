@@ -21,6 +21,7 @@ use super::widgets::OnClick;
 use crate::app::theme::{self, HOVER, SELECTED, TEXT, TEXT_DIM, UI_FONT, WINDOW_BG};
 
 mod appearance;
+mod files;
 mod general;
 mod hosts_page;
 mod import_page;
@@ -49,13 +50,15 @@ pub enum Page {
     Notifications,
     /// Atalhos.
     Shortcuts,
+    /// Arquivos.
+    Files,
     /// Sobre.
     About,
 }
 
 impl Page {
     /// Todas, na ordem.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::Hosts,
         Self::Appearance,
         Self::Language,
@@ -64,6 +67,7 @@ impl Page {
         Self::Power,
         Self::Notifications,
         Self::Shortcuts,
+        Self::Files,
         Self::About,
     ];
 
@@ -79,6 +83,7 @@ impl Page {
             Self::Power => t!("settings.page.power"),
             Self::Notifications => t!("settings.page.notifications"),
             Self::Shortcuts => t!("settings.page.shortcuts"),
+            Self::Files => t!("settings.page.files"),
             Self::About => t!("settings.page.about"),
         }
     }
@@ -99,6 +104,7 @@ impl Page {
             Self::Power => ui!("power"),
             Self::Notifications => ui!("notifications"),
             Self::Shortcuts => ui!("shortcuts"),
+            Self::Files => ui!("files"),
             Self::About => ui!("about"),
         }
     }
@@ -270,25 +276,6 @@ impl SettingsWindow {
         list
     }
 
-    /// Rodapé da lista: t!("settings.open_config") numa aba do editor.
-    fn footer(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        div()
-            .id("open-config")
-            .m(px(8.0))
-            .h(px(28.0))
-            .px(px(10.0))
-            .flex()
-            .items_center()
-            .rounded(px(theme::PILL_RADIUS))
-            .text_size(px(12.0))
-            .text_color(theme::color(TEXT_DIM))
-            .hover(|s| s.bg(theme::color(HOVER)))
-            .on_press(cx.listener(|this, _, _, cx| {
-                this.live.update(cx, LiveConfig::open_config_file);
-            }))
-            .child(t!("settings.open_config"))
-    }
-
     /// Coluna da esquerda: fechar, categorias e o config.toml.
     fn side(&self, window: &mut Window, cx: &mut Context<Self>) -> gpui::Div {
         let on_close = cx.listener(|_, _, _, cx| cx.emit(CloseSettings));
@@ -311,8 +298,6 @@ impl SettingsWindow {
                     .child(close),
             )
             .child(self.nav(cx))
-            .child(div().flex_1())
-            .child(self.footer(cx))
     }
 
     /// Faixa do topo do conteúdo, vazia: sem título (dono, 2026-12-14:

@@ -453,19 +453,13 @@ session = "session {label}"
 
 [settings]
 not_saved = "not saved: {error}"
-open_config = "Open config.toml"
 warnings_title = "config.toml warnings (everything else still applies)"
 
 [settings.about]
 code = "Source Code"
 license = "License"
 open = "Open"
-section_files = "Files"
-settings = "Settings"
-settings_hint = "only what differs from the defaults"
 tagline = "Independent Linux client for Rex Personal Server."
-themes = "Themes"
-themes_hint = "~/.config/exodus/themes/ (Ghostty format)"
 version_line = "Version {version} ({commit})"
 
 [settings.appearance]
@@ -586,7 +580,16 @@ only_unfocused_hint = "an agent waiting for you always notifies"
 section = "Desktop Notifications"
 sound = "Sound"
 
+[settings.files]
+config = "Settings"
+folder = "Configuration Folder"
+hint = "config.toml keeps only what differs from the defaults. Themes in Ghostty format go in the themes folder."
+open = "Open"
+open_folder = "Open Folder"
+themes = "Themes"
+
 [settings.page]
+files = "Files"
 language = "Language"
 about = "About"
 appearance = "Appearance"
