@@ -21,6 +21,9 @@ iPhone): abrir/fechar/digitar aparece em todos.
    por enquanto, sem config gigante, sem bloat.
 4. **Compatível com o Rex Server.** O servidor é dono dos terminais; o client é uma
    vista. Logo, **depende do rex server** (decidido: sincronia exige isso).
+   Sem server rodando na máquina, o Exodus sobe um sozinho (`rex server
+   start`, modo invisível; dono, 2026-12-14). As formas de conectar estão
+   no README (§ Ways to connect).
 
 ## 3. Decisões tomadas
 

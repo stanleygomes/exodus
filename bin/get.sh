@@ -86,6 +86,6 @@ case ":$PATH:" in
   *) warn "$prefix/bin is not in your PATH: open it from the app menu, or add it to PATH" ;;
 esac
 if ((!rex_ok)); then
-  warn "Rex is installed but its server is not running: run 'rex server install'"
+  say "Rex server not running: Exodus starts one on first launch ('rex server install' keeps it up from boot)"
 fi
 say "Open \"Exodus\" from the app menu, or run: exodus"
