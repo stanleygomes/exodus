@@ -9,7 +9,7 @@ use gpui::{
     prelude::FluentBuilder, px,
 };
 
-use super::theme::{self, HOVER, TEXT};
+use super::theme::{self, BORDER, HOVER, TEXT};
 
 /// Sombra em volta da janela solta (decoração própria): a superfície é
 /// maior que a janela e essa faixa transparente também redimensiona.
@@ -49,14 +49,20 @@ pub(crate) fn window_frame(window: &mut Window) -> (Div, Div, f32) {
             };
             window.set_client_inset(px(inset));
             window.set_client_corner_radii(Corners::all(px(radius)));
+            // A sombra cabe inteira na faixa (desfoque + deslocamento <
+            // SHADOW): passando, a superfície cortava e ficava uma linha
+            // dura em volta da janela (dono, 2026-12-14). A borda fina
+            // marca a beira sobre fundo escuro, como no Mac.
             let inner = inner.rounded(px(radius)).when(free, |d| {
                 d.shadow(vec![BoxShadow {
-                    color: hsla(0.0, 0.0, 0.0, 0.35),
-                    offset: point(px(0.0), px(2.0)),
-                    blur_radius: px(SHADOW - 2.0),
+                    color: hsla(0.0, 0.0, 0.0, 0.28),
+                    offset: point(px(0.0), px(1.0)),
+                    blur_radius: px(SHADOW - 5.0),
                     spread_radius: px(0.0),
                     inset: false,
                 }])
+                .border_1()
+                .border_color(theme::color(BORDER))
             });
             (outer.p(px(inset)), inner, radius)
         }
