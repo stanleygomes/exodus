@@ -246,8 +246,9 @@ impl Root {
         fresh
     }
 
-    /// Abre o Git com o repositório do painel `block` da aba `key` (o
-    /// clique no chip do cabeçalho).
+    /// O clique no chip do cabeçalho do painel `block` da aba `key`:
+    /// abre o Git com o repositório dele; se o Git já mostra esse painel,
+    /// fecha (é um liga/desliga; dono, 2026-12-14).
     pub(super) fn open_git_for(
         &mut self,
         key: &TabKey,
@@ -255,6 +256,16 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let showing = self.panel.open
+            && self.panel_shows_git(cx)
+            && self
+                .panel
+                .git_source
+                .as_ref()
+                .is_some_and(|(k, b)| k == key && b.as_ref().is_none_or(|b| b == block));
+        if showing {
+            return self.toggle_panel(window, cx);
+        }
         self.click_pane(key, block, cx);
         let view = self.ensure_panel(cx);
         self.panel.open = true;
