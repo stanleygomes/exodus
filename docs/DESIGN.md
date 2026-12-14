@@ -250,7 +250,8 @@ nossos (traço de 1,5 px, grade de 16), nunca glifo de fonte.
 dos hosts, o **campo de busca** no estilo do macOS: fundo sutil, cantos
 arredondados, 28 px de altura, lupa, "Buscar" e o atalho (Ctrl+Shift+K)
 discreto à direita. Clicar abre a busca global (o modal); o campo não guarda
-texto. Depois dele, o "N precisam de você".
+texto, então é um botão: cursor de mãozinha, não o I (dono, 2026-12-14).
+Depois dele, o "N precisam de você".
 
 **Rodapé:** configurações à esquerda; à direita reabrir aba fechada (quando
 há) e `≡` (ordenação de sessões e abas). A lupa saiu daqui (o campo do topo

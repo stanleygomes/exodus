@@ -1,12 +1,10 @@
 //! O campo de busca no topo da lateral (DESIGN.md "Topo da lateral"), no
 //! estilo do campo de busca do macOS: lupa, t!("sidebar.search") e o atalho discreto
 //! à direita. Não guarda texto: clicar abre a busca global (o modal), que
-//! é onde se digita.
+//! é onde se digita; por isso o cursor é a mãozinha, não o I.
 
-use gpui::{
-    Context, CursorStyle, Div, InteractiveElement, ParentElement, Stateful,
-    StatefulInteractiveElement, Styled, div, px, svg,
-};
+use crate::press::Press;
+use gpui::{Context, Div, InteractiveElement, ParentElement, Stateful, Styled, div, px, svg};
 
 use super::Root;
 use super::chrome::icon::SEARCH;
@@ -40,9 +38,9 @@ impl Root {
             .hover(|s| s.bg(theme::color(HOVER)))
             .text_size(px(13.0))
             .text_color(theme::color(TEXT_DIM))
-            .cursor(CursorStyle::IBeam)
-            // no-pointer: it is a text field, so it shows the text cursor.
-            .on_click(cx.listener(|this, _, window, cx| {
+            // Parece campo, mas é um botão que abre o modal (dono,
+            // 2026-12-14): mãozinha, não o I.
+            .on_press(cx.listener(|this, _, window, cx| {
                 if this.search.is_none() {
                     this.toggle_search(window, cx);
                 }
