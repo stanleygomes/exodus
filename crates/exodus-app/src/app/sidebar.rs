@@ -286,14 +286,7 @@ impl Root {
             .when(!tab.panes.is_empty(), |d| {
                 self.pane_controls(d, &tab.window, &key, &group, cx)
             })
-            .child(
-                // Só com o mouse em cima, no lugar das marcas de estado
-                // (não reserva espaço quando some).
-                chrome::small_svg_button(format!("tab-close:{}", tab.window), chrome::icon::CLOSE)
-                    .hidden()
-                    .group_hover(group.clone(), |st| st.flex())
-                    .on_press(cx.listener(move |this, _, _, cx| this.close_tab(&k2, cx))),
-            )
+            .child(close_button(&tab.window, k2, group, cx))
             .into_any_element()
     }
 
@@ -331,4 +324,17 @@ const fn chevron(collapsed: bool) -> &'static [u8] {
     } else {
         chrome::icon::CHEVRON_DOWN
     }
+}
+
+/// O × da linha: só com o mouse em cima, no lugar das marcas de estado
+/// (não reserva espaço quando some).
+fn close_button(
+    window: &exodus_proto::WindowId,
+    key: TabKey,
+    group: SharedString,
+    cx: &mut Context<Root>,
+) -> impl IntoElement {
+    let button = chrome::small_svg_button(format!("tab-close:{window}"), chrome::icon::CLOSE);
+    chrome::show_on_hover(button, group)
+        .on_press(cx.listener(move |this, _, _, cx| this.close_tab(&key, cx)))
 }

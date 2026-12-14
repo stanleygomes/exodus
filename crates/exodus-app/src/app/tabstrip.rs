@@ -156,14 +156,14 @@ impl Root {
 /// As marcas de estado (`•••`, selo de espera…); somem no hover, onde
 /// entra o ×.
 fn marks(tab: &Tab, now: i64, group: SharedString) -> impl IntoElement {
-    div()
+    let marks = div()
         .flex_none()
         .flex()
         .flex_row()
         .items_center()
         .gap(px(6.0))
-        .group_hover(group, |st| st.hidden())
-        .children(rows::state_marks(tab, now))
+        .children(rows::state_marks(tab, now));
+    chrome::hide_on_hover(marks, group)
 }
 
 /// O × do hover (as mesmas regras e confirmação da lateral).
@@ -173,13 +173,12 @@ fn close_button(
     group: SharedString,
     cx: &mut Context<Root>,
 ) -> impl IntoElement {
-    chrome::small_svg_button(format!("pill-close:{}", tab.window), chrome::icon::CLOSE)
-        .hidden()
-        .group_hover(group, |st| st.flex())
-        .on_press(cx.listener(move |this, _, _, cx| {
-            cx.stop_propagation();
-            this.close_tab(&key, cx);
-        }))
+    let button =
+        chrome::small_svg_button(format!("pill-close:{}", tab.window), chrome::icon::CLOSE);
+    chrome::show_on_hover(button, group).on_press(cx.listener(move |this, _, _, cx| {
+        cx.stop_propagation();
+        this.close_tab(&key, cx);
+    }))
 }
 
 /// Nome e, apagado, o caminho (sem caminho quando o nome é o título).

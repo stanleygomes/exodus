@@ -12,7 +12,7 @@ use gpui::{
 };
 
 use super::badge::sized_badge;
-use super::chrome::{icon, small_svg_button};
+use super::chrome::{icon, show_on_hover, small_svg_button};
 use super::menu::float_panel;
 use super::theme::{self, HOVER, TEXT_DIM};
 use super::{Root, TabKey};
@@ -168,13 +168,13 @@ impl Root {
                 cx.stop_propagation();
                 this.toggle_pane_menu(k1.clone(), e.position(), cx);
             }));
-        let more = small_svg_button(format!("tab-panes-more:{window}"), icon::CHEVRON_DOWN)
-            .hidden()
-            .group_hover(group.clone(), |st| st.flex())
-            .on_press(cx.listener(move |this, e: &ClickEvent, _, cx| {
+        let more = small_svg_button(format!("tab-panes-more:{window}"), icon::CHEVRON_DOWN);
+        let more = show_on_hover(more, group.clone()).on_press(cx.listener(
+            move |this, e: &ClickEvent, _, cx| {
                 cx.stop_propagation();
                 this.toggle_pane_menu(k2.clone(), e.position(), cx);
-            }));
+            },
+        ));
         row.relative().child(hit).child(more)
     }
 }

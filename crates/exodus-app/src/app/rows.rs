@@ -3,8 +3,8 @@
 //! cabeçalho da sessão e o do host.
 
 use gpui::{
-    Div, FontWeight, InteractiveElement, IntoElement, ParentElement, Render, SharedString, Styled,
-    div, prelude::FluentBuilder, px,
+    Div, FontWeight, IntoElement, ParentElement, Render, SharedString, Styled, div,
+    prelude::FluentBuilder, px,
 };
 
 use exodus_core::agents::BlockKind;
@@ -151,8 +151,8 @@ pub(super) fn tab_line(tab: &Tab, now_ms: i64, hover_group: SharedString) -> Div
         .flex_row()
         .items_center()
         .gap(px(6.0))
-        .group_hover(hover_group, |st| st.hidden())
         .children(state_marks(tab, now_ms));
+    let marks = super::chrome::hide_on_hover(marks, hover_group);
     let first = div()
         .min_w_0()
         .flex()

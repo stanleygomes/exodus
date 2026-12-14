@@ -148,10 +148,6 @@ pub fn label(text: impl Into<SharedString>) -> Div {
 /// Botões que só aparecem com o mouse sobre a linha do grupo `group`
 /// (escondidos não ocupam lugar: o texto da linha usa a largura toda).
 pub fn hover_actions(group: SharedString, children: Vec<gpui::AnyElement>) -> Div {
-    div()
-        .hidden()
-        .flex_none()
-        .gap(px(2.0))
-        .group_hover(group, |s| s.flex())
-        .children(children)
+    let row = div().flex().flex_none().gap(px(2.0)).children(children);
+    crate::app::chrome::show_on_hover(row, group)
 }

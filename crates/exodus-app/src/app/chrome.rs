@@ -195,6 +195,34 @@ pub(crate) mod icon {
     pub(crate) const PROMPT: &[u8] = ui!("prompt");
 }
 
+/// Largura que não limita nada (o "livre" de [`show_on_hover`]).
+const UNBOUNDED: f32 = 10_000.0;
+
+/// `el` só aparece com o mouse sobre o grupo `group` e, escondido, não
+/// ocupa lugar. Nunca `hidden()` ↔ `flex()` para isso: no GPUI 0.3 o
+/// hover pode mudar entre o prepaint e o paint do mesmo quadro (a linha
+/// some debaixo do mouse), e o `display` trocado no meio faz pintar filho
+/// que não passou pelo prepaint: o app cai ("must call prepaint before
+/// paint"). Aqui só a largura máxima muda; os filhos sempre passam pelos
+/// dois. `tests/hover_display.rs` reprova o padrão antigo.
+pub(crate) fn show_on_hover<E>(el: E, group: impl Into<SharedString>) -> E
+where
+    E: InteractiveElement + Styled,
+{
+    el.overflow_hidden()
+        .max_w(px(0.0))
+        .group_hover(group, |s| s.max_w(px(UNBOUNDED)))
+}
+
+/// O contrário de [`show_on_hover`]: some com o mouse sobre o grupo.
+pub(crate) fn hide_on_hover<E>(el: E, group: impl Into<SharedString>) -> E
+where
+    E: InteractiveElement + Styled,
+{
+    el.overflow_hidden()
+        .group_hover(group, |s| s.max_w(px(0.0)))
+}
+
 /// Botão quadrado com um ícone SVG (`size` px, ícone de `glyph` px); a
 /// cor do ícone acende no hover do botão.
 pub(crate) fn svg_icon_button(
