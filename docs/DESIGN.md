@@ -139,15 +139,17 @@ intensidade da transparência.
 ## Barra lateral (ref: `mac/IMG_8016`, `IMG_8018`)
 
 - Agrupada por **host** (ícone de notebook/servidor + nome: "desktop",
-  "vps").
+  "vps"). 24 px entre um host e o seguinte.
 - Embaixo, **sessões** como rótulo pequeno (12,5 px seminegrito), cor apagada,
   minúsculo.
 - Embaixo de cada sessão, **abas** como linhas: ícone do processo + título.
   **Lista plana**, como no Rex (`mac/IMG_8017`): sem cartão em volta da sessão;
-  só a aba ativa tem o fundo arredondado. Linha de 34 px, ícone de 22 px,
-  nome em 14 px.
-- Selecionada = pílula arredondada com fundo levemente mais claro; `•••` aparece
-  no hover (menu: renomear, fechar).
+  só a aba ativa tem o fundo arredondado. Linha de 38 px (mais respiro, como
+  no Rex; dono, 2026-12-14), ícone de 22 px, nome em 14 px.
+- Selecionada = pílula bem arredondada (raio 11): no escuro, branco 11%; no
+  claro, **branca opaca com sombra suave** sobre a lateral cinza, como no Rex
+  (`ROW_SELECTED`). Ela não muda no hover. `•••` aparece no hover (menu:
+  renomear, fechar).
 - **Ponto azul no ícone** = aba com atividade/notificação não vista (bell). Some ao
   focar. É a ponte com as notificações nativas. Fica **no canto de cima à
   direita** do ícone, com anel na cor da lateral (separa do ícone e da pilha).

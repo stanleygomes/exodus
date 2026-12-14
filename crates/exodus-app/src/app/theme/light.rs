@@ -55,6 +55,11 @@ const FAINT: u32 = 0x40;
 
 /// A cor `0xRRGGBBAA` (tokens escuros) no modo claro.
 pub(super) fn resolve(rgba_hex: u32) -> u32 {
+    if rgba_hex == super::ROW_SELECTED {
+        // A aba selecionada no claro é uma pílula branca (com sombra),
+        // não um véu escuro.
+        return 0xFFFF_FFFF;
+    }
     if rgba_hex == super::FLOAT_SHINE {
         // O brilho do topo dos flutuantes continua branco (é luz, não véu).
         return SHINE;

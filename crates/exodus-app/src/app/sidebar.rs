@@ -12,7 +12,9 @@ use gpui::{
 use super::chrome::{self, Side};
 use super::drag::{Dragged, DropTarget};
 use super::rows::{self, Ghost};
-use super::theme::{self, ACCENT, HOVER, PILL_RADIUS, SELECTED, TEXT_DIM, WINDOW_BG};
+use super::theme::{
+    self, ACCENT, HOVER, PILL_RADIUS, ROW_RADIUS, ROW_SELECTED, TEXT_DIM, WINDOW_BG,
+};
 use super::{Root, SIDEBAR_W, TITLEBAR_H};
 use crate::workspace::agents::core_key;
 use crate::workspace::order::{display_name, session_order, tab_order};
@@ -131,7 +133,7 @@ impl Root {
                 .collect()
         };
         div()
-            .when(index > 0, |d| d.pt(px(12.0)))
+            .when(index > 0, |d| d.pt(px(HOST_GAP)))
             .child(header)
             .children(self.host_status_detail(host, cx))
             .children(sessions)
@@ -163,8 +165,8 @@ impl Root {
             .id(id("session", &s.id))
             .group(group.clone())
             .h(px(26.0))
-            .mt(px(10.0))
-            .mb(px(2.0))
+            .mt(px(14.0))
+            .mb(px(4.0))
             .pl(px(10.0))
             .pr(px(4.0))
             .flex()
@@ -275,16 +277,20 @@ impl Root {
         div()
             .id(id("tab", &tab.window))
             .group(group.clone())
-            .min_h(px(34.0))
-            .py(px(5.0))
+            .min_h(px(ROW_H))
+            .py(px(7.0))
             .px(px(8.0))
             .flex()
             .flex_row()
             .items_center()
             .gap(px(4.0))
-            .rounded(px(PILL_RADIUS))
-            .when(selected, |d| d.bg(theme::color(SELECTED)))
-            .hover(|st| st.bg(theme::color(HOVER)))
+            .rounded(px(ROW_RADIUS))
+            .when(selected, |d| {
+                d.bg(theme::color(ROW_SELECTED)).shadow(theme::row_shadow())
+            })
+            // A selecionada não troca de fundo no hover (no claro viraria
+            // cinza em cima da pílula branca).
+            .when(!selected, |d| d.hover(|st| st.bg(theme::color(HOVER))))
             .on_press(cx.listener(move |this, _, window, cx| this.activate(&k1, window, cx)))
             .on_drag(drag, |d, _, _, cx| cx.new(|_| Ghost(d.label.clone())))
             .drag_over::<Dragged>(highlight(target.clone(), |st| {
@@ -377,3 +383,9 @@ impl Root {
         Some(button)
     }
 }
+
+/// Altura mínima da linha da aba (dono, 2026-12-14: mais respiro, como
+/// no Rex; era 34 px).
+const ROW_H: f32 = 38.0;
+/// Espaço entre um host e o seguinte (era 12 px).
+const HOST_GAP: f32 = 24.0;

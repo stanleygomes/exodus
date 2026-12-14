@@ -15,7 +15,7 @@ use gpui::{
 
 use super::badge::sized_badge;
 use super::chrome::{icon, small_svg_button};
-use super::theme::{self, HOVER, SELECTED, TEXT_DIM};
+use super::theme::{self, HOVER, ROW_RADIUS, ROW_SELECTED, TEXT_DIM};
 use super::{Root, TabKey};
 use crate::workspace::Tab;
 use crate::workspace::net::focus_block;
@@ -24,7 +24,7 @@ use crate::workspace::order::display_name;
 /// Recuo das linhas dos painéis (alinha com o nome da aba).
 const INDENT: f32 = 40.0;
 /// Altura da linha do painel.
-const ROW_H: f32 = 28.0;
+const ROW_H: f32 = 30.0;
 /// Altura do ícone do painel.
 const ICON: f32 = 14.0;
 
@@ -136,11 +136,15 @@ fn pane_row(
             .flex_row()
             .items_center()
             .gap(px(8.0))
-            .rounded(px(theme::PILL_RADIUS))
+            .rounded(px(ROW_RADIUS))
             .text_size(px(13.0))
-            .when(focused, |d| d.bg(theme::color(SELECTED)))
-            .when(!focused, |d| d.text_color(theme::color(TEXT_DIM)))
-            .hover(|s| s.bg(theme::color(HOVER)))
+            .when(focused, |d| {
+                d.bg(theme::color(ROW_SELECTED)).shadow(theme::row_shadow())
+            })
+            .when(!focused, |d| {
+                d.text_color(theme::color(TEXT_DIM))
+                    .hover(|s| s.bg(theme::color(HOVER)))
+            })
             .on_press(cx.listener(move |this, _, window, cx| {
                 if this.active.as_ref() != Some(&key) {
                     this.activate(&key, window, cx);

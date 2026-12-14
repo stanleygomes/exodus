@@ -29,6 +29,12 @@ pub const TEXT_DIM: u32 = 0xffff_ff99;
 pub const ACCENT: u32 = 0x3b82_f6ff;
 /// Seleção na lateral (branco 8%).
 pub const SELECTED: u32 = 0xffff_ff14;
+/// Aba selecionada na lateral (dono, 2026-12-14; como no Rex): mais
+/// destacada que [`SELECTED`]. Escuro, branco 11%; claro, branco opaco
+/// com sombra suave sobre a lateral cinza (`light.rs`, [`row_shadow`]).
+pub const ROW_SELECTED: u32 = 0xffff_ff1c;
+/// Raio da pílula da aba na lateral (bem arredondada, como no Rex).
+pub const ROW_RADIUS: f32 = 11.0;
 /// Hover na lateral (branco 5%).
 pub const HOVER: u32 = 0xffff_ff0d;
 /// Borda sutil (branco 8%).
@@ -81,6 +87,22 @@ pub fn follow_mode(config: &exodus_core::config::Config, system_dark: bool, cx: 
     if set_light(!dark) {
         cx.refresh_windows();
     }
+}
+
+/// Sombra da pílula selecionada: só no claro (no escuro a pílula clara
+/// já se destaca).
+#[must_use]
+pub fn row_shadow() -> Vec<gpui::BoxShadow> {
+    if !is_light() {
+        return Vec::new();
+    }
+    vec![gpui::BoxShadow {
+        color: gpui::hsla(0.0, 0.0, 0.0, 0.10),
+        offset: gpui::point(gpui::px(0.0), gpui::px(1.0)),
+        blur_radius: gpui::px(3.0),
+        spread_radius: gpui::px(0.0),
+        inset: false,
+    }]
 }
 
 /// A casca está no modo claro?
@@ -164,12 +186,13 @@ mod tests {
 
     /// Camadas da lateral sobre o vidro: cartão da sessão, seleção e
     /// hover (seleção e hover não se somam: o hover troca o fundo).
-    const SIDEBAR_LAYERS: [&[u32]; 5] = [
+    const SIDEBAR_LAYERS: [&[u32]; 6] = [
         &[],
         &[GROUP_BG],
         &[GROUP_BG, SELECTED],
         &[GROUP_BG, HOVER],
         &[SELECTED],
+        &[ROW_SELECTED],
     ];
     /// Camadas dos flutuantes (linha selecionada ou com hover).
     const FLOAT_LAYERS: [&[u32]; 3] = [&[], &[SELECTED], &[HOVER]];
