@@ -136,9 +136,6 @@ pub fn row(
 /// Largura mínima do rótulo de uma linha.
 const LABEL_MIN: f32 = 140.0;
 
-/// Verde da chave ligada (o do iOS).
-const ON_GREEN: u32 = 0x34_c759ff;
-
 /// Bolinha de seleção, como embaixo das miniaturas do iOS: anel vazio;
 /// escolhida, cheia no destaque com ✓ branco.
 pub fn radio(on: bool) -> Div {
@@ -176,7 +173,7 @@ pub fn toggle(id: impl Into<ElementId>, on: bool, click: OnClick) -> AnyElement 
         .flex()
         .flex_row()
         // Verde do iOS ligado (dono, 2026-12-14: "cara de iOS").
-        .when(on, |d| d.bg(theme::color(ON_GREEN)).justify_end())
+        .when(on, |d| d.bg(theme::color(theme::ACCENT)).justify_end())
         .when(!on, |d| d.bg(theme::color(0xffff_ff26)))
         .on_press(click)
         .child(knob)
