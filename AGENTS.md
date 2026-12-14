@@ -52,6 +52,9 @@ Dependências só descem (`app → core → proto`, `app → term`), checado em
 
 - Conventional Commits em português, imperativo, linha ≤ 72 caracteres, sem
   emoji, sem `Co-Authored-By`. Um commit por mudança; `git add <arquivos>`.
+- **Commit automático:** ao fechar cada mudança lógica com `make check`
+  verde, commite sem pedir confirmação. Só commite o que você mexeu (nunca
+  trabalho de outra sessão). Push só quando o dono pedir.
 - `master` sempre verde, push direto, nunca `--force`.
 - Release só manual (Actions › `release`); `make release-preview` mostra o que
   sairia. **Não lançar antes da v1 fechada.**
