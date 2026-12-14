@@ -14,6 +14,11 @@ pub struct GitTarget {
     /// Nome do processo em primeiro plano (mudar = o comando acabou ou
     /// começou: hora de reler o status).
     pub process: Option<String>,
+    /// Nome do painel de onde veio (o topo do Git diz de quem é; dono,
+    /// 2026-12-14). Só texto: mudar não reabre nada.
+    pub origin: Option<String>,
+    /// O painel focado não é repositório e o Git ficou no anterior.
+    pub sticky: bool,
 }
 
 /// O que mudou entre dois alvos.
@@ -69,6 +74,19 @@ impl GitTarget {
     }
 }
 
+/// A branch atual (ou o commit curto, sem branch) lendo o `HEAD` direto
+/// do disco: barato o bastante para o cabeçalho de cada painel.
+#[must_use]
+pub fn head_name(root: &Path) -> Option<String> {
+    let head = std::fs::read_to_string(git_dir(root)?.join("HEAD")).ok()?;
+    let head = head.trim();
+    let branch = head.strip_prefix("ref: refs/heads/"); // no-i18n: formato do HEAD
+    Some(match branch {
+        Some(branch) => branch.to_owned(),
+        None => head.chars().take(7).collect(),
+    })
+}
+
 /// A pasta que contém o `.git` (pasta ou arquivo de worktree), subindo
 /// a partir de `dir`.
 #[must_use]
@@ -105,7 +123,20 @@ mod tests {
             remote: false,
             dir: Some(dir.display().to_string()),
             process: Some(process.to_owned()),
+            ..GitTarget::default()
         }
+    }
+
+    #[test]
+    fn le_a_branch_ou_o_commit_do_head() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = tmp.path().join("r");
+        std::fs::create_dir_all(repo.join(".git")).unwrap();
+        std::fs::write(repo.join(".git/HEAD"), "ref: refs/heads/feat/x\n").unwrap();
+        assert_eq!(head_name(&repo).as_deref(), Some("feat/x"));
+        std::fs::write(repo.join(".git/HEAD"), "0123456789abcdef\n").unwrap();
+        assert_eq!(head_name(&repo).as_deref(), Some("0123456"));
+        assert_eq!(head_name(tmp.path()), None);
     }
 
     #[test]

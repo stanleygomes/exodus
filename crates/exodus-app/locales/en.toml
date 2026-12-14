@@ -226,6 +226,9 @@ not_found = "note not found: {name}"
 counter = "{current} of {total}"
 
 [git]
+chip_tip = "Show {repo} ({branch}) in Git"
+origin_from = "from {pane}"
+origin_sticky = "focused pane isn’t a repository: staying here"
 ask_delete_untracked = "Delete {path}? The file isn’t in git: this can’t be undone."
 ask_discard = "Discard the changes in {path}? This can’t be undone."
 ask_discard_lines = "Discard the picked lines? This can’t be undone."

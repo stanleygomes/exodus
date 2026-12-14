@@ -33,6 +33,42 @@ impl GitView {
             .into_any_element()
     }
 
+    /// De quem é este Git: o repositório e o painel de onde veio; fixado
+    /// quando o painel focado não é repositório (dono, 2026-12-14).
+    fn origin_bar(&self) -> AnyElement {
+        let repo = match &self.place {
+            Place::Repo(root) => root
+                .file_name()
+                .map_or_else(String::new, |n| n.to_string_lossy().into_owned()),
+            _ => String::new(),
+        };
+        let from = if self.target.sticky {
+            t!("git.origin_sticky").to_owned()
+        } else {
+            self.target
+                .origin
+                .as_ref()
+                .map_or_else(String::new, |o| t!("git.origin_from", pane = o))
+        };
+        div()
+            .h(px(28.0))
+            .flex_none()
+            .flex()
+            .items_center()
+            .gap(px(6.0))
+            .px(px(12.0))
+            .text_size(px(12.0))
+            .child(
+                div()
+                    .flex_none()
+                    .font_weight(gpui::FontWeight::SEMIBOLD)
+                    .text_color(c(TEXT))
+                    .child(repo),
+            )
+            .child(dim(from).truncate().min_w_0())
+            .into_any_element()
+    }
+
     fn sync_bar(&self, cx: &mut Context<Self>) -> AnyElement {
         let branch = self.status.as_ref().map(|s| &s.branch);
         let name = branch
@@ -236,6 +272,7 @@ impl Render for GitView {
             Place::Repo(_) => {
                 let body = self.body(window, cx);
                 return root
+                    .child(self.origin_bar())
                     .child(self.sync_bar(cx))
                     .child(self.tabs(cx))
                     .children(self.banners(cx))

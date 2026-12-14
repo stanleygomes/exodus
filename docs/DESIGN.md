@@ -386,6 +386,17 @@ de login, API ou review): o que o `git` CLI faz no repositório e no remoto.
 Prioridade visual: diff legível e stage de um clique; o resto não pode
 atrapalhar isso.
 
+**De qual painel é** (dono, 2026-12-14: com dois painéis, um em repositório e
+outro não, não dava para saber de quem era o Git):
+
+- Cada painel num repositório local mostra o chip `⎇ branch` no cabeçalho
+  (lido do `HEAD` no disco, sem rodar git); fora de repositório, nada.
+  Clicar foca o painel e abre o Git dele.
+- O chip do painel que o Git está mostrando fica **azul**.
+- O topo do Git diz o repositório e o painel de onde veio.
+- Focar um painel fora de repositório não troca o Git: ele fica no último e
+  avisa ("o painel focado não é repositório: fica neste").
+
 - **Mudanças**: grupos Conflitos / Staged / Alterações / Não rastreados, com
   contagem; ações por arquivo (abrir diff, stage, unstage, descartar com
   confirmação) e por grupo (stage all, unstage all).

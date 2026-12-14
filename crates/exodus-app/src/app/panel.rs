@@ -10,10 +10,13 @@ use gpui::{
     MouseDownEvent, MouseMoveEvent, ParentElement, Styled, Subscription, Window, div, px,
 };
 
+use super::TabKey;
 use super::theme::{self, BORDER, CARD_BG, CARD_MARGIN, CARD_RADIUS};
 use super::{Root, SIDEBAR_W};
 use crate::git_panel::GitTarget;
+use crate::git_panel::target::Place;
 use crate::panel::{PanelEvent, PanelView, width};
+use exodus_proto::BlockId;
 
 /// Estado do painel na casca.
 #[derive(Default)]
@@ -32,6 +35,11 @@ pub(super) struct PanelSlot {
     git_visible: bool,
     /// As notas foram avisadas de que estão na tela.
     notes_visible: bool,
+    /// O painel (aba e bloco) cujo repositório o Git mostra: o chip dele
+    /// fica azul.
+    pub(super) git_source: Option<(TabKey, Option<BlockId>)>,
+    /// Branch de cada pasta, para o chip do cabeçalho dos painéis.
+    pub(super) chips: super::git_chip::Chips,
     _sub: Option<Subscription>,
 }
 
@@ -201,7 +209,7 @@ impl Root {
         let Some(view) = self.panel.view.clone() else {
             return;
         };
-        let target = self.git_target();
+        let target = self.follow_or_stick(view.read(cx).git_target());
         let tab = view.read(cx).tab();
         let visible = self.panel.open && tab == exodus_core::config::PanelTab::Git;
         let notes = self.panel.open && tab == exodus_core::config::PanelTab::Notes;
@@ -218,6 +226,62 @@ impl Root {
         }
     }
 
+    /// O alvo do painel focado; se ele é uma pasta local fora de
+    /// repositório e o Git já mostrava um, fica nesse e avisa (dono,
+    /// 2026-12-14: o Git não some ao focar um terminal sem git).
+    fn follow_or_stick(&mut self, shown: &GitTarget) -> GitTarget {
+        let fresh = self.git_target();
+        let lost =
+            !fresh.remote && fresh.dir.is_some() && matches!(fresh.place(), Place::NoRepo(_));
+        if lost && matches!(shown.place(), Place::Repo(_)) {
+            return GitTarget {
+                sticky: true,
+                ..shown.clone()
+            };
+        }
+        self.panel.git_source = self
+            .active
+            .clone()
+            .map(|k| (k.clone(), self.ws.tab(&k).and_then(|t| t.block.clone())));
+        fresh
+    }
+
+    /// Abre o Git com o repositório do painel `block` da aba `key` (o
+    /// clique no chip do cabeçalho).
+    pub(super) fn open_git_for(
+        &mut self,
+        key: &TabKey,
+        block: &BlockId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.click_pane(key, block, cx);
+        let view = self.ensure_panel(cx);
+        self.panel.open = true;
+        view.update(cx, |p, cx| {
+            p.set_tab(exodus_core::config::PanelTab::Git, window, cx)
+        });
+        cx.notify();
+    }
+
+    /// O painel está na aba Git.
+    pub(super) fn panel_shows_git(&self, cx: &gpui::App) -> bool {
+        self.panel
+            .view
+            .as_ref()
+            .is_some_and(|v| v.read(cx).tab() == exodus_core::config::PanelTab::Git)
+    }
+
+    /// A máquina `host` é esta (o git de hosts remotos ainda não é lido).
+    pub(super) fn host_is_local(&self, host: &str) -> bool {
+        self.hosts.iter().find(|h| h.id == host).is_some_and(|h| {
+            matches!(
+                h.dial,
+                super::hub::Dial::Fixed(exodus_proto::Endpoint::Unix(_))
+            )
+        })
+    }
+
     fn git_target(&self) -> GitTarget {
         let Some(key) = self.active.as_ref() else {
             return GitTarget::default();
@@ -229,24 +293,16 @@ impl Root {
                 .parent()
                 .map(|d| d.to_string_lossy().into_owned());
             return GitTarget {
-                remote: false,
                 dir,
-                process: None,
+                origin: tab.map(|t| crate::workspace::order::display_name(t).to_owned()),
+                ..GitTarget::default()
             };
         }
         let process = tab.and_then(|t| t.process.as_ref());
-        let local = self
-            .hosts
-            .iter()
-            .find(|h| h.id == key.host)
-            .is_some_and(|h| {
-                matches!(
-                    h.dial,
-                    super::hub::Dial::Fixed(exodus_proto::Endpoint::Unix(_))
-                )
-            });
         GitTarget {
-            remote: !local,
+            remote: !self.host_is_local(&key.host),
+            origin: tab.map(|t| crate::workspace::order::display_name(t).to_owned()),
+            sticky: false,
             dir: tab
                 .and_then(|t| t.cwd.clone())
                 .or_else(|| process.and_then(|p| p.cwd.clone())),

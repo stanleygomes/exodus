@@ -226,6 +226,9 @@ not_found = "nota não encontrada: {name}"
 counter = "{current} de {total}"
 
 [git]
+chip_tip = "Mostrar {repo} ({branch}) no Git"
+origin_from = "do painel {pane}"
+origin_sticky = "o painel focado não é repositório: fica neste"
 ask_delete_untracked = "Apagar {path}? O arquivo não está no git: não dá para desfazer."
 ask_discard = "Descartar as mudanças em {path}? Não dá para desfazer."
 ask_discard_lines = "Descartar as linhas escolhidas? Não dá para desfazer."

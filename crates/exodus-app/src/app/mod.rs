@@ -15,6 +15,7 @@ mod confirm;
 mod drag;
 mod editors;
 mod fleet;
+mod git_chip;
 mod hidden;
 mod history_tip;
 mod host_status;

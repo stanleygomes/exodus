@@ -242,6 +242,9 @@ impl GitView {
 
     /// A aba focada mudou (pasta, processo, host).
     pub fn set_target(&mut self, target: GitTarget, window: &mut Window, cx: &mut Context<Self>) {
+        if (&target.origin, target.sticky) != (&self.target.origin, self.target.sticky) {
+            cx.notify();
+        }
         match target.change_from(&self.target, &self.place) {
             TargetChange::Same => {}
             TargetChange::Refresh => self.schedule_refresh(DEBOUNCE, cx),

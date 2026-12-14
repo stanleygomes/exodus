@@ -333,6 +333,7 @@ impl Root {
                             .child(secondary(pane)),
                     ),
             )
+            .children(self.git_chip(key, pane, block, cx))
             .child(buttons)
     }
 
