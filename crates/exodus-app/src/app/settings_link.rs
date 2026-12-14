@@ -190,6 +190,14 @@ impl Root {
         cx.notify();
     }
 
+    /// O `+` do topo da lateral: Configurações › Hosts, já no adicionar.
+    pub(super) fn open_add_host(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_settings(window, cx);
+        if let Some((view, _)) = &self.settings {
+            view.update(cx, SettingsWindow::start_add_host);
+        }
+    }
+
     /// Fecha as Configurações e devolve o foco ao app.
     pub(super) fn close_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.settings = None;

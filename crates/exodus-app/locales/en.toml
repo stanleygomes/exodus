@@ -620,6 +620,7 @@ section_font = "Font"
 size = "Size"
 
 [sidebar]
+add_host = "Connect a host"
 new_session_name = "session {n}"
 search = "Search"
 

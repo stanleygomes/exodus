@@ -426,7 +426,8 @@ chave. Tamanho da fonte e intensidade do vidro: **slider de passos** (`A`
 pequeno, trilho com um ponto por passo, bolinha branca, `A` grande; clicar
 ou arrastar). Chave ligada verde (`#34c759`). Dicas longas viram nota
 cinza embaixo do cartão. O véu atrás bloqueia o mouse (`occlude`): o
-clique não chega aos terminais.
+clique não chega aos terminais. O `+` no topo da lateral abre direto em
+Hosts com o formulário de adicionar.
 
 ## Idioma (2026-12-13)
 

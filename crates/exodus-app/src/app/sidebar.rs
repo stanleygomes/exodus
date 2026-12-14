@@ -62,6 +62,13 @@ impl Root {
                 .children(super::traffic::traffic_lights(window))
                 .child(self.sidebar_toggle(cx))
                 .child(div().flex_1())
+                .child(
+                    chrome::svg_button("add-host", chrome::icon::PLUS)
+                        .tooltip(super::history_tip::text(t!("sidebar.add_host")))
+                        .on_press(
+                            cx.listener(|this, _, window, cx| this.open_add_host(window, cx)),
+                        ),
+                )
                 .child(self.panel_button(cx)),
         );
         let hosts: Vec<AnyElement> = (0..self.ws.hosts.len())

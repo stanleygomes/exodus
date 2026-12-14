@@ -189,6 +189,15 @@ impl SettingsWindow {
         }))
     }
 
+    /// Vai para Hosts com o formulário de adicionar aberto (o `+` do
+    /// topo da lateral; dono, 2026-12-14).
+    pub fn start_add_host(&mut self, cx: &mut Context<Self>) {
+        self.page = Page::Hosts;
+        self.confirm_remove = None;
+        self.form = Some(HostForm::add());
+        cx.notify();
+    }
+
     /// Escolher o passo `i` de um slider aplica `edit(i)`.
     pub(crate) fn pick(&self, edit: impl Fn(usize) -> Edit + 'static) -> super::slider::Pick {
         let live = self.live.clone();
