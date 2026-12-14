@@ -25,8 +25,6 @@ live sessions you see on the Mac and iPhone.
   notes (Ctrl+Shift+K).
 - English and Brazilian Portuguese, light and dark themes, rebindable shortcuts.
 
-![Notes open in a tab next to the notes list](docs/screenshots/notes.png)
-
 ## Requirements
 
 - Linux on Wayland or X11, glibc 2.35+ (Ubuntu 22.04 or newer)
@@ -82,8 +80,7 @@ exodus --endpoint unix:///tmp/rex-remote.sock
 | Notes | `~/.config/exodus/notes/*.md` |
 | Agent history | `~/.local/state/exodus/history.db` |
 
-Main shortcuts (Ctrl+Shift+…): **T** new tab · **W** close · **K** search ·
-**F** find in terminal · **B** sidebar · **E** side panel. The full list and
+The full list and
 rebinding live in Settings › Shortcuts, which can also import your VS Code
 keybindings.
 
