@@ -44,6 +44,7 @@ fn proc(name: &str, script: Option<&str>, argv: &[&str]) -> ForegroundProcess {
         script: script.map(str::to_owned),
         argv: argv.iter().map(|s| (*s).to_owned()).collect(),
         cwd: None,
+        pid: None,
     }
 }
 

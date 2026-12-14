@@ -37,6 +37,9 @@ pub struct ForegroundProcess {
     pub argv: Vec<String>,
     /// Working directory.
     pub cwd: Option<String>,
+    /// Process ID on the host that runs it (to read its open files, as
+    /// [`crate::agent_title`] does on this machine).
+    pub pid: Option<u32>,
 }
 
 /// Everything the detector looks at for one tab.

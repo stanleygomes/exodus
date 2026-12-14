@@ -131,6 +131,7 @@ pub fn foreground(p: &ProcessInfo) -> ForegroundProcess {
         script: p.script.clone(),
         argv: p.argv0.iter().cloned().collect(),
         cwd: p.cwd.clone(),
+        pid: Some(p.pid),
     }
 }
 
