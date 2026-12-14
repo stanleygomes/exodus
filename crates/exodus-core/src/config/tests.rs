@@ -35,7 +35,7 @@ fn missing_file_is_all_defaults() {
 #[test]
 fn defaults_match_the_plan() {
     let c = Config::default();
-    assert_eq!(c.appearance.glass, GlassMode::Auto);
+    assert_eq!(c.appearance.glass, GlassMode::Off);
     assert_eq!(c.appearance.glass_intensity, 12);
     assert_eq!(c.power.inhibit_suspend, InhibitSuspend::Never);
     assert!(!c.power.inhibit_lid);
@@ -111,7 +111,7 @@ fn round_trip_writes_only_the_difference() {
     let dir = tempfile::tempdir().unwrap();
     let p = paths(dir.path());
     let mut config = Config::default();
-    config.appearance.glass = GlassMode::Off;
+    config.appearance.glass = GlassMode::On;
     config.terminal.font_size = 16.0;
     config.hosts.hosts = vec![Host {
         id: "host:1".into(),
@@ -123,7 +123,7 @@ fn round_trip_writes_only_the_difference() {
     let text = config.save_sections(&p, &Section::ALL).unwrap();
     assert!(!text.contains("mode"), "{text}");
     assert!(!text.contains("[tabs]"), "{text}");
-    assert!(text.contains("glass = \"off\""));
+    assert!(text.contains("glass = \"on\""));
     let loaded = Config::load(&p).unwrap();
     assert_eq!(loaded.config, config);
     assert!(loaded.warnings.is_empty());

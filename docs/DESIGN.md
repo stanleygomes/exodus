@@ -123,8 +123,10 @@ O vidro é **acabamento**, não efeito. Na dúvida, mais opaco.
   wallpaper muito claro, muito escuro e muito colorido; em todos, o app tem que
   parecer **sólido à primeira vista**.
 
-**Configuração** (Aparência › Vidro): **Automático** (padrão) / Ligado /
-Desligado, e intensidade da transparência.
+**Configuração** (Aparência › Vidro): Automático / Ligado / **Desligado**
+(padrão desde 2026-12-14, pedido do dono: mesmo com o Liquid Glass do
+GNOME o desfoque ficou longe dos prints do macOS; quem quiser liga), e
+intensidade da transparência.
 - Automático = translúcido **só** se (1) ou (2) estiver disponível; senão, fundo
   sólido idêntico ao design sem vidro. Ubuntu 22 sem extensão, X11, sessão sem
   compositor de blur → sólido, sem nada quebrado.

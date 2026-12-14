@@ -205,7 +205,7 @@ impl Default for Appearance {
             mode: ThemeMode::Auto,
             light_theme: "Exodus Light".into(),
             dark_theme: "Exodus Dark".into(),
-            glass: GlassMode::Auto,
+            glass: GlassMode::Off,
             glass_intensity: 12,
             language: "auto".into(),
         }
