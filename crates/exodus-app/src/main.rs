@@ -28,6 +28,9 @@ fn main() -> anyhow::Result<()> {
     exodus_app::i18n::set_locale(exodus_app::i18n::Locale::detect());
     let args = Args::parse(std::env::args().skip(1))?;
     let endpoint = args.endpoint()?;
+    // Sem Rex rodando na máquina, sobe um (modo invisível).
+    let local = exodus_app::connection::ensure_local(&endpoint);
+    tracing::debug!(?local, "rex local");
     let pick = Pick {
         session: args.session.clone(),
         shell_options: None,

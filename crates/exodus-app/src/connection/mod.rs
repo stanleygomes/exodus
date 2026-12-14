@@ -1,10 +1,12 @@
 //! Cola entre o protocolo (`exodus-proto`) e o motor (`exodus-term`), sem
 //! GPUI: conectar, escolher o terminal, aplicar o stream no `Term`.
 
+mod autostart;
 mod feed;
 mod target;
 mod theme;
 
+pub use autostart::{Local, ensure, ensure_local};
 pub use feed::{Applied, apply};
 pub use target::{Gone, NEW_SESSION_LABEL, Pick, Target, choose, focused_block, open};
 pub use theme::{parse_hex, parse_palette_entry, to_term_theme};
