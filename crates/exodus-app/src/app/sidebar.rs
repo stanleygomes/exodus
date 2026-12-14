@@ -220,7 +220,18 @@ impl Root {
             let rows: Vec<AnyElement> = tab_order(s, self.prefs.tabs)
                 .into_iter()
                 .enumerate()
-                .map(|(row_pos, i)| self.tab_row(host, s, &s.tabs[i], row_pos, cx))
+                .flat_map(|(row_pos, i)| {
+                    let tab = &s.tabs[i];
+                    let key = TabKey {
+                        host: host.id.clone(),
+                        session: s.id.clone(),
+                        window: tab.window.clone(),
+                    };
+                    let panes = self
+                        .pane_list(tab, &key, cx)
+                        .map(IntoElement::into_any_element);
+                    std::iter::once(self.tab_row(host, s, tab, row_pos, cx)).chain(panes)
+                })
                 .collect();
             // Lista plana como no Rex: só a aba ativa tem fundo.
             div().flex().flex_col().gap(px(2.0)).children(rows)
@@ -242,7 +253,7 @@ impl Root {
         };
         let selected = self.active.as_ref() == Some(&key);
         let now = self.ws.agent_now_ms();
-        let tip_on = self.pane_menu.is_none() && (tab.app.is_some() || tab.agent.is_some());
+        let tip_on = tab.app.is_some() || tab.agent.is_some();
         let tip = tip_on.then(|| {
             let status = crate::workspace::elapsed::status_line(tab, now);
             super::history_tip::builder(core_key(&key), status, now)

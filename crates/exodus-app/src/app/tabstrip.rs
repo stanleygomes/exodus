@@ -108,7 +108,7 @@ impl Root {
             tab: true,
         };
         let (k1, k2, k3) = (key.clone(), key.clone(), key.clone());
-        let tip = (self.pane_menu.is_none()).then(|| super::strip_tip::builder(tab, now));
+        let tip = Some(super::strip_tip::builder(tab, now));
         div()
             .id(ElementId::Name(format!("pill:{}", tab.window).into()))
             .group(group.clone())

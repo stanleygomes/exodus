@@ -614,7 +614,6 @@ size = "Tamanho"
 
 [sidebar]
 new_session_name = "sessão {n}"
-panes = "Painéis"
 search = "Buscar"
 
 [sidebar.sort]

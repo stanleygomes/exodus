@@ -247,6 +247,13 @@ nossos (traço de 1,5 px, grade de 16), nunca glifo de fonte.
   de painéis acima do terminal (ver "Janela principal"). Cartões do mesmo tamanho,
   mais escuros, deslocados 3 px para cima e para a direita (a borda só de
   cima, de 4 px, lia como um risco solto acima do ícone).
+- **Painéis aninhados** (dono, 2026-12-14; ref: Orca): aba com splits tem
+  `›` no hover; clicar nele ou no ícone empilhado abre, logo abaixo da
+  linha, a lista dos painéis (recuo de 40 px, linha de 28 px, ícone de
+  14 px + nome em 13 px, o focado da aba ativa com fundo). Aberta, o `⌄`
+  fica sempre visível e a lista só fecha nele: clicar fora não fecha.
+  Clicar num painel ativa a aba e foca o painel. Substitui o menu
+  flutuante "Painéis".
 - Ponto azul no ícone = bell/aviso não visto.
 
 ### Topo e rodapé da lateral
