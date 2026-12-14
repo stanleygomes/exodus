@@ -19,7 +19,15 @@ settings, notes, Git and editor), waiting for the first release
 
 ## Install
 
-No release published yet. Each release ships three formats:
+```sh
+curl -fsSL https://raw.githubusercontent.com/stanleygomes/exodus/master/bin/get.sh | bash
+```
+
+Installs the latest release into `~/.local` (no sudo), after checking the
+system and that Rex is installed and its server is running. To remove:
+`... | bash -s -- --uninstall`.
+
+No release published yet. Each release also ships three formats:
 
 - `.deb`: `sudo apt install ./exodus-vX.Y.Z-linux-amd64.deb`
 - `.tar.gz`: `tar xzf exodus-*.tar.gz && exodus-*/install.sh`
