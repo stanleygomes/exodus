@@ -35,6 +35,9 @@ use crate::app::theme::chrome::Chrome;
 
 use crate::connection::parse_hex;
 
+mod noemi;
+pub use noemi::{NOEMI, NOEMI_LIGHT, noemi, noemi_light};
+
 /// Nome do tema escuro embutido (padrão do `config.toml`).
 pub const DARK: &str = "Exodus Dark"; // no-i18n: nome de tema
 /// Nome do tema claro embutido.
@@ -218,7 +221,13 @@ pub struct Catalog {
 impl Default for Catalog {
     fn default() -> Self {
         Self {
-            themes: vec![exodus_dark(), exodus_light(), slate()],
+            themes: vec![
+                exodus_dark(),
+                exodus_light(),
+                slate(),
+                noemi(),
+                noemi_light(),
+            ],
         }
     }
 }
@@ -318,7 +327,8 @@ mod tests {
     fn embutidos_um_claro_e_um_escuro_com_contraste() {
         let (dark, light) = (exodus_dark(), exodus_light());
         assert!(dark.is_dark() && !light.is_dark() && slate().is_dark());
-        for t in [dark, light, slate()] {
+        assert!(noemi().is_dark() && !noemi_light().is_dark());
+        for t in [dark, light, slate(), noemi(), noemi_light()] {
             let bg = to_u32(t.background);
             let ratio = crate::app::theme::contrast(to_u32(t.foreground), bg);
             assert!(ratio >= 7.0, "{}: texto {ratio:.2}", t.name);
@@ -345,14 +355,14 @@ mod tests {
         let c = Catalog::load(&dir);
         std::fs::remove_dir_all(&dir).unwrap();
         let names: Vec<&str> = c.all().iter().map(|t| t.name.as_str()).collect();
-        assert_eq!(names, [DARK, LIGHT, SLATE, "Paper"]);
+        assert_eq!(names, [DARK, LIGHT, SLATE, NOEMI, NOEMI_LIGHT, "Paper"]);
         assert_eq!(
             c.resolve(DARK, true),
             exodus_dark(),
             "embutido não é trocado"
         );
-        assert_eq!(c.by_darkness(false).count(), 2);
-        assert_eq!(c.by_darkness(true).count(), 2);
+        assert_eq!(c.by_darkness(false).count(), 3);
+        assert_eq!(c.by_darkness(true).count(), 3);
         assert_eq!(c.resolve("Sumiu", false), exodus_light());
         assert_eq!(c.resolve("Paper", true).name, "Paper");
     }

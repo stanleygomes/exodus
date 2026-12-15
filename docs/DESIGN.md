@@ -543,3 +543,9 @@ claro), então acompanham qualquer fundo. Embutido **Slate** (escuro): lateral
 secundário `#a0a4a9`. As cores vieram do print do Rex no iPad; o cinza
 secundário do print (`#8c9095`) foi clareado para passar 4,5:1 sobre a aba
 selecionada (teste em `settings/themes.rs`).
+
+Embutidos **Noemi** e **Noemi Light** (tons quentes, laranja nos
+detalhes; `settings/themes/noemi.rs`). Escuro: lateral grafite `#2b2a27`,
+terminal carvão `#141413`, aba selecionada `#4a2c22`, destaque coral
+`#d97757` (borda do painel focado, cursor). Claro: lateral cinza `#e4e3de`,
+terminal marfim `#faf9f5`, aba em pílula `#b8532f` com texto branco.
