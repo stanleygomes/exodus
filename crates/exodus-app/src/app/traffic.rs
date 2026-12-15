@@ -1,9 +1,11 @@
-//! Botões da janela à esquerda, como no Mac (dono, 2026-12-14: "até as
-//! cores e animações", para ver como fica e matar a barra de título):
-//! três bolinhas, fechar, minimizar e maximizar, nas cores do macOS. Com
-//! o mouse em cima do trio os símbolos aparecem; pressionado, escurece;
-//! janela sem foco, cinza. Só com decoração própria (com a do servidor,
-//! quem desenha os botões é o sistema).
+//! Botões da janela à esquerda: três bolinhas (fechar, minimizar,
+//! maximizar). Nem Mac nem Linux (dono, 2026-12-15): o lugar e
+//! o trio do Mac, mas neutras, no véu da casca (acompanham tema claro,
+//! escuro e o vidro). Com o mouse em cima do trio os símbolos aparecem e
+//! só o fechar ganha cor (vermelho); pressionado, mais forte; janela sem
+//! foco, mais apagadas. Só com decoração própria (com a do servidor, quem
+//! desenha os botões é o sistema). As Configurações usam a mesma bolinha
+//! de fechar (`close_dot`).
 //!
 //! Hover e pressionado ficam num estado do elemento (`use_keyed_state`),
 //! não em `group_hover`/`active`: esses só pedem `window.refresh()`, que
@@ -30,14 +32,14 @@ struct Pointer {
     pressed: Option<WindowButton>,
 }
 
-/// Cor de cada botão (`0xRRGGBB`, as do macOS) e a do símbolo.
-fn colors(b: WindowButton) -> (u32, u32) {
-    match b {
-        WindowButton::Close => (0xff_5f57, 0x4d_0000),
-        WindowButton::Minimize => (0xfe_bc2e, 0x99_5700),
-        WindowButton::Maximize => (0x28_c840, 0x00_6500),
-    }
-}
+/// Vermelho do fechar no hover (`0xRRGGBB`).
+const CLOSE_RED: u32 = 0xe8_4a3f;
+
+/// Véus da bolinha (`0xRRGGBBAA` em branco: no claro viram preto).
+const VEIL_IDLE: u32 = 0xffff_ff33;
+const VEIL_INACTIVE: u32 = 0xffff_ff1f;
+const VEIL_HOVER: u32 = 0xffff_ff47;
+const VEIL_PRESSED: u32 = 0xffff_ff66;
 
 /// As três bolinhas (fechar, minimizar, maximizar), ou nada com a
 /// decoração do servidor.
@@ -135,14 +137,14 @@ fn dot(
     pressed: bool,
     state: &Entity<Pointer>,
 ) -> gpui::Stateful<Div> {
-    let (fill, ink) = colors(b);
-    // Sem foco: cinza, como no Mac; o mouse em cima acende de novo.
-    let bg = if pressed {
-        theme::with_alpha(theme::over(0, 0.2, fill), 1.0)
-    } else if look.active || look.hovered {
-        theme::with_alpha(fill, 1.0)
-    } else {
-        theme::with_alpha(0xff_ffff, 0.18)
+    let close = b == WindowButton::Close;
+    let bg: gpui::Hsla = match (close && look.hovered, pressed) {
+        (true, true) => theme::with_alpha(theme::over(0, 0.2, CLOSE_RED), 1.0).into(),
+        (true, false) => theme::with_alpha(CLOSE_RED, 1.0).into(),
+        (false, true) => theme::color(VEIL_PRESSED),
+        (false, false) if look.hovered => theme::color(VEIL_HOVER),
+        (false, false) if look.active => theme::color(VEIL_IDLE),
+        (false, false) => theme::color(VEIL_INACTIVE),
     };
     let (down, up) = (state.clone(), state.clone());
     div()
@@ -153,8 +155,6 @@ fn dot(
         .items_center()
         .justify_center()
         .bg(bg)
-        .border_1()
-        .border_color(gpui::hsla(0.0, 0.0, 0.0, 0.12))
         .cursor_pointer()
         .on_mouse_down(MouseButton::Left, move |_, _, cx| {
             cx.stop_propagation();
@@ -163,21 +163,22 @@ fn dot(
         .on_mouse_up_out(MouseButton::Left, move |_, _, cx| {
             set(&up, cx, |p| p.pressed = None);
         })
-        .child(glyph(b, ink, look))
+        .child(glyph(b, look))
 }
 
 /// O símbolo, só com o mouse em cima do grupo.
-fn glyph(b: WindowButton, ink: u32, look: &Look) -> impl IntoElement {
+fn glyph(b: WindowButton, look: &Look) -> impl IntoElement {
     let text = match b {
         WindowButton::Close => "×",                      // no-i18n: símbolo
         WindowButton::Minimize => "−",                   // no-i18n: símbolo
         WindowButton::Maximize if look.maximized => "↙", // no-i18n: símbolo
         WindowButton::Maximize => "+",                   // no-i18n: símbolo
     };
-    let color = if look.hovered {
-        theme::with_alpha(ink, 1.0)
-    } else {
-        theme::with_alpha(ink, 0.0)
+    // No fechar vermelho, branco; nos outros, o texto da casca.
+    let color: gpui::Hsla = match (look.hovered, b) {
+        (false, _) => gpui::transparent_black(),
+        (true, WindowButton::Close) => theme::with_alpha(0xff_ffff, 0.95).into(),
+        (true, _) => theme::color(theme::TEXT),
     };
     div()
         .text_size(px(10.0))
