@@ -1,10 +1,7 @@
-//! Busca global (Ctrl+Shift+K): flutuante de vidro com
-//! `exodus_core::search` sobre as abas e sessões de todos os hosts e as
-//! notas (grupo t!("search.group_notes"), lidas da pasta numa thread de fundo quando a
-//! busca abre: o flutuante aparece na hora com as abas e as notas entram
-//! quando chegam, sem I/O na thread da UI). Digitar
-//! filtra, ↑/↓ escolhe, Enter abre (foca a aba ou abre a nota no painel),
-//! Esc fecha. Campo simples, sem IME (texto confirmado pelo teclado).
+//! Busca global (Ctrl+Shift+K): flutuante modal de vidro com
+//! `exodus_core::search` sobre abas, sessões e notas (lidas numa thread de
+//! fundo; entram na lista quando chegam). Digitar filtra, ↑/↓ escolhe,
+//! Enter abre, Esc fecha. Campo simples, sem IME.
 
 use crate::press::Press;
 use std::collections::HashMap;
@@ -18,6 +15,7 @@ use gpui::{
 use super::Root;
 use super::menu::float_panel;
 use super::rows;
+use super::search_field::{group_title, query_row};
 use super::theme::{self, HOVER, SELECTED, TEXT_DIM};
 use crate::notes::index::{NoteInfo, search_items};
 use crate::workspace::TabKey;
@@ -97,6 +95,24 @@ impl Root {
         search.note_info = info;
         search.refresh();
         cx.notify();
+    }
+
+    /// Antes de desenhar: foco no diálogo recém-aberto e na busca.
+    pub(super) fn focus_modals(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.focus_confirm(window, cx);
+        self.keep_search_focus(window, cx);
+    }
+
+    /// A busca é modal: se algo levar o foco com ela aberta, ele volta.
+    fn keep_search_focus(&self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(s) = &self.search
+            && self.confirm.is_none()
+            && self.settings.is_none()
+            && !s.focus.is_focused(window)
+        {
+            tracing::warn!("busca perdeu o foco; foco de volta nela");
+            window.focus(&s.focus, cx);
+        }
     }
 
     fn close_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -307,44 +323,6 @@ impl Root {
                     .child(s)
             }))
     }
-}
-
-/// O campo: lupa e o texto digitado (ou a dica).
-fn query_row(query: &str) -> gpui::Div {
-    let text = if query.is_empty() {
-        div()
-            .text_color(theme::color(TEXT_DIM))
-            .child(t!("search.placeholder"))
-    } else {
-        div().child(format!("{query}▏"))
-    };
-    div()
-        .h(px(46.0))
-        .px(px(14.0))
-        .flex()
-        .items_center()
-        .gap(px(10.0))
-        .text_size(px(15.0))
-        .child(
-            gpui::svg()
-                .data(super::chrome::icon::SEARCH)
-                .flex_none()
-                .size(px(16.0))
-                .text_color(theme::color(TEXT_DIM)),
-        )
-        .child(text)
-}
-
-fn group_title(text: &'static str) -> gpui::AnyElement {
-    div()
-        .px(px(14.0))
-        .pt(px(8.0))
-        .pb(px(4.0))
-        .text_size(px(11.0))
-        .font_weight(gpui::FontWeight::SEMIBOLD)
-        .text_color(theme::color(TEXT_DIM))
-        .child(text)
-        .into_any_element()
 }
 
 fn note_row(

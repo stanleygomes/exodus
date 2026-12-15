@@ -35,6 +35,7 @@ mod path_open;
 mod quit;
 mod rows;
 mod search;
+mod search_field;
 mod settings_link;
 mod side_search;
 mod sidebar;
@@ -263,7 +264,7 @@ impl Render for Root {
         }
         self.open_waiting_editor(window, cx);
         self.sync_window_title(window);
-        self.focus_confirm(window, cx);
+        self.focus_modals(window, cx);
         self.agents_frame(window, cx);
         self.sync_git(window, cx);
         self.maybe_tour(window, cx);
