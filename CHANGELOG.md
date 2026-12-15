@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.0.0-alpha.1 — não lançada
+## v1.0.0-alpha.1 — 2026-12-15
 
 Primeira versão, em alpha: client nativo para Linux das sessões do Rex
 Server. Tudo da v1 está aqui; falta a validação no uso de todo dia.
