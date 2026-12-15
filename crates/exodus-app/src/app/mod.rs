@@ -29,6 +29,7 @@ mod pane;
 mod pane_card;
 mod pane_drag;
 mod pane_narrow;
+mod pane_split;
 mod panel;
 mod panes;
 mod path_open;

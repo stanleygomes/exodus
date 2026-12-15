@@ -4,24 +4,24 @@
 //! dividir →, dividir ↓, maximizar e fechar. O espaço entre os cartões é
 //! a alça de redimensionar (duplo clique = metade/metade).
 
+use crate::motion::MotionExt as _;
 use crate::press::Press;
 use exodus_proto::BlockId;
 use gpui::{
-    AnyElement, AppContext, Context, CursorStyle, Div, InteractiveElement, IntoElement,
-    MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement, SharedString,
-    StatefulInteractiveElement, Styled, Window, canvas, div, prelude::FluentBuilder, px,
+    AnyElement, AppContext, Context, Div, ElementId, InteractiveElement, IntoElement,
+    ParentElement, SharedString, StatefulInteractiveElement, Styled, div, prelude::FluentBuilder,
+    px,
 };
 
 use super::badge::sized_badge;
 use super::chrome::{self, icon};
 use super::live::PaneKey;
 use super::pane_drag::PaneDrag;
-use super::panes::SplitDrag;
 use super::rows::secondary;
 use super::theme::{self, ACCENT, BORDER, CARD_BG, TEXT, TEXT_DIM};
 use super::{Root, TabKey};
 use crate::workspace::Tab;
-use crate::workspace::layout::{PaneLayout, PaneSplit, clamp_ratio, to_scaled};
+use crate::workspace::layout::PaneLayout;
 use crate::workspace::order::display_name;
 
 /// Espaço entre dois painéis (é a alça de redimensionar).
@@ -36,6 +36,7 @@ const HEAD_ICON: f32 = 17.0;
 impl Root {
     /// A árvore de painéis da aba `key` (terminal do Rex).
     pub(super) fn pane_tree(&self, key: &TabKey, tab: &Tab, cx: &mut Context<Self>) -> AnyElement {
+        self.panes.births.borrow_mut().visit(key, tab);
         let multi = tab.layout.as_ref().is_some_and(|l| l.len() > 1);
         if let Some(z) = &tab.zoomed {
             return self.pane_card(key, tab, z, multi, cx);
@@ -52,7 +53,7 @@ impl Root {
         }
     }
 
-    fn pane_node(
+    pub(super) fn pane_node(
         &self,
         key: &TabKey,
         tab: &Tab,
@@ -63,143 +64,6 @@ impl Root {
         match node {
             PaneLayout::Leaf(b) => self.pane_card(key, tab, b, multi, cx),
             PaneLayout::Split(s) => self.split_node(key, tab, s, cx),
-        }
-    }
-
-    fn split_node(
-        &self,
-        key: &TabKey,
-        tab: &Tab,
-        s: &PaneSplit,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let id = s.id.clone().unwrap_or_default();
-        let ratio = self
-            .panes
-            .drag
-            .as_ref()
-            .filter(|d| d.split == id && d.tab == *key)
-            .map_or_else(|| s.fraction(), |d| d.ratio);
-        let side = |grow: f32, child: AnyElement| {
-            div()
-                .flex()
-                .flex_basis(px(0.0))
-                .flex_grow(grow)
-                .min_w_0()
-                .min_h_0()
-                .child(child)
-        };
-        let before = self.pane_node(key, tab, &s.before, true, cx);
-        let after = self.pane_node(key, tab, &s.after, true, cx);
-        let bounds = self.panes.bounds.clone();
-        let rec = id.clone();
-        let probe = canvas(
-            move |b, _, _| {
-                bounds.borrow_mut().insert(rec, b);
-            },
-            |_, (), _, _| {},
-        )
-        .absolute()
-        .size_full();
-        div()
-            .relative()
-            .size_full()
-            .min_w_0()
-            .min_h_0()
-            .flex()
-            .when(s.vertical, |d| d.flex_col())
-            .child(probe)
-            .child(side(ratio, before))
-            .child(self.divider(key, s, id, cx))
-            .child(side(1.0 - ratio, after))
-            .into_any_element()
-    }
-
-    /// A alça entre dois painéis: arrastar move, duplo clique iguala.
-    fn divider(&self, key: &TabKey, s: &PaneSplit, id: String, cx: &mut Context<Self>) -> Div {
-        let (key, split) = (key.clone(), s.clone());
-        let cursor = if s.vertical {
-            CursorStyle::ResizeUpDown
-        } else {
-            CursorStyle::ResizeLeftRight
-        };
-        div()
-            .flex_none()
-            .when(s.vertical, |d| d.h(px(GAP)).w_full())
-            .when(!s.vertical, |d| d.w(px(GAP)).h_full())
-            .cursor(cursor)
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(move |this, e: &MouseDownEvent, _, cx| {
-                    cx.stop_propagation();
-                    if e.click_count >= 2 {
-                        if let Some(border) = split.border(0.5) {
-                            this.panes.drag = None;
-                            this.send_border(&key, &border, cx);
-                        }
-                        return;
-                    }
-                    this.panes.drag = Some(SplitDrag {
-                        tab: key.clone(),
-                        split: id.clone(),
-                        ratio: split.fraction(),
-                        moved: false,
-                    });
-                    cx.notify();
-                }),
-            )
-    }
-
-    /// Arrastando a divisória (a raiz ouve o mouse enquanto dura).
-    pub(super) fn on_split_drag(
-        &mut self,
-        e: &MouseMoveEvent,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if e.pressed_button != Some(MouseButton::Left) {
-            return self.end_split_drag(cx);
-        }
-        let Some(drag) = self.panes.drag.as_mut() else {
-            return;
-        };
-        let Some(b) = self.panes.bounds.borrow().get(&drag.split).copied() else {
-            return;
-        };
-        let vertical = self
-            .ws
-            .tab(&drag.tab)
-            .and_then(|t| t.layout.as_ref())
-            .and_then(|l| l.split(&drag.split))
-            .is_some_and(|s| s.vertical);
-        let (pos, start, size) = if vertical {
-            (e.position.y, b.origin.y, b.size.height)
-        } else {
-            (e.position.x, b.origin.x, b.size.width)
-        };
-        let room = f32::from(size) - GAP;
-        if room <= 0.0 {
-            return;
-        }
-        drag.ratio = clamp_ratio((f32::from(pos - start) - GAP / 2.0) / room);
-        drag.moved = true;
-        cx.notify();
-    }
-
-    /// Soltou a divisória: guarda a proporção e manda ao Rex.
-    pub(super) fn end_split_drag(&mut self, cx: &mut Context<Self>) {
-        let Some(drag) = self.panes.drag.take() else {
-            return;
-        };
-        cx.notify();
-        if !drag.moved {
-            return;
-        }
-        let border = self
-            .ws
-            .set_split_ratio(&drag.tab, &drag.split, to_scaled(drag.ratio));
-        if let Some(border) = border {
-            self.send_border(&drag.tab, &border, cx);
         }
     }
 
@@ -223,7 +87,7 @@ impl Root {
             theme::color(BORDER)
         };
         let (b2, b3) = (block.clone(), block.clone());
-        div()
+        let card = div()
             .id(SharedString::from(format!("pane-card:{block}")))
             .group(group.clone())
             .relative()
@@ -254,8 +118,19 @@ impl Root {
                     .min_h_0()
                     .children(view.map(|v| div().size_full().child(v.any_view()))),
             )
-            .children(self.drop_overlay(block))
-            .into_any_element()
+            .children(self.drop_overlay(block));
+        let closing = self
+            .panes
+            .closing
+            .as_ref()
+            .is_some_and(|(t, b)| t == key && b == block);
+        if closing {
+            let id = ElementId::Name(format!("pane-closing:{block}").into());
+            return card
+                .fade_out(id, crate::motion::COLLAPSE)
+                .into_any_element();
+        }
+        card.into_any_element()
     }
 
     /// Cabeçalho: ícone, nome e caminho; os botões à direita (sempre no

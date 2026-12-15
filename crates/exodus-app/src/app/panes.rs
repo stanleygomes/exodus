@@ -17,7 +17,7 @@ use gpui::{
 use super::Root;
 use super::live::PaneKey;
 use crate::workspace::layout::{Border, Dir};
-use crate::workspace::net::{close_block, focus_block, new_split, resize_pane, zoom_block};
+use crate::workspace::net::{focus_block, new_split, resize_pane, zoom_block};
 use crate::workspace::{TabKey, TabKind};
 
 /// Estado do multiplexador na casca.
@@ -34,6 +34,10 @@ pub(super) struct Panes {
     pub(super) drop: Option<(BlockId, super::pane_drag::Zone)>,
     /// Onde cada divisão foi desenhada (ID → retângulo), do último quadro.
     pub(super) bounds: Rc<RefCell<HashMap<String, Bounds<Pixels>>>>,
+    /// Painéis já vistos, para animar só o que acabou de nascer.
+    pub(super) births: RefCell<super::pane_split::Births>,
+    /// O painel recolhendo antes de fechar (`close_pane`).
+    pub(super) closing: Option<(TabKey, BlockId)>,
 }
 
 /// Uma divisória sendo arrastada.
@@ -164,8 +168,7 @@ impl Root {
             return self.close_tab(&key, cx);
         }
         if let Some(control) = self.control(&key.host) {
-            let fut = close_block(&control, &key.session, &block);
-            self.send(Box::pin(fut), "fechar o painel", cx);
+            self.collapse_then_close(key, block, control, cx);
         }
     }
 
