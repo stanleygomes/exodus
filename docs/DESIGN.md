@@ -299,6 +299,24 @@ de 18 px: configurações, painel, `≡` (ordenação de sessões e abas) e
 reabrir aba fechada (quando há). A lupa saiu daqui (o campo do topo
 faz o papel). O "olho" do Rex fica fora da v1.
 
+### Versão nova
+
+(dono, 2026-12-14) Ao abrir e a cada 24 h o app pergunta ao GitHub pela
+última release (`[notifications] updates`, ligado por padrão; build de
+desenvolvimento não pergunta). Mais nova que a que roda:
+
+- **Cartão discreto no pé da lateral**, acima do rodapé, no estilo do
+  macOS: "Nova versão disponível", "Exodus X.Y.Z", botão azul **Atualizar**,
+  link **Novidades** (a página da release) e `×` no canto. O `×` dispensa
+  só aquela versão; a próxima volta a aparecer.
+- **Notificação do sistema** uma vez por versão (se as notificações
+  estão ligadas). O que já foi avisado/dispensado mora em
+  `~/.local/state/exodus/update.json`.
+- **Atualizar** (instalado pelo instalador de uma linha, em `~/.local`):
+  sessão nova "Atualização do Exodus" no host local rodando o one-liner
+  como programa da aba; a aba fica aberta no fim com "Reinicie o Exodus".
+  Não reinicia sozinho. Instalado por `.deb`/AppImage: abre a release.
+
 ## Agentes: estado, atenção e histórico (ref: `ios/IMG_8023`)
 
 O Rex já sabe o estado dos agentes: programas reportam status por **OSC 7501**

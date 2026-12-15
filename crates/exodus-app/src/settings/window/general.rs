@@ -89,6 +89,11 @@ impl SettingsWindow {
                         self.on(Edit::OnlyUnfocused(!n.only_unfocused), cx),
                     ),
                 ),
+                row(
+                    t!("settings.notifications.updates"),
+                    Some(t!("settings.notifications.updates_hint").into()),
+                    toggle("updates", n.updates, self.on(Edit::Updates(!n.updates), cx)),
+                ),
             ]))
             .into_any_element()
     }

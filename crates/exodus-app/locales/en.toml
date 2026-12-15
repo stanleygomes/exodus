@@ -621,6 +621,8 @@ only_unfocused = "Only when the window is unfocused"
 only_unfocused_hint = "an agent waiting for you always notifies"
 section = "Desktop Notifications"
 sound = "Sound"
+updates = "New Exodus versions"
+updates_hint = "checks GitHub once a day"
 
 [settings.files]
 config = "Settings"
@@ -707,6 +709,15 @@ copy = "Copy Path"
 open_editor = "Open in Exodus Editor"
 open_external = "Open in $EDITOR (new tab)"
 open_folder = "Open Folder"
+
+[update]
+body = "Exodus {version} is available."
+install = "Update"
+notes = "What's New"
+restart = "Done. Restart Exodus to use the new version."
+session = "Exodus update"
+title = "New version available"
+version = "Exodus {version}"
 
 [time]
 ago = "{time} ago"

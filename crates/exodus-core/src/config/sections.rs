@@ -108,6 +108,7 @@ impl FileSection for Notifications {
             enabled: r.boolean("enabled", d.enabled),
             sound: r.boolean("sound", d.sound),
             only_unfocused: r.boolean("only_unfocused", d.only_unfocused),
+            updates: r.boolean("updates", d.updates),
         }
     }
 
@@ -116,6 +117,7 @@ impl FileSection for Notifications {
         w.boolean("enabled", self.enabled, d.enabled);
         w.boolean("sound", self.sound, d.sound);
         w.boolean("only_unfocused", self.only_unfocused, d.only_unfocused);
+        w.boolean("updates", self.updates, d.updates);
     }
 }
 

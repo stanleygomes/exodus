@@ -211,10 +211,21 @@ impl Root {
     }
 
     pub(super) fn create_session(&mut self, host: &str, label: &str, cx: &mut Context<Self>) {
+        self.create_session_with(host, label, shell_layout(None), cx);
+    }
+
+    /// Sessão nova com uma aba de `layout` (ex.: um comando já digitado).
+    pub(super) fn create_session_with(
+        &mut self,
+        host: &str,
+        label: &str,
+        layout: serde_json::Value,
+        cx: &mut Context<Self>,
+    ) {
         let Some(control) = self.control(host) else {
             return;
         };
-        let fut = control.create_session(label, vec![shell_layout(None)]);
+        let fut = control.create_session(label, vec![layout]);
         let host = host.to_owned();
         cx.spawn(async move |this, cx| match fut.await {
             Ok(created) => {

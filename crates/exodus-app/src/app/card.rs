@@ -164,3 +164,23 @@ impl Root {
         }
     }
 }
+
+impl Root {
+    /// O título da janela segue a aba ativa ("título — Exodus").
+    pub(super) fn sync_window_title(&mut self, window: &mut Window) {
+        let title: gpui::SharedString = match self.active.as_ref().and_then(|k| self.ws.tab(k)) {
+            Some(tab) if !tab.title.is_empty() => tab.title.clone().into(),
+            Some(tab) => crate::workspace::order::display_name(tab).to_owned().into(),
+            None => gpui::SharedString::default(),
+        };
+        if title != self.window_title {
+            let text = if title.is_empty() {
+                "Exodus".to_owned() // no-i18n: nome do app
+            } else {
+                format!("{title} — Exodus")
+            };
+            window.set_window_title(&text);
+            self.window_title = title;
+        }
+    }
+}

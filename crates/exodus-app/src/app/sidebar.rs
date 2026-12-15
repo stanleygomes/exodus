@@ -95,6 +95,7 @@ impl Root {
                     .pb(px(8.0))
                     .children(hosts),
             )
+            .children(self.update_card(cx))
             .child(self.sidebar_footer(cx))
     }
 

@@ -45,6 +45,7 @@ pub mod theme;
 mod tour;
 mod tour_shots;
 pub(crate) mod traffic;
+mod update;
 
 use exodus_core::config::{Config, GlassMode, Paths};
 use exodus_core::keymap::Keymap;
@@ -142,6 +143,8 @@ pub struct Root {
     editors: editors::EditorSlot,
     /// A barra de abas (lateral recolhida).
     strip: tabstrip::Strip,
+    /// Versão nova do Exodus (aviso da lateral).
+    update: update::UpdateSlot,
 }
 
 impl Root {
@@ -203,9 +206,11 @@ impl Root {
             zoom: 0.0,
             editors: editors::EditorSlot::load(),
             strip: tabstrip::Strip::default(),
+            update: update::UpdateSlot::default(),
         };
         root.connect_host(LOCAL_HOST, None, cx);
         root.fleet_init(cx);
+        root.start_update_check(cx);
         root.attach_side_pane(cx);
         root
     }
@@ -234,23 +239,6 @@ impl Root {
                 cx.notify();
             }
         }));
-    }
-
-    fn sync_window_title(&mut self, window: &mut Window) {
-        let title: SharedString = match self.active.as_ref().and_then(|k| self.ws.tab(k)) {
-            Some(tab) if !tab.title.is_empty() => tab.title.clone().into(),
-            Some(tab) => crate::workspace::order::display_name(tab).to_owned().into(),
-            None => SharedString::default(),
-        };
-        if title != self.window_title {
-            let text = if title.is_empty() {
-                "Exodus".to_owned() // no-i18n: nome do app
-            } else {
-                format!("{title} — Exodus")
-            };
-            window.set_window_title(&text);
-            self.window_title = title;
-        }
     }
 }
 

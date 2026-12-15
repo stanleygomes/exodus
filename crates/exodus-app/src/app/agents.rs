@@ -88,7 +88,7 @@ impl Root {
             .join(" · ")
     }
 
-    fn notifier(&mut self, cx: &mut Context<Self>) -> Notifier {
+    pub(super) fn notifier(&mut self, cx: &mut Context<Self>) -> Notifier {
         if let Some(n) = &self.agent.notifier {
             return n.clone();
         }

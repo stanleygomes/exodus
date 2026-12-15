@@ -53,6 +53,8 @@ pub enum Edit {
     Sound(bool),
     /// Só notificar com a janela sem foco.
     OnlyUnfocused(bool),
+    /// Avisar de versão nova do Exodus.
+    Updates(bool),
 }
 
 /// Aplica a mudança (valores fora da faixa ficam no limite).
@@ -91,6 +93,7 @@ pub fn apply(edit: &Edit, c: &mut Config) {
         Edit::Notify(v) => c.notifications.enabled = *v,
         Edit::Sound(v) => c.notifications.sound = *v,
         Edit::OnlyUnfocused(v) => c.notifications.only_unfocused = *v,
+        Edit::Updates(v) => c.notifications.updates = *v,
     }
 }
 

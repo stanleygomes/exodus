@@ -621,6 +621,8 @@ only_unfocused = "Só com a janela sem foco"
 only_unfocused_hint = "o agente esperando resposta avisa sempre"
 section = "Notificações nativas"
 sound = "Som"
+updates = "Versões novas do Exodus"
+updates_hint = "pergunta ao GitHub uma vez por dia"
 
 [settings.files]
 config = "Configurações"
@@ -707,6 +709,15 @@ copy = "Copiar caminho"
 open_editor = "Abrir no editor do Exodus"
 open_external = "Abrir no $EDITOR (aba nova)"
 open_folder = "Abrir a pasta"
+
+[update]
+body = "O Exodus {version} está disponível."
+install = "Atualizar"
+notes = "Novidades"
+restart = "Pronto. Reinicie o Exodus para usar a versão nova."
+session = "Atualização do Exodus"
+title = "Nova versão disponível"
+version = "Exodus {version}"
 
 [time]
 ago = "há {time}"

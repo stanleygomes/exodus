@@ -156,6 +156,8 @@ pub struct Notifications {
     pub sound: bool,
     /// Only notify while the window is not focused.
     pub only_unfocused: bool,
+    /// Check GitHub for a new Exodus release and announce it.
+    pub updates: bool,
 }
 
 /// `[sessions]`.
@@ -246,6 +248,7 @@ impl Default for Notifications {
             enabled: true,
             sound: true,
             only_unfocused: true,
+            updates: true,
         }
     }
 }

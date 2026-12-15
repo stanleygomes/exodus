@@ -159,6 +159,23 @@ impl<B: DesktopBus> NotifyCenter<B> {
         }
     }
 
+    /// Aviso solto, sem aba nem ação (some sozinho).
+    pub fn plain(&mut self, summary: String, body: String) {
+        let note = BusNote {
+            replaces_id: 0,
+            summary,
+            body,
+            actions: Vec::new(),
+            resident: false,
+            urgency: 1,
+            expire_ms: -1,
+            silent: self.silent,
+        };
+        if let Err(e) = self.bus.notify(&note) {
+            tracing::debug!(error = %e, "aviso não saiu");
+        }
+    }
+
     /// A aba saiu de `blocked` (ou fechou): retira a notificação de
     /// `blocked` dela, se houver. As outras ficam (o servidor expira).
     pub fn withdraw(&mut self, key: &TabKey) {
