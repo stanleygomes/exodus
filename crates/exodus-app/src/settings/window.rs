@@ -5,6 +5,7 @@
 //! Cada controle vira um [`Edit`] aplicado na [`LiveConfig`], que grava
 //! pelo vigia; a casca recebe o evento e aplica na hora.
 
+use crate::motion::MotionExt as _;
 use crate::press::Press;
 use gpui::{
     AnyElement, AppContext, ClickEvent, Context, ElementId, Entity, EventEmitter, FocusHandle,
@@ -337,7 +338,11 @@ impl Render for SettingsWindow {
                     .overflow_y_scroll()
                     .px(px(24.0))
                     .pb(px(24.0))
-                    .child(body),
+                    // Página nova entra com fade (o `id` muda com ela).
+                    .child(div().child(body).reveal(ElementId::NamedInteger(
+                        "settings-body-page".into(),
+                        self.page as u64,
+                    ))),
             );
         div()
             .id("settings")

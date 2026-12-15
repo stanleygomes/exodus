@@ -17,6 +17,7 @@ use gpui::{
 
 use super::Root;
 use super::theme;
+use crate::motion::MotionExt as _;
 use crate::settings::live::{ActiveKeymap, ActiveLook, AutoMono, ConfigEvent, LiveConfig};
 use crate::settings::look::Look;
 use crate::settings::window::{CloseSettings, SettingsWindow, WARN};
@@ -228,8 +229,10 @@ impl Root {
                         .id("settings-panel")
                         // no-pointer: only keeps the click inside the panel.
                         .on_click(|_, _, cx| cx.stop_propagation())
-                        .child(view.clone()),
+                        .child(view.clone())
+                        .sheet_in("settings-sheet"),
                 )
+                .fade_in("settings-veil", crate::motion::SHEET)
                 .into_any_element(),
         )
     }

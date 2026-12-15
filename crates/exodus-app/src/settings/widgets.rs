@@ -3,9 +3,10 @@
 //! Os cliques chegam prontos (`cx.listener`) de quem monta a página.
 
 use crate::press::Press;
+use gpui::AnimationExt as _;
 use gpui::{
     AnyElement, App, ClickEvent, Div, ElementId, InteractiveElement, IntoElement, ParentElement,
-    SharedString, Styled, Window, div, prelude::FluentBuilder, px,
+    SharedString, SpringAnimation, Styled, Window, div, px,
 };
 
 use crate::app::theme::{self, ACCENT, BORDER, DIVIDER, GROUP_BG, HOVER, TEXT_DIM};
@@ -158,27 +159,42 @@ pub fn radio(on: bool) -> Div {
     }
 }
 
-/// Chave liga/desliga.
+/// Chave liga/desliga. A bolinha corre com mola e o fundo passa do cinza
+/// ao verde junto (DESIGN.md "Movimento").
 pub fn toggle(id: impl Into<ElementId>, on: bool, click: OnClick) -> AnyElement {
-    let knob = div()
-        .size(px(16.0))
-        .rounded_full()
-        .bg(theme::color(0xffff_ffff));
+    let id: ElementId = id.into();
+    // Em RGB: em HSL o matiz giraria (azul → roxo → cinza) no caminho.
+    let off_bg = gpui::Rgba::from(theme::color(0xffff_ff26));
+    let on_bg = gpui::Rgba::from(theme::color(theme::ACCENT));
     div()
-        .id(id)
+        .id(id.clone())
         .w(px(34.0))
         .h(px(20.0))
         .p(px(2.0))
         .rounded_full()
         .flex()
         .flex_row()
-        // Verde do iOS ligado (dono, 2026-12-14: "cara de iOS").
-        .when(on, |d| d.bg(theme::color(theme::ACCENT)).justify_end())
-        .when(!on, |d| d.bg(theme::color(0xffff_ff26)))
         .on_press(click)
-        .child(knob)
+        .with_spring(
+            ElementId::NamedChild(std::sync::Arc::new(id), "knob".into()),
+            SpringAnimation::new(crate::motion::SNAPPY).to(on),
+            move |d, phase| {
+                // Verde do iOS ligado (dono, 2026-12-14: "cara de iOS").
+                let p = phase.clamp(0.0..=1.0);
+                d.bg(p.interpolate(off_bg, on_bg)).child(
+                    div()
+                        .size(px(16.0))
+                        .ml(px(KNOB_TRAVEL * phase.0))
+                        .rounded_full()
+                        .bg(theme::color(0xffff_ffff)),
+                )
+            },
+        )
         .into_any_element()
 }
+
+/// Quanto a bolinha da chave anda (34 − 2×2 de margem − 16).
+const KNOB_TRAVEL: f32 = 14.0;
 
 /// Botão de texto pequeno.
 pub fn small_button(id: impl Into<ElementId>, label: &'static str, click: OnClick) -> AnyElement {
