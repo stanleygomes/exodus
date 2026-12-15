@@ -51,7 +51,11 @@ impl Root {
         if std::mem::take(&mut self.agent.raise) {
             window.activate_window();
         }
-        let need = self.tick_need();
+        let need = if self.any_tab_loading(cx) {
+            Some(Duration::from_millis(DOTS_STEP_MS.unsigned_abs()))
+        } else {
+            self.tick_need()
+        };
         self.set_tick(need, cx);
     }
 

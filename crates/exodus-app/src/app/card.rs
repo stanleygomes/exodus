@@ -10,6 +10,7 @@ use gpui::{
 
 use super::chrome;
 use super::pane_card::PANE_RADIUS;
+use super::rows::Problem;
 use super::theme::{self, BORDER, CARD_BG, CARD_MARGIN, SELECTED, TEXT_DIM};
 use super::{Root, TITLEBAR_H, TabKey};
 use crate::terminal_view::Status;
@@ -151,17 +152,30 @@ impl Root {
     }
 
     /// O problema da conexão da aba `key` (só quando há), para a linha
-    /// da lateral.
-    pub(super) fn problem_text(&self, key: &TabKey, cx: &Context<Self>) -> Option<String> {
+    /// da lateral. Conectando é só os três pontos, sem linha de texto: a
+    /// linha mudaria de altura e voltaria num instante (dono, 2026-12-15).
+    pub(super) fn problem_text(&self, key: &TabKey, cx: &Context<Self>) -> Option<Problem> {
         let view = self.tab_view(key)?;
         let view = view.terminal()?;
         match view.read(cx).status() {
-            Status::Connecting => Some(t!("status.connecting").to_owned()),
-            Status::Reconnecting => Some(t!("status.reconnecting").to_owned()),
-            Status::Exited(code) => Some(t!("card.exited", code = code)),
-            Status::Closed(why) => Some(why.clone()),
+            Status::Connecting | Status::Reconnecting => Some(Problem::Loading),
+            Status::Exited(code) => Some(Problem::Text(t!("card.exited", code = code))),
+            Status::Closed(why) => Some(Problem::Text(why.clone())),
             Status::Live => None,
         }
+    }
+
+    /// Alguma aba aberta conectando (os pontos da lateral andam)?
+    pub(super) fn any_tab_loading(&self, cx: &Context<Self>) -> bool {
+        self.views
+            .iter()
+            .filter_map(|(_, v)| v.terminal())
+            .any(|t| {
+                matches!(
+                    t.read(cx).status(),
+                    Status::Connecting | Status::Reconnecting
+                )
+            })
     }
 }
 

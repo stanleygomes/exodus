@@ -33,6 +33,15 @@ pub(super) fn pill(text: impl Into<SharedString>, color: u32) -> Div {
         .child(text.into())
 }
 
+/// O que vai na linha da aba além do nome: conectando (só os pontos, ao
+/// lado do ×; a linha não muda de altura) ou um problema por escrito.
+pub(super) enum Problem {
+    /// Conectando ou reconectando.
+    Loading,
+    /// Terminal fechado ou o motivo, numa segunda linha.
+    Text(String),
+}
+
 /// `•••` animado: o ponto aceso anda a cada passo.
 fn dots(now_ms: i64) -> Div {
     let lit = (now_ms / DOTS_STEP_MS).rem_euclid(3);
@@ -129,8 +138,12 @@ pub(super) fn tab_line(
     tab: &Tab,
     (now_ms, selected): (i64, bool),
     hover_group: SharedString,
-    problem: Option<String>,
+    problem: Option<Problem>,
 ) -> Div {
+    let (loading, problem) = match problem {
+        Some(Problem::Text(t)) => (false, Some(t)),
+        other => (other.is_some(), None),
+    };
     let question = question(tab);
     let dim = dim_text(selected);
     // Título ou pergunta como nome ocupa a linha toda; nome curto deixa
@@ -149,14 +162,7 @@ pub(super) fn tab_line(
             }
         })
         .child(text);
-    let marks = div()
-        .flex_none()
-        .flex()
-        .flex_row()
-        .items_center()
-        .gap(px(6.0))
-        .children(state_marks(tab, now_ms));
-    let marks = super::chrome::hide_on_hover(marks, hover_group);
+    let marks = marks(tab, now_ms, loading, hover_group);
     let first = div()
         .min_w_0()
         .flex()
@@ -192,6 +198,20 @@ pub(super) fn tab_line(
                 .child(first)
                 .children(problem.map(problem_line)),
         )
+}
+
+/// Marcas à direita (estado do agente, pontos de conectando); somem no
+/// hover, quando o × aparece no lugar.
+fn marks(tab: &Tab, now_ms: i64, loading: bool, hover_group: SharedString) -> Div {
+    let marks = div()
+        .flex_none()
+        .flex()
+        .flex_row()
+        .items_center()
+        .gap(px(6.0))
+        .children(state_marks(tab, now_ms))
+        .when(loading, |d| d.child(dots(now_ms)));
+    super::chrome::hide_on_hover(marks, hover_group)
 }
 
 /// O texto apagado da linha: branco 80% na pílula azul do claro.
