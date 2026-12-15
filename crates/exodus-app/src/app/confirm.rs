@@ -6,6 +6,7 @@
 //! clique errado não pode matar uma sessão de dias sem perguntar.
 //! Enter confirma, Esc ou clique fora cancela.
 
+use crate::motion::MotionExt as _;
 use crate::press::Press;
 use gpui::{
     Context, FocusHandle, FontWeight, InteractiveElement, IntoElement, KeyDownEvent, ParentElement,
@@ -176,8 +177,9 @@ impl Root {
                     .id("confirm-panel")
                     // no-pointer: only keeps the click inside the dialog.
                     .on_click(|_, _, cx| cx.stop_propagation())
-                    .child(panel),
+                    .child(panel.sheet_in("confirm-pop")),
             )
+            .fade_in("confirm-veil", crate::motion::POP)
             .into_any_element()
     }
 }

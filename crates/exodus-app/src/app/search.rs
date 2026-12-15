@@ -17,6 +17,7 @@ use super::menu::float_panel;
 use super::rows;
 use super::search_field::{group_title, query_row};
 use super::theme::{self, HOVER, SELECTED, TEXT_DIM};
+use crate::motion::MotionExt as _;
 use crate::notes::index::{NoteInfo, search_items};
 use crate::workspace::TabKey;
 use crate::workspace::find::{self, Target};
@@ -256,7 +257,7 @@ impl Root {
                     .id("search-panel")
                     // no-pointer: only keeps the click inside the panel.
                     .on_click(|_, _, cx| cx.stop_propagation())
-                    .child(panel),
+                    .child(panel.pop_in("search-pop")),
             )
             .into_any_element()
     }

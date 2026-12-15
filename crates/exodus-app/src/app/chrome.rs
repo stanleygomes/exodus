@@ -3,10 +3,11 @@
 //! bordas de redimensionar. Os botões da janela ficam à esquerda, como no
 //! Mac (`traffic.rs`). Com decoração do servidor, nada disso é desenhado.
 
+use gpui::AnimationExt as _;
 use gpui::{
     AnyElement, BoxShadow, Corners, CursorStyle, Decorations, Div, InteractiveElement, IntoElement,
-    MouseButton, ParentElement, ResizeEdge, SharedString, Styled, Window, div, hsla, point,
-    prelude::FluentBuilder, px,
+    MouseButton, ParentElement, ResizeEdge, SharedString, SpringAnimation, Styled, Transformation,
+    Window, div, hsla, point, prelude::FluentBuilder, px, radians,
 };
 
 use super::theme::{self, BORDER, HOVER, TEXT};
@@ -110,8 +111,6 @@ pub(crate) mod icon {
     pub(crate) const CHECK: &[u8] = ui!("check");
     /// Aberto.
     pub(crate) const CHEVRON_DOWN: &[u8] = ui!("chevron-down");
-    /// Recolhido.
-    pub(crate) const CHEVRON_RIGHT: &[u8] = ui!("chevron-right");
     /// Reabrir a aba fechada.
     pub(crate) const REOPEN: &[u8] = ui!("reopen");
     /// Configurações.
@@ -167,6 +166,25 @@ pub(crate) fn svg_icon_button(
     glyph: f32,
 ) -> gpui::Stateful<Div> {
     let id: SharedString = id.into();
+    icon_frame(&id, size).child(icon_glyph(&id, svg_bytes, glyph))
+}
+
+/// O `⌄` de abrir/recolher da lateral (20 px): um ícone só, que gira com
+/// mola para `›` ao recolher (DESIGN.md "Movimento").
+pub(crate) fn chevron_button(id: impl Into<SharedString>, collapsed: bool) -> gpui::Stateful<Div> {
+    let id: SharedString = id.into();
+    let angle: f32 = if collapsed { -90.0 } else { 0.0 };
+    let turn = gpui::ElementId::Name(format!("{id}:turn").into());
+    let glyph = icon_glyph(&id, icon::CHEVRON_DOWN, 13.0).with_spring(
+        turn,
+        SpringAnimation::new(crate::motion::SNAPPY).to(angle),
+        |svg, deg| svg.with_transformation(Transformation::rotate(radians(deg.to_radians()))),
+    );
+    icon_frame(&id, 20.0).child(glyph)
+}
+
+/// A moldura dos botões de ícone (o hover pinta o fundo).
+fn icon_frame(id: &SharedString, size: f32) -> gpui::Stateful<Div> {
     div()
         .id(gpui::ElementId::Name(id.clone()))
         .group(id.clone())
@@ -178,13 +196,15 @@ pub(crate) fn svg_icon_button(
         .justify_center()
         .hover(|s| s.bg(theme::color(HOVER)))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .child(
-            gpui::svg()
-                .data(svg_bytes)
-                .size(px(glyph))
-                .text_color(theme::color(theme::TEXT_DIM))
-                .group_hover(id, |s| s.text_color(theme::color(TEXT))),
-        )
+}
+
+/// O ícone, apagado; acende no hover do botão `id`.
+fn icon_glyph(id: &SharedString, svg_bytes: &'static [u8], glyph: f32) -> gpui::Svg {
+    gpui::svg()
+        .data(svg_bytes)
+        .size(px(glyph))
+        .text_color(theme::color(theme::TEXT_DIM))
+        .group_hover(id.clone(), |s| s.text_color(theme::color(TEXT)))
 }
 
 /// Botão de ícone da barra e do rodapé (26 px, ícone de 15 px).

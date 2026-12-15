@@ -499,6 +499,28 @@ tempo relativo vêm do catálogo, nunca de concatenação. Para acrescentar
 um idioma: um `locales/<tag>.toml` em `crates/exodus-app` (passo a passo
 no [README da crate](../crates/exodus-app/README.md#idioma-i18n)).
 
+## Movimento (dono, 2026-12-15: "tudo apple like")
+
+Tudo mexe do mesmo jeito, com os valores de `crates/exodus-app/src/motion.rs`:
+entra rápido e assenta devagar, sem enfeite. O GPUI respeita o "reduzir
+movimento" (`App::reduce_motion`): nesse caso desenha direto o estado final.
+
+| Onde | Como | Valor |
+| --- | --- | --- |
+| Divisória entre painéis (atalho, duplo clique, layout novo do Rex) | mola de layout, sem quicar | `LAYOUT` (~250 ms) |
+| Arrastar a divisória | segue o mouse, sem mola | — |
+| Dividir painel | o painel novo abre do zero com a mola de layout | `LAYOUT` |
+| Fechar painel | o lado dele recolhe e o cartão some; só então o pedido vai ao Rex | `COLLAPSE` 220 ms |
+| `⌄` da lateral | um ícone só, que gira para `›` com um quique leve | `SNAPPY` |
+| Sessões e abas abrindo na lateral | fade descendo 4 px | `REVEAL` 200 ms |
+| Menu `≡` e busca | fade descendo 6 px | `POP` 170 ms |
+| Diálogo e folha de Configurações | véu em fade; o painel em fade subindo 18 px | `SHEET` 260 ms |
+| Página das Configurações | fade descendo 4 px a cada troca | `REVEAL` |
+| Chave liga/desliga | a bolinha corre com mola e o fundo passa ao verde junto | `SNAPPY` |
+
+Fora por enquanto: hover com transição de cor (o GPUI troca na hora) e
+animação de altura (o GPUI não anima `height: auto`).
+
 ## Fora da v1 (visto nos prints, cortado)
 
 - Onboarding / tela de boas-vindas.

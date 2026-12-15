@@ -2,6 +2,7 @@
 //! 90%, brilho de 1 px no topo, borda interna clara, sombra curta) e o
 //! menu `≡` de ordenação (sessões e abas, separados).
 
+use crate::motion::MotionExt as _;
 use crate::press::Press;
 use exodus_core::sort::SortMode;
 use gpui::{
@@ -72,7 +73,7 @@ impl Root {
                     .absolute()
                     .left(px(super::SIDEBAR_W - 208.0))
                     .bottom(px(40.0))
-                    .child(panel),
+                    .child(panel.pop_in("sort-pop")),
             )
     }
 

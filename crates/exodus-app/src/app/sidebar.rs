@@ -2,6 +2,7 @@
 //! abas, na ordem escolhida no `≡`; arrastar reordena; translúcida só
 //! com vidro disponível.
 
+use crate::motion::MotionExt as _;
 use crate::press::Press;
 use gpui::{
     AnyElement, AppContext, Context, ElementId, FontWeight, InteractiveElement, IntoElement,
@@ -131,7 +132,7 @@ impl Root {
             .children(super::host_status::status_tag(&host.status))
             .children(self.host_plus(host, &group, cx))
             .child(
-                chrome::small_svg_button(format!("host-fold:{}", host.id), chevron(host.collapsed))
+                chrome::chevron_button(format!("host-fold:{}", host.id), host.collapsed)
                     .when(!host.collapsed, |d| {
                         d.invisible().group_hover(group, |st| st.visible())
                     }),
@@ -149,7 +150,10 @@ impl Root {
             .when(index > 0, |d| d.pt(px(HOST_GAP)))
             .child(header)
             .children(self.host_status_detail(host, cx))
-            .children(sessions)
+            .when(!sessions.is_empty(), |d| {
+                let list = div().children(sessions);
+                d.child(list.reveal(id("sessions-open", &host.id)))
+            })
             .into_any_element()
     }
 
@@ -206,7 +210,7 @@ impl Root {
                     })),
             )
             .child(
-                chrome::small_svg_button(format!("session-fold:{}", s.id), chevron(s.collapsed))
+                chrome::chevron_button(format!("session-fold:{}", s.id), s.collapsed)
                     .when(!s.collapsed, |d| {
                         d.invisible().group_hover(group, |st| st.visible())
                     })
@@ -230,15 +234,17 @@ impl Root {
     }
 
     /// O cartão com as abas da sessão (nada se recolhida ou vazia).
-    fn tab_group(&self, host: &Host, s: &Session, cx: &mut Context<Self>) -> Option<gpui::Div> {
+    fn tab_group(&self, host: &Host, s: &Session, cx: &mut Context<Self>) -> Option<AnyElement> {
         (!s.collapsed && !s.tabs.is_empty()).then(|| {
             let rows: Vec<AnyElement> = tab_order(s, self.prefs.tabs)
                 .into_iter()
                 .enumerate()
                 .map(|(row_pos, i)| self.tab_row(host, s, &s.tabs[i], row_pos, cx))
                 .collect();
-            // Lista plana como no Rex: só a aba ativa tem fundo.
-            div().flex().flex_col().gap(px(2.0)).children(rows)
+            // Lista plana como no Rex: só a aba ativa tem fundo. Abrir a
+            // sessão desdobra as abas (DESIGN.md "Movimento").
+            let list = div().flex().flex_col().gap(px(2.0)).children(rows);
+            list.reveal(id("tabs-open", &s.id)).into_any_element()
         })
     }
 
@@ -332,15 +338,6 @@ impl Root {
                 )),
             )
             .children(reopen)
-    }
-}
-
-/// O ícone de aberto (`⌄`) ou recolhido (`›`).
-const fn chevron(collapsed: bool) -> &'static [u8] {
-    if collapsed {
-        chrome::icon::CHEVRON_RIGHT
-    } else {
-        chrome::icon::CHEVRON_DOWN
     }
 }
 
