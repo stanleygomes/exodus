@@ -32,7 +32,7 @@ fn tema_muda_cores_padrao_e_paleta() {
     let mut t = term();
     t.feed(b"\x1b[31mr\x1b[0md");
     t.set_theme(Theme {
-        foreground: Some(Rgb::new(1, 2, 3)),
+        foreground: Some(Rgb::new(201, 202, 203)),
         background: Some(Rgb::new(4, 5, 6)),
         cursor: Some(Rgb::new(7, 8, 9)),
         palette: vec![(1, Rgb::new(250, 0, 0))],
@@ -42,7 +42,7 @@ fn tema_muda_cores_padrao_e_paleta() {
     assert_eq!(frame.background(), Rgb::new(4, 5, 6));
     let cells = frame.rows()[0].cells();
     assert_eq!(cells[0].fg, Rgb::new(250, 0, 0));
-    assert_eq!(cells[1].fg, Rgb::new(1, 2, 3));
+    assert_eq!(cells[1].fg, Rgb::new(201, 202, 203));
     assert_eq!(cells[1].bg, Rgb::new(4, 5, 6));
     assert_eq!(frame.cursor().color, Some(Rgb::new(7, 8, 9)));
     assert!(t.frame().unwrap().dirty_rows().is_empty());

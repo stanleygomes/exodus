@@ -13,6 +13,7 @@
 //! `Term` é `!Send`: vive na thread da UI.
 
 mod color;
+mod contrast;
 mod grid;
 mod render;
 mod search;

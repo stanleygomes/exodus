@@ -115,9 +115,20 @@ fn read_row(
     let selection = row.selection()?.map(|s| (s.start_x, s.end_x));
     let mut iter = cells.update(row)?;
     let mut x: u16 = 0;
+    // Células vizinhas repetem as cores: guarda a última conta.
+    let mut last: Option<((Rgb, Rgb), Rgb)> = None;
     while let Some(cell) = iter.next() {
         let selected = selection.is_some_and(|(a, b)| (a..=b).contains(&x));
-        let read = read_cell(cell, defaults, selected, &mut out.clusters)?;
+        let mut read = read_cell(cell, defaults, selected, &mut out.clusters)?;
+        let pair = (read.fg, read.bg);
+        read.fg = match last {
+            Some((p, fg)) if p == pair => fg,
+            _ => {
+                let fg = crate::contrast::readable(pair.0, pair.1);
+                last = Some((pair, fg));
+                fg
+            }
+        };
         out.cells.push(read);
         x = x.saturating_add(1);
     }
