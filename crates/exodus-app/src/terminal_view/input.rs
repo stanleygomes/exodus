@@ -85,7 +85,7 @@ impl TerminalView {
         true
     }
 
-    fn paste_text(&mut self, text: &str, cx: &mut Context<Self>) {
+    pub(super) fn paste_text(&mut self, text: &str, cx: &mut Context<Self>) {
         // Pedaços em ordem: os pedidos vão na ordem das chamadas.
         for part in paste::chunks(text, paste::CHUNK_JSON_BYTES) {
             self.send_event(json!({ "type": "paste", "payload": { "text": part } }), cx);

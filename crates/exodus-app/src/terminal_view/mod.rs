@@ -8,6 +8,7 @@ mod bench_hooks;
 mod blink;
 mod cache;
 mod control;
+mod drop;
 mod element;
 pub mod find;
 pub mod font;
@@ -379,6 +380,7 @@ impl Render for TerminalView {
                 }
             }))
             .child(TerminalElement::new(cx.entity()))
+            .child(self.drop_zone(cx))
             .children(self.find_bar(cx))
             .children(self.path_menu(cx))
     }
