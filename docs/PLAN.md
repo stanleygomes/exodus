@@ -202,6 +202,12 @@ editor de tema.
   `--endpoint` e mexia em 14 pontos.)
 - Ícone do host: campo `icon` da API (notebook/servidor), compatível com o que
   os outros clients gravam.
+- **Host por SSH** (dono, 2026-12-15): endereço `usuario@maquina` ou
+  `ssh://usuario@maquina[:porta]` na mesma lista. O Exodus acha o socket do
+  Rex do outro lado e abre um túnel dele (`ssh -N -L`, com a chave do
+  usuário, sem senha) para `$XDG_RUNTIME_DIR/exodus-ssh/`; o Rex vê uma
+  conexão local. HTTPS do tailnet vem antes, se o host tiver os dois. O
+  iPhone/Mac não falam SSH: para eles esse endereço não serve.
 
 ### 7.5 Atalhos redefiníveis (decidido 2026-12-13)
 

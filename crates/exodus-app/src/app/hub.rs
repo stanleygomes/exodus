@@ -37,6 +37,8 @@ pub(super) struct HostConn {
     pub control: Option<Control>,
     pub(super) connect: Option<Task<()>>,
     pub(super) events: Option<Task<()>>,
+    /// Túnel SSH do host por SSH (solto junto com a conexão).
+    pub(super) tunnel: Option<crate::fleet::ssh::Tunnel>,
     /// `session.attach`/`session.view` em andamento e na espera.
     requests: Requests,
 }
@@ -64,6 +66,7 @@ impl HostConn {
             control: None,
             connect: None,
             events: None,
+            tunnel: None,
             requests: Requests::default(),
         }
     }
@@ -94,6 +97,7 @@ impl HostConn {
         self.control = None;
         self.connect = None;
         self.events = None;
+        self.tunnel = None;
         self.requests.reset();
     }
 }

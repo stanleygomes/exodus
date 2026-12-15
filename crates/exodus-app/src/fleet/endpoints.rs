@@ -1,13 +1,17 @@
 //! Os endereços de um host (`endpoints` da lista do Rex) viram URLs
 //! `https://` e são tentados em ordem: vale o primeiro que responder.
 //!
-//! Só HTTPS (tailnet, PLAN §9): `rex.example.ts.net` vira
+//! HTTPS do tailnet (PLAN §9): `rex.example.ts.net` vira
 //! `https://rex.example.ts.net`, `name:8443` vira `https://name:8443`.
-//! `unix://` (socket de outra máquina) e outros esquemas são ignorados.
+//! `usuario@maquina` e `ssh://` são do túnel SSH (`ssh.rs`), tentado
+//! depois dos HTTPS. `unix://` e outros esquemas são ignorados.
+
+use std::path::PathBuf;
 
 use exodus_proto::{Control, Endpoint};
 
 use super::link::Problem;
+use super::ssh::{self, Target, Tunnel};
 use crate::connection::client_info;
 
 /// URLs `https://` dos endereços, na ordem, sem repetir.
@@ -35,7 +39,7 @@ fn to_url(raw: &str) -> Option<String> {
     if raw.starts_with("https://") {
         return Some(raw.to_owned());
     }
-    if raw.contains("://") {
+    if raw.contains("://") || raw.contains('@') {
         return None;
     }
     Some(format!("https://{raw}"))
@@ -78,8 +82,57 @@ pub fn pick_problem(problems: Vec<Problem>) -> Problem {
 pub struct Connected {
     /// O control.
     pub control: Control,
-    /// A URL que respondeu.
+    /// A URL que respondeu (`ssh://…` pelo túnel).
     pub url: String,
+    /// O túnel SSH, se foi por ele: vive enquanto a conexão viver.
+    pub tunnel: Option<Tunnel>,
+}
+
+/// Os HTTPS em ordem e, se nenhum funcionou, o túnel SSH (`target` e o socket
+/// local dele).
+pub async fn connect_remote(
+    urls: Vec<String>,
+    ssh: Option<(Target, PathBuf)>,
+    token: Option<String>,
+) -> Result<Connected, Problem> {
+    let https = if urls.is_empty() {
+        None
+    } else {
+        match connect_first(urls, None, token.clone()).await {
+            Ok(done) => return Ok(done),
+            Err(p) => Some(p),
+        }
+    };
+    let Some((target, local)) = ssh else {
+        return Err(https.unwrap_or_else(|| pick_problem(Vec::new())));
+    };
+    match connect_ssh(target, local, token).await {
+        Ok(done) => Ok(done),
+        Err(p) => Err(pick_problem(https.into_iter().chain([p]).collect())),
+    }
+}
+
+/// Abre o túnel numa thread (o `ssh` bloqueia) e conecta pelo socket.
+async fn connect_ssh(
+    target: Target,
+    local: PathBuf,
+    token: Option<String>,
+) -> Result<Connected, Problem> {
+    let (tx, rx) = async_channel::bounded(1);
+    let label = target.label();
+    std::thread::spawn(move || {
+        let _ = tx.send_blocking(ssh::open(&target, &local));
+    });
+    let tunnel = rx.recv().await.map_err(|_| Problem::Down)??;
+    let endpoint = Endpoint::Unix(tunnel.local().to_owned());
+    match Control::connect_async(endpoint, client_info(), token).await {
+        Ok(control) => Ok(Connected {
+            control,
+            url: label,
+            tunnel: Some(tunnel),
+        }),
+        Err(e) => Err(Problem::from_error(&e)),
+    }
 }
 
 /// Tenta cada URL em ordem (com o token de reconexão, se houver: vale para
@@ -93,7 +146,13 @@ pub async fn connect_first(
     for url in urls {
         let target = endpoint(&url, ca.as_deref());
         match Control::connect_async(target, client_info(), token.clone()).await {
-            Ok(control) => return Ok(Connected { control, url }),
+            Ok(control) => {
+                return Ok(Connected {
+                    control,
+                    url,
+                    tunnel: None,
+                });
+            }
             Err(e) => {
                 tracing::debug!(%url, error = %e, "endereço do host falhou");
                 problems.push(Problem::from_error(&e));

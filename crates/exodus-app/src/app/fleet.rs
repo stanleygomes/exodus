@@ -16,7 +16,8 @@ use gpui::{AppContext, Context, Entity, Subscription, Window};
 use super::hub::{Dial, HostConn};
 use super::{LOCAL_HOST, Root};
 use crate::fleet::book::{self, HOSTS_CHANGED};
-use crate::fleet::endpoints::{candidates, connect_first, ordered};
+use crate::fleet::endpoints::{candidates, connect_remote, ordered};
+use crate::fleet::ssh;
 use crate::fleet::{Change, Connected, HostBook, Remote, Retry, plan};
 use crate::settings::host_form::{HostLine, LineKind, Tone};
 use crate::settings::hosts::{HostDirectory, HostRequest};
@@ -104,6 +105,7 @@ impl Root {
             return;
         };
         let urls = ordered(&candidates(&remote.endpoints), last_good.as_deref());
+        let tunnel = ssh::target(&remote.endpoints).map(|t| (t, ssh::local_socket(id)));
         let id = id.to_owned();
         if token.is_none() {
             self.set_host_status(&id, HostStatus::Connecting, cx);
@@ -112,7 +114,7 @@ impl Root {
             let mut retry = Retry::default();
             let mut token = token;
             loop {
-                match connect_first(urls.clone(), None, token.take()).await {
+                match connect_remote(urls.clone(), tunnel.clone(), token.take()).await {
                     Ok(done) => {
                         let _ = this.update(cx, |r, cx| r.remote_connected(&id, done, cx));
                         return;
@@ -138,6 +140,7 @@ impl Root {
         if let Dial::Remote { last_good, .. } = &mut self.hosts[i].dial {
             *last_good = Some(done.url);
         }
+        self.hosts[i].tunnel = done.tunnel;
         self.host_connected(id, done.control, cx);
     }
 

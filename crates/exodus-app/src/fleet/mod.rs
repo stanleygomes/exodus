@@ -12,6 +12,7 @@
 pub mod book;
 pub mod endpoints;
 pub mod link;
+pub mod ssh;
 
 pub use book::{Change, HostBook, Remote, plan};
 pub use endpoints::{Connected, candidates, connect_first};
