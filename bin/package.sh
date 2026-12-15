@@ -56,7 +56,10 @@ tarball() {
 }
 
 deb() {
-  cargo deb -p exodus-app --no-build --locked --deb-version "$version" \
+  # Pré-release no Debian é com "~" (1.0.0~alpha.1 vem antes da 1.0.0);
+  # com "-" o apt a poria depois da versão final.
+  local deb_version=${version/-/\~}
+  cargo deb -p exodus-app --no-build --locked --deb-version "$deb_version" \
     --output "build/dist/exodus-$tag-linux-amd64.deb"
 }
 

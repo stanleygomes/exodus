@@ -1,8 +1,9 @@
 # Changelog
 
-## v1.0.0 — não lançada
+## v1.0.0-alpha.1 — não lançada
 
-Primeira versão: client nativo para Linux das sessões do Rex Server.
+Primeira versão, em alpha: client nativo para Linux das sessões do Rex
+Server. Tudo da v1 está aqui; falta a validação no uso de todo dia.
 
 ### Novidades
 
@@ -17,8 +18,9 @@ Primeira versão: client nativo para Linux das sessões do Rex Server.
 - Agentes: estado na aba (trabalhando, esperando, pronto, erro), tempo,
   histórico em SQLite, notificações nativas, contador na dock e
   Ctrl+Shift+J para o próximo que espera.
-- Várias máquinas: lista sincronizada com o Rex, remoto pelo tailnet,
-  estado e reconexão por host.
+- Várias máquinas: lista sincronizada com o Rex, remoto pelo tailnet ou
+  por SSH (`usuario@maquina`, com a chave do usuário), estado e reconexão
+  por host.
 - Configurações: aparência (claro/escuro, temas do Ghostty, vidro), fonte,
   cursor, abas, energia (impedir suspensão), notificações, hosts e
   atalhos redefiníveis no `config.toml`, com importação do VS Code.
@@ -27,6 +29,10 @@ Primeira versão: client nativo para Linux das sessões do Rex Server.
 - Editor em abas: tree-sitter em 18 linguagens, marcas do git, várias
   seleções, buscar/substituir, Ctrl+clique em caminho no terminal, ver
   mudanças com stage.
+- Arrastar arquivo para o terminal cola o caminho, já escapado.
+- Temas embutidos Exodus (claro e escuro), Slate e Noemi (claro e
+  escuro); contraste mínimo do texto: o que vem em RGB fixo (agentes
+  pensados para fundo escuro) continua legível no tema claro.
 - Pacotes `.deb`, `.tar.gz` e AppImage (Ubuntu 22.04+, Wayland e X11).
 
 ### Ainda não

@@ -32,7 +32,8 @@ fi
 # endereço dos commits no GitHub, tirado do remote (sem nada fixo aqui)
 repo_url=$(git remote get-url origin 2>/dev/null | sed -E 's#^git@([^:]+):#https://\1/#; s#\.git$##' || true)
 
-last=$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' 2>/dev/null || true)
+# Pré-releases (v1.0.0-alpha.1) não contam: a conta é a partir da última final.
+last=$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' --exclude '*-*' 2>/dev/null || true)
 range=${last:+$last..}HEAD
 IFS=. read -r major minor patch <<<"${last#v}"
 major=${major:-0} minor=${minor:-0} patch=${patch:-0}
