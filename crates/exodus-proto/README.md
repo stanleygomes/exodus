@@ -1,7 +1,7 @@
 # exodus-proto
 
 Protocolo do Rex (control + data stream) para o Exodus. Sem UI, sem GPU, sem
-runtime async. Referência do protocolo: `docs/phase0/SPEC.md`.
+runtime async. Referência do protocolo: `docs/PROTOCOL.md`.
 
 ## API
 

@@ -6,8 +6,8 @@ Superlogical. O dono não lê Rust: **qualidade é o que a máquina checa**.
 ## Docs
 
 [Plano](docs/PLAN.md) · [Design](docs/DESIGN.md) ·
-[Qualidade (a lei)](docs/QUALITY.md) · [Marcos](docs/EXECUTION.md) ·
-[Protocolo do Rex](docs/phase0/SPEC.md)
+[Qualidade (a lei)](docs/QUALITY.md) ·
+[Protocolo do Rex](docs/PROTOCOL.md)
 
 ## Estrutura
 

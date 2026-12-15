@@ -99,7 +99,7 @@ The workspace has four crates: `exodus-proto` (Rex protocol), `exodus-term`
 `exodus-app` (the GPUI app). Contributor rules are in [AGENTS.md](AGENTS.md).
 Design docs are written in Portuguese: [plan](docs/PLAN.md),
 [design](docs/DESIGN.md), [quality](docs/QUALITY.md) and
-[Rex protocol](docs/phase0/SPEC.md).
+[Rex protocol](docs/PROTOCOL.md).
 
 ## License
 

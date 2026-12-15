@@ -74,7 +74,6 @@ não usa GPUI: compila e testa rápido). Checado por teste (`cargo metadata`).
 
 ## Como o dono acompanha sem ler Rust
 
-O relatório da manhã (`docs/REPORT.md`) traz, em português e sem jargão:
-o que funciona (com prints), números de desempenho contra as metas, resultado do
-`make check`, o que falhou e por quê. Se `make check` está verde, o código passou
-por todas as regras acima.
+Se `make check` está verde (local e no CI), o código passou por todas as
+regras acima. Desempenho: `make bench` compara os números com as metas do
+PLAN §6.

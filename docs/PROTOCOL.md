@@ -3,7 +3,7 @@
 Source of truth: the server **publishes its own client API guide** at `GET /llms.txt`
 (Markdown, 6.2k lines), `GET /llms.html` and `GET /api/help` (JSON Schemas for every method).
 Saved locally (not versioned — Superlogical text and machine-specific captures) in `raw/llms.txt`, `raw/http_api_help.out`, `raw/help.all.json`, `raw/describe/*.txt`.
-Everything below was checked on the wire (strace + own stdlib Python client in `probe/`).
+Everything below was checked on the wire (strace + a throwaway stdlib Python client, kept in the git history).
 
 ## 1. Transport
 

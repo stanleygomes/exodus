@@ -2,7 +2,7 @@
 
 > Documento vivo. Atualizado durante o planejamento (entrevista em 2026-12-12).
 > Status: **v1 implementada** (2026-12-13), aguardando validação do dono e a
-> release. Relatório: [REPORT.md](REPORT.md).
+> release (§8).
 
 ## 1. Objetivo
 
@@ -46,7 +46,7 @@ iPhone): abrir/fechar/digitar aparece em todos.
 
 ## 4. O que já sabemos do protocolo (Fase 0 — concluída)
 
-Detalhe em [phase0/SPEC.md](phase0/SPEC.md); guia oficial: o server publica em `GET /llms.txt`
+Detalhe em [PROTOCOL.md](PROTOCOL.md); guia oficial: o server publica em `GET /llms.txt`
 ("para você escrever seu próprio client"); `make rex-docs` baixa do server local
 (não versionado: o texto é da Superlogical).
 
@@ -324,30 +324,29 @@ notificações, commit no app, celular via Rex, remoto via Rex).
 - **Fora:** comentar no diff e mandar ao agente; responder permissão pela
   interface (exige hooks por agente); navegador embutido; GitHub/Linear.
 
-## 8. Execução noturna (regras)
+## 8. Release e depois da v1
 
-- Marcos, ordem e critérios: [EXECUTION.md](EXECUTION.md)
-- Padrões de código e organização: [QUALITY.md](QUALITY.md) — `make check` verde
-  é condição de todo commit.
-- Testes de integração sobem um rex server **próprio** (outro socket e estado,
-  `--restore=false --exit-empty`); nunca usam o servidor do dono.
+**Release (só com o OK do dono, depois de validar na mão):**
 
-- Trabalho só em `~/projects/exodus`. Commits locais por marco.
-- Testes só em sessões descartáveis (`exodus-test-*`); **nunca** tocar em sessões do
-  dono (attach, input, resize, destroy).
-- Cada marco tem critério verificável; falhou → registra e segue para o próximo
-  que não depende dele.
-- De manhã: `docs/REPORT.md` com o que passou, o que falhou, números dos benchmarks
-  e como rodar.
+1. Actions › `package` › Run workflow: ensaio no Ubuntu 22.04 (glibc 2.35,
+   `.deb`, `.tar.gz`, AppImage); os pacotes saem como artefato.
+2. Actions › `release` › Run workflow com a versão (`v1.0.0`). A entrada do
+   `CHANGELOG.md` vira as notas.
+3. Conferir os três downloads e os `.sha256` na release.
+4. Role `exodus` no genesis instalando o `.deb` da última release.
 
-### Pré-requisitos antes da noite (dono)
+**Validar na mão antes da release:** `make run` com as sessões reais
+(lateral, splits, agentes), hosts pelo tailnet (derrubar e voltar), vidro
+real no GNOME e modo claro, notificações e dock (agente esperando, "Abrir",
+não perturbe), IME real (dead keys, ibus) no terminal e no editor, `.deb`
+instalado abrindo pelo menu do GNOME.
 
-- [ ] Rodar o genesis com os roles `rust` (`b4ac8ab`) e `zig` (`3edbd38`): rustup + clang,
-      `libxkbcommon-x11-dev` e demais libs nativas — precisa de sudo (dono)
-- [x] Zig: só para compilar a libghostty-vt (Ghostty é escrito em Zig; não há lib
-      pronta no apt). Instalado pelo role `zig` do genesis (`3edbd38`, Zig 0.17.1,
-      mínimo exigido pelo Ghostty: 0.17.0).
-- [x] Repo: **público** no GitHub, MIT
+**Depois da v1:** árvore de arquivos com status do git, arquivos na busca
+global, buscar texto nos arquivos (§7.7); worktree em um clique (§7.8); git
+e edição de arquivo em host remoto (dependem do Rex); pareamento por QR;
+agente esperando em painel não focado destacar a aba; renomear aba/sessão e
+menu `•••` na lateral; busca global com IME; licenças das crates Rust num
+arquivo de terceiros dentro dos pacotes.
 
 ## 9. Perguntas em aberto
 
