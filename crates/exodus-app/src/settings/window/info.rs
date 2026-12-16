@@ -11,16 +11,20 @@ use gpui::{
 use super::SettingsWindow;
 use crate::settings::widgets::{card, dim, row, small_button};
 
+/// Tamanho do ícone na tela.
+const LOGO_SIZE: f32 = 88.0;
+
 /// O ícone do app (o mesmo do `.desktop`), colorido: vai por `img()`,
-/// porque `svg()` pinta numa cor só.
+/// porque `svg()` pinta numa cor só. O GPUI rasteriza o SVG no tamanho
+/// declarado nele (1024) e encolhe na GPU, o que serrilhava as bordas
+/// (dono, 2026-12-16): aqui ele declara o tamanho em que aparece.
 static LOGO: std::sync::LazyLock<Arc<Image>> = std::sync::LazyLock::new(|| {
-    Arc::new(Image::from_bytes(
-        ImageFormat::Svg,
-        include_bytes!(
-            "../../../../../assets/linux/icons/hicolor/scalable/apps/dev.exodus.Exodus.svg"
-        )
-        .to_vec(),
-    ))
+    let svg = include_str!(
+        "../../../../../assets/linux/icons/hicolor/scalable/apps/dev.exodus.Exodus.svg"
+    );
+    let size = format!(r#"width="{LOGO_SIZE}" height="{LOGO_SIZE}""#);
+    let svg = svg.replacen(r#"width="1024" height="1024""#, &size, 1);
+    Arc::new(Image::from_bytes(ImageFormat::Svg, svg.into_bytes()))
 });
 
 /// Logo, nome e versão no meio, como o Sobre do Mac.
@@ -32,7 +36,7 @@ fn hero(version: String) -> impl IntoElement {
         .flex_col()
         .items_center()
         .gap(px(6.0))
-        .child(img(LOGO.clone()).size(px(88.0)))
+        .child(img(LOGO.clone()).size(px(LOGO_SIZE)))
         .child(
             div()
                 .text_size(px(22.0))
