@@ -20,7 +20,7 @@ use super::theme;
 use crate::motion::MotionExt as _;
 use crate::settings::live::{ActiveKeymap, ActiveLook, AutoMono, ConfigEvent, LiveConfig};
 use crate::settings::look::Look;
-use crate::settings::window::{CloseSettings, SettingsWindow, WARN};
+use crate::settings::window::{CloseSettings, InstallUpdate, SettingsWindow, WARN};
 use crate::terminal_view::font::TermFont;
 use crate::workspace::AgentState;
 use crate::workspace::order::SortPrefs;
@@ -183,7 +183,12 @@ impl Root {
             let sub = cx.subscribe_in(&view, window, |this, _, _: &CloseSettings, window, cx| {
                 this.close_settings(window, cx);
             });
-            self.settings = Some((view, sub));
+            let install =
+                cx.subscribe_in(&view, window, |this, _, e: &InstallUpdate, window, cx| {
+                    this.close_settings(window, cx);
+                    this.update_to(e.0.clone(), cx);
+                });
+            self.settings = Some((view, [sub, install]));
         }
         if let Some((view, _)) = &self.settings {
             window.focus(&view.focus_handle(cx), cx);

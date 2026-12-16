@@ -11,6 +11,11 @@ use serde::{Deserialize, Serialize};
 /// API da última release (sem rascunhos nem pré-releases).
 pub const LATEST_URL: &str = "https://api.github.com/repos/stanleygomes/exodus/releases/latest";
 
+/// Lista das releases, pré-releases inclusas (quem roda uma beta quer
+/// saber da próxima beta; o `latest` só dá versões finais).
+pub const RELEASES_URL: &str =
+    "https://api.github.com/repos/stanleygomes/exodus/releases?per_page=30";
+
 /// O instalador de uma linha (baixa a última release em `~/.local`).
 pub const INSTALL_COMMAND: &str =
     "curl -fsSL https://raw.githubusercontent.com/stanleygomes/exodus/master/bin/get.sh | bash";
@@ -42,29 +47,102 @@ pub fn parse_latest(json: &str) -> Option<Release> {
     if latest.draft || latest.prerelease || !latest.html_url.starts_with("https://") {
         return None;
     }
-    let version = latest.tag_name.trim_start_matches('v').to_owned();
-    triple(&version)?;
+    release(latest)
+}
+
+/// Lê o JSON da lista de releases ([`RELEASES_URL`]) e devolve a de
+/// versão mais alta; pré-releases só contam com `prerelease`.
+#[must_use]
+pub fn parse_releases(json: &str, prerelease: bool) -> Option<Release> {
+    let all: Vec<Latest> = serde_json::from_str(json).ok()?;
+    all.into_iter()
+        .filter(|r| !r.draft && (prerelease || !r.prerelease))
+        .filter_map(release)
+        .filter_map(|r| Some((Version::parse(&r.version)?, r)))
+        .max_by(|a, b| a.0.cmp(&b.0))
+        .map(|(_, r)| r)
+}
+
+/// A versão é uma pré-release (`1.0.0-beta.4`)?
+#[must_use]
+pub fn is_prerelease(version: &str) -> bool {
+    Version::parse(version).is_some_and(|v| !v.is_final)
+}
+
+fn release(r: Latest) -> Option<Release> {
+    if !r.html_url.starts_with("https://") {
+        return None;
+    }
+    let version = r.tag_name.trim_start_matches('v').to_owned();
+    Version::parse(&version)?;
     Some(Release {
         version,
-        notes_url: latest.html_url,
+        notes_url: r.html_url,
     })
 }
 
-/// `candidate` é mais nova que `current`? Versões fora do formato
-/// `X.Y.Z` nunca são.
+/// `candidate` é mais nova que `current`? Como no semver: `1.0.0` >
+/// `1.0.0-beta.4` > `1.0.0-beta.1` > `1.0.0-alpha.1`. Versões fora do
+/// formato `X.Y.Z[-pre]` nunca são.
 #[must_use]
 pub fn is_newer(candidate: &str, current: &str) -> bool {
-    match (triple(candidate), triple(current)) {
+    match (Version::parse(candidate), Version::parse(current)) {
         (Some(a), Some(b)) => a > b,
         _ => false,
     }
 }
 
-fn triple(v: &str) -> Option<(u64, u64, u64)> {
-    let mut parts = v.trim_start_matches('v').split('.');
-    let mut next = || parts.next()?.parse::<u64>().ok();
-    let t = (next()?, next()?, next()?);
-    parts.next().is_none().then_some(t)
+/// Uma versão comparável. A ordem dos campos é a da comparação: o
+/// `X.Y.Z`, depois final acima de pré-release, depois os pedaços da
+/// pré-release (número abaixo de texto, como no semver).
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct Version {
+    core: (u64, u64, u64),
+    is_final: bool,
+    pre: Vec<Ident>,
+}
+
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Ident {
+    Num(u64),
+    Text(String),
+}
+
+impl Version {
+    fn parse(v: &str) -> Option<Self> {
+        let v = v.trim_start_matches('v');
+        let (core, pre) = match v.split_once('-') {
+            Some((c, p)) => (c, Some(p)),
+            None => (v, None),
+        };
+        let mut parts = core.split('.');
+        let mut next = || parts.next()?.parse::<u64>().ok();
+        let core = (next()?, next()?, next()?);
+        if parts.next().is_some() {
+            return None;
+        }
+        let pre = match pre {
+            None => Vec::new(),
+            Some(p) => p.split('.').map(Ident::parse).collect::<Option<_>>()?,
+        };
+        Some(Self {
+            core,
+            is_final: pre.is_empty(),
+            pre,
+        })
+    }
+}
+
+impl Ident {
+    fn parse(s: &str) -> Option<Self> {
+        if s.is_empty() || !s.chars().all(|c| c.is_ascii_alphanumeric()) {
+            return None;
+        }
+        Some(
+            s.parse()
+                .map_or_else(|_| Self::Text(s.to_owned()), Self::Num),
+        )
+    }
 }
 
 /// Como o Exodus foi instalado, para saber como atualizar.
@@ -175,6 +253,36 @@ mod tests {
         assert!(!is_newer("1.4", "1.3.0"));
         assert!(!is_newer("1.4.0.1", "1.3.0"));
         assert!(!is_newer("1.4.0", "dev"));
+    }
+
+    #[test]
+    fn prereleases_come_before_the_final() {
+        assert!(is_newer("1.0.0-beta.4", "1.0.0-beta.1"));
+        assert!(is_newer("1.0.0-beta.10", "1.0.0-beta.9"));
+        assert!(is_newer("1.0.0-beta.1", "1.0.0-alpha.1"));
+        assert!(is_newer("1.0.0", "1.0.0-beta.4"));
+        assert!(!is_newer("1.0.0-beta.4", "1.0.0"));
+        assert!(!is_newer("1.0.0-", "0.9.0"));
+        assert!(is_prerelease("1.0.0-beta.1"));
+        assert!(!is_prerelease("1.0.0"));
+    }
+
+    #[test]
+    fn picks_the_highest_of_the_list() {
+        let item = |tag: &str, pre: bool| {
+            JSON.replace("v1.4.0", tag)
+                .replace("\"prerelease\":false", &format!("\"prerelease\":{pre}"))
+        };
+        let list = format!(
+            "[{},{},{}]",
+            item("v1.0.0-beta.3", true),
+            item("v1.0.0-beta.4", true),
+            item("v0.9.0", false)
+        );
+        let version = |pre| parse_releases(&list, pre).map(|r| r.version);
+        assert_eq!(version(true).as_deref(), Some("1.0.0-beta.4"));
+        assert_eq!(version(false).as_deref(), Some("0.9.0"));
+        assert_eq!(parse_releases("{}", true), None);
     }
 
     #[test]

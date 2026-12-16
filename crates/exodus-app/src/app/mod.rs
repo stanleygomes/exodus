@@ -137,7 +137,7 @@ pub struct Root {
     live: gpui::Entity<LiveConfig>,
     settings_subs: Vec<Subscription>,
     /// As Configurações abertas por cima (e a escuta do fechar).
-    settings: Option<(gpui::Entity<SettingsWindow>, gpui::Subscription)>,
+    settings: Option<(gpui::Entity<SettingsWindow>, [gpui::Subscription; 2])>,
     /// Trava de suspensão.
     power: crate::power::Power,
     /// Família detectada para a fonte "monospace" do config.

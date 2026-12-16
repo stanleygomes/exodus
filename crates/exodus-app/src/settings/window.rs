@@ -131,6 +131,8 @@ pub struct SettingsWindow {
     /// Famílias mono instaladas (lidas ao abrir).
     fonts: Vec<String>,
     focus: FocusHandle,
+    /// O "Verificar atualizações" do Sobre.
+    update: info::UpdateState,
     _subs: [Subscription; 2],
 }
 
@@ -146,6 +148,12 @@ const RADIUS: f32 = 14.0;
 pub struct CloseSettings;
 
 impl EventEmitter<CloseSettings> for SettingsWindow {}
+
+/// O "Atualizar" do Sobre: instalar esta versão (o app fecha as
+/// Configurações e roda o instalador).
+pub struct InstallUpdate(pub exodus_core::update::Release);
+
+impl EventEmitter<InstallUpdate> for SettingsWindow {}
 
 impl Focusable for SettingsWindow {
     fn focus_handle(&self, _: &gpui::App) -> FocusHandle {
@@ -183,6 +191,7 @@ impl SettingsWindow {
             confirm_remove: None,
             fonts: Vec::new(),
             focus: cx.focus_handle(),
+            update: info::UpdateState::Idle,
             _subs: [sub, host_sub],
         }
     }
@@ -217,6 +226,9 @@ impl SettingsWindow {
     fn go(&mut self, page: Page, cx: &mut Context<Self>) {
         if page == Page::Appearance {
             self.live.update(cx, LiveConfig::reload_themes);
+        }
+        if page == Page::About {
+            self.check_update(cx);
         }
         self.page = page;
         cx.notify();

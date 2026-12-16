@@ -43,4 +43,5 @@ pub mod settings;
 pub mod terminal_view;
 pub mod text_edit;
 pub mod trace;
+pub mod update_check;
 pub mod workspace;

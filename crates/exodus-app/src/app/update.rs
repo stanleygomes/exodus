@@ -25,11 +25,10 @@ use super::theme::{self, ACCENT, BORDER, CARD_RADIUS, GROUP_BG, TEXT, TEXT_DIM};
 use super::{LOCAL_HOST, Root};
 use crate::notify::Cmd;
 use crate::press::Press;
+use crate::update_check::{self, Check};
 
 /// Intervalo entre as perguntas ao GitHub.
 const EVERY: Duration = Duration::from_secs(24 * 60 * 60);
-/// Troca a URL do `releases/latest` (e liga a checagem em debug).
-const URL_ENV: &str = "EXODUS_UPDATE_URL";
 
 /// A release nova achada e o que já foi avisado.
 #[derive(Default)]
@@ -44,11 +43,9 @@ impl Root {
     /// Começa a checagem periódica (respeita `[notifications] updates`
     /// a cada volta).
     pub(super) fn start_update_check(&mut self, cx: &mut Context<Self>) {
-        let custom = std::env::var(URL_ENV).ok();
-        if cfg!(debug_assertions) && custom.is_none() {
+        if cfg!(debug_assertions) && std::env::var_os(update_check::URL_ENV).is_none() {
             return;
         }
-        let url = custom.unwrap_or_else(|| update::LATEST_URL.to_owned());
         let path = self
             .live
             .read(cx)
@@ -63,8 +60,9 @@ impl Root {
                     Err(_) => return,
                     Ok(false) => {}
                     Ok(true) => {
-                        let url = url.clone();
-                        let found = cx.background_spawn(async move { fetch(&url) }).await;
+                        let found = cx
+                            .background_spawn(async { newer(update_check::check()) })
+                            .await;
                         if this.update(cx, |r, cx| r.release_found(found, cx)).is_err() {
                             return;
                         }
@@ -76,9 +74,7 @@ impl Root {
     }
 
     fn release_found(&mut self, found: Option<Release>, cx: &mut Context<Self>) {
-        let Some(release) =
-            found.filter(|r| update::is_newer(&r.version, env!("CARGO_PKG_VERSION")))
-        else {
+        let Some(release) = found else {
             return;
         };
         if self.update.seen.notified.as_ref() != Some(&release.version) {
@@ -110,6 +106,12 @@ impl Root {
         self.update.seen.dismissed = Some(release.version.clone());
         self.save_seen();
         cx.notify();
+    }
+
+    /// O "Atualizar" do Sobre: a versão que ele achou, já instalando.
+    pub(super) fn update_to(&mut self, release: Release, cx: &mut Context<Self>) {
+        self.update.release = Some(release);
+        self.run_update(cx);
     }
 
     /// Atualizar: instalador numa sessão nova, ou a página da release.
@@ -224,21 +226,10 @@ fn install_kind() -> Install {
     update::install_kind(&exe, Path::new(&home), appimage)
 }
 
-/// Baixa e lê o `releases/latest` (falha de rede = nada de novo).
-fn fetch(url: &str) -> Option<Release> {
-    let out = std::process::Command::new("curl")
-        .args(["-fsSL", "-m", "20", "--proto", "=https,file"])
-        // no-i18n: cabeçalho HTTP
-        .args(["-H", "Accept: application/vnd.github+json", url])
-        .output();
-    match out {
-        Ok(out) if out.status.success() => {
-            update::parse_latest(&String::from_utf8_lossy(&out.stdout))
-        }
-        Ok(_) => None,
-        Err(e) => {
-            tracing::debug!(error = %e, "curl indisponível para checar versão");
-            None
-        }
+/// Só a versão mais nova interessa ao aviso.
+fn newer(check: Check) -> Option<Release> {
+    match check {
+        Check::Newer(r) => Some(r),
+        Check::UpToDate | Check::Failed => None,
     }
 }

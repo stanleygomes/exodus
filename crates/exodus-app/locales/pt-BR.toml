@@ -507,10 +507,17 @@ not_saved = "não gravado: {error}"
 warnings_title = "Avisos do config.toml (o resto vale normalmente)"
 
 [settings.about]
+available = "O Exodus {version} está disponível."
+check = "Verificar"
+check_failed = "Não deu para verificar agora (sem rede?)."
+checking = "Verificando…"
 code = "Código"
 license = "Licença"
 open = "Abrir"
 tagline = "Client Linux independente do Rex Personal Server."
+up_to_date = "Você está na versão mais recente."
+updates = "Atualizações"
+version_dev = "Versão {version} (desenvolvimento)"
 version_line = "Versão {version} ({commit})"
 
 [settings.appearance]

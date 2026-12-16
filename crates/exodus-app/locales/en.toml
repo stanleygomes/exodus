@@ -507,10 +507,17 @@ not_saved = "not saved: {error}"
 warnings_title = "config.toml warnings (everything else still applies)"
 
 [settings.about]
+available = "Exodus {version} is available."
+check = "Check"
+check_failed = "Couldn't check right now (offline?)."
+checking = "Checking…"
 code = "Source Code"
 license = "License"
 open = "Open"
 tagline = "Independent Linux client for Rex Personal Server."
+up_to_date = "You're on the latest version."
+updates = "Updates"
+version_dev = "Version {version} (development)"
 version_line = "Version {version} ({commit})"
 
 [settings.appearance]
