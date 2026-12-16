@@ -61,6 +61,8 @@ impl Root {
             .child(self.sort_group(false, cx));
         div()
             .id("menu-backdrop")
+            // O clique fora só fecha o menu: não chega ao que está atrás.
+            .occlude()
             .absolute()
             .size_full()
             .on_press(cx.listener(|this, _, _, cx| {

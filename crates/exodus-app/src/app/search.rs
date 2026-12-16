@@ -244,6 +244,9 @@ impl Root {
             });
         div()
             .id("search-backdrop")
+            // Sem isto o clique atravessava e chegava ao terminal de trás,
+            // como nas Configurações (dono, 2026-12-16).
+            .occlude()
             .absolute()
             .size_full()
             .flex()
