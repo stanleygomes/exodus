@@ -25,6 +25,8 @@ impl Root {
         div()
             .id("sidebar-search")
             .mx(px(8.0))
+            // Respiro dos botões do topo (dono, 2026-12-16: estava grudado).
+            .mt(px(6.0))
             .mb(px(8.0))
             .h(px(HEIGHT))
             .flex_none()

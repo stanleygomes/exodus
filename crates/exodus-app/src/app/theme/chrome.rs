@@ -10,7 +10,8 @@ use std::sync::atomic::{AtomicU32, Ordering};
 /// Cores da casca de um tema, `0xRRGGBB`; `None` = a padrão.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Chrome {
-    /// Fundo da janela e da lateral (`exodus-sidebar`).
+    /// Fundo da janela, da lateral e dos flutuantes (busca, menus, dicas)
+    /// (`exodus-sidebar`).
     pub sidebar: Option<u32>,
     /// Fundo do cartão dos painéis (`exodus-card`; padrão: o fundo do
     /// terminal nos temas importados).
@@ -73,7 +74,9 @@ fn swap_in(slots: &[u32; 6], rgba_hex: u32) -> Option<u32> {
     let index = match rgba_hex {
         super::ROW_SELECTED => 2,
         super::TEXT_DIM => 4,
-        _ if rgb == super::WINDOW_BG => 0,
+        // Flutuante no tom da lateral: o cinza-azulado padrão destoava
+        // de tema quente (dono, 2026-12-16).
+        _ if rgb == super::WINDOW_BG || rgb == super::FLOAT_TINT => 0,
         _ if rgb == super::CARD_BG => 1,
         _ if rgb == super::TEXT >> 8 => 3,
         _ if rgb == super::ACCENT >> 8 => 5,
@@ -106,6 +109,12 @@ mod tests {
             *s = v.unwrap_or(NONE);
         }
         assert_eq!(swap_in(&slots, (WINDOW_BG << 8) | 0xF0), Some(0x272a_32f0));
+        let float = (super::super::FLOAT_TINT << 8) | 0xF7;
+        assert_eq!(
+            swap_in(&slots, float),
+            Some(0x272a_32f7),
+            "flutuante no tom"
+        );
         assert_eq!(swap_in(&slots, ROW_SELECTED), Some(0x373a_41ff));
         assert_eq!(swap_in(&slots, TEXT_DIM), Some(0x8c90_95ff));
         assert_eq!(swap_in(&slots, (CARD_BG << 8) | 0xFF), None);

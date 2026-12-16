@@ -1,4 +1,4 @@
-//! Busca global (Ctrl+Shift+K): flutuante modal de vidro com
+//! Busca global (Ctrl+K): flutuante modal de vidro com
 //! `exodus_core::search` sobre abas, sessões e notas (lidas numa thread de
 //! fundo; entram na lista quando chegam). Digitar filtra, ↑/↓ escolhe,
 //! Enter abre, Esc fecha. Campo simples, sem IME.
@@ -253,6 +253,10 @@ impl Root {
             .flex_col()
             .items_center()
             .pt(px(70.0))
+            // O véu das Configurações: o painel destaca do fundo (dono,
+            // 2026-12-16).
+            .rounded(px(self.corner))
+            .bg(theme::color(super::confirm::scrim(theme::is_light())))
             // no-pointer: clicking outside the panel only closes it.
             .on_click(cx.listener(|this, _, window, cx| this.close_search(window, cx)))
             .child(
@@ -262,6 +266,7 @@ impl Root {
                     .on_click(|_, _, cx| cx.stop_propagation())
                     .child(panel.pop_in("search-pop")),
             )
+            .fade_in("search-veil", crate::motion::POP)
             .into_any_element()
     }
 
