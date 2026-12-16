@@ -37,9 +37,15 @@ files=(
 )
 
 refresh() {
-  if command -v gtk-update-icon-cache >/dev/null && [[ -f $share/icons/hicolor/index.theme ]]; then
-    gtk-update-icon-cache -q -t "$share/icons/hicolor" || true
+  # Um icon-theme.cache que não conhece o ícone esconde ele (o GTK confia no
+  # cache): com cache (mesmo de outro app, sem index.theme), refaz; sem
+  # cache e sem index.theme, não cria, e o GTK lê a pasta direto.
+  local hicolor=$share/icons/hicolor
+  if command -v gtk-update-icon-cache >/dev/null &&
+    [[ -f $hicolor/icon-theme.cache || -f $hicolor/index.theme ]]; then
+    gtk-update-icon-cache -q -f -t "$hicolor" || true
   fi
+  touch "$hicolor" 2>/dev/null || true
   if command -v update-desktop-database >/dev/null && [[ -d $share/applications ]]; then
     update-desktop-database -q "$share/applications" || true
   fi
