@@ -399,6 +399,11 @@ repositório, só o que o `.gitignore` não esconde). O arquivo abre no
 último aberto aparece. É o editor de sempre (Ctrl+S, aviso de mudança no
 disco). Host remoto ainda não.
 
+O cartão (diff ou arquivo) muda de lado arrastando pelo cabeçalho: soltar
+perto da borda esquerda, direita, de cima ou de baixo da área da aba põe ele
+ali, salvo em `[panel] card`. Ele não entra na árvore dos painéis, que é do
+Rex e só guarda terminais.
+
 ### Notas
 
 No jeito do Apple Notes (dono, 2026-12-14): o painel mostra só a lista; a

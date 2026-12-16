@@ -102,6 +102,20 @@ choice_enum! {
     }
 }
 
+choice_enum! {
+    /// Where the file/diff card sits next to the terminals.
+    CardSide {
+        /// Right of the terminals.
+        Right = "right",
+        /// Left of the terminals.
+        Left = "left",
+        /// Below the terminals.
+        Bottom = "bottom",
+        /// Above the terminals.
+        Top = "top",
+    }
+}
+
 /// `[appearance]`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Appearance {
@@ -178,6 +192,8 @@ pub struct Panel {
     pub width: u16,
     /// Tab shown when the panel opens.
     pub tab: PanelTab,
+    /// Side of the file/diff card.
+    pub card: CardSide,
 }
 
 /// The whole `config.toml`.
@@ -276,6 +292,7 @@ impl Default for Panel {
         Self {
             width: 360,
             tab: PanelTab::Notes,
+            card: CardSide::Right,
         }
     }
 }

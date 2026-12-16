@@ -54,6 +54,8 @@ pub(super) struct PanelSlot {
     pub(super) file_card: Option<super::file_card::FileCard>,
     /// Qual dos dois o cartão mostra (o último aberto).
     pub(super) side: super::diff_card::Side,
+    /// Onde o cartão cairia (arrastando pelo cabeçalho).
+    pub(super) card_drop: Option<exodus_core::config::CardSide>,
     /// O diff que o Git mostrava (um novo passa à frente do arquivo).
     pub(super) diff_seen: Option<String>,
     _sub: Option<Subscription>,

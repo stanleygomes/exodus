@@ -148,6 +148,7 @@ impl FileSection for Panel {
         Self {
             width: u16::try_from(r.int("width", i64::from(d.width), range)).unwrap_or(d.width),
             tab: r.choice("tab", d.tab),
+            card: r.choice("card", d.card),
         }
     }
 
@@ -155,5 +156,6 @@ impl FileSection for Panel {
         let d = Self::default();
         w.int("width", i64::from(self.width), i64::from(d.width));
         w.choice("tab", self.tab, d.tab);
+        w.choice("card", self.card, d.card);
     }
 }

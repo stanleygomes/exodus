@@ -6,13 +6,15 @@
 //! `file_card.rs`.
 
 use gpui::{
-    AnyElement, AppContext, Context, Entity, IntoElement, ParentElement, SharedString,
-    StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
+    AnyElement, AppContext, Context, Entity, InteractiveElement, IntoElement, ParentElement,
+    SharedString, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
 };
 
 use super::Root;
+use super::card_side::CardDrag;
 use super::chrome::{self, icon};
-use super::pane_card::{GAP, PANE_RADIUS};
+use super::pane_card::PANE_RADIUS;
+use super::rows::Ghost;
 use super::theme::{self, BORDER, CARD_BG, TEXT, TEXT_DIM};
 use crate::git_panel::{DiffPane, GitView};
 use crate::press::Press;
@@ -90,23 +92,8 @@ impl Root {
             return tree;
         };
         let zoomed = shown.zoomed;
-        let side = |child: AnyElement| {
-            div()
-                .flex()
-                .flex_basis(px(0.0))
-                .flex_grow(1.0)
-                .min_w_0()
-                .min_h_0()
-                .child(child)
-        };
-        div()
-            .size_full()
-            .flex()
-            .when(!zoomed, |d| {
-                d.child(side(tree)).child(div().flex_none().w(px(GAP)))
-            })
-            .child(side(self.side_card(shown, cx)))
-            .into_any_element()
+        let card = self.side_card(shown, cx);
+        self.arrange_card(tree, card, zoomed, cx)
     }
 
     fn side_card(&self, shown: Shown, cx: &mut Context<Self>) -> AnyElement {
@@ -127,7 +114,7 @@ impl Root {
             .into_any_element()
     }
 
-    fn side_head(&self, shown: &Shown, cx: &mut Context<Self>) -> gpui::Div {
+    fn side_head(&self, shown: &Shown, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
         let path = shown.path.as_str();
         let (dir, name) = path.rsplit_once('/').unwrap_or(("", path));
         let zoom_icon = if shown.zoomed {
@@ -136,7 +123,11 @@ impl Root {
             icon::MAXIMIZE
         };
         let kind = shown.kind;
+        let drag = CardDrag(SharedString::from(name.to_owned()));
         div()
+            .id("side-head")
+            // Arrastar pelo cabeçalho muda o lado do cartão (`card_side.rs`).
+            .on_drag(drag, |d, _, _, cx| cx.new(|_| Ghost(d.0.clone())))
             .flex_none()
             .h(px(HEAD_H))
             .pl(px(14.0))

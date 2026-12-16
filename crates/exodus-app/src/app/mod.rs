@@ -10,6 +10,7 @@ mod agents;
 mod attention;
 mod badge;
 mod card;
+mod card_side;
 pub(crate) mod chrome;
 mod confirm;
 mod diff_card;
