@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.0.0-beta.3 — não lançada
+## v1.0.0-beta.3 — 2026-12-16
 
 ### Novidades
 
