@@ -364,14 +364,13 @@ impl Root {
     ) -> Option<impl IntoElement + use<>> {
         self.control(&host.id)?;
         let id = host.id.clone();
-        let n = host.sessions.len() + 1;
         let button = chrome::small_svg_button(format!("host-new:{}", host.id), chrome::icon::PLUS)
             .invisible()
             .group_hover(group.clone(), |st| st.visible())
             .tooltip(super::history_tip::text(t!("action.session_new")))
             .on_press(cx.listener(move |this, _, _, cx| {
                 cx.stop_propagation();
-                let label = t!("sidebar.new_session_name", n = n);
+                let label = this.fresh_session_name(&id);
                 this.create_session(&id, &label, cx);
             }));
         Some(button)

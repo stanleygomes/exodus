@@ -677,7 +677,6 @@ size = "Tamanho"
 
 [sidebar]
 add_host = "Conectar um host"
-new_session_name = "sessão {n}"
 search = "Buscar"
 
 [sidebar.sort]

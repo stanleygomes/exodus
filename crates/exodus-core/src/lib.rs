@@ -11,6 +11,7 @@ pub mod detect;
 pub mod git;
 pub mod hosts;
 pub mod keymap;
+pub mod names;
 pub mod notes;
 pub mod search;
 pub mod sort;

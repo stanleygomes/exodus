@@ -209,8 +209,19 @@ impl Root {
             .active
             .as_ref()
             .map_or(super::LOCAL_HOST.to_owned(), |k| k.host.clone());
-        let n = self.ws.host(&host).map_or(0, |h| h.sessions.len()) + 1;
-        self.create_session(&host, &t!("sidebar.new_session_name", n = n), cx);
+        let label = self.fresh_session_name(&host);
+        self.create_session(&host, &label, cx);
+    }
+
+    /// Nome aleatório para uma sessão nova no `host` (`lobo-veloz`; dono,
+    /// 2026-12-16), diferente dos que o host já tem.
+    pub(super) fn fresh_session_name(&self, host: &str) -> String {
+        let taken: Vec<&str> = self
+            .ws
+            .host(host)
+            .map(|h| h.sessions.iter().map(|s| s.label.as_str()).collect())
+            .unwrap_or_default();
+        exodus_core::names::session_name(&taken, exodus_core::names::random_seed())
     }
 
     pub(super) fn create_session(&mut self, host: &str, label: &str, cx: &mut Context<Self>) {
