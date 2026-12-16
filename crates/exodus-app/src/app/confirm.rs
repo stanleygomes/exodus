@@ -4,6 +4,8 @@
 //! `undoable` e o Rex guarda a sessão inteira (com tudo rodando) por cerca
 //! de um minuto para o `client.undo_close`; mesmo assim, um atalho ou um
 //! clique errado não pode matar uma sessão de dias sem perguntar.
+//! Também antes de fechar um painel com agente ou programa rodando (o
+//! shell parado fecha direto).
 //! Enter confirma, Esc ou clique fora cancela.
 
 use crate::motion::MotionExt as _;
@@ -16,7 +18,9 @@ use gpui::{
 use super::Root;
 use super::menu::float_panel;
 use super::theme::{self, HOVER, TEXT_DIM};
-use crate::workspace::TabKey;
+use crate::workspace::{AgentState, Tab, TabKey};
+use exodus_core::detect::{ForegroundProcess, is_shell};
+use exodus_proto::BlockId;
 
 /// Botão de destruir (vermelho; 4,8:1 com texto branco).
 const DANGER: u32 = 0xdc26_26ff;
@@ -28,6 +32,8 @@ pub(super) enum Ask {
     Destroy(TabKey),
     /// Fechar a janela com estas abas de editor modificadas.
     Quit(Vec<TabKey>),
+    /// Fechar este painel, que tem agente ou programa rodando.
+    ClosePane(TabKey, BlockId),
 }
 
 /// Pedido de confirmação aberto.
@@ -100,6 +106,10 @@ impl Root {
         match c.ask {
             Ask::Destroy(key) if a == Answer::Yes => self.destroy_now(&key, cx),
             Ask::Destroy(_) => {}
+            Ask::ClosePane(key, block) if a == Answer::Yes => {
+                self.close_pane_now(key, block, cx);
+            }
+            Ask::ClosePane(..) => {}
             Ask::Quit(keys) => {
                 if self.answer_quit(a, &keys, window, cx) {
                     return;
@@ -196,6 +206,7 @@ fn title(ask: &Ask, label: &str) -> String {
     match ask {
         Ask::Destroy(_) => t!("dialog.destroy_title", label = label),
         Ask::Quit(keys) => tp!("dialog.quit", keys.len()),
+        Ask::ClosePane(..) => t!("dialog.close_pane_title", name = label),
     }
 }
 
@@ -203,6 +214,7 @@ fn detail(ask: &Ask) -> &'static str {
     match ask {
         Ask::Destroy(_) => t!("dialog.destroy_detail"),
         Ask::Quit(_) => t!("dialog.quit_detail"),
+        Ask::ClosePane(..) => t!("dialog.close_pane_detail"),
     }
 }
 
@@ -212,6 +224,10 @@ fn buttons(ask: &Ask) -> Vec<(&'static str, &'static str, Answer, bool)> {
         Ask::Destroy(_) => vec![
             ("confirm-no", t!("dialog.cancel"), Answer::No, false),
             ("confirm-yes", t!("dialog.close_session"), Answer::Yes, true),
+        ],
+        Ask::ClosePane(..) => vec![
+            ("confirm-no", t!("dialog.cancel"), Answer::No, false),
+            ("confirm-yes", t!("dialog.close_pane"), Answer::Yes, true),
         ],
         Ask::Quit(_) => vec![
             ("confirm-no", t!("dialog.cancel"), Answer::No, false),
@@ -224,6 +240,18 @@ fn buttons(ask: &Ask) -> Vec<(&'static str, &'static str, Answer, bool)> {
             ("confirm-yes", t!("dialog.save_all"), Answer::Yes, true),
         ],
     }
+}
+
+/// O que roda no painel e pede confirmação para fechar: um agente
+/// trabalhando ou esperando, ou qualquer programa que não seja o shell.
+/// Processo desconhecido não pergunta.
+pub(super) fn busy_name(pane: &Tab) -> Option<String> {
+    busy(pane.agent, pane.process.as_ref()).then(|| pane.detection.title.clone())
+}
+
+fn busy(agent: Option<AgentState>, process: Option<&ForegroundProcess>) -> bool {
+    matches!(agent, Some(AgentState::Working | AgentState::Blocked))
+        || process.is_some_and(|p| !is_shell(p))
 }
 
 fn button(id: &'static str, label: &'static str, primary: bool) -> gpui::Stateful<gpui::Div> {
@@ -260,6 +288,39 @@ mod tests {
         assert_eq!(answer(&down("escape", false)), Some(Answer::No));
         assert_eq!(answer(&down("enter", true)), None);
         assert_eq!(answer(&down("a", false)), None);
+    }
+
+    fn proc(name: &str) -> ForegroundProcess {
+        ForegroundProcess {
+            name: name.to_owned(),
+            ..ForegroundProcess::default()
+        }
+    }
+
+    #[test]
+    fn so_pergunta_com_agente_ou_programa_rodando() {
+        assert!(!busy(None, None), "processo desconhecido fecha direto");
+        assert!(!busy(None, Some(&proc("zsh"))));
+        assert!(!busy(None, Some(&proc("-bash"))), "shell de login");
+        assert!(busy(None, Some(&proc("vim"))));
+        assert!(busy(None, Some(&proc("claude"))));
+        assert!(busy(Some(AgentState::Working), Some(&proc("zsh"))));
+        assert!(busy(Some(AgentState::Blocked), None));
+        assert!(!busy(Some(AgentState::Done), Some(&proc("zsh"))));
+    }
+
+    #[test]
+    fn fechar_painel_oferece_cancelar_e_fechar() {
+        let ask = Ask::ClosePane(
+            TabKey {
+                host: String::new(),
+                session: exodus_proto::SessionId(String::new()),
+                window: exodus_proto::WindowId(String::new()),
+            },
+            BlockId(String::new()),
+        );
+        let answers: Vec<Answer> = buttons(&ask).iter().map(|b| b.2).collect();
+        assert_eq!(answers, [Answer::No, Answer::Yes]);
     }
 
     #[test]

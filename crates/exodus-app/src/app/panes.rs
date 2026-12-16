@@ -182,6 +182,24 @@ impl Root {
             }
             return;
         };
+        let name = self.ws.tab(&key).and_then(|t| {
+            let pane = t
+                .layout_panes()
+                .into_iter()
+                .find(|p| p.block.as_ref() == Some(&block))?;
+            super::confirm::busy_name(pane)
+        });
+        // A última aba que destrói a sessão já pergunta em `close_tab`.
+        match name {
+            Some(name) if !self.close_asks_destroy(&key) => {
+                self.open_confirm(super::confirm::Ask::ClosePane(key, block), name, cx);
+            }
+            _ => self.close_pane_now(key, block, cx),
+        }
+    }
+
+    /// Fecha o painel sem perguntar; o último fecha a aba.
+    pub(super) fn close_pane_now(&mut self, key: TabKey, block: BlockId, cx: &mut Context<Self>) {
         let single = self.ws.tab(&key).is_none_or(|t| t.panes.is_empty());
         if single {
             return self.close_tab(&key, cx);

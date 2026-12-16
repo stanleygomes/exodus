@@ -112,7 +112,9 @@ pub(super) fn process_stem(p: &ForegroundProcess) -> String {
     stem(raw.rsplit('/').next().unwrap_or(raw))
 }
 
-pub(super) fn is_shell(p: &ForegroundProcess) -> bool {
+/// The process is a shell (`zsh`, `-bash`...): nothing runs on top of it.
+#[must_use]
+pub fn is_shell(p: &ForegroundProcess) -> bool {
     SHELLS.contains(&stem(p.name.trim_start_matches('-')).as_str())
 }
 

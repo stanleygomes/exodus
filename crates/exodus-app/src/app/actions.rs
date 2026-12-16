@@ -132,11 +132,7 @@ impl Root {
         if key.is_local() {
             return self.close_editor(key, cx);
         }
-        let tabs = self
-            .ws
-            .session(&key.host, &key.session)
-            .map_or(0, |s| s.tabs.len());
-        if destroys_session(tabs, self.config.tabs.close_last) {
+        if self.close_asks_destroy(key) {
             return self.ask_destroy(key.clone(), cx);
         }
         let Some(control) = self.control(&key.host) else {
@@ -144,6 +140,17 @@ impl Root {
         };
         let fut = close_window(&control, &key.session, &key.window);
         self.send_close(key, futures_box(fut), cx);
+    }
+
+    /// Fechar o último painel de `key` destrói a sessão (e `close_tab`
+    /// pergunta antes).
+    pub(super) fn close_asks_destroy(&self, key: &TabKey) -> bool {
+        let single = self.ws.tab(key).is_none_or(|t| t.panes.is_empty());
+        let tabs = self
+            .ws
+            .session(&key.host, &key.session)
+            .map_or(0, |s| s.tabs.len());
+        !key.is_local() && single && destroys_session(tabs, self.config.tabs.close_last)
     }
 
     /// Destrói a sessão da aba (já confirmado; dá para desfazer).

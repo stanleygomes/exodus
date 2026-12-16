@@ -70,7 +70,9 @@ Seguir o **espírito** (layout, ritmo, sobriedade), desenhado por nós: nada de 
     muda, o teclado vai junto (se estava num painel da aba).
   - Atalhos: Ctrl+Shift+D divide à direita, Ctrl+Alt+Shift+D embaixo,
     Ctrl+Shift+Enter maximiza/restaura (`zoom_block`), Ctrl+Shift+W fecha
-    o painel (o último fecha a aba com as regras da lateral),
+    o painel (o último fecha a aba com as regras da lateral; com agente
+    ou programa rodando no lugar do shell, ele e o × do cabeçalho
+    perguntam antes no mesmo diálogo da sessão),
     Ctrl+Alt+setas foca o vizinho (pela árvore, sem dar volta),
     Ctrl+Alt+Shift+setas move a divisória mais próxima 5% (como no tmux).
     Ctrl+T e Ctrl+Shift+T abrem aba nova; quem precisar do Ctrl+T no shell

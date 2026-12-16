@@ -17,6 +17,7 @@ use std::collections::HashMap;
 
 pub use folder::DirItem;
 pub use icons::{all_ids, color_of};
+pub use process::is_shell;
 
 /// Lists the entries of a folder (the app implements it with `list_dir`).
 pub trait DirLister {
