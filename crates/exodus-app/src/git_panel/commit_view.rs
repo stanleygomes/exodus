@@ -106,15 +106,20 @@ impl GitView {
                     ),
             )
             .child(
-                ui::primary("git-sync", label, self.busy.is_none())
+                // Rodando: o nome da operação ("Enviando…") e o carregando
+                // no lugar da seta (dono, 2026-12-16).
+                ui::primary("git-sync", self.busy.unwrap_or(&label), self.busy.is_none())
                     .w_full()
                     .gap(px(6.0))
-                    .child(
-                        gpui::svg()
-                            .data(icon::PUSH)
-                            .size(px(14.0))
-                            .text_color(gpui::white()),
-                    )
+                    .map(|b| match self.busy {
+                        Some(_) => b.child(ui::spinner("git-sync-spin", 14.0, c(TEXT_DIM))),
+                        None => b.child(
+                            gpui::svg()
+                                .data(icon::PUSH)
+                                .size(px(14.0))
+                                .text_color(gpui::white()),
+                        ),
+                    })
                     .on_press(cx.listener(|v, _, _, cx| v.run_op(Op::Sync, cx))),
             )
             .into_any_element()
@@ -174,9 +179,17 @@ impl GitView {
                     .child(dim(counter.text).when(counter.warn, |d| d.text_color(c(ui::REMOVED)))),
             )
             .child(
-                ui::primary("git-commit", label, ready)
-                    .w_full()
-                    .on_press(cx.listener(|v, _, _, cx| v.commit(cx))),
+                ui::primary(
+                    "git-commit",
+                    self.busy.unwrap_or(&label),
+                    ready && self.busy.is_none(),
+                )
+                .w_full()
+                .gap(px(6.0))
+                .when(self.busy.is_some(), |b| {
+                    b.child(ui::spinner("git-commit-spin", 14.0, c(TEXT_DIM)))
+                })
+                .on_press(cx.listener(|v, _, _, cx| v.commit(cx))),
             )
             .into_any_element()
     }

@@ -64,6 +64,27 @@ pub mod icon {
     pub const CHEVRON: &[u8] = ui!("chevron-down");
     /// Marcado.
     pub const CHECK: &[u8] = ui!("check");
+    /// Carregando (arco que gira).
+    pub const SPINNER: &[u8] = ui!("spinner");
+}
+
+/// Uma volta do carregando.
+const SPIN: std::time::Duration = std::time::Duration::from_millis(800);
+
+/// Ícone de carregando girando sem parar (`size` px, cor `color`), para
+/// o botão da operação que está rodando.
+pub fn spinner(id: &'static str, size: f32, color: gpui::Hsla) -> impl gpui::IntoElement {
+    use gpui::AnimationExt as _;
+    gpui::svg()
+        .data(icon::SPINNER)
+        .flex_none()
+        .size(px(size))
+        .text_color(color)
+        .with_animation(id, gpui::Animation::new(SPIN).repeat(), |svg, t| {
+            svg.with_transformation(gpui::Transformation::rotate(gpui::radians(
+                t * std::f32::consts::TAU,
+            )))
+        })
 }
 /// Altura de uma linha do histórico.
 pub const LOG_ROW_H: f32 = 24.0;
