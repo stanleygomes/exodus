@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.0.0-beta.4 — não lançada
+
+### Novidades
+
+- Aba Arquivos no painel direito: a árvore da pasta do último terminal
+  focado, com busca sempre no topo. O arquivo abre no cartão ao lado dos
+  terminais, o mesmo do diff, com o editor de sempre.
+- O cartão do diff e do arquivo muda de lado arrastando pelo cabeçalho
+  (esquerda, direita, cima ou baixo dos terminais), lembrado no
+  `config.toml`.
+- Sessão nova nasce com nome aleatório (`brave-tiger`).
+- Renomear sessão com duplo clique no nome na lateral.
+
 ## v1.0.0-beta.3 — 2026-12-16
 
 ### Novidades
