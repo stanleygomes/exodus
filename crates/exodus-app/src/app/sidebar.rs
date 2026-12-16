@@ -12,6 +12,7 @@ use gpui::{
 
 use super::chrome;
 use super::drag::{Dragged, DropTarget};
+use super::pane_drag::{PaneDrag, tab_block, tab_highlight};
 use super::rows::{self, Ghost};
 use super::theme::{
     self, ACCENT, HOVER, PILL_RADIUS, ROW_RADIUS, ROW_SELECTED, TEXT_DIM, WINDOW_BG,
@@ -273,7 +274,7 @@ impl Root {
             label: display_name(tab).to_owned().into(),
         };
         let group = SharedString::from(format!("row:{}", tab.window));
-        let (k1, k2) = (key.clone(), key.clone());
+        let (k1, k2, k3) = (key.clone(), key.clone(), key.clone());
         let target = DropTarget {
             host: host.id.clone(),
             session: s.id.clone(),
@@ -300,6 +301,10 @@ impl Root {
                 st.border_t_2().border_color(theme::color(ACCENT))
             }))
             .on_drop(cx.listener(move |this, d: &Dragged, _, cx| this.drop_on(d, &target, pos, cx)))
+            .drag_over::<PaneDrag>(tab_highlight(key.clone(), tab_block(tab)))
+            .on_drop(
+                cx.listener(move |this, d: &PaneDrag, _, cx| this.drop_pane_on_tab(d, &k3, cx)),
+            )
             .when_some(tip, |d, tip| d.tooltip(tip))
             .child(rows::tab_line(
                 tab,

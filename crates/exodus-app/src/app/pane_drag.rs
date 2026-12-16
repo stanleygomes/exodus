@@ -1,17 +1,20 @@
 //! Arrastar um painel pelo cabeçalho (multiplexador, fase 4): solto na
 //! borda de outro painel, vai para aquele lado (`session.move_block`);
 //! no meio, os dois trocam de lugar (`session.swap_blocks`). Enquanto
-//! arrasta, o painel de baixo mostra onde ele vai cair.
+//! arrasta, o painel de baixo mostra onde ele vai cair. Solto numa aba
+//! da lateral da mesma sessão, muda de aba (`session.move_block` aceita
+//! âncora em outra janela) e entra à direita do painel focado dela.
 
 use exodus_proto::BlockId;
 use gpui::{
-    AppContext, Bounds, Context, Div, DragMoveEvent, Pixels, Point, Styled, div, px, relative,
+    App, AppContext, Bounds, Context, Div, DragMoveEvent, Pixels, Point, StyleRefinement, Styled,
+    Window, div, px, relative,
 };
 
 use super::Root;
 use super::theme::{self, ACCENT};
-use crate::workspace::TabKey;
 use crate::workspace::net::{move_block, swap_blocks};
+use crate::workspace::{Tab, TabKey, TabKind};
 
 /// O painel sendo arrastado.
 #[derive(Debug, Clone)]
@@ -61,6 +64,37 @@ pub(super) fn zone(x: f32, y: f32) -> Zone {
         .into_iter()
         .min_by(|a, b| a.0.total_cmp(&b.0))
         .map_or(Zone::Center, |(_, z)| z)
+}
+
+/// O bloco da aba que recebe o painel: o focado, se for terminal.
+#[must_use]
+pub(super) fn tab_block(tab: &Tab) -> Option<BlockId> {
+    tab.block
+        .clone()
+        .filter(|_| matches!(tab.kind, TabKind::Terminal))
+}
+
+/// Onde o painel arrastado cai se solto na aba `key` (de bloco `block`):
+/// só numa outra janela da mesma sessão.
+#[must_use]
+pub(super) fn tab_anchor(d: &PaneDrag, key: &TabKey, block: Option<&BlockId>) -> Option<BlockId> {
+    let same = d.tab.host == key.host && d.tab.session == key.session;
+    let other = d.tab.window != key.window;
+    block.filter(|_| same && other).cloned()
+}
+
+/// Realce da aba da lateral quando aceita o painel arrastado.
+pub(super) fn tab_highlight(
+    key: TabKey,
+    block: Option<BlockId>,
+) -> impl Fn(StyleRefinement, &PaneDrag, &mut Window, &mut App) -> StyleRefinement + 'static {
+    move |st, d, _, _| {
+        if tab_anchor(d, &key, block.as_ref()).is_some() {
+            st.bg(theme::with_alpha(ACCENT >> 8, 0.22))
+        } else {
+            st
+        }
+    }
 }
 
 fn zone_at(pos: Point<Pixels>, b: Bounds<Pixels>) -> Option<Zone> {
@@ -125,6 +159,27 @@ impl Root {
         .detach();
     }
 
+    /// Soltou um painel numa aba da lateral: vai para a direita do
+    /// painel focado dela (sessão diferente ou a própria aba: nada).
+    pub(super) fn drop_pane_on_tab(&mut self, d: &PaneDrag, key: &TabKey, cx: &mut Context<Self>) {
+        self.panes.drop = None;
+        cx.notify();
+        let block = self.ws.tab(key).and_then(tab_block);
+        let Some(anchor) = tab_anchor(d, key, block.as_ref()) else {
+            return;
+        };
+        let Some(control) = self.control(&d.tab.host) else {
+            return;
+        };
+        let fut = move_block(&control, &d.tab.session, &d.block, &anchor, false, false);
+        cx.background_spawn(async move {
+            if let Err(e) = fut.await {
+                tracing::warn!(error = %e, "mover o painel para outra aba falhou");
+            }
+        })
+        .detach();
+    }
+
     /// O realce de onde o painel arrastado cai em cima de `block`.
     pub(super) fn drop_overlay(&self, block: &BlockId) -> Option<Div> {
         let (_, zone) = self.panes.drop.as_ref().filter(|(b, _)| b == block)?;
@@ -155,7 +210,8 @@ impl Root {
 
 #[cfg(test)]
 mod tests {
-    use super::{Zone, zone};
+    use super::{PaneDrag, Zone, tab_anchor, zone};
+    use crate::workspace::TabKey;
 
     #[test]
     fn meio_troca_e_bordas_movem() {
@@ -166,5 +222,34 @@ mod tests {
         assert_eq!(zone(0.6, 0.9), Zone::Bottom);
         // Canto: a borda mais perto vence.
         assert_eq!(zone(0.1, 0.02), Zone::Top);
+    }
+
+    fn key(session: &str, window: &str) -> TabKey {
+        TabKey {
+            host: "local".into(),
+            session: session.into(),
+            window: window.into(),
+        }
+    }
+
+    #[test]
+    fn aba_aceita_painel_so_de_outra_janela_da_sessao() {
+        let drag = PaneDrag {
+            tab: key("session:a", "window:1"),
+            block: "block:1".into(),
+            label: "zsh".into(),
+        };
+        let anchor = "block:9".into();
+        let other = key("session:a", "window:2");
+        assert_eq!(
+            tab_anchor(&drag, &other, Some(&anchor)),
+            Some(anchor.clone())
+        );
+        assert_eq!(tab_anchor(&drag, &drag.tab, Some(&anchor)), None);
+        assert_eq!(
+            tab_anchor(&drag, &key("session:b", "window:2"), Some(&anchor)),
+            None
+        );
+        assert_eq!(tab_anchor(&drag, &other, None), None);
     }
 }

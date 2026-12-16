@@ -80,6 +80,9 @@ Seguir o **espírito** (layout, ritmo, sobriedade), desenhado por nós: nada de 
     de outro painel, vai para aquele lado (`session.move_block`); no meio
     (40% central), os dois trocam de lugar (`session.swap_blocks`).
     Enquanto arrasta, o painel de baixo mostra em azul onde ele cai.
+    Solto numa aba da lateral da mesma sessão, muda para ela e entra à
+    direita do painel focado de lá, que vira a aba ativa (a aba acende na
+    cor de destaque enquanto aceita; outra sessão ou editor, não).
   - **Área estreita** (menos de 560 px, ex.: painel direito aberto em
     janela pequena): só o painel focado, e embaixo uma cápsula flutuante
     com o ícone de cada painel para trocar (como o Rex no iPhone). Largo
