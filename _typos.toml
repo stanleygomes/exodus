@@ -3,8 +3,6 @@
 extend-exclude = ["docs/", "tests/fixtures/term/"]
 
 [default.extend-words]
-cristal = "cristal"
-fiel = "fiel"
 repete = "repete"
 ative = "ative"
 eles = "eles"

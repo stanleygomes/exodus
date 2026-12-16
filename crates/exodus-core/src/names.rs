@@ -1,67 +1,26 @@
 //! Nomes aleatórios para sessões novas (dono, 2026-12-16: "aquele padrão
-//! que mistura palavras com hífen", como os do Docker): substantivo e
-//! adjetivo em português, sem acento, `lobo-veloz`. Os adjetivos não
-//! mudam com o gênero, então a concordância nunca sai errada.
+//! que mistura palavras com hífen", como os do Docker): adjetivo e
+//! substantivo em inglês (dono: palavras em inglês), `brave-tiger`.
 
 use std::collections::hash_map::RandomState;
 use std::hash::{BuildHasher, Hasher};
 
-/// Substantivos (minúsculos, sem acento).
-const NOUNS: &[&str] = &[
-    "rio", "vento", "lobo", "sol", "lua", "mar", "pedra", "folha", "nuvem", "raio", "fogo", "gelo",
-    "areia", "onda", "serra", "vale", "bosque", "farol", "cometa", "estrela", "coruja", "raposa",
-    "tigre", "corvo", "urso", "gato", "peixe", "cedro", "pinho", "musgo", "orvalho", "trilha",
-    "ponte", "porto", "ilha", "lago", "campo", "jardim", "cristal", "quartzo", "granito", "coral",
-    "eco", "pluma", "brasa", "neblina", "aurora", "norte", "rocha", "duna", "noite", "sombra",
-    "luz", "chuva", "neve", "brisa", "jaguar", "tucano", "arara", "bambu", "cacto", "oliva",
-    "cereja",
+/// Adjetivos (minúsculos, só ASCII).
+const ADJECTIVES: &[&str] = &[
+    "amber", "ancient", "bold", "brave", "bright", "calm", "clever", "cosmic", "crisp", "curious",
+    "daring", "eager", "electric", "fancy", "fearless", "gentle", "golden", "happy", "hidden",
+    "humble", "jolly", "keen", "kind", "lively", "lucky", "lunar", "mellow", "misty", "noble",
+    "polar", "proud", "quick", "quiet", "rapid", "rustic", "silent", "silver", "sleepy", "smooth",
+    "solar", "steady", "swift", "tidy", "vivid", "wild", "wise", "witty", "zesty",
 ];
 
-/// Adjetivos que servem para masculino e feminino.
-const ADJECTIVES: &[&str] = &[
-    "azul",
-    "verde",
-    "leve",
-    "forte",
-    "feliz",
-    "veloz",
-    "sutil",
-    "gentil",
-    "firme",
-    "breve",
-    "livre",
-    "nobre",
-    "doce",
-    "alegre",
-    "audaz",
-    "tenaz",
-    "sagaz",
-    "fiel",
-    "cinza",
-    "prata",
-    "quente",
-    "suave",
-    "grande",
-    "constante",
-    "brilhante",
-    "valente",
-    "prudente",
-    "paciente",
-    "contente",
-    "radiante",
-    "elegante",
-    "humilde",
-    "vibrante",
-    "ardente",
-    "celeste",
-    "silvestre",
-    "campestre",
-    "rebelde",
-    "solene",
-    "perene",
-    "fugaz",
-    "capaz",
-    "jovem",
+/// Substantivos.
+const NOUNS: &[&str] = &[
+    "badger", "bear", "breeze", "brook", "canyon", "cedar", "comet", "coral", "crane", "dune",
+    "eagle", "ember", "falcon", "fern", "fjord", "forest", "fox", "glacier", "harbor", "hawk",
+    "heron", "island", "lagoon", "lake", "lynx", "maple", "meadow", "meteor", "moon", "nebula",
+    "oak", "ocean", "orbit", "otter", "owl", "panda", "pine", "planet", "raven", "reef", "river",
+    "rocket", "sparrow", "spruce", "summit", "tiger", "valley", "willow", "wolf",
 ];
 
 /// Tentativas de achar um par livre antes de juntar uma terceira palavra.
@@ -94,14 +53,14 @@ impl Rng {
 }
 
 /// Um nome que não está em `taken` (sem diferenciar maiúsculas):
-/// `substantivo-adjetivo`; se os pares sorteados estão todos usados, uma
-/// terceira palavra (`lobo-veloz-norte`) e, no limite, um número.
+/// `adjetivo-substantivo`; se os pares sorteados estão todos usados, uma
+/// terceira palavra (`brave-tiger-moon`) e, no limite, um número.
 #[must_use]
 pub fn session_name(taken: &[&str], seed: u64) -> String {
     let used = |n: &str| taken.iter().any(|t| t.eq_ignore_ascii_case(n));
     let mut rng = Rng(seed);
     for _ in 0..TRIES {
-        let name = format!("{}-{}", rng.pick(NOUNS), rng.pick(ADJECTIVES));
+        let name = format!("{}-{}", rng.pick(ADJECTIVES), rng.pick(NOUNS));
         if !used(&name) {
             return name;
         }
@@ -109,15 +68,15 @@ pub fn session_name(taken: &[&str], seed: u64) -> String {
     for _ in 0..TRIES {
         let name = format!(
             "{}-{}-{}",
-            rng.pick(NOUNS),
             rng.pick(ADJECTIVES),
+            rng.pick(NOUNS),
             rng.pick(NOUNS)
         );
         if !used(&name) {
             return name;
         }
     }
-    let base = format!("{}-{}", rng.pick(NOUNS), rng.pick(ADJECTIVES));
+    let base = format!("{}-{}", rng.pick(ADJECTIVES), rng.pick(NOUNS));
     (2..)
         .map(|n| format!("{base}-{n}"))
         .find(|n| !used(n))
@@ -134,7 +93,7 @@ mod tests {
             let name = session_name(&[], seed);
             let parts: Vec<&str> = name.split('-').collect();
             assert_eq!(parts.len(), 2, "{name}");
-            assert!(NOUNS.contains(&parts[0]) && ADJECTIVES.contains(&parts[1]));
+            assert!(ADJECTIVES.contains(&parts[0]) && NOUNS.contains(&parts[1]));
             assert!(name.chars().all(|c| c.is_ascii_lowercase() || c == '-'));
         }
     }

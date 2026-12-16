@@ -213,7 +213,7 @@ impl Root {
         self.create_session(&host, &label, cx);
     }
 
-    /// Nome aleatório para uma sessão nova no `host` (`lobo-veloz`; dono,
+    /// Nome aleatório para uma sessão nova no `host` (`brave-tiger`; dono,
     /// 2026-12-16), diferente dos que o host já tem.
     pub(super) fn fresh_session_name(&self, host: &str) -> String {
         let taken: Vec<&str> = self
