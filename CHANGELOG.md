@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.0.0-beta.1 — não lançada
+
+Beta: a alpha validada, agora com movimento.
+
+### Novidades
+
+- Animações com uma base única de movimento: lateral, menus e diálogos
+  com mola e fade; dividir, redimensionar e fechar painéis; folha das
+  Configurações, troca de página e chaves.
+
 ## v1.0.0-alpha.1 — 2026-12-15
 
 Primeira versão, em alpha: client nativo para Linux das sessões do Rex
