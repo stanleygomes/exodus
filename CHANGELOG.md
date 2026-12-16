@@ -1,5 +1,21 @@
 # Changelog
 
+## v1.0.0-beta.3 — não lançada
+
+### Novidades
+
+- Aba e painel novos abrem na pasta do terminal focado (no mesmo host).
+- Git: carregando no botão enquanto envia, puxa ou commita.
+
+### Correções
+
+- Git: botões de stage e descartar no hover de cada arquivo (só o stage
+  de todos aparecia).
+- Sair do maximizado não deixa mais uma faixa com sombra em volta da
+  janela.
+- O clique na busca e no menu de ordenação não chega mais ao terminal de
+  trás.
+
 ## v1.0.0-beta.2 — 2026-12-16
 
 ### Correções
