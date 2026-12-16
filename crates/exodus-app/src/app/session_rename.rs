@@ -78,11 +78,11 @@ impl Root {
                 .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .child(r.field.clone())
                 .into_any_element(),
-            _ => div()
-                .flex_1()
-                .truncate()
-                .child(s.label.to_lowercase())
-                .into_any_element(),
+            _ => super::attention::named(
+                div().child(s.label.to_lowercase()),
+                self.session_attention(host, s),
+            )
+            .into_any_element(),
         }
     }
 

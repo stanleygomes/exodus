@@ -1,4 +1,4 @@
-//! "Precisa de atenção" na lateral (DESIGN.md): o contador nos cabeçalhos
+//! "Precisa de atenção" na lateral (DESIGN.md): a bolinha nos cabeçalhos
 //! de host e sessão (mesmo recolhidos) e o "N precisam de você" no topo,
 //! que leva à primeira aba em `blocked`.
 
@@ -6,42 +6,48 @@ use crate::press::Press;
 use gpui::{Context, Div, InteractiveElement, ParentElement, Stateful, Styled, div, px};
 
 use super::Root;
-use super::rows::{GREEN, ORANGE, RED, pill};
-use super::theme::{self, PILL_RADIUS};
-use crate::workspace::{AgentState, Host, Session, Tab};
+use super::rows::ORANGE;
+use super::theme::{self, ACCENT, PILL_RADIUS};
+use crate::workspace::{Host, Session};
 
-/// Cor do contador: laranja se alguém espera, vermelho se deu erro,
-/// verde se só terminou.
-fn tone<'a>(tabs: impl Iterator<Item = &'a Tab>) -> u32 {
-    let mut color = GREEN;
-    for t in tabs {
-        match t.agent {
-            Some(AgentState::Blocked) => return ORANGE,
-            Some(AgentState::Error) => color = RED,
-            _ => {}
-        }
-    }
-    color
+/// Diâmetro da bolinha de atenção.
+const DOT: f32 = 7.0;
+
+/// A bolinha na cor de destaque do tema, colada no nome do host ou da
+/// sessão (dono, 2026-12-16: o número solto no meio da linha parecia
+/// perdido); `None` sem nada pedindo atenção.
+fn badge(count: usize) -> Option<Div> {
+    (count > 0).then(|| {
+        div()
+            .flex_none()
+            .size(px(DOT))
+            .rounded_full()
+            .bg(theme::color(ACCENT))
+    })
 }
 
-/// Contador de atenção do cabeçalho; `None` sem nada.
-fn badge(count: usize, color: u32) -> Option<Div> {
-    (count > 0).then(|| pill(count.to_string(), color))
+/// O nome (cortado com `…` se não couber) e, logo depois, a bolinha.
+pub(super) fn named(name: Div, dot: Option<Div>) -> Div {
+    div()
+        .flex_1()
+        .min_w_0()
+        .flex()
+        .flex_row()
+        .items_center()
+        .gap(px(6.0))
+        .child(name.min_w_0().truncate())
+        .children(dot)
 }
 
 impl Root {
-    /// Contador do cabeçalho do host.
+    /// Bolinha do cabeçalho do host.
     pub(super) fn host_attention(&self, host: &Host) -> Option<Div> {
-        let tabs = host.sessions.iter().flat_map(|s| s.tabs.iter());
-        badge(self.ws.attention_on_host(&host.id), tone(tabs))
+        badge(self.ws.attention_on_host(&host.id))
     }
 
-    /// Contador do cabeçalho da sessão.
+    /// Bolinha do cabeçalho da sessão.
     pub(super) fn session_attention(&self, host: &Host, s: &Session) -> Option<Div> {
-        badge(
-            self.ws.attention_in_session(&host.id, &s.id),
-            tone(s.tabs.iter()),
-        )
+        badge(self.ws.attention_in_session(&host.id, &s.id))
     }
 
     /// "N precisam de você" (clique: a primeira); `None` sem ninguém.

@@ -379,8 +379,10 @@ Tudo por evento, sem polling.
 
 ### "Precisa de atenção"
 
-Abas em `blocked`, `done` não visto ou `error` sobem um indicador no cabeçalho
-da sessão e do host (mesmo recolhidos), para achar rápido o que precisa de você.
+Abas em `blocked`, `done` não visto ou `error` acendem uma bolinha na cor de
+destaque do tema, colada no nome da sessão e do host (mesmo recolhidos), para
+achar rápido o que precisa de você. Sem número (dono, 2026-12-16): quantas e
+qual estado ficam no "N precisam de você" do topo e no status de cada aba.
 
 ## Painel direito (v1: Notas + Git + Arquivos)
 

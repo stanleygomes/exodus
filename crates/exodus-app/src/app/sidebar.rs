@@ -121,14 +121,12 @@ impl Root {
                 this.model_changed(cx);
             }))
             .child(rows::host_icon(rows::host_kind(host.id == LOCAL_HOST)))
-            .child(
+            .child(super::attention::named(
                 div()
-                    .flex_1()
-                    .truncate()
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(host.label.clone()),
-            )
-            .children(self.host_attention(host))
+                self.host_attention(host),
+            ))
             .children(super::host_status::status_tag(&host.status))
             .children(self.host_plus(host, &group, cx))
             .child(
@@ -200,7 +198,6 @@ impl Root {
             .on_drop(cx.listener(move |this, d: &Dragged, _, cx| this.drop_on(d, &target, pos, cx)))
             .on_press(Self::session_click(host, s, cx))
             .child(self.session_label(host, s))
-            .children(self.session_attention(host, s))
             .child(
                 chrome::small_svg_button(format!("session-new:{}", s.id), chrome::icon::PLUS)
                     .invisible()
