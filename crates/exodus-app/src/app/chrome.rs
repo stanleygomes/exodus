@@ -39,35 +39,40 @@ fn client_free(window: &Window) -> Option<bool> {
 pub(crate) fn window_frame(window: &mut Window) -> (Div, Div, f32) {
     let outer = div().size_full().relative();
     let inner = div().size_full().relative();
-    match client_free(window) {
-        None => (outer, inner, 0.0),
-        Some(free) => {
-            let free = free && !window.is_maximized();
-            let (inset, radius) = if free {
-                (SHADOW, WINDOW_RADIUS)
-            } else {
-                (0.0, 0.0)
-            };
-            window.set_client_inset(px(inset));
-            window.set_client_corner_radii(Corners::all(px(radius)));
-            // A sombra cabe inteira na faixa (desfoque + deslocamento <
-            // SHADOW): passando, a superfície cortava e ficava uma linha
-            // dura em volta da janela (dono, 2026-12-14). A borda fina
-            // marca a beira sobre fundo escuro, como no Mac.
-            let inner = inner.rounded(px(radius)).when(free, |d| {
-                d.shadow(vec![BoxShadow {
-                    color: hsla(0.0, 0.0, 0.0, 0.28),
-                    offset: point(px(0.0), px(1.0)),
-                    blur_radius: px(SHADOW - 5.0),
-                    spread_radius: px(0.0),
-                    inset: false,
-                }])
-                .border_1()
-                .border_color(theme::color(BORDER))
-            });
-            (outer.p(px(inset)), inner, radius)
-        }
-    }
+    let Decorations::Client { tiling } = window.window_decorations() else {
+        return (outer, inner, 0.0);
+    };
+    // A faixa fica sempre declarada: o GPUI já não a conta nos lados
+    // colados (maximizada = colada nos quatro). Zerar ao maximizar fazia a
+    // volta chegar antes de o render pôr a faixa de volta: a geometria ia com a
+    // sombra dentro e o compositor (e o vidro) pintava a faixa em volta
+    // da janela (dono, 2026-12-16).
+    window.set_client_inset(px(SHADOW));
+    let free = !(tiling.top || tiling.bottom || tiling.left || tiling.right);
+    let radius = if free { WINDOW_RADIUS } else { 0.0 };
+    window.set_client_corner_radii(Corners::all(px(radius)));
+    let pad = |tiled: bool| px(if tiled { 0.0 } else { SHADOW });
+    let outer = outer
+        .pt(pad(tiling.top))
+        .pb(pad(tiling.bottom))
+        .pl(pad(tiling.left))
+        .pr(pad(tiling.right));
+    // A sombra cabe inteira na faixa (desfoque + deslocamento < SHADOW):
+    // passando, a superfície cortava e ficava uma linha dura em volta da
+    // janela (dono, 2026-12-14). A borda fina marca a beira sobre fundo
+    // escuro, como no Mac.
+    let inner = inner.rounded(px(radius)).when(free, |d| {
+        d.shadow(vec![BoxShadow {
+            color: hsla(0.0, 0.0, 0.0, 0.28),
+            offset: point(px(0.0), px(1.0)),
+            blur_radius: px(SHADOW - 5.0),
+            spread_radius: px(0.0),
+            inset: false,
+        }])
+        .border_1()
+        .border_color(theme::color(BORDER))
+    });
+    (outer, inner, radius)
 }
 
 /// Torna `bar` a área de arrastar a janela.
@@ -235,7 +240,7 @@ pub(crate) fn small_svg_button(
 /// Bordas e cantos de redimensionar (só com decoração própria e janela
 /// solta).
 pub(crate) fn resize_edges(window: &Window) -> Vec<AnyElement> {
-    if client_free(window) != Some(true) || window.is_maximized() {
+    if client_free(window) != Some(true) {
         return Vec::new();
     }
     let (e, c) = (px(EDGE), px(EDGE * 2.0));
