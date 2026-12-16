@@ -1,4 +1,4 @@
-//! Global search (Ctrl+Shift+K): tabs, sessions and notes in one index.
+//! Global search (Ctrl+K): tabs, sessions and notes in one index.
 //!
 //! In-memory and rebuilt by the app whenever the data changes. A query is
 //! split into words; every word must match some field of an item. Per word

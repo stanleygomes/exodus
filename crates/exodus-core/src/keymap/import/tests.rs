@@ -19,7 +19,7 @@ const VSCODE: &str = r#"// Place your key bindings in this file to override the 
     /* terminal */
     { "key": "ctrl+shift+alt+f", "command": "workbench.action.terminal.find",
       "when": "terminalFocus" },
-    { "key": "ctrl+k", "command": "workbench.action.togglePanel" },
+    { "key": "ctrl+r", "command": "workbench.action.togglePanel" },
     { "key": "ctrl+alt+1", "command": "workbench.action.openEditorAtIndex1" },
     // skipped
     { "key": "ctrl+k ctrl+c", "command": "editor.action.addCommentLine",
@@ -69,7 +69,7 @@ fn maps_compatible_bindings() {
         "\"ctrl+d\" = \"none\"",
         "\"ctrl+e\" = \"session.switch\"",
         "\"ctrl+alt+shift+f\" = \"terminal.find\"",
-        "\"ctrl+k\" = \"panel.toggle\"",
+        "\"ctrl+r\" = \"panel.toggle\"",
         "\"ctrl+alt+1\" = \"tab.goto.1\"",
     ] {
         assert!(
@@ -131,8 +131,11 @@ fn detects_conflicts_with_current_bindings() {
 #[test]
 fn guards_terminal_control_keys() {
     let plan = plan_of(VSCODE);
-    let k = plan.ready.iter().find(|e| e.key == key("ctrl+k")).unwrap();
-    assert!(k.guarded, "global ctrl+k takes the terminal's kill-line");
+    let k = plan.ready.iter().find(|e| e.key == key("ctrl+r")).unwrap();
+    assert!(
+        k.guarded,
+        "global ctrl+r takes the terminal's history search"
+    );
     let free = plan.ready.iter().find(|e| e.key == key("ctrl+d")).unwrap();
     assert!(!free.guarded, "none gives ctrl+d back to the terminal");
     for (text, action, guarded) in [
@@ -232,7 +235,7 @@ fn applying_keeps_the_rest_of_the_file() {
     assert!(!text.contains("Ctrl+Shift+T"), "replaced spelling: {text}");
     assert!(text.contains("\"ctrl+shift+t\" = \"tab.reopen\""), "{text}");
     assert!(text.contains("\"ctrl+d\" = \"none\""), "{text}");
-    assert!(!text.contains("ctrl+k"), "guarded entry left out: {text}");
+    assert!(!text.contains("ctrl+r"), "guarded entry left out: {text}");
     let map = Keymap::from_overrides(&Config::parse(&text).unwrap().config.keybindings);
     assert!(map.issues().is_empty(), "{:?}", map.issues());
     assert_eq!(

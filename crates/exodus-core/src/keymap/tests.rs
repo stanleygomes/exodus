@@ -25,7 +25,8 @@ fn defaults_follow_the_plan() {
     );
     assert_eq!(map.lookup(&key("alt+9")), Some(Action::TabGoto(9)));
     assert_eq!(map.lookup(&key("ctrl+,")), Some(Action::Settings));
-    assert_eq!(map.lookup(&key("ctrl+k")), None);
+    assert_eq!(map.lookup(&key("ctrl+k")), Some(Action::SessionSwitch));
+    assert_eq!(map.lookup(&key("ctrl+alt+k")), None);
     assert!(map.bindings().iter().all(|b| !b.customized));
 }
 
@@ -42,15 +43,15 @@ fn defaults_have_no_duplicate_keys() {
 fn override_replaces_and_marks_customized() {
     let map = Keymap::from_overrides(&overrides(&[
         ("Ctrl+Shift+K", "tab.reopen"),
-        ("ctrl+k", "session.switch"),
+        ("ctrl+alt+k", "session.switch"),
     ]));
     assert_eq!(map.lookup(&key("ctrl+shift+k")), Some(Action::TabReopen));
-    assert_eq!(map.lookup(&key("ctrl+k")), Some(Action::SessionSwitch));
+    assert_eq!(map.lookup(&key("ctrl+alt+k")), Some(Action::SessionSwitch));
     let custom: Vec<_> = map.bindings().iter().filter(|b| b.customized).collect();
     assert_eq!(custom.len(), 2);
-    let added = custom.iter().find(|b| b.key == key("ctrl+k")).unwrap();
+    let added = custom.iter().find(|b| b.key == key("ctrl+alt+k")).unwrap();
     assert_eq!(added.default, None);
-    assert_eq!(added.to_toml(), "\"ctrl+k\" = \"session.switch\"");
+    assert_eq!(added.to_toml(), "\"ctrl+alt+k\" = \"session.switch\"");
     assert!(map.issues().is_empty());
 }
 

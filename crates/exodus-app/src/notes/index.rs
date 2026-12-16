@@ -1,4 +1,4 @@
-//! Notas na busca global (Ctrl+Shift+K): itens `Item::note` do
+//! Notas na busca global (Ctrl+K): itens `Item::note` do
 //! `exodus_core::search` lidos da pasta quando a busca abre, numa thread
 //! de fundo (a busca abre na hora com as abas; as notas chegam depois).
 //! Não cria o painel nem a vista das notas.

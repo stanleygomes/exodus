@@ -30,7 +30,7 @@ const HAND: &str = "# meu config\n[terminal]\nfont_size = 15 # grande\n\n\
 const VSCODE: &str = r#"// keybindings.json de verdade tem comentário
 [
     { "key": "ctrl+alt+s", "command": "workbench.action.files.save" },
-    { "key": "ctrl+k", "command": "workbench.action.togglePanel" },
+    { "key": "ctrl+r", "command": "workbench.action.togglePanel" },
     { "key": "ctrl+shift+t", "command": "workbench.action.reopenClosedEditor" },
     { "key": "ctrl+k ctrl+c", "command": "editor.action.addCommentLine" },
 ]"#;
@@ -53,8 +53,8 @@ fn importar_grava_so_keybindings_e_protege_o_terminal() {
     state.set_all(List::Ready, true);
     let merged = state.merged(&store.config().keybindings);
     assert!(
-        !merged.contains_key("ctrl+k"),
-        "Ctrl+K sem confirmação: fora"
+        !merged.contains_key("ctrl+r"),
+        "Ctrl+R sem confirmação: fora"
     );
     let changed = store.edit(|c| c.keybindings = merged);
     assert_eq!(changed, vec![Section::Keybindings]);
@@ -63,7 +63,7 @@ fn importar_grava_so_keybindings_e_protege_o_terminal() {
     assert!(text.contains("\"ctrl+alt+s\" = \"editor.save\""), "{text}");
     assert!(text.contains("\"ctrl+shift+t\" = \"tab.reopen\""), "{text}");
     let key = |k: &str| Key::parse(k).unwrap();
-    assert_eq!(store.keymap().lookup(&key("ctrl+k")), None);
+    assert_eq!(store.keymap().lookup(&key("ctrl+r")), None);
     assert_eq!(
         store.keymap().lookup(&key("ctrl+alt+s")),
         Some(Action::Editor(EditorAction::Save))

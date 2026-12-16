@@ -4,7 +4,7 @@ use super::action::Action;
 use super::key::Key;
 
 /// Defaults as `(key text, action)`, in display order.
-const TABLE: [(&str, Action); 28] = [
+const TABLE: [(&str, Action); 29] = [
     ("ctrl+t", Action::TabNew),
     ("ctrl+shift+t", Action::TabNew),
     ("ctrl+shift+w", Action::PaneClose),
@@ -22,6 +22,9 @@ const TABLE: [(&str, Action); 28] = [
     ("ctrl+shift+pageup", Action::TabPrev),
     ("ctrl+shift+pagedown", Action::TabNext),
     ("ctrl+shift+n", Action::SessionNew),
+    // Como o Ctrl+T: o curto vem antes (é o que a dica mostra) e tira o
+    // "apagar até o fim" do readline (dono, 2026-12-16).
+    ("ctrl+k", Action::SessionSwitch),
     ("ctrl+shift+k", Action::SessionSwitch),
     ("ctrl+shift+f", Action::TerminalFind),
     ("ctrl+shift+b", Action::SidebarToggle),

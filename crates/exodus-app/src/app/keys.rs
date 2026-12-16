@@ -143,6 +143,7 @@ mod tests {
             ("ctrl-alt-left", Some(Action::PaneFocusLeft)),
             ("ctrl-alt-shift-down", Some(Action::PaneResizeDown)),
             ("ctrl-shift-n", Some(Action::SessionNew)),
+            ("ctrl-k", Some(Action::SessionSwitch)),
             ("ctrl-shift-k", Some(Action::SessionSwitch)),
             ("ctrl-shift-b", Some(Action::SidebarToggle)),
             ("ctrl-shift-pagedown", Some(Action::TabNext)),

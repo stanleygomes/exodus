@@ -6,8 +6,8 @@ use exodus_core::keymap::import::plan;
 use super::*;
 
 const FILE: &str = r#"[
-    // takes the shell's Ctrl+K and Ctrl+L
-    { "key": "ctrl+k", "command": "workbench.action.togglePanel" },
+    // takes the shell's Ctrl+R and Ctrl+L
+    { "key": "ctrl+r", "command": "workbench.action.togglePanel" },
     { "key": "ctrl+l", "command": "workbench.action.quickOpen", "when": "terminalFocus" },
     { "key": "ctrl+alt+s", "command": "workbench.action.files.save" },
     { "key": "ctrl+shift+t", "command": "workbench.action.reopenClosedEditor" },
@@ -30,7 +30,7 @@ fn index(s: &ImportState, list: List, key: &str) -> usize {
 #[test]
 fn teclas_do_terminal_comecam_desmarcadas_e_pedem_confirmacao() {
     let mut s = state();
-    let k = index(&s, List::Ready, "ctrl+k");
+    let k = index(&s, List::Ready, "ctrl+r");
     let save = index(&s, List::Ready, "ctrl+alt+s");
     assert_eq!(s.mark(List::Ready, k), Mark::Off);
     assert_eq!(s.mark(List::Ready, save), Mark::On);
@@ -44,18 +44,18 @@ fn teclas_do_terminal_comecam_desmarcadas_e_pedem_confirmacao() {
     assert_eq!(only_save["ctrl+alt+s"], "editor.save");
     s.toggle(List::Ready, k);
     assert_eq!(s.mark(List::Ready, k), Mark::Asking, "só pergunta");
-    assert!(!s.merged(&BTreeMap::new()).contains_key("ctrl+k"));
+    assert!(!s.merged(&BTreeMap::new()).contains_key("ctrl+r"));
     s.confirm(List::Ready, k);
-    assert_eq!(s.merged(&BTreeMap::new())["ctrl+k"], "panel.toggle");
+    assert_eq!(s.merged(&BTreeMap::new())["ctrl+r"], "panel.toggle");
     s.toggle(List::Ready, k);
     assert_eq!(s.mark(List::Ready, k), Mark::Off);
-    assert!(guard_text(&s.entries(List::Ready)[k]).contains("Ctrl+K"));
+    assert!(guard_text(&s.entries(List::Ready)[k]).contains("Ctrl+R"));
 }
 
 #[test]
 fn todos_nao_liga_tecla_do_terminal() {
     let mut s = state();
-    let k = index(&s, List::Ready, "ctrl+k");
+    let k = index(&s, List::Ready, "ctrl+r");
     let l = index(&s, List::Ready, "ctrl+l");
     s.set_all(List::Ready, false);
     assert_eq!(s.chosen_count(), 0);
@@ -70,7 +70,7 @@ fn todos_nao_liga_tecla_do_terminal() {
     let merged = s.merged(&BTreeMap::new());
     assert_eq!(merged["ctrl+shift+t"], "tab.reopen");
     assert_eq!(merged["ctrl+l"], "session.switch");
-    assert!(!merged.contains_key("ctrl+k"));
+    assert!(!merged.contains_key("ctrl+r"));
 }
 
 #[test]

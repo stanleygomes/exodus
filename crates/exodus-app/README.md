@@ -149,7 +149,7 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   (desfazível: `undoable` + `client.undo_close`), reabrir (sem tecla
   padrão no keymap; botão ↺ no rodapé), nova sessão, próxima/anterior,
   Alt+1..9 (vai ao programa se ele está na tela alternativa), busca
-  (Ctrl+Shift+K), lateral (Ctrl+Shift+B). Repetição de tecla segurada é
+  (Ctrl+K), lateral (Ctrl+Shift+B). Repetição de tecla segurada é
   engolida (segurar Ctrl+Shift+W não fecha em cascata). Configurações
   (Ctrl+,) e zoom da fonte também são da casca; copiar/colar e buscar
   continuam no terminal (pelo mesmo mapa ativo).

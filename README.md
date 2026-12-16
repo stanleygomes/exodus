@@ -22,7 +22,7 @@ live sessions you see on the Mac and iPhone.
   for the active tab's repository.
 - **Notes.** Markdown notes listed like Apple Notes, each opening in its own tab.
 - **Built-in editor** for quick edits, plus search across tabs, sessions and
-  notes (Ctrl+Shift+K).
+  notes (Ctrl+K).
 - English and Brazilian Portuguese, light and dark themes, rebindable shortcuts.
 
 ## Requirements
