@@ -243,7 +243,17 @@ pub fn label(text: impl Into<SharedString>) -> Div {
 
 /// Botões que só aparecem com o mouse sobre a linha do grupo `group`
 /// (escondidos não ocupam lugar: o texto da linha usa a largura toda).
-pub fn hover_actions(group: SharedString, children: Vec<gpui::AnyElement>) -> Div {
-    let row = div().flex().flex_none().gap(px(2.0)).children(children);
+///
+/// Precisa de `id`: a largura sai no layout, antes de o grupo se
+/// registrar, e aí o GPUI só sabe do hover pelo estado do elemento, que
+/// só existe com `id`. Sem ele os botões nunca apareciam (dono,
+/// 2026-12-16: "só tem o stage de todos").
+pub fn hover_actions(group: SharedString, children: Vec<gpui::AnyElement>) -> Stateful<Div> {
+    let row = div()
+        .id(SharedString::from(format!("{group}-actions")))
+        .flex()
+        .flex_none()
+        .gap(px(2.0))
+        .children(children);
     crate::app::chrome::show_on_hover(row, group)
 }
