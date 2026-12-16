@@ -21,8 +21,11 @@ impl Root {
         });
     }
 
-    /// Pode fechar já? Com abas modificadas, abre a pergunta e diz não.
+    /// Pode fechar já? Com o cartão ou abas modificados, pergunta e diz não.
     fn may_close(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.ask_dirty_file_card(cx) {
+            return false;
+        }
         let dirty = self.editors.modified(cx);
         if dirty.is_empty() {
             self.persist_editors(cx);

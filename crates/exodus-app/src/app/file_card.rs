@@ -121,6 +121,19 @@ impl Root {
         cx.notify();
     }
 
+    /// Fechar o app com o cartão não salvo (uma nota, um arquivo): mostra
+    /// o cartão e a pergunta do editor; `true` se perguntou.
+    pub(super) fn ask_dirty_file_card(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some(card) = self.panel.file_card.as_mut().filter(|c| c.modified) else {
+            return false;
+        };
+        card.next = None;
+        card.view.update(cx, EditorTab::request_close);
+        self.panel.side = Side::File;
+        cx.notify();
+        true
+    }
+
     /// O caminho do arquivo no cartão, se há um.
     pub(super) fn file_card_path(&self) -> Option<&Path> {
         self.panel.file_card.as_ref().map(|c| c.path.as_path())
