@@ -26,7 +26,8 @@ if [[ -z ${SKIP_BUILD:-} ]]; then
   sed -i -E "/^\[workspace\.package\]/,/^\[/ s/^version = \".*\"/version = \"$version\"/" Cargo.toml
   # só as crates do workspace mudam de versão no lock (sem isso, --locked falha)
   cargo update --workspace
-  cargo build --release --locked -p exodus-app
+  # o Sobre mostra o commit (sem ele, "desenvolvimento")
+  EXODUS_COMMIT=$(git rev-parse --short HEAD) cargo build --release --locked -p exodus-app
 fi
 # alvo mínimo: Ubuntu 22.04 (glibc 2.35), docs/PLAN.md §7.6
 bin/check-glibc.sh "$target/release/exodus" "${GLIBC_MAX:-2.35}"
