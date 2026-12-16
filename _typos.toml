@@ -1,6 +1,6 @@
 # Docs e comentários em português geram falso positivo.
 [files]
-extend-exclude = ["docs/", "tests/fixtures/term/"]
+extend-exclude = ["docs/", "tests/fixtures/term/", "CHANGELOG.md"]
 
 [default.extend-words]
 repete = "repete"
