@@ -4,7 +4,7 @@
 //! cartão em vez de numa aba. Trocar de arquivo ou fechar com mudança não
 //! salva pergunta antes, pelo aviso do próprio editor.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use gpui::{AppContext, Context, Entity, Focusable, IntoElement, Subscription, Window};
 
@@ -79,7 +79,6 @@ impl Root {
                     self.open_file_card(next, window, cx);
                 }
             }
-            TabEvent::Title(_) => {}
         }
         cx.notify();
     }
@@ -91,6 +90,21 @@ impl Root {
             card.view.update(cx, EditorTab::request_close);
         }
         self.panel.side = Side::Diff;
+    }
+
+    /// O caminho do arquivo no cartão, se há um.
+    pub(super) fn file_card_path(&self) -> Option<&Path> {
+        self.panel.file_card.as_ref().map(|c| c.path.as_path())
+    }
+
+    /// O arquivo `path` sumiu (nota apagada): fecha o cartão sem perguntar.
+    pub(super) fn drop_file_card(&mut self, path: &Path, cx: &mut Context<Self>) {
+        if self.file_card_path() == Some(path) {
+            self.panel.file_card = None;
+            self.panel.side = Side::Diff;
+            self.mark_file(None, cx);
+            cx.notify();
+        }
     }
 
     /// O arquivo do cartão, se há um.

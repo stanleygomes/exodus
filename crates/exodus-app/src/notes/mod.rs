@@ -1,7 +1,7 @@
 //! Notas globais (DESIGN.md § Notas): arquivos `.md` em
 //! `~/.config/exodus/notes/`, com a lógica em `exodus_core::notes`. O
 //! painel direito mostra só a lista, no jeito do Apple Notes; a nota abre
-//! numa aba no centro (a aba de editor em modo nota, `crate::editor::note`).
+//! no cartão ao lado dos terminais, no editor de sempre (`crate::app`).
 //!
 //! - [`state`]: a lista sem GPUI (busca, criar, apagar, o que muda no
 //!   disco). Testada em pasta temporária.

@@ -4,9 +4,9 @@
 //! largura, do arrasto da borda e de salvar no `config.toml`.
 //!
 //! Carga sob demanda: a vista só nasce no primeiro Ctrl+Shift+E, e as
-//! notas só quando a aba Notas aparece (a lista; a nota abre numa aba no
-//! centro, pedida pela casca via [`PanelEvent::Note`]). O Git (`crate::git_panel`) também só nasce quando a aba Git
-//! aparece; a casca manda o alvo (pasta/processo/host da aba focada) por
+//! notas só quando a aba Notas aparece (a lista; a nota abre no cartão
+//! ao lado dos terminais, pedida pela casca via [`PanelEvent::Note`]). O
+//! Git (`crate::git_panel`) também só nasce quando a aba Git aparece; a casca manda o alvo (pasta/processo/host da aba focada) por
 //! [`PanelView::set_git_target`], guardado até lá.
 
 pub mod width;
@@ -31,7 +31,7 @@ use crate::notes::{NotesEvent, NotesView};
 pub enum PanelEvent {
     /// O usuário trocou de aba (a casca salva no `config.toml`).
     TabChanged(PanelTab),
-    /// A lista de notas pediu algo (abrir numa aba, fechar a apagada).
+    /// A lista de notas pediu algo (abrir no cartão, fechar a apagada).
     Note(NotesEvent),
     /// O botão de esconder do cabeçalho (o mesmo do Ctrl+Shift+E).
     Hide,

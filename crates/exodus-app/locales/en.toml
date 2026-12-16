@@ -113,7 +113,6 @@ usage = "usage: exodus [--endpoint unix:///path/rex.sock] [--session <id|label>]
 list_and = "{a} and {b}"
 
 [date]
-long = "{month} {day}, {year} at {time}"
 month_1 = "January"
 month_10 = "October"
 month_11 = "November"
@@ -461,9 +460,7 @@ language_name = "English"
 [notes]
 ask_trash = "Delete this note?"
 cancel = "Cancel"
-created = "Created {date}"
 default_title = "Note"
-edited = "Edited {date}"
 empty = "No notes. + New creates the first one."
 last_30 = "Previous 30 Days"
 last_7 = "Previous 7 Days"

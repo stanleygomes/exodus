@@ -23,7 +23,6 @@ impl Root {
 
     /// Pode fechar já? Com abas modificadas, abre a pergunta e diz não.
     fn may_close(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        self.editors.flush_notes(cx);
         let dirty = self.editors.modified(cx);
         if dirty.is_empty() {
             self.persist_editors(cx);

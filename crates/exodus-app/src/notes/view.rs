@@ -1,8 +1,7 @@
 //! A lista das notas no painel direito, no jeito do Apple Notes: busca,
-//! "Nova" e as notas em seções por data. Clicar abre a nota numa aba no
-//! centro (a aba de editor em modo nota): a vista só avisa a casca
-//! ([`NotesEvent`]). O estado mora em `NotesState`; aqui só a cola com o
-//! GPUI: busca, vigia da pasta e a nota da aba ativa marcada.
+//! "Nova" e as notas em seções por data. Clicar abre a nota no cartão ao
+//! lado dos terminais: a vista só avisa a casca ([`NotesEvent`]). O estado mora em `NotesState`; aqui só a cola com o
+//! GPUI: busca, vigia da pasta e a nota aberta marcada.
 //!
 //! Ler a lista e buscar rodam em `background_spawn` (nunca na thread da
 //! UI). Com o painel fechado ou noutra aba, o vigia só junta os caminhos
@@ -30,7 +29,7 @@ const MAX_PENDING: usize = 512;
 /// O que a lista pede à casca.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NotesEvent {
-    /// Abrir a nota (arquivo) numa aba.
+    /// Abrir a nota (arquivo) no cartão.
     Open(PathBuf),
     /// A nota foi para a lixeira: a aba dela fecha sem salvar.
     Trashed(PathBuf),
@@ -171,7 +170,7 @@ impl NotesView {
         cx.notify();
     }
 
-    /// Nota nova (vazia), aberta numa aba.
+    /// Nota nova (vazia), aberta no cartão.
     pub(super) fn create(&mut self, cx: &mut Context<Self>) {
         let Some(state) = self.state.as_mut() else {
             return;

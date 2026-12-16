@@ -77,18 +77,6 @@ pub fn short(when: DateTime, now: DateTime) -> String {
     }
 }
 
-/// A data longa do topo da nota ("14 de dezembro de 2026 às 08:02").
-#[must_use]
-pub fn long(when: DateTime) -> String {
-    t!(
-        "date.long",
-        day = when.day(),
-        month = month_name(when.month()),
-        year = when.year(),
-        time = time(when)
-    )
-}
-
 fn time(when: DateTime) -> String {
     format!("{:02}:{:02}", when.hour(), when.minute())
 }
@@ -160,12 +148,11 @@ mod tests {
     }
 
     #[test]
-    fn data_curta_e_longa() {
+    fn data_curta() {
         let now = at(2026, 12, 14);
         assert_eq!(short(at(2026, 12, 14), now), "08:02");
         assert_eq!(short(at(2026, 12, 13), now), "Ontem");
         assert_eq!(short(at(2026, 12, 10), now), "Quinta");
         assert_eq!(short(at(2026, 11, 2), now), "02/11/2026");
-        assert_eq!(long(at(2026, 4, 1)), "1 de abril de 2026 às 08:02");
     }
 }

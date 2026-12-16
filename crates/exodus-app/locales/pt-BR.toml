@@ -113,7 +113,6 @@ usage = "uso: exodus [--endpoint unix:///caminho/rex.sock] [--session <id|rótul
 list_and = "{a} e {b}"
 
 [date]
-long = "{day} de {month} de {year} às {time}"
 month_1 = "janeiro"
 month_10 = "outubro"
 month_11 = "novembro"
@@ -461,9 +460,7 @@ language_name = "Português (Brasil)"
 [notes]
 ask_trash = "Apagar esta nota?"
 cancel = "Cancelar"
-created = "Criada em {date}"
 default_title = "Nota"
-edited = "Editada em {date}"
 empty = "Nenhuma nota. + Nova cria a primeira."
 last_30 = "Últimos 30 dias"
 last_7 = "Últimos 7 dias"

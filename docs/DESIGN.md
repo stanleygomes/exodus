@@ -408,25 +408,22 @@ Rex e só guarda terminais.
 
 ### Notas
 
-No jeito do Apple Notes (dono, 2026-12-14): o painel mostra só a lista; a
-nota abre numa **aba no centro**, como as outras (sem área fixa, sem pastas,
-sem fixar).
+No jeito do Apple Notes (dono, 2026-12-14): o painel mostra só a lista,
+sem pastas e sem fixar. A nota abre no **cartão ao lado dos terminais**, o
+mesmo da aba Arquivos, no editor de sempre (dono, 2026-12-16: um editor só,
+menos telas e menos código).
 
 - Globais (sem nota por projeto por enquanto), arquivos `.md` em
   `~/.config/exodus/notes/` — entram no backup junto com a config.
 - **Lista:** busca e "Nova" no topo; seções por data (Hoje, Ontem, Últimos
   7 dias, Últimos 30 dias, o mês, o ano). Cada linha: título em negrito, a
   data curta (hora, "Ontem", o dia da semana ou a data) e a prévia da
-  segunda linha. A nota da aba ativa fica marcada. Clique direito pergunta
-  se apaga (vai para `.trash/`; a aba dela fecha).
-- **Título = primeira linha** da nota (`#` some). Nota nova nasce vazia; o
-  nome do arquivo não aparece em lugar nenhum.
-- **Aba da nota:** o editor do Exodus em modo documento — fonte da
-  interface maior, coluna centralizada, sem números de linha, realce de
-  Markdown do editor. No topo só a data (clicar alterna editada/criada).
-  Salva sozinha depois de uma pausa (~500 ms, sem ●), e ao fechar a aba ou
-  o app. Arquivo editado fora recarrega; com edição local, o aviso do
-  editor pergunta qual fica.
+  segunda linha. A nota aberta no cartão fica marcada. Clique direito
+  pergunta se apaga (vai para `.trash/`; o cartão dela fecha).
+- **Título = primeira linha** da nota (`#` some), na lista e na busca.
+- **No cartão:** o editor de sempre, com realce de Markdown, Ctrl+S e ●
+  de não salvo; arquivo editado fora recarrega e, com edição local, o
+  aviso do editor pergunta qual fica.
 
 ### Git (nível "Source Control" do VS Code)
 

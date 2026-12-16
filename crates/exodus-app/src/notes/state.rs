@@ -1,7 +1,7 @@
 //! Estado da lista de notas do lado do app, sem GPUI: a lista (ordenada
 //! por modificação, filtrada pela busca), criar, apagar e a reação ao que
-//! muda no disco. Editar a nota é da aba de editor (modo nota,
-//! `crate::editor::note`); aqui só se lê a pasta.
+//! muda no disco. Editar a nota é do editor de sempre, no cartão ao lado
+//! dos terminais; aqui só se lê a pasta.
 //!
 //! Nada que varra a pasta roda na thread da UI: ler a lista inteira (ou
 //! buscar) é um [`ListJob`] que a vista roda em `background_spawn` e

@@ -1,4 +1,4 @@
-//! O desenho da aba de editor: cabeçalho (ou a data, no modo nota),
+//! O desenho da aba de editor: cabeçalho,
 //! avisos, barra de busca e o corpo (editor, diff ou mensagem).
 
 use gpui::{
@@ -17,7 +17,6 @@ impl Render for EditorTab {
         let bg = rgba_color((crate::settings::themes::to_u32(theme.background) << 8) | 0xff);
         let body = match (&self.diff, &self.body) {
             (Some(_), _) => self.diff_body(window, cx),
-            (None, Body::Ready(ed)) if self.note.is_some() => super::note::column(ed.clone()),
             (None, Body::Ready(ed)) => div()
                 .flex_1()
                 .min_h_0()
@@ -26,12 +25,8 @@ impl Render for EditorTab {
             (None, Body::Loading) => message(t!("editor.opening")).into_any_element(),
             (None, Body::Message(m)) => message(m.clone()).into_any_element(),
         };
-        let header = if self.note.is_some() {
-            self.note_header(&theme, cx)
-        } else {
-            let status = self.status_text(cx);
-            self.header(status, cx)
-        };
+        let status = self.status_text(cx);
+        let header = self.header(status, cx);
         div()
             .id("editor-tab")
             .key_context("EditorTab")

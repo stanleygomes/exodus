@@ -27,8 +27,6 @@ pub enum TabEvent {
     Modified(bool),
     /// Pode fechar (salvou ou o usuário descartou).
     Close,
-    /// O título da nota mudou (modo nota: a primeira linha).
-    Title(String),
 }
 
 /// O corpo da aba.
@@ -71,8 +69,6 @@ pub struct EditorTab {
     pub(super) goto: Option<(u32, u32)>,
     pub(super) modified: bool,
     pub(super) diff: Option<super::diff_pane::DiffPane>,
-    /// Modo nota (arquivo da pasta das notas): ver `note.rs`.
-    pub(super) note: Option<super::note::NoteMeta>,
     /// Fechar depois de salvar (Salvar e fechar).
     pub(super) close_after_save: bool,
     /// Busca de fundo em arquivo grande (a nova cancela a anterior).
@@ -107,7 +103,6 @@ impl EditorTab {
             goto,
             modified: false,
             diff: None,
-            note: None,
             close_after_save: false,
             find_task: None,
             _watch: None,
@@ -196,7 +191,6 @@ impl EditorTab {
                     .lang
                     .or_else(|| Lang::of_shebang(text.lines().next().unwrap_or("")));
                 self.build_editor(&text, window, cx);
-                self.note_loaded(cx);
                 self.start_watch(window, cx);
                 self.refresh_marks(cx);
             }
@@ -240,7 +234,7 @@ impl EditorTab {
 
     fn build_editor(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
         let theme = style::active_theme(cx);
-        let st = self.style_for(&theme);
+        let st = style::code_style(&self.mono, &theme, self.lang);
         let ro = self.read_only.is_some();
         let ed = cx.new(|cx| {
             let mut e = TextEditor::new(text, st, Box::new(Plain), cx);
@@ -252,7 +246,6 @@ impl EditorTab {
             EditorEvent::Changed => {
                 t.sync_modified(cx);
                 t.refresh_find(cx);
-                t.note_changed(cx);
             }
             EditorEvent::Escape => t.close_bar(window, cx),
             EditorEvent::Submit => {}
@@ -309,17 +302,14 @@ impl EditorTab {
             .is_some_and(|e| e.read(cx).model().is_modified());
         if now != self.modified {
             self.modified = now;
-            // Nota salva sozinha: sem ● piscando a cada pausa.
-            cx.emit(TabEvent::Modified(now && self.note.is_none()));
+            cx.emit(TabEvent::Modified(now));
         }
         cx.notify();
     }
 
     /// A casca quer fechar: sem mudança, fecha; com, pergunta.
     pub fn request_close(&mut self, cx: &mut Context<Self>) {
-        if self.note.is_some() {
-            self.close_note(cx);
-        } else if self.modified {
+        if self.modified {
             self.notice = Some(Notice::AskClose);
             cx.notify();
         } else {

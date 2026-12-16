@@ -41,7 +41,7 @@ pub(super) struct PanelSlot {
     files_visible: bool,
     /// A pasta que a aba Arquivos mostra.
     files_place: FilesPlace,
-    /// A nota da aba ativa, como a lista sabe.
+    /// A nota aberta no cartão, como a lista sabe.
     active_note: Option<std::path::PathBuf>,
     /// O painel (aba e bloco) cujo repositório o Git mostra: o chip dele
     /// fica azul.
@@ -237,7 +237,7 @@ impl Root {
             self.panel.notes_visible = notes;
             view.update(cx, |p, cx| p.set_notes_visible(notes, cx));
         }
-        let note = self.active_note();
+        let note = self.active_note(cx);
         if self.panel.active_note != note {
             self.panel.active_note.clone_from(&note);
             view.update(cx, |p, cx| p.set_active_note(note, cx));
