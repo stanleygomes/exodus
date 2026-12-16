@@ -178,13 +178,17 @@ pub(super) fn tab_badge_with(tab: &Tab, side: f32, mono: bool) -> AnyElement {
     // De trás para a frente: cada cartão do mesmo tamanho, deslocado para
     // cima e para a direita. Só para cima, a borda de 4 px que sobrava
     // era mais fina que o canto arredondado e virava um risco solto.
+    // A pilha toda fica centrada na caixa de um ícone (dono, 2026-12-16:
+    // com três painéis ela subia 6 px e encostava no texto): o da frente
+    // desce e vai para a esquerda metade do deslocamento total.
+    let half = STACK_STEP * n as f32 / 2.0;
     let cards = (0..n).rev().map(|i| {
         let step = STACK_STEP * (i + 1) as f32;
-        div().absolute().top(px(-step)).left(px(step)).child(behind(
-            &tab.panes[i].detection,
-            side,
-            mono,
-        ))
+        div()
+            .absolute()
+            .top(px(half - step))
+            .left(px(step - half))
+            .child(behind(&tab.panes[i].detection, side, mono))
     });
     div()
         .relative()
@@ -192,7 +196,7 @@ pub(super) fn tab_badge_with(tab: &Tab, side: f32, mono: bool) -> AnyElement {
         .w(px(width_of(side.round())))
         .h(px(side.round()))
         .children(cards)
-        .child(div().absolute().top_0().left_0().child(badge(
+        .child(div().absolute().top(px(half)).left(px(-half)).child(badge(
             &tab.detection,
             tab.unseen,
             side,
