@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.0-beta.2 — não lançada
+
+### Correções
+
+- Ícone do app na dock e na gaveta de apps: o instalador refaz o cache
+  de ícones de `~/.local`, que, quando existia, escondia o ícone.
+
 ## v1.0.0-beta.1 — 2026-12-16
 
 Beta: a alpha validada, agora com movimento.
