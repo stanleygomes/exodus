@@ -26,11 +26,11 @@ Seguir o **espírito** (layout, ritmo, sobriedade), desenhado por nós: nada de 
   um painel sozinho (com vários, o cabeçalho arrasta o painel). Ignora o
   `button-layout` do GNOME. Sem tecla Command: atalhos em Ctrl+Shift
   (PLAN.md §9).
-- **Botão do painel** (dono, 2026-12-13): ícone "sidebar right" (SVG
-  nosso, mesmo traço), dica "Painel (Ctrl+Shift+E)", aceso com o painel
-  aberto; no rodapé da lateral (recolhida, na barra). O próprio painel
-  tem um botão de esconder no canto do cabeçalho, ao lado de Git · Arquivos · Notas
-  (dono, 2026-12-14).
+- **Botão dos apps** (dono, 2026-12-13; menu desde 2026-12-16): ícone
+  "sidebar right" (SVG nosso, mesmo traço), dica "Git, Arquivos e Notas",
+  aceso com algum app aberto na aba; no rodapé da lateral (recolhida, na
+  barra). Abre um menu com os três apps (✓ nos abertos): clicar abre o app
+  na borda direita da aba ou fecha. Ver § Apps como painéis.
 - **Lateral recolhida = barra de abas** (dono, 2026-12-13; ref:
   `mac/IMG_8012`, `IMG_8014`). Com a lateral aberta não há barra (acima).
   Recolhida (Ctrl+Shift+B), volta uma barra com: as bolinhas da janela,
@@ -58,9 +58,8 @@ Seguir o **espírito** (layout, ritmo, sobriedade), desenhado por nós: nada de 
   view nova refaz a tela.
   - Cada painel é um cartão (raio 14) com cabeçalho de 38 px (dono,
     2026-12-14, como no print do Rex): à esquerda ícone (17 px), nome em
-    14 px médio e caminho apagado; à direita pasta (abre a aba Arquivos
-    na pasta do painel; de novo, esconde o painel direito; dono,
-    2026-12-16), dividir →, dividir ↓, maximizar/restaurar e fechar. No painel focado os botões ficam sempre
+    14 px médio e caminho apagado; à direita pasta (abre o app Arquivos
+    ao lado dele, na pasta dele; de novo, fecha; dono, 2026-12-16), dividir →, dividir ↓, maximizar/restaurar e fechar. No painel focado os botões ficam sempre
     à vista e o nome forte; nos outros, nome apagado e botões no hover.
     Com mais de um painel, o focado tem a borda no destaque a 45%.
   - Espaço de 6 px entre os cartões = alça: arrastar move a divisória (a
@@ -83,9 +82,9 @@ Seguir o **espírito** (layout, ritmo, sobriedade), desenhado por nós: nada de 
     Solto numa aba da lateral da mesma sessão, muda para ela e entra à
     direita do painel focado de lá, que vira a aba ativa (a aba acende na
     cor de destaque enquanto aceita; outra sessão ou editor, não).
-  - **Área estreita** (menos de 560 px, ex.: painel direito aberto em
-    janela pequena): só o painel focado, e embaixo uma cápsula flutuante
-    com o ícone de cada painel para trocar (como o Rex no iPhone). Largo
+  - **Área estreita** (menos de 560 px): só o painel focado (terminal ou
+    app), e embaixo uma cápsula flutuante com o ícone de cada painel e de
+    cada app para trocar (como o Rex no iPhone). Largo
     de novo, volta a árvore.
   - Desempenho: uma vista viva por painel na tela (limite de 12 vistas; as
     da aba na tela nunca saem). Todo painel na tela vira dono do tamanho
@@ -402,12 +401,38 @@ volta, Esc pula; o foco fica nela (nada vaza para o shell). Ao fim ou ao
 pular, o terminal volta e `~/.local/state/exodus/welcome` impede que ela
 apareça de novo. Medição (`--bench`) não mostra.
 
-## Painel direito (v1: Notas + Git + Arquivos)
+## Apps como painéis (Git, Arquivos, Notas)
 
-- Recolhível (Ctrl+Shift+E), largura ajustável e lembrada; no topo as abas
-  fixas: **Git · Arquivos · Notas**. Mesmo cartão inset do terminal, mesma tipografia.
-- O Git segue **a aba ativa** (repositório do `cwd` do terminal, na máquina dele).
-  As Notas são globais.
+Desde 2026-12-16 (dono) não há mais painel direito com abas: **Git ·
+Arquivos · Notas** são painéis como os terminais, cada um no seu cartão
+(raio 14, cabeçalho de 38 px com ícone, nome, maximizar e fechar).
+
+- **Por aba:** cada aba da lateral tem os apps dela, e trocar de aba troca o
+  layout inteiro. Uma vista de cada app para a janela: o Git segue o
+  terminal focado (repositório do `cwd`, na máquina dele), Arquivos a pasta
+  do último terminal focado; as Notas são globais.
+- **Ancorados:** a árvore dos terminais é do Rex, que só guarda terminais.
+  Cada app fica ao lado de um terminal, de outro app ou da área inteira, e
+  a tela é a árvore do Rex com os apps encaixados por cima
+  (`workspace/dock.rs`). Por isso os outros clients do Rex não veem os apps
+  (limite aceito pelo dono). Terminal que fecha: o app ancorado nele passa
+  para a borda da área.
+- **Arrastar** pelo cabeçalho: solto na borda de um terminal ou de outro
+  app, fica daquele lado dele; no meio de outro app, os dois trocam de
+  lugar; a menos de 28 px da borda da área, fica ao lado de tudo (a faixa
+  acende); no meio de um terminal vale a borda mais perto (o Rex não troca
+  terminal por app). Terminal arrastado não cai em app.
+- **Tamanho:** a mesma alça de 6 px; arrastar muda a fatia do app, duplo
+  clique iguala. Abrir cresce do zero com a mola das divisões.
+- **Abrir:** o menu dos apps (borda direita da aba), a pasta e o chip do Git
+  no cabeçalho de um terminal (à direita dele; de novo, fecha) e o
+  Ctrl+Shift+E (`panel.toggle`): com apps na aba, esconde todos; de novo,
+  devolve no mesmo lugar; sem nenhum, abre o último app usado (`[panel]
+  tab`). Aba de editor também aceita apps (o editor vira um cartão).
+- **Foco:** clicar no cartão foca o app (borda no destaque a 45%; o
+  terminal apaga); clicar num terminal ou trocar de aba devolve o foco a ele.
+- Onde cada aba deixou os apps fica em `~/.local/state/exodus/docks.json`
+  (abas fechadas saem na próxima gravação).
 
 ### Arquivos
 
@@ -421,12 +446,12 @@ disco). Host remoto ainda não.
 
 O cartão (diff ou arquivo) muda de lado arrastando pelo cabeçalho: soltar
 perto da borda esquerda, direita, de cima ou de baixo da área da aba põe ele
-ali, salvo em `[panel] card`. Ele não entra na árvore dos painéis, que é do
-Rex e só guarda terminais.
+ali, salvo em `[panel] card`. Ele fica em volta da árvore inteira (terminais
+e apps).
 
 ### Notas
 
-No jeito do Apple Notes (dono, 2026-12-14): o painel mostra só a lista,
+No jeito do Apple Notes (dono, 2026-12-14): o app mostra só a lista,
 sem pastas e sem fixar. A nota abre no **cartão ao lado dos terminais**, o
 mesmo da aba Arquivos, no editor de sempre (dono, 2026-12-16: um editor só,
 menos telas e menos código).

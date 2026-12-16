@@ -1,47 +1,35 @@
-//! Painel direito (DESIGN.md § Painel direito): o mesmo cartão inset do
-//! terminal, com as abas fixas **Git · Arquivos · Notas** no topo. Ctrl+Shift+E
-//! (`panel.toggle`) abre e fecha; a casca (`app/panel.rs`) cuida da
-//! largura, do arrasto da borda e de salvar no `config.toml`.
+//! As vistas dos apps que viram painéis (DESIGN.md § Apps como painéis):
+//! **Git · Arquivos · Notas**. Uma vista de cada para a janela toda; a
+//! aba ativa decide onde elas aparecem (`workspace::dock`), e a casca
+//! (`app/dock*.rs`) desenha o cartão de cada uma na árvore dos painéis.
 //!
-//! Carga sob demanda: a vista só nasce no primeiro Ctrl+Shift+E, e as
-//! notas só quando a aba Notas aparece (a lista; a nota abre no cartão
-//! ao lado dos terminais, pedida pela casca via [`PanelEvent::Note`]). O
-//! Git (`crate::git_panel`) também só nasce quando a aba Git aparece; a casca manda o alvo (pasta/processo/host da aba focada) por
-//! [`PanelView::set_git_target`], guardado até lá.
+//! Carga sob demanda: cada vista só nasce na primeira vez que o app
+//! aparece. O Git (`crate::git_panel`) recebe o alvo (pasta/processo/host
+//! do terminal focado) por [`PanelView::set_git_target`], guardado até lá.
 
-pub mod width;
-
-use crate::press::Press;
 use std::path::PathBuf;
 
-use exodus_core::config::PanelTab;
 use gpui::{
-    AnyElement, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable,
-    InteractiveElement, IntoElement, MouseButton, ParentElement, Render, SharedString,
-    StatefulInteractiveElement, Styled, Subscription, Window, div, prelude::FluentBuilder, px,
+    AnyView, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, SharedString,
+    Subscription, Window,
 };
 
-use crate::app::theme::{self, BORDER, HOVER, SELECTED, TEXT, TEXT_DIM};
 use crate::files::{FilesEvent, FilesView, Place};
 use crate::git_panel::{GitTarget, GitView};
 use crate::notes::{NotesEvent, NotesView};
+use crate::workspace::dock::App;
 
 /// O que o painel avisa à casca.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PanelEvent {
-    /// O usuário trocou de aba (a casca salva no `config.toml`).
-    TabChanged(PanelTab),
     /// A lista de notas pediu algo (abrir no cartão, fechar a apagada).
     Note(NotesEvent),
-    /// O botão de esconder do cabeçalho (o mesmo do Ctrl+Shift+E).
-    Hide,
     /// A aba Arquivos pediu para abrir um arquivo no cartão.
     OpenFile(PathBuf),
 }
 
-/// Conteúdo do painel (o cartão e a borda de arrastar são da casca).
+/// As vistas dos apps (o cartão de cada um é da casca).
 pub struct PanelView {
-    tab: PanelTab,
     notes: Option<Entity<NotesView>>,
     notes_dir: Option<PathBuf>,
     git: Option<Entity<GitView>>,
@@ -50,7 +38,6 @@ pub struct PanelView {
     /// A pasta dos arquivos (guardada até a aba nascer).
     files_place: Place,
     mono: SharedString,
-    focus: FocusHandle,
     /// A nota da aba ativa (passada à lista quando ela nasce).
     active_note: Option<PathBuf>,
     _notes_sub: Option<Subscription>,
@@ -60,15 +47,10 @@ pub struct PanelView {
 impl EventEmitter<PanelEvent> for PanelView {}
 
 impl PanelView {
-    /// Painel na aba `tab`; `notes_dir` = `~/.config/exodus/notes/`.
-    pub fn new(
-        tab: PanelTab,
-        notes_dir: Option<PathBuf>,
-        mono: SharedString,
-        cx: &mut Context<Self>,
-    ) -> Self {
+    /// Sem vista nenhuma ainda; `notes_dir` = `~/.config/exodus/notes/`.
+    #[must_use]
+    pub fn new(notes_dir: Option<PathBuf>, mono: SharedString) -> Self {
         Self {
-            tab,
             notes: None,
             notes_dir,
             git: None,
@@ -76,17 +58,10 @@ impl PanelView {
             files: None,
             files_place: Place::None,
             mono,
-            focus: cx.focus_handle(),
             active_note: None,
             _notes_sub: None,
             _files_sub: None,
         }
-    }
-
-    /// A aba na tela.
-    #[must_use]
-    pub const fn tab(&self) -> PanelTab {
-        self.tab
     }
 
     /// As notas, se já foram criadas.
@@ -95,24 +70,42 @@ impl PanelView {
         self.notes.as_ref()
     }
 
-    /// Troca de aba (cria as notas no primeiro uso).
-    pub fn set_tab(&mut self, tab: PanelTab, window: &mut Window, cx: &mut Context<Self>) {
-        if self.tab != tab {
-            self.tab = tab;
-            cx.emit(PanelEvent::TabChanged(tab));
+    /// A vista do app (criada no primeiro uso); `None` = Notas sem pasta.
+    pub fn view(
+        &mut self,
+        app: App,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyView> {
+        match app {
+            App::Git => Some(self.ensure_git(window, cx).into()),
+            App::Files => Some(self.ensure_files(window, cx).into()),
+            App::Notes => self.ensure_notes(window, cx).map(Into::into),
         }
-        self.focus_content(window, cx);
-        cx.notify();
     }
 
-    /// Põe o foco no conteúdo da aba.
-    pub fn focus_content(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let target = match self.tab {
-            PanelTab::Notes => self.ensure_notes(window, cx).map(|n| n.focus_handle(cx)),
-            PanelTab::Git => Some(self.ensure_git(window, cx).focus_handle(cx)),
-            PanelTab::Files => Some(self.ensure_files(window, cx).focus_handle(cx)),
-        };
-        window.focus(&target.unwrap_or_else(|| self.focus.clone()), cx);
+    /// A vista do app, se já nasceu (o desenho não cria nada).
+    #[must_use]
+    pub fn existing(&self, app: App) -> Option<AnyView> {
+        match app {
+            App::Git => self.git.clone().map(Into::into),
+            App::Files => self.files.clone().map(Into::into),
+            App::Notes => self.notes.clone().map(Into::into),
+        }
+    }
+
+    /// Onde o foco cai no app (o da vista; Notas sem pasta, nenhum).
+    pub fn focus_of(
+        &mut self,
+        app: App,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<FocusHandle> {
+        match app {
+            App::Git => Some(self.ensure_git(window, cx).focus_handle(cx)),
+            App::Files => Some(self.ensure_files(window, cx).focus_handle(cx)),
+            App::Notes => self.ensure_notes(window, cx).map(|n| n.focus_handle(cx)),
+        }
     }
 
     /// A vista do Git, se já foi criada (o painel do diff desenha dela).
@@ -196,7 +189,7 @@ impl PanelView {
         self.files_place = place;
     }
 
-    /// A aba Arquivos, se já foi criada (a casca marca o arquivo aberto).
+    /// Arquivos, se já foi criada (a casca marca o arquivo aberto).
     #[must_use]
     pub const fn files(&self) -> Option<&Entity<FilesView>> {
         self.files.as_ref()
@@ -221,93 +214,5 @@ impl PanelView {
             self.notes = Some(notes);
         }
         self.notes.clone()
-    }
-
-    fn tab_button(&self, tab: PanelTab, label: &'static str, cx: &mut Context<Self>) -> AnyElement {
-        let active = self.tab == tab;
-        div()
-            .id(label)
-            .h(px(24.0))
-            .px(px(10.0))
-            .rounded(px(6.0))
-            .flex()
-            .items_center()
-            .text_size(px(12.0))
-            .text_color(theme::color(if active { TEXT } else { TEXT_DIM }))
-            .when(active, |d| d.bg(theme::color(SELECTED)))
-            .hover(|s| s.bg(theme::color(HOVER)))
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .on_press(cx.listener(move |p, _, window, cx| p.set_tab(tab, window, cx)))
-            .child(label)
-            .into_any_element()
-    }
-
-    fn git_body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let git = self.ensure_git(window, cx);
-        div().size_full().child(git).into_any_element()
-    }
-
-    fn files_body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let files = self.ensure_files(window, cx);
-        div().size_full().child(files).into_any_element()
-    }
-
-    fn notes_body(&mut self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
-        match self.ensure_notes(window, cx) {
-            Some(notes) => div().size_full().child(notes).into_any_element(),
-            None => div()
-                .p(px(14.0))
-                .text_size(px(12.5))
-                .text_color(theme::color(TEXT_DIM))
-                .child(t!("notes.unavailable"))
-                .into_any_element(),
-        }
-    }
-}
-
-impl Focusable for PanelView {
-    fn focus_handle(&self, _: &gpui::App) -> FocusHandle {
-        self.focus.clone()
-    }
-}
-
-impl Render for PanelView {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let body = match self.tab {
-            PanelTab::Git => self.git_body(window, cx),
-            PanelTab::Notes => self.notes_body(window, cx),
-            PanelTab::Files => self.files_body(window, cx),
-        };
-        div()
-            .id("panel")
-            .track_focus(&self.focus)
-            .size_full()
-            .flex()
-            .flex_col()
-            .child(
-                div()
-                    .h(px(30.0))
-                    .flex_none()
-                    .flex()
-                    .flex_row()
-                    .items_center()
-                    .gap(px(2.0))
-                    .px(px(6.0))
-                    .border_b_1()
-                    .border_color(theme::color(BORDER))
-                    .child(self.tab_button(PanelTab::Git, t!("panel.tab_git"), cx))
-                    .child(self.tab_button(PanelTab::Files, t!("panel.tab_files"), cx))
-                    .child(self.tab_button(PanelTab::Notes, t!("panel.tab_notes"), cx))
-                    .child(div().flex_1())
-                    .child(
-                        crate::app::chrome::small_svg_button(
-                            "panel-hide",
-                            crate::app::chrome::icon::PANEL,
-                        )
-                        .tooltip(crate::app::history_tip::text(t!("panel.hide")))
-                        .on_press(cx.listener(|_, _, _, cx| cx.emit(PanelEvent::Hide))),
-                    ),
-            )
-            .child(div().flex_1().min_h_0().child(body))
     }
 }

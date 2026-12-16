@@ -15,13 +15,13 @@ use gpui::{
 
 use super::badge::sized_badge;
 use super::chrome::{self, icon};
+use super::dock::drag::{AppDrag, Target};
 use super::live::PaneKey;
 use super::pane_drag::PaneDrag;
 use super::rows::secondary;
 use super::theme::{self, ACCENT, BORDER, CARD_BG, TEXT, TEXT_DIM};
 use super::{Root, TabKey};
 use crate::workspace::Tab;
-use crate::workspace::layout::PaneLayout;
 use crate::workspace::order::display_name;
 
 /// Espaço entre dois painéis (é a alça de redimensionar).
@@ -29,44 +29,11 @@ pub(super) const GAP: f32 = 6.0;
 /// Raio dos cartões dos painéis (ver [`theme::PANE_RADIUS`]).
 pub(super) const PANE_RADIUS: f32 = theme::PANE_RADIUS;
 /// Altura do cabeçalho do painel.
-const HEAD_H: f32 = 38.0;
+pub(super) const HEAD_H: f32 = 38.0;
 /// Ícone do cabeçalho.
-const HEAD_ICON: f32 = 17.0;
+pub(super) const HEAD_ICON: f32 = 17.0;
 
 impl Root {
-    /// A árvore de painéis da aba `key` (terminal do Rex).
-    pub(super) fn pane_tree(&self, key: &TabKey, tab: &Tab, cx: &mut Context<Self>) -> AnyElement {
-        self.panes.births.borrow_mut().visit(key, tab);
-        let multi = tab.layout.as_ref().is_some_and(|l| l.len() > 1);
-        if let Some(z) = &tab.zoomed {
-            return self.pane_card(key, tab, z, multi, cx);
-        }
-        if multi && self.panes.narrow {
-            return self.narrow_tree(key, tab, cx);
-        }
-        match &tab.layout {
-            Some(l) => self.pane_node(key, tab, l, multi, cx),
-            None => match &tab.block {
-                Some(b) => self.pane_card(key, tab, b, false, cx),
-                None => div().into_any_element(),
-            },
-        }
-    }
-
-    pub(super) fn pane_node(
-        &self,
-        key: &TabKey,
-        tab: &Tab,
-        node: &PaneLayout,
-        multi: bool,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        match node {
-            PaneLayout::Leaf(b) => self.pane_card(key, tab, b, multi, cx),
-            PaneLayout::Split(s) => self.split_node(key, tab, s, cx),
-        }
-    }
-
     /// Um painel: cartão com cabeçalho e o terminal.
     pub(super) fn pane_card(
         &self,
@@ -76,17 +43,14 @@ impl Root {
         multi: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let focused = tab.block.as_ref() == Some(block);
+        // Com um app focado, nenhum terminal aparece como focado.
+        let focused = tab.block.as_ref() == Some(block) && self.panel.focused.is_none();
         let view = self.views.get(&PaneKey::new(key, Some(block))).cloned();
         let group = SharedString::from(format!("pane:{block}"));
         let (k, b) = (key.clone(), block.clone());
         let handle = view.as_ref().map(|v| v.focus_handle(cx));
-        let border = if focused && multi {
-            theme::with_alpha(ACCENT >> 8, 0.45).into()
-        } else {
-            theme::color(BORDER)
-        };
-        let (b2, b3) = (block.clone(), block.clone());
+        let border = self.pane_border(key, focused, multi);
+        let (b2, b3, b4) = (block.clone(), block.clone(), block.clone());
         let card = div()
             .id(SharedString::from(format!("pane-card:{block}")))
             .group(group.clone())
@@ -95,6 +59,10 @@ impl Root {
                 cx.listener(move |this, e, _, cx| this.pane_drag_move(&b2, e, cx)),
             )
             .on_drop(cx.listener(move |this, d: &PaneDrag, _, cx| this.drop_pane(d, &b3, cx)))
+            .on_drag_move::<AppDrag>(cx.listener(move |this, e, _, cx| {
+                this.app_drag_move(Target::Block(b4.clone()), e, cx);
+            }))
+            .on_drop(cx.listener(|this, d: &AppDrag, _, cx| this.drop_app(d, cx)))
             .size_full()
             .min_w_0()
             .min_h_0()
@@ -118,7 +86,8 @@ impl Root {
                     .min_h_0()
                     .children(view.map(|v| div().size_full().child(v.any_view()))),
             )
-            .children(self.drop_overlay(block));
+            .children(self.drop_overlay(block))
+            .children(self.app_drop_overlay(&Target::Block(block.clone())));
         let closing = self
             .panes
             .closing
@@ -131,6 +100,17 @@ impl Root {
                 .into_any_element();
         }
         card.into_any_element()
+    }
+
+    /// A borda do cartão: acesa no focado, só com mais de um cartão na
+    /// tela (`multi` = mais de um terminal; os apps também contam).
+    fn pane_border(&self, key: &TabKey, focused: bool, multi: bool) -> gpui::Hsla {
+        let apps = self.dock(key).is_some_and(|d| !d.is_empty());
+        if focused && (multi || apps) {
+            theme::with_alpha(ACCENT >> 8, 0.45).into()
+        } else {
+            theme::color(BORDER)
+        }
     }
 
     /// Cabeçalho: ícone, nome e caminho; os botões à direita (sempre no

@@ -2,7 +2,8 @@
 
 Binário `exodus`: janela GPUI (0.3, travado) com a casca do Rex (M5):
 barra de título própria, lateral host → sessões → abas, um terminal por
-aba num cartão inset e o painel direito recolhível (Git, M11 · Notas, M10).
+aba num cartão inset e os apps Git (M11), Arquivos e Notas (M10) como
+painéis ao lado dos terminais.
 Várias máquinas (M8): a máquina local e os hosts remotos da lista do
 Rex, cada um com sua conexão.
 
@@ -27,12 +28,12 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
 | `src/connection/` | cola proto ↔ term sem UI: escolher sessão/bloco, aplicar o stream no `Term`, tema (texto → `Rgb`) |
 | `src/terminal_view/` | a vista: `link.rs` (stream), `control.rs` (eventos, dono, reconexão), `retry.rs`/`resize.rs` (políticas sem UI, testadas), `element.rs` + `cache.rs` (pintura), `runs.rs`, `input.rs`/`keys.rs`/`ime.rs`/`paste.rs` (entrada; `ime.rs` também pinta o preedit), `blink.rs` (timer do pisca), `selection.rs`, `metrics.rs`, `font.rs`, `find/` (busca, Ctrl+Shift+F) |
 | `src/workspace/` | modelo da lateral **sem GPUI** (testado sem janela): `apply.rs` (eventos, views, dados da aba), `icons.rs` (`exodus-core::detect` + `list_dir`), `order.rs` (Manual/Nome/Atividade, arrastar), `view.rs` (view do Rex → abas), `panes.rs` (painéis de abas com splits), `editors.rs` (abas locais), `requests.rs` (fila por sessão), `find.rs` (busca global), `net.rs` (pedidos de cada efeito e ações com desfazer), `agents.rs` (eventos → `exodus-core::agents`, Ctrl+Shift+J), `elapsed.rs` (textos de tempo) |
-| `src/app/` | a janela: `hub.rs` (um control por host), `fleet.rs` (lista de hosts, remotos, tela Hosts), `tabs.rs` (vistas vivas), `editors.rs` (abas de editor na casca), `path_open.rs` (caminho clicado no terminal), `actions.rs` (atalhos e cliques), `chrome.rs` (decoração própria), `sidebar.rs`/`rows.rs`/`pane.rs`, `tabstrip.rs` + `strip_tip.rs` (barra de abas), `badge.rs` (ícone da aba, empilhado com splits), `pane_menu.rs` (menu dos painéis), `drag.rs`, `card.rs`, `hidden.rs` (aba escondida que pesa), `confirm.rs`/`quit.rs`, `settings_link.rs`, `panel.rs` (painel: abrir, borda, config), `search.rs`, `menu.rs`, `theme.rs` + `theme/light.rs` (tokens, regras do vidro, modo claro), `keys.rs`, `tour.rs`, `agents.rs` (notificações, dock, histórico, relógio), `attention.rs`, `history_tip.rs` |
+| `src/app/` | a janela: `hub.rs` (um control por host), `fleet.rs` (lista de hosts, remotos, tela Hosts), `tabs.rs` (vistas vivas), `editors.rs` (abas de editor na casca), `path_open.rs` (caminho clicado no terminal), `actions.rs` (atalhos e cliques), `chrome.rs` (decoração própria), `sidebar.rs`/`rows.rs`/`pane.rs`, `tabstrip.rs` + `strip_tip.rs` (barra de abas), `badge.rs` (ícone da aba, empilhado com splits), `pane_menu.rs` (menu dos painéis), `drag.rs`, `card.rs`, `hidden.rs` (aba escondida que pesa), `confirm.rs`/`quit.rs`, `settings_link.rs`, `panel.rs` (vistas dos apps, alvo do Git e dos Arquivos), `dock/` (apps como painéis: abrir/fechar, Ctrl+Shift+E, `docks.json`, desenho, arrastar, menu), `search.rs`, `menu.rs`, `theme.rs` + `theme/light.rs` (tokens, regras do vidro, modo claro), `keys.rs`, `tour.rs`, `agents.rs` (notificações, dock, histórico, relógio), `attention.rs`, `history_tip.rs` |
 | `src/text_edit/` | editor de texto reutilizável (notas e o editor de arquivos). Sem GPUI: `buffer.rs` (rope, diário de trocas), `model.rs` + `history.rs` (várias seleções, transações, desfazer), `edit.rs`, `ops.rs` (comentar, mover/duplicar linha, recuo, Ctrl+D, ir para linha), `search.rs`, `measure.rs` (larguras: mono por caractere, proporcional pela linha moldada), `layout.rs` (quebra **incremental por linha**), `highlight.rs` (trait do realce), `keys.rs`. GPUI: `view.rs`, `commands.rs`, `input.rs`, `ime.rs`, `element.rs`, `gutter.rs` (números e marcas do git), `blink.rs` (pisca do cursor) |
 | `src/editor/` | abas de editor (M12). Sem GPUI: `lang.rs` (linguagem pelo nome/shebang), `syntax/` (tree-sitter: gramáticas sob demanda, captura → cor do tema, realce incremental), `file.rs` (ler/gravar, binário, grande, mudança de fora), `saved.rs` (lista salva), `path_link.rs` (caminhos na tela do terminal), `keys.rs` (mapa `editor.*` → comando), `changes.rs` (diff e marcas do git). GPUI: `tab.rs` (a aba), `actions.rs` (salvar, vigiar, avisos), `find_bar.rs` (Ctrl+F/H/G), `diff_pane.rs` + `diff_rows.rs` ("ver mudanças"), `style.rs` |
 | `src/notes/` | notas globais: `state.rs` (camada sem GPUI sobre `exodus-core::notes`), `markdown.rs` (realce), `preview.rs` (pulldown-cmark → blocos), `watch.rs` (notify), `index.rs` (busca global), vista em `view.rs`/`list.rs`/`page.rs` |
 | `src/git_panel/` | aba Git (M11). Sem GPUI: `target.rs` (repositório da aba focada), `groups.rs`, `diff_model.rs` + `words.rs` (linhas, seleção, palavras alteradas), `ops.rs` (cada mudança como dado), `snapshot.rs`, `history.rs`, `branches.rs`, `message.rs` (contador de 72), `human.rs` (erros em português), `watch.rs`; testes em `tests.rs`. GPUI: `view.rs`, `tasks.rs` (git em thread de fundo), `render.rs` e um `*_view.rs` por tela |
-| `src/panel/` | painel direito: `PanelView` (abas Git · Notas) e `width.rs` (limites, arrasto, decisão do resize) |
+| `src/panel/` | as vistas dos apps que viram painéis: `PanelView` (Git · Arquivos · Notas, criadas sob demanda) |
 | `src/notify/` | notificações nativas e contador da dock: `center.rs` (lógica atrás da trait `DesktopBus`), `dbus.rs` (zbus) |
 | `src/settings/` | Configurações (M7). Sem GPUI: `store.rs` (config ao vivo), `themes.rs` (embutidos + Ghostty), `look.rs` (fonte/tema/cursor dos terminais), `shortcuts.rs` (tela Atalhos), `import.rs` (prévia do "Importar do VS Code"), `edit.rs` (cada controle = um `Edit`), `host_form.rs` (linhas e formulário da tela Hosts). Com GPUI: `hosts.rs` (ponte casca ↔ tela Hosts), `live.rs` (entidade + globais), `window.rs` + `window/` (uma página por categoria), `widgets.rs` |
 | `src/power/` | impedir suspensão: `wanted` (Nunca/Agente/Sempre), `Guard` atrás da trait `InhibitBus`, `portal.rs` (zbus: portal `Inhibit` + logind) |
@@ -194,7 +195,7 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
 - **Barra de título** (`app/card.rs`): lateral aberta = `sessão › nome
   — título`; recolhida (Ctrl+Shift+B) = abrir lateral, as abas da sessão
   atual como pílulas (`app/tabstrip.rs`), `+` e, nos dois modos, o botão
-  do painel (aceso aberto, dica "Painel (Ctrl+Shift+E)"). Pílula: 32 px,
+  dos apps (aceso com algum aberto, dica "Git, Arquivos e Notas", abre o menu). Pílula: 32 px,
   largura do conteúdo entre 132 e 240 px; clique troca, × no hover e
   botão do meio fecham (`close_tab`), arrastar reordena (`Dragged` da
   lateral, `move_window`), marcas de `rows::state_marks`, ícone cinza
@@ -216,32 +217,25 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   10 px (`chrome::window_frame`); maximizada ou colada, retângulo. Com
   decoração do servidor, nada disso é desenhado.
 
-## Painel direito e notas (M10)
+## Apps e notas (M10)
 
-- **Painel:** Ctrl+Shift+E (`panel.toggle`) abre/fecha um cartão igual ao
-  do terminal, à direita, com as abas fixas Git · Notas. Arrastar a borda
-  esquerda muda a largura (220–1200 px, sempre sobram 320 px para o
-  terminal); soltar grava `[panel] width` e trocar de aba grava `[panel]
-  tab` (pela `LiveConfig`, sem eco). Nada é criado antes do primeiro uso: a vista
-  nasce no primeiro Ctrl+Shift+E (ou ao abrir uma nota pela busca) e as
-  notas e o Git só quando a aba deles aparece.
-- **Terminal:** abrir o painel **reduz** o cartão do terminal (não
-  sobrepõe). A grade nova vai ao Rex pelo `terminal.resize` com o
-  debounce de 60 ms que já existia; arrastar a borda manda um pedido só;
-  fechar devolve a mesma grade (`panel/width.rs`, testado). Medido com
-  `EXODUS_TOUR=panel EXODUS_TRACE_FRAMES=1` (abre/fecha 10 vezes): grade
-  93×30 ↔ 49×30, um resize por troca, quadro p99 ≤ 7,6 ms (debug).
-- **Notas** (`~/.config/exodus/notes/*.md`): o painel é só a lista, no
+- **Apps como painéis** (2026-12-16; DESIGN.md § Apps como painéis): Git,
+  Arquivos e Notas são cartões na árvore da aba, ancorados num terminal,
+  em outro app ou na área (`workspace/dock.rs`, sem GPUI e testado; a casca
+  em `app/dock/`). Ctrl+Shift+E (`panel.toggle`) esconde e devolve os apps
+  da aba; sem nenhum, abre o último usado (`[panel] tab`). Onde cada aba
+  deixou os apps fica em `docks.json` na pasta de estado. Nada é criado
+  antes do primeiro uso: cada vista nasce quando o app aparece.
+- **Notas** (`~/.config/exodus/notes/*.md`): o app é só a lista, no
   jeito do Apple Notes (`notes/`): busca, "Nova" e seções por data no fuso
   local (`notes/dates.rs`, `jiff`); título = primeira linha
-  (`exodus_core::notes::title_of`). A nota abre numa aba de editor em modo
-  nota (`editor/note.rs`): fonte da interface, coluna centralizada, data no
-  topo, autosave de 500 ms sem ●, flush ao fechar a aba e o app; mudança
-  de fora e conflito são os do editor. Nada de varrer a pasta na thread da
+  (`exodus_core::notes::title_of`). A nota abre no cartão ao lado dos
+  terminais, no editor de sempre (o mesmo do app Arquivos; Ctrl+S, aviso
+  de mudança no disco). Nada de varrer a pasta na thread da
   UI: lista e busca rodam em `background_spawn` (resposta velha
   descartada pela geração); o vigia `notify` atualiza só a entrada da nota
-  salva (`NoteStore::summary`, 8 KB) e, com o painel fechado ou na aba
-  Git, só junta os caminhos e confere ao voltar.
+  salva (`NoteStore::summary`, 8 KB) e, com o app fora da tela, só junta
+  os caminhos e confere ao voltar.
 - **Editor** (`text_edit/`): rope (`ropey`), posições em bytes UTF-8,
   grafemas e palavras (`unicode-segmentation`); seleção com mouse
   (duplo = palavra, triplo = linha, Shift estende, arrastar rola),

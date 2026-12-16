@@ -128,6 +128,8 @@ pub(crate) mod icon {
     pub(crate) const SPLIT_DOWN: &[u8] = ui!("split-down");
     /// Pasta: a aba Arquivos do painel direito.
     pub(crate) const FILES: &[u8] = ui!("settings-files");
+    /// Git (o app nos painéis).
+    pub(crate) const GIT: &[u8] = ui!("git-branch");
     /// Maximizar o painel.
     pub(crate) const MAXIMIZE: &[u8] = ui!("maximize");
     /// Voltar o painel maximizado ao layout.

@@ -19,6 +19,7 @@
 mod agent_titles;
 pub mod agents;
 mod apply;
+pub mod dock;
 pub mod editors;
 pub mod elapsed;
 pub mod find;

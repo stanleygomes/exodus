@@ -97,7 +97,8 @@ impl Root {
             Section::Keybindings => self.apply_keymap(cx),
             Section::Sessions => self.prefs = SortPrefs::from_config(&self.config.sessions),
             Section::Power => self.sync_power(cx),
-            Section::Panel => self.panel_config_changed(),
+            // `[panel]` é lido na hora em que se usa (lado do cartão, app).
+            Section::Panel => {}
             Section::Hosts => self.rename_local(cx),
             Section::Tabs | Section::Notifications => {}
         }

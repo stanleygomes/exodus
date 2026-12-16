@@ -76,7 +76,7 @@ impl Root {
                         .and_then(|v| v.terminal())
                         .and_then(|t| t.read(cx).grid_and_cell())
                         .map(|(g, _)| g);
-                    tracing::info!(i, open = r.panel.open, ?grid, "passeio do painel");
+                    tracing::info!(i, open = r.has_apps(), ?grid, "passeio do painel");
                     if i < PANEL_TOGGLES {
                         r.toggle_panel(window, cx);
                     }

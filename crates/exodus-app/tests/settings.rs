@@ -18,7 +18,7 @@ use exodus_app::settings::shortcuts::{issue_text, rows};
 use exodus_app::settings::store::Store;
 use exodus_app::settings::themes::{Catalog, LIGHT, exodus_light};
 use exodus_app::terminal_view::font::TermFont;
-use exodus_core::config::{Config, CursorStyle, Paths, Section, ThemeMode};
+use exodus_core::config::{CardSide, Config, CursorStyle, Paths, Section, ThemeMode};
 use exodus_core::keymap::{Action, Key, reference_text};
 use exodus_proto::{OwnMode, ThemeColors};
 use exodus_term::{Rgb, Term};
@@ -122,8 +122,8 @@ fn gravacoes_do_app_nao_apagam_edicoes_a_mao() {
         assert!(text.starts_with(INVALID), "{what} apagou: {text}");
         text
     };
-    // Painel (largura), lateral (ordenação) e hosts_changed (lista).
-    store.edit(|c| c.panel.width = 480);
+    // Painel (lado do cartão), lateral (ordenação) e hosts_changed (lista).
+    store.edit(|c| c.panel.card = CardSide::Bottom);
     survived("painel");
     let prefs = SortPrefs {
         tabs: SortMode::Name,
@@ -143,7 +143,7 @@ fn gravacoes_do_app_nao_apagam_edicoes_a_mao() {
     };
     store.edit(|c| c.hosts = cache);
     let text = survived("hosts_changed");
-    assert!(text.contains("width = 480") && text.contains("sort_tabs = \"name\""));
+    assert!(text.contains("card = \"bottom\"") && text.contains("sort_tabs = \"name\""));
     assert!(text.contains("label = \"vps\""), "{text}");
     assert!(text.contains("this_machine_label = \"desktop\""), "{text}");
 
@@ -153,9 +153,9 @@ fn gravacoes_do_app_nao_apagam_edicoes_a_mao() {
         format!("{text}\n[power]\ninhibit_lid = true\n"),
     )
     .unwrap();
-    store.edit(|c| c.panel.width = 500);
+    store.edit(|c| c.panel.card = CardSide::Left);
     let text = survived("gravação logo depois da edição à mão");
-    assert!(text.contains("inhibit_lid = true") && text.contains("width = 500"));
+    assert!(text.contains("inhibit_lid = true") && text.contains("card = \"left\""));
     let change = loop {
         let c = rx.recv_timeout(TIMEOUT).expect("edição à mão avisada");
         if c.config.power.inhibit_lid {
@@ -164,7 +164,7 @@ fn gravacoes_do_app_nao_apagam_edicoes_a_mao() {
     };
     store.external(change);
     assert!(store.config().power.inhibit_lid);
-    assert_eq!(store.config().panel.width, 500);
+    assert_eq!(store.config().panel.card, CardSide::Left);
     drop(store);
     std::fs::remove_dir_all(&dir).unwrap();
 }

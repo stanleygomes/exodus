@@ -11,7 +11,7 @@ use std::rc::Rc;
 
 use exodus_proto::BlockId;
 use gpui::{
-    AppContext, Bounds, Context, InteractiveElement, Pixels, Styled, Window, prelude::FluentBuilder,
+    AppContext, Bounds, Context, InteractiveElement, Pixels, Window, prelude::FluentBuilder,
 };
 
 use super::Root;
@@ -51,6 +51,8 @@ pub(super) struct SplitDrag {
     pub(super) ratio: f32,
     /// Mexeu (só então manda ao Rex).
     pub(super) moved: bool,
+    /// A divisão é a de um app (a proporção fica no Exodus, não no Rex).
+    pub(super) app: Option<crate::workspace::dock::App>,
 }
 
 /// O que um pedido de painel faz, para o log.
@@ -117,6 +119,7 @@ impl Root {
     /// Clique num painel: o Rex passa a focar o bloco dele (o teclado já
     /// foi pela vista).
     pub(super) fn click_pane(&mut self, key: &TabKey, block: &BlockId, cx: &mut Context<Self>) {
+        self.panel.focused = None;
         let focused = self.ws.tab(key).and_then(|t| t.block.as_ref());
         if focused == Some(block) {
             return;
@@ -249,14 +252,6 @@ impl Root {
                 .on_mouse_up(
                     gpui::MouseButton::Left,
                     cx.listener(|r, _, _, cx| r.end_split_drag(cx)),
-                )
-        })
-        .when(self.panel.dragging(), |d| {
-            d.cursor(gpui::CursorStyle::ResizeLeftRight)
-                .on_mouse_move(cx.listener(Self::on_panel_drag))
-                .on_mouse_up(
-                    gpui::MouseButton::Left,
-                    cx.listener(|r, _, w, cx| r.end_panel_drag(w, cx)),
                 )
         })
     }

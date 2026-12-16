@@ -91,7 +91,7 @@ choice_enum! {
 }
 
 choice_enum! {
-    /// Tab shown in the right panel.
+    /// An app that opens as a pane (Git, Files, Notes).
     PanelTab {
         /// Source control.
         Git = "git",
@@ -185,12 +185,10 @@ pub struct Sessions {
     pub sort_tabs: SortMode,
 }
 
-/// `[panel]`: the right panel (Git and notes).
+/// `[panel]`: the apps that open as panes (Git, Files, Notes).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Panel {
-    /// Width in logical pixels.
-    pub width: u16,
-    /// Tab shown when the panel opens.
+    /// App that `panel.toggle` opens when the tab has none.
     pub tab: PanelTab,
     /// Side of the file/diff card.
     pub card: CardSide,
@@ -213,7 +211,7 @@ pub struct Config {
     pub hosts: HostCache,
     /// Session ordering.
     pub sessions: Sessions,
-    /// Right panel width and tab.
+    /// Apps as panes and the file/diff card.
     pub panel: Panel,
     /// Raw `[keybindings]` (`key -> action`); `keymap` interprets it.
     pub keybindings: BTreeMap<String, String>,
@@ -280,17 +278,9 @@ impl Default for Sessions {
     }
 }
 
-impl Panel {
-    /// Narrowest panel width.
-    pub const MIN_WIDTH: u16 = 220;
-    /// Widest panel width.
-    pub const MAX_WIDTH: u16 = 1200;
-}
-
 impl Default for Panel {
     fn default() -> Self {
         Self {
-            width: 360,
             tab: PanelTab::Notes,
             card: CardSide::Right,
         }

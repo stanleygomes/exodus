@@ -80,8 +80,7 @@ impl Root {
             .as_deref()
             .or_else(|| pane.process.as_ref().and_then(|p| p.cwd.as_deref()))?;
         let chip = self.panel.chips.get(dir)?;
-        let linked = self.panel.open
-            && self.panel_shows_git(cx)
+        let linked = self.panel_shows_git()
             && self
                 .panel
                 .git_source

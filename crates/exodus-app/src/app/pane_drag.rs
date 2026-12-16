@@ -97,6 +97,24 @@ pub(super) fn tab_highlight(
     }
 }
 
+/// O realce da zona `zone` de um cartão (azul, por cima dele).
+pub(super) fn zone_overlay(zone: Zone) -> Div {
+    let half = relative(0.5);
+    let area = div()
+        .absolute()
+        .rounded(px(10.0))
+        .bg(theme::with_alpha(ACCENT >> 8, 0.18))
+        .border_2()
+        .border_color(theme::with_alpha(ACCENT >> 8, 0.7));
+    match zone {
+        Zone::Left => area.top_1().bottom_1().left_1().w(half),
+        Zone::Right => area.top_1().bottom_1().right_1().w(half),
+        Zone::Top => area.left_1().right_1().top_1().h(half),
+        Zone::Bottom => area.left_1().right_1().bottom_1().h(half),
+        Zone::Center => area.inset_1(),
+    }
+}
+
 fn zone_at(pos: Point<Pixels>, b: Bounds<Pixels>) -> Option<Zone> {
     if !b.contains(&pos) {
         return None;
@@ -183,27 +201,14 @@ impl Root {
     /// O realce de onde o painel arrastado cai em cima de `block`.
     pub(super) fn drop_overlay(&self, block: &BlockId) -> Option<Div> {
         let (_, zone) = self.panes.drop.as_ref().filter(|(b, _)| b == block)?;
-        let half = relative(0.5);
-        let area = div()
-            .absolute()
-            .rounded(px(10.0))
-            .bg(theme::with_alpha(ACCENT >> 8, 0.18))
-            .border_2()
-            .border_color(theme::with_alpha(ACCENT >> 8, 0.7));
-        let area = match zone {
-            Zone::Left => area.top_1().bottom_1().left_1().w(half),
-            Zone::Right => area.top_1().bottom_1().right_1().w(half),
-            Zone::Top => area.left_1().right_1().top_1().h(half),
-            Zone::Bottom => area.left_1().right_1().bottom_1().h(half),
-            Zone::Center => area.inset_1(),
-        };
-        Some(area)
+        Some(zone_overlay(*zone))
     }
 
     /// Sem arrasto em andamento, não sobra realce (soltou fora).
     pub(super) fn clear_stale_drop(&mut self, cx: &Context<Self>) {
-        if self.panes.drop.is_some() && !cx.has_active_drag() {
+        if !cx.has_active_drag() {
             self.panes.drop = None;
+            self.panel.app_drop = None;
         }
     }
 }

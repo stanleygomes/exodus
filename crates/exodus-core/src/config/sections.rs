@@ -144,9 +144,10 @@ impl FileSection for Panel {
 
     fn read(r: &mut Reader<'_>) -> Self {
         let d = Self::default();
-        let range = i64::from(Self::MIN_WIDTH)..=i64::from(Self::MAX_WIDTH);
+        // `width` era a largura do painel direito, que virou painéis: a
+        // chave antiga é aceita calada e sai no próximo save.
+        let _ = r.item("width");
         Self {
-            width: u16::try_from(r.int("width", i64::from(d.width), range)).unwrap_or(d.width),
             tab: r.choice("tab", d.tab),
             card: r.choice("card", d.card),
         }
@@ -154,7 +155,7 @@ impl FileSection for Panel {
 
     fn write(&self, w: &mut Writer<'_>) {
         let d = Self::default();
-        w.int("width", i64::from(self.width), i64::from(d.width));
+        w.table().remove("width");
         w.choice("tab", self.tab, d.tab);
         w.choice("card", self.card, d.card);
     }

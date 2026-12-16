@@ -110,8 +110,8 @@ impl Root {
     pub(super) fn split_node(
         &self,
         key: &TabKey,
-        tab: &Tab,
         s: &PaneSplit,
+        (before, after): (AnyElement, AnyElement),
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let id = s.id.clone().unwrap_or_default();
@@ -138,18 +138,7 @@ impl Root {
         if let Some(from) = born_from(&self.panes.births.borrow(), s) {
             spring = spring.from(from);
         }
-        let before = self.pane_node(key, tab, &s.before, true, cx);
-        let after = self.pane_node(key, tab, &s.after, true, cx);
         let divider = self.divider(key, s, id.clone(), cx);
-        let bounds = self.panes.bounds.clone();
-        let probe = canvas(
-            move |b, _, _| {
-                bounds.borrow_mut().insert(id, b);
-            },
-            |_, (), _, _| {},
-        )
-        .absolute()
-        .size_full();
         div()
             .relative()
             .size_full()
@@ -157,7 +146,7 @@ impl Root {
             .min_h_0()
             .flex()
             .when(s.vertical, |d| d.flex_col())
-            .child(probe)
+            .child(self.bounds_probe(id))
             .with_spring(spring_id(s), spring, move |d, ratio| {
                 let ratio = ratio.clamp(0.0, 1.0);
                 d.child(side(ratio, before))
@@ -165,6 +154,19 @@ impl Root {
                     .child(side(1.0 - ratio, after))
             })
             .into_any_element()
+    }
+
+    /// Anota onde a divisão `id` está na tela (o arrasto mede por ela).
+    pub(super) fn bounds_probe(&self, id: String) -> impl IntoElement + use<> {
+        let bounds = self.panes.bounds.clone();
+        canvas(
+            move |b, _, _| {
+                bounds.borrow_mut().insert(id, b);
+            },
+            |_, (), _, _| {},
+        )
+        .absolute()
+        .size_full()
     }
 
     /// A alça entre dois painéis: arrastar move, duplo clique iguala.
@@ -196,6 +198,7 @@ impl Root {
                         split: id.clone(),
                         ratio: split.fraction(),
                         moved: false,
+                        app: None,
                     });
                     cx.notify();
                 }),
@@ -212,27 +215,33 @@ impl Root {
         if e.pressed_button != Some(MouseButton::Left) {
             return self.end_split_drag(cx);
         }
-        let Some(drag) = self.panes.drag.as_mut() else {
+        let Some(drag) = self.panes.drag.as_ref() else {
             return;
         };
         let Some(b) = self.panes.bounds.borrow().get(&drag.split).copied() else {
             return;
         };
-        let vertical = self
-            .ws
-            .tab(&drag.tab)
-            .and_then(|t| t.layout.as_ref())
-            .and_then(|l| l.split(&drag.split))
-            .is_some_and(|s| s.vertical);
+        let vertical = match drag.app {
+            Some(app) => self
+                .dock(&drag.tab)
+                .and_then(|d| d.placement(app))
+                .is_some_and(|p| p.side.vertical()),
+            None => self
+                .ws
+                .tab(&drag.tab)
+                .and_then(|t| t.layout.as_ref())
+                .and_then(|l| l.split(&drag.split))
+                .is_some_and(|s| s.vertical),
+        };
         let (pos, start, size) = if vertical {
             (e.position.y, b.origin.y, b.size.height)
         } else {
             (e.position.x, b.origin.x, b.size.width)
         };
         let room = f32::from(size) - GAP;
-        if room <= 0.0 {
+        let Some(drag) = self.panes.drag.as_mut().filter(|_| room > 0.0) else {
             return;
-        }
+        };
         drag.ratio = clamp_ratio((f32::from(pos - start) - GAP / 2.0) / room);
         drag.moved = true;
         cx.notify();
@@ -246,6 +255,9 @@ impl Root {
         cx.notify();
         if !drag.moved {
             return;
+        }
+        if let Some(app) = drag.app {
+            return self.set_app_ratio(&drag.tab, app, drag.ratio, cx);
         }
         let border = self
             .ws

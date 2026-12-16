@@ -20,6 +20,8 @@ impl Root {
     pub(super) fn activate(&mut self, key: &TabKey, window: &mut Window, cx: &mut Context<Self>) {
         let started = Instant::now();
         self.active = Some(key.clone());
+        // O foco vai para o terminal da aba, não para um app.
+        self.panel.focused = None;
         let Some(view) = self.view_for(key, window, cx) else {
             return;
         };

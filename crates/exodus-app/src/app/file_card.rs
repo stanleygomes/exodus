@@ -6,7 +6,7 @@
 
 use std::path::{Path, PathBuf};
 
-use exodus_core::config::PanelTab;
+use crate::workspace::dock::App;
 use exodus_proto::BlockId;
 use gpui::{AppContext, Context, Entity, Focusable, IntoElement, Subscription, Window};
 
@@ -95,8 +95,8 @@ impl Root {
         self.panel.side = Side::Diff;
     }
 
-    /// O botão de pasta do cabeçalho do painel: abre a aba Arquivos na
-    /// pasta dele; com ela já aberta, esconde o painel direito.
+    /// O botão de pasta do cabeçalho do painel: abre Arquivos ao lado
+    /// dele, na pasta dele; com Arquivos já seguindo esse painel, fecha.
     pub(super) fn open_files_for(
         &mut self,
         key: &TabKey,
@@ -104,21 +104,10 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let files = self
-            .panel
-            .view
-            .as_ref()
-            .is_some_and(|v| v.read(cx).tab() == PanelTab::Files);
         let focused = self.active.as_ref() == Some(key)
             && self.ws.tab(key).and_then(|t| t.block.as_ref()) == Some(block);
-        if self.panel.open && files && focused {
-            return self.toggle_panel(window, cx);
-        }
         self.click_pane(key, block, cx);
-        let view = self.ensure_panel(window, cx);
-        self.panel.open = true;
-        view.update(cx, |p, cx| p.set_tab(PanelTab::Files, window, cx));
-        cx.notify();
+        self.toggle_app_at(App::Files, block, focused, window, cx);
     }
 
     /// Fechar o app com o cartão não salvo (uma nota, um arquivo): mostra

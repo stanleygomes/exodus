@@ -56,21 +56,28 @@ impl Root {
         ))
     }
 
-    /// Abre/fecha o painel direito (Git · Notas), aceso quando aberto.
+    /// O menu dos apps (Git · Arquivos · Notas), aceso com algum aberto.
     pub(super) fn panel_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let open = self.panel.open;
         chrome::svg_button("panel-toggle", chrome::icon::PANEL)
-            .when(open, |d| d.bg(theme::color(SELECTED)))
-            .tooltip(super::history_tip::text(t!("card.panel_tip")))
-            .on_press(cx.listener(|this, _, window, cx| this.toggle_panel(window, cx)))
+            .when(self.has_apps(), |d| d.bg(theme::color(SELECTED)))
+            .when(self.panel.menu.is_none(), |d| {
+                d.tooltip(super::history_tip::text(t!("card.panel_tip")))
+            })
+            .on_press(cx.listener(|this, _, _, cx| {
+                this.toggle_apps_menu(super::dock::MenuAt::Titlebar, cx);
+            }))
     }
 
-    /// O mesmo botão do painel, no tamanho do rodapé da lateral.
+    /// O mesmo botão, no tamanho do rodapé da lateral.
     pub(super) fn panel_footer_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         chrome::footer_button("panel-toggle", chrome::icon::PANEL)
-            .when(self.panel.open, |d| d.bg(theme::color(SELECTED)))
-            .tooltip(super::history_tip::text(t!("card.panel_tip")))
-            .on_press(cx.listener(|this, _, window, cx| this.toggle_panel(window, cx)))
+            .when(self.has_apps(), |d| d.bg(theme::color(SELECTED)))
+            .when(self.panel.menu.is_none(), |d| {
+                d.tooltip(super::history_tip::text(t!("card.panel_tip")))
+            })
+            .on_press(cx.listener(|this, _, _, cx| {
+                this.toggle_apps_menu(super::dock::MenuAt::Footer, cx);
+            }))
     }
 
     /// `+`: nova aba na sessão atual.
@@ -83,8 +90,9 @@ impl Root {
             .on_press(cx.listener(|this, _, _, cx| this.new_tab(None, cx)))
     }
 
-    /// Os painéis da aba na tela (terminal: a árvore do multiplexador;
-    /// editor: um cartão), ou o texto de vazio/erro num cartão.
+    /// Os painéis da aba na tela (terminal: a árvore do multiplexador com
+    /// os apps; editor: um cartão, ou a árvore com os apps), ou o texto
+    /// de vazio/erro num cartão.
     pub(super) fn card(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         if let Some(welcome) = self.welcome_body(cx) {
             return self.card_frame(div().size_full().child(welcome), true);
@@ -93,8 +101,12 @@ impl Root {
             .active
             .as_ref()
             .and_then(|k| Some((k, self.ws.tab(k)?)));
+        // Editor só vira árvore com apps ao lado.
         let tree = tab
-            .filter(|(_, t)| matches!(t.kind, TabKind::Terminal) && self.active_view().is_some())
+            .filter(|(k, t)| {
+                let apps = self.dock(k).is_some_and(|d| !d.is_empty());
+                (matches!(t.kind, TabKind::Terminal) || apps) && self.active_view().is_some()
+            })
             .map(|(k, t)| self.pane_tree(k, t, cx));
         let body = match (tree, self.active_view()) {
             (Some(tree), _) => {
@@ -121,8 +133,7 @@ impl Root {
             .flex_1()
             .min_h_0()
             .min_w_0()
-            .pl(px(CARD_MARGIN))
-            .when(!self.panel.open, |d| d.pr(px(CARD_MARGIN)))
+            .px(px(CARD_MARGIN))
             .pb(px(CARD_MARGIN))
             .child(if card {
                 div()

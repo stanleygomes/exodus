@@ -14,6 +14,7 @@ mod card_side;
 pub(crate) mod chrome;
 mod confirm;
 mod diff_card;
+mod dock;
 mod drag;
 mod editors;
 mod file_card;
@@ -175,7 +176,7 @@ impl Root {
             fleet,
             prefs: SortPrefs::from_config(&config.sessions),
             keymap: Keymap::from_overrides(&config.keybindings),
-            panel: panel::PanelSlot::new(config.panel.width),
+            panel: panel::PanelSlot::default(),
             glass: config.appearance.glass == GlassMode::On,
             config,
             hosts: vec![hub::HostConn::new(LOCAL_HOST, endpoint)],
@@ -309,8 +310,7 @@ impl Render for Root {
                     .min_h_0()
                     .flex()
                     .flex_row()
-                    .child(self.card(cx))
-                    .children(self.panel_area(window, cx)),
+                    .child(self.card(cx)),
             );
         let content = inner
             .id("root")
@@ -327,6 +327,7 @@ impl Render for Root {
             })
             .child(main)
             .when(self.menu, |d| d.child(self.sort_menu(cx)))
+            .children(self.apps_menu(cx))
             .when(self.search.is_some(), |d| d.child(self.search_panel(cx)))
             .when(self.confirm.is_some(), |d| d.child(self.confirm_panel(cx)))
             .children(self.settings_overlay(cx));

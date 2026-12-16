@@ -47,7 +47,7 @@ fn invalid_values_survive_a_save_of_their_own_section() {
 fn invalid_values_survive_saves_of_other_sections() {
     let config = Config::parse(INVALID).unwrap().config;
     let mut next = config.clone();
-    next.panel.width = 480;
+    next.panel.card = CardSide::Bottom;
     next.sessions.sort_tabs = SortMode::Name;
     next.hosts.hash = Some("abc".into());
     let sections = config.changed_sections(&next);
@@ -57,7 +57,7 @@ fn invalid_values_survive_saves_of_other_sections() {
     );
     let text = next.render_sections(INVALID, &sections).unwrap();
     assert!(text.starts_with(INVALID), "{text}");
-    assert!(text.contains("width = 480") && text.contains("hash = \"abc\""));
+    assert!(text.contains("card = \"bottom\"") && text.contains("hash = \"abc\""));
 }
 
 #[test]
@@ -101,11 +101,11 @@ fn watcher_save_writes_only_its_sections_and_keeps_a_fresh_hand_edit() {
     let hand = format!("{INVALID}\n[power]\ninhibit_lid = true\n");
     std::fs::write(p.config_file(), &hand).unwrap();
     let mut next = loaded;
-    next.panel.width = 480;
+    next.panel.card = CardSide::Bottom;
     watcher.save(&next, &[Section::Panel]).unwrap();
     let text = read(&p);
     assert!(text.starts_with(&hand), "{text}");
-    assert!(text.contains("width = 480"), "{text}");
+    assert!(text.contains("card = \"bottom\""), "{text}");
     // The hand edit is still reported (not swallowed by our save).
     let change = loop {
         let c = wait(&rx);
@@ -114,7 +114,7 @@ fn watcher_save_writes_only_its_sections_and_keeps_a_fresh_hand_edit() {
         }
     };
     assert_eq!(change.changed, [Section::Power]);
-    assert_eq!(change.config.panel.width, 480);
+    assert_eq!(change.config.panel.card, CardSide::Bottom);
 }
 
 #[test]
@@ -127,12 +127,12 @@ fn save_through_a_symlink_writes_the_target() {
     std::fs::write(&real, INVALID).unwrap();
     std::os::unix::fs::symlink(&real, p.config_file()).unwrap();
     let mut config = Config::load(&p).unwrap().config;
-    config.panel.width = 480;
+    config.panel.card = CardSide::Bottom;
     config.save_sections(&p, &[Section::Panel]).unwrap();
     let meta = std::fs::symlink_metadata(p.config_file()).unwrap();
     assert!(meta.file_type().is_symlink(), "link kept");
     let text = std::fs::read_to_string(&real).unwrap();
-    assert!(text.starts_with(INVALID) && text.contains("width = 480"));
+    assert!(text.starts_with(INVALID) && text.contains("card = \"bottom\""));
     assert!(!dotfiles.join("exodus.toml.tmp").exists());
 }
 
@@ -142,10 +142,10 @@ fn relative_and_dangling_links_resolve() {
     let p = paths(dir.path());
     std::os::unix::fs::symlink("real.toml", p.config_file()).unwrap();
     let mut config = Config::default();
-    config.panel.width = 480;
+    config.panel.card = CardSide::Bottom;
     config.save_sections(&p, &[Section::Panel]).unwrap();
     let real = p.config_dir().join("real.toml");
-    assert!(std::fs::read_to_string(real).unwrap().contains("width"));
+    assert!(std::fs::read_to_string(real).unwrap().contains("card"));
     assert!(
         std::fs::symlink_metadata(p.config_file())
             .unwrap()

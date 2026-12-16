@@ -135,10 +135,11 @@ Metas que mudaram (eram rascunho):
 7. **Tela de configurações**: base nos prints do Rex iOS, cortada ao mínimo
    (seção 7.1 — aprovada).
 8. **Acabamento**: .desktop, ícone, empacotamento, atalhos.
-9. **Painel direito recolhível — entra na v1** (decidido 2026-12-13): **Notas** e
+9. **Painel direito recolhível — entra na v1** (decidido 2026-12-13; desde
+   2026-12-16 os apps viram painéis da aba): **Notas** e
    **Git**. Arquivos (árvore, criar/apagar/renomear) fica fora até o dono
    detalhar. Painéis fixos no binário, sem sistema de plugins. Detalhe em
-   [DESIGN.md](DESIGN.md) § Painel direito.
+   [DESIGN.md](DESIGN.md) § Apps como painéis.
 
 ### 7.1 Configurações — proposta (base: Rex iOS, sem bloat)
 
