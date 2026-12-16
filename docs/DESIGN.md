@@ -387,6 +387,18 @@ destaque do tema, colada no nome da sessão e do host (mesmo recolhidos), para
 achar rápido o que precisa de você. Sem número (dono, 2026-12-16): quantas e
 qual estado ficam no "N precisam de você" do topo e no status de cada aba.
 
+## Boas-vindas
+
+Primeiro acesso (dono, 2026-12-16): sem tela nova, quatro etapas no
+cartão do terminal, no jeito do "O que há de novo" da Apple. Logo do app
+em destaque na primeira; em cada uma, título, subtítulo e três recursos
+(ícone no destaque do tema, título forte, descrição apagada). Embaixo,
+fixos: pontos das etapas, **Continuar** (pílula no destaque) e **Pular**
+(texto discreto; some na última, que diz "Começar"). Enter/→ avançam, ←
+volta, Esc pula; o foco fica nela (nada vaza para o shell). Ao fim ou ao
+pular, o terminal volta e `~/.local/state/exodus/welcome` impede que ela
+apareça de novo. Medição (`--bench`) não mostra.
+
 ## Painel direito (v1: Notas + Git + Arquivos)
 
 - Recolhível (Ctrl+Shift+E), largura ajustável e lembrada; no topo as abas

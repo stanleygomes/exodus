@@ -86,6 +86,9 @@ impl Root {
     /// Os painéis da aba na tela (terminal: a árvore do multiplexador;
     /// editor: um cartão), ou o texto de vazio/erro num cartão.
     pub(super) fn card(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        if let Some(welcome) = self.welcome_body(cx) {
+            return self.card_frame(div().size_full().child(welcome), true);
+        }
         let tab = self
             .active
             .as_ref()

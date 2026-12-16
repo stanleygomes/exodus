@@ -26,7 +26,7 @@ mod files;
 mod general;
 mod hosts_page;
 mod import_page;
-mod info;
+pub(crate) mod info;
 mod keys_page;
 mod mode;
 mod pages;

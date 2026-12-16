@@ -102,6 +102,7 @@ impl Root {
     pub(super) fn focus_modals(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.focus_confirm(window, cx);
         self.keep_search_focus(window, cx);
+        self.keep_welcome_focus(window, cx);
     }
 
     /// A busca é modal: se algo levar o foco com ela aberta, ele volta.

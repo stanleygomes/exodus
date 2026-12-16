@@ -51,6 +51,7 @@ mod tour;
 mod tour_shots;
 pub(crate) mod traffic;
 mod update;
+mod welcome;
 
 use exodus_core::config::{Config, GlassMode, Paths};
 use exodus_core::keymap::Keymap;
@@ -152,6 +153,7 @@ pub struct Root {
     strip: tabstrip::Strip,
     /// Versão nova do Exodus (aviso da lateral).
     update: update::UpdateSlot,
+    welcome: welcome::Welcome,
 }
 
 impl Root {
@@ -199,6 +201,7 @@ impl Root {
             focus: cx.focus_handle(),
             window_title: SharedString::default(),
             view_error: None,
+            welcome: welcome::Welcome::load(bench.is_some(), cx),
             bench,
             toured: std::env::var("EXODUS_TOUR")
                 .map_or(true, |v| !matches!(v.as_str(), "1" | "panel" | "shots")),

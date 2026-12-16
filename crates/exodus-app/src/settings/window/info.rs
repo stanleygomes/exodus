@@ -31,14 +31,18 @@ const LOGO_SIZE: f32 = 88.0;
 /// porque `svg()` pinta numa cor só. O GPUI rasteriza o SVG no tamanho
 /// declarado nele (1024) e encolhe na GPU, o que serrilhava as bordas
 /// (dono, 2026-12-16): aqui ele declara o tamanho em que aparece.
-static LOGO: std::sync::LazyLock<Arc<Image>> = std::sync::LazyLock::new(|| {
+static LOGO: std::sync::LazyLock<Arc<Image>> = std::sync::LazyLock::new(|| logo(LOGO_SIZE));
+
+/// O ícone do app em `size` px (o Sobre e a boas-vindas).
+#[must_use]
+pub fn logo(size: f32) -> Arc<Image> {
     let svg = include_str!(
         "../../../../../assets/linux/icons/hicolor/scalable/apps/dev.exodus.Exodus.svg"
     );
-    let size = format!(r#"width="{LOGO_SIZE}" height="{LOGO_SIZE}""#);
+    let size = format!(r#"width="{size}" height="{size}""#);
     let svg = svg.replacen(r#"width="1024" height="1024""#, &size, 1);
     Arc::new(Image::from_bytes(ImageFormat::Svg, svg.into_bytes()))
-});
+}
 
 /// Logo, nome e versão no meio, como o Sobre do Mac.
 fn hero(version: String) -> impl IntoElement {

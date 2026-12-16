@@ -760,3 +760,48 @@ other = "{count} s"
 [time.years]
 one = "{count} ano"
 other = "{count} anos"
+
+[welcome]
+continue = "Continuar"
+skip = "Pular"
+start = "Começar"
+
+[welcome.intro]
+title = "Boas-vindas ao Exodus"
+subtitle = "Os terminais do seu Rex, em casa no Linux."
+persist = "Sessões que não morrem"
+persist_text = "Feche o app: os terminais seguem rodando no Rex, do jeito que você deixou."
+panes = "Lado a lado"
+panes_text = "Divida com Ctrl+Shift+D e maximize um painel com Ctrl+Shift+Enter."
+search = "Ache qualquer coisa"
+search_text = "Ctrl+K busca abas, sessões e notas em todos os hosts."
+
+[welcome.agents]
+title = "Agentes sob controle"
+subtitle = "Claude, Codex e companhia, sem perder nenhum de vista."
+waiting = "Quem precisa de você"
+waiting_text = "Uma bolinha na lateral e uma notificação quando um agente espera."
+jump = "Vá direto"
+jump_text = "Ctrl+Shift+J leva ao próximo agente esperando por você."
+awake = "Sem dormir no meio"
+awake_text = "O computador não suspende enquanto um agente trabalha."
+
+[welcome.panel]
+title = "Tudo ao lado do terminal"
+subtitle = "O painel direito abre com Ctrl+Shift+E."
+git = "Git"
+git_text = "Diff, stage, commit, push e histórico sem sair do terminal."
+files = "Arquivos"
+files_text = "A pasta do terminal, com o editor a um clique."
+notes = "Notas"
+notes_text = "Notas em Markdown guardadas com a sua config, achadas com Ctrl+K."
+
+[welcome.yours]
+title = "Do seu jeito"
+subtitle = "Ajuste tudo nas Configurações (Ctrl+,)."
+themes = "Temas"
+themes_text = "Temas claros e escuros, trocados na hora."
+keys = "Atalhos"
+keys_text = "Troque qualquer atalho ou importe os do VS Code."
+hosts = "Outras máquinas"
+hosts_text = "Conecte no Rex dos seus outros hosts pela rede."
