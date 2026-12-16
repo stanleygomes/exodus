@@ -231,6 +231,7 @@ impl Root {
                 .tooltip(super::history_tip::text(tip))
         };
         let (a1, a2, a3, a4) = (at.clone(), at.clone(), at.clone(), at);
+        let (fk, fb) = (key.clone(), block.clone());
         div()
             .id(SharedString::from(format!("pane-buttons:{block}")))
             // Sem espaço nem para os botões, cortam pela esquerda: o ×
@@ -243,6 +244,13 @@ impl Root {
             .flex_row()
             .items_center()
             .gap(px(4.0))
+            .child(
+                button("files", icon::FILES, t!("action.pane_files").to_owned()).on_press(
+                    cx.listener(move |this, _, window, cx| {
+                        this.open_files_for(&fk, &fb, window, cx)
+                    }),
+                ),
+            )
             .child(
                 button(
                     "right",

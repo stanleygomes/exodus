@@ -58,8 +58,9 @@ Seguir o **espírito** (layout, ritmo, sobriedade), desenhado por nós: nada de 
   view nova refaz a tela.
   - Cada painel é um cartão (raio 14) com cabeçalho de 38 px (dono,
     2026-12-14, como no print do Rex): à esquerda ícone (17 px), nome em
-    14 px médio e caminho apagado; à direita dividir →, dividir ↓,
-    maximizar/restaurar e fechar. No painel focado os botões ficam sempre
+    14 px médio e caminho apagado; à direita pasta (abre a aba Arquivos
+    na pasta do painel; de novo, esconde o painel direito; dono,
+    2026-12-16), dividir →, dividir ↓, maximizar/restaurar e fechar. No painel focado os botões ficam sempre
     à vista e o nome forte; nos outros, nome apagado e botões no hover.
     Com mais de um painel, o focado tem a borda no destaque a 45%.
   - Espaço de 6 px entre os cartões = alça: arrastar move a divisória (a

@@ -99,7 +99,11 @@ impl Root {
         }
     }
 
-    fn ensure_panel(&mut self, window: &Window, cx: &mut Context<Self>) -> Entity<PanelView> {
+    pub(super) fn ensure_panel(
+        &mut self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<PanelView> {
         if let Some(view) = &self.panel.view {
             return view.clone();
         }

@@ -126,6 +126,8 @@ pub(crate) mod icon {
     pub(crate) const SPLIT_RIGHT: &[u8] = ui!("split-right");
     /// Dividir o painel embaixo.
     pub(crate) const SPLIT_DOWN: &[u8] = ui!("split-down");
+    /// Pasta: a aba Arquivos do painel direito.
+    pub(crate) const FILES: &[u8] = ui!("settings-files");
     /// Maximizar o painel.
     pub(crate) const MAXIMIZE: &[u8] = ui!("maximize");
     /// Voltar o painel maximizado ao layout.
