@@ -9,6 +9,8 @@
 //! - `key ctrl-shift-k`: uma tecla (sintaxe do GPUI).
 //! - `type texto`: digita o texto, letra por letra.
 //! - `click X Y` / `dclick X Y` / `rclick X Y` / `move X Y`: mouse.
+//! - `down X Y` / `hold X Y` / `up X Y`: arrastar (apertar, mover com o
+//!   botão apertado, soltar).
 //! - `tab N`: vai para a N-ésima aba da lateral (0 = a primeira).
 //! - `open CAMINHO`: abre o arquivo num editor.
 //! - `settings`: abre as Configurações; `win settings|main` escolhe a
@@ -51,6 +53,9 @@ enum MouseKind {
     Click,
     Double,
     Right,
+    Down,
+    Hold,
+    Up,
 }
 
 /// Lê o roteiro; linha que não entende vai para o log e é pulada.
@@ -83,6 +88,9 @@ fn parse_line(line: &str) -> Option<Step> {
         "click" => mouse(MouseKind::Click),
         "dclick" => mouse(MouseKind::Double),
         "rclick" => mouse(MouseKind::Right),
+        "down" => mouse(MouseKind::Down),
+        "hold" => mouse(MouseKind::Hold),
+        "up" => mouse(MouseKind::Up),
         "tab" => rest.parse().ok().map(Step::Tab),
         "open" => Some(Step::Open(PathBuf::from(rest))),
         "settings" => Some(Step::Settings),
@@ -116,8 +124,33 @@ fn mouse_events(kind: MouseKind, x: f32, y: f32) -> Vec<PlatformInput> {
         pressed_button: None,
         modifiers: Modifiers::default(),
     });
+    let left = MouseButton::Left;
     let (button, clicks) = match kind {
         MouseKind::Move => return vec![moved],
+        MouseKind::Hold => {
+            return vec![PlatformInput::MouseMove(MouseMoveEvent {
+                position,
+                pressed_button: Some(left),
+                modifiers: Modifiers::default(),
+            })];
+        }
+        MouseKind::Down => {
+            return vec![PlatformInput::MouseDown(MouseDownEvent {
+                button: left,
+                position,
+                modifiers: Modifiers::default(),
+                click_count: 1,
+                first_mouse: false,
+            })];
+        }
+        MouseKind::Up => {
+            return vec![PlatformInput::MouseUp(MouseUpEvent {
+                button: left,
+                position,
+                modifiers: Modifiers::default(),
+                click_count: 1,
+            })];
+        }
         MouseKind::Click => (MouseButton::Left, 1),
         MouseKind::Double => (MouseButton::Left, 2),
         MouseKind::Right => (MouseButton::Right, 1),
