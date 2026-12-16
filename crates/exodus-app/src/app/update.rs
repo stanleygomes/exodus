@@ -122,7 +122,7 @@ impl Root {
         match install_kind() {
             Install::OneLine => {
                 let layout = shell_layout(Some(json!({
-                    "command": ["bash", "-c", install_script(), "exodus", t!("update.restart")],
+                    "command": ["bash", "-c", install_script(&release.version), "exodus", t!("update.restart")],
                     "exit": { "on_completion": false },
                 })));
                 self.create_session_with(LOCAL_HOST, t!("update.session"), layout, cx);
@@ -210,9 +210,10 @@ impl Root {
 
 /// Mostra o comando, roda o instalador e, se deu certo, o texto de
 /// reiniciar (`$1`, fora do script: sem aspas a escapar). A aba fica
-/// aberta no fim para ler a saída.
-fn install_script() -> String {
-    let c = update::INSTALL_COMMAND;
+/// aberta no fim para ler a saída. A versão vai explícita: sem ela o
+/// instalador pega o `latest`, que pula as pré-releases.
+fn install_script(version: &str) -> String {
+    let c = update::install_command(version);
     // no-i18n: script de shell (o texto traduzido chega em `$1`)
     format!(r#"echo "\$ {c}"; echo; {c} && {{ echo; echo "$1"; }}"#)
 }

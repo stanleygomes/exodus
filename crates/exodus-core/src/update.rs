@@ -20,6 +20,22 @@ pub const RELEASES_URL: &str =
 pub const INSTALL_COMMAND: &str =
     "curl -fsSL https://raw.githubusercontent.com/stanleygomes/exodus/master/bin/get.sh | bash";
 
+/// O [`INSTALL_COMMAND`] pedindo a `version` (`1.0.0-beta.4`), também
+/// pré-release. Só aceita versão válida; senão, o comando sem versão.
+#[must_use]
+pub fn install_command(version: &str) -> String {
+    let Some(base) = INSTALL_COMMAND.strip_suffix("| bash") else {
+        return INSTALL_COMMAND.to_owned();
+    };
+    match Version::parse(version) {
+        Some(_) => format!(
+            "{base}| EXODUS_VERSION=v{} bash",
+            version.trim_start_matches('v')
+        ),
+        None => INSTALL_COMMAND.to_owned(),
+    }
+}
+
 /// Uma release publicada.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Release {
@@ -265,6 +281,16 @@ mod tests {
         assert!(!is_newer("1.0.0-", "0.9.0"));
         assert!(is_prerelease("1.0.0-beta.1"));
         assert!(!is_prerelease("1.0.0"));
+    }
+
+    #[test]
+    fn install_command_pins_the_version() {
+        let c = install_command("1.0.0-beta.4");
+        assert!(
+            c.ends_with("get.sh | EXODUS_VERSION=v1.0.0-beta.4 bash"),
+            "{c}"
+        );
+        assert_eq!(install_command("$(rm -rf ~)"), INSTALL_COMMAND);
     }
 
     #[test]
