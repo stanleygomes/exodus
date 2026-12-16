@@ -9,6 +9,7 @@ use exodus_core::config::CloseLastTab;
 use exodus_core::keymap::Action;
 use exodus_proto::{SessionId, shell_layout};
 use gpui::{Context, KeyDownEvent, Window};
+use serde_json::json;
 
 use super::{Root, keys};
 use crate::connection::NEW_SESSION_LABEL;
@@ -102,7 +103,9 @@ impl Root {
         let Some(control) = self.control(&host) else {
             return;
         };
-        let fut = control.new_window(&session, None, shell_layout(None));
+        // Na pasta do terminal focado (dono, 2026-12-16).
+        let options = self.focused_dir(&host).map(|d| json!({ "cwd": d }));
+        let fut = control.new_window(&session, None, shell_layout(options));
         cx.spawn(async move |this, cx| match fut.await {
             Ok(w) => {
                 let key = TabKey {

@@ -179,21 +179,23 @@ pub fn focus_block(
 }
 
 /// `session.new_split`: um painel novo (shell) à direita (`vertical` =
-/// embaixo) do painel `anchor`, já focado. A view nova chega como
-/// `session_view_changed`.
+/// embaixo) do painel `anchor`, já focado, na pasta `cwd` (se houver).
+/// A view nova chega como `session_view_changed`.
 pub fn new_split(
     control: &Control,
     session: &SessionId,
     anchor: &BlockId,
     vertical: bool,
+    cwd: Option<&str>,
 ) -> impl Future<Output = Result<()>> + Send + use<> {
+    let layout = exodus_proto::shell_layout(cwd.map(|d| json!({ "cwd": d })));
     let payload = json!({
         "session_id": session,
         "anchor_id": anchor,
         "direction": if vertical { "vertical" } else { "horizontal" },
         "side": "after",
         "focus": true,
-        "layout": { "block": { "flavor": "com.superlogical.terminal.shell" } },
+        "layout": layout,
     });
     let fut = control.request("session.new_split", payload);
     async move { fut.await.map(|_| ()) }

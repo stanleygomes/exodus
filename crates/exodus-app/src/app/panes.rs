@@ -130,6 +130,21 @@ impl Root {
         }
     }
 
+    /// Pasta do painel `block` de `key` (a do shell, ou a do programa).
+    fn pane_dir(&self, key: &TabKey, block: &BlockId) -> Option<String> {
+        let pane = self.ws.tab(key)?.pane(block)?;
+        pane.cwd
+            .clone()
+            .or_else(|| pane.process.as_ref()?.cwd.clone())
+    }
+
+    /// Pasta do painel focado, se ele é do `host` (caminho de outra
+    /// máquina não serve): onde nasce a aba nova.
+    pub(super) fn focused_dir(&self, host: &str) -> Option<String> {
+        let (key, block) = self.focused_pane().filter(|(k, _)| k.host == host)?;
+        self.pane_dir(&key, &block)
+    }
+
     /// A aba na tela e o painel focado dela (só terminal do Rex).
     fn focused_pane(&self) -> Option<(TabKey, BlockId)> {
         let key = self.active.clone().filter(|k| !k.is_local())?;
@@ -149,7 +164,8 @@ impl Root {
             return;
         };
         if let Some(control) = self.control(&key.host) {
-            let fut = new_split(&control, &key.session, &block, vertical);
+            let dir = self.pane_dir(&key, &block);
+            let fut = new_split(&control, &key.session, &block, vertical, dir.as_deref());
             self.send(Box::pin(fut), "dividir o painel", cx);
         }
     }
