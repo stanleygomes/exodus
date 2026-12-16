@@ -39,6 +39,7 @@ mod quit;
 mod rows;
 mod search;
 mod search_field;
+mod session_rename;
 mod settings_link;
 mod side_search;
 mod sidebar;
@@ -108,6 +109,8 @@ pub struct Root {
     activation_sub: Option<Subscription>,
     sidebar: bool,
     search: Option<search::Search>,
+    /// A sessão sendo renomeada na lateral.
+    renaming: Option<session_rename::Renaming>,
     /// Confirmação de fechar a sessão aberta.
     confirm: Option<confirm::Confirm>,
     menu: bool,
@@ -188,6 +191,7 @@ impl Root {
             activation_sub: None,
             sidebar: true,
             search: None,
+            renaming: None,
             confirm: None,
             menu: false,
             panes: panes::Panes::default(),

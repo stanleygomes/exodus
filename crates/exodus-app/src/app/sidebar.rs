@@ -198,8 +198,8 @@ impl Root {
                 st.bg(theme::color(0x3b82_f633))
             }))
             .on_drop(cx.listener(move |this, d: &Dragged, _, cx| this.drop_on(d, &target, pos, cx)))
-            .on_press(Self::session_toggle(host, s, cx))
-            .child(div().flex_1().truncate().child(s.label.to_lowercase()))
+            .on_press(Self::session_click(host, s, cx))
+            .child(self.session_label(host, s))
             .children(self.session_attention(host, s))
             .child(
                 chrome::small_svg_button(format!("session-new:{}", s.id), chrome::icon::PLUS)

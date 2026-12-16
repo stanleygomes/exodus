@@ -92,7 +92,7 @@ impl Root {
         cx.notify();
     }
 
-    fn focus_terminal(&self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn focus_terminal(&self, window: &mut Window, cx: &mut Context<Self>) {
         match self.active_view() {
             Some(view) => window.focus(&view.focus_handle(cx), cx),
             None => window.focus(&self.focus, cx),
