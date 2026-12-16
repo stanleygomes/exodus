@@ -29,7 +29,7 @@ Seguir o **espírito** (layout, ritmo, sobriedade), desenhado por nós: nada de 
 - **Botão do painel** (dono, 2026-12-13): ícone "sidebar right" (SVG
   nosso, mesmo traço), dica "Painel (Ctrl+Shift+E)", aceso com o painel
   aberto; no rodapé da lateral (recolhida, na barra). O próprio painel
-  tem um botão de esconder no canto do cabeçalho, ao lado de Git · Notas
+  tem um botão de esconder no canto do cabeçalho, ao lado de Git · Arquivos · Notas
   (dono, 2026-12-14).
 - **Lateral recolhida = barra de abas** (dono, 2026-12-13; ref:
   `mac/IMG_8012`, `IMG_8014`). Com a lateral aberta não há barra (acima).
@@ -382,12 +382,22 @@ Tudo por evento, sem polling.
 Abas em `blocked`, `done` não visto ou `error` sobem um indicador no cabeçalho
 da sessão e do host (mesmo recolhidos), para achar rápido o que precisa de você.
 
-## Painel direito (v1: Notas + Git)
+## Painel direito (v1: Notas + Git + Arquivos)
 
-- Recolhível (Ctrl+Shift+E), largura ajustável e lembrada; no topo dois ícones
-  fixos: **Git · Notas**. Mesmo cartão inset do terminal, mesma tipografia.
+- Recolhível (Ctrl+Shift+E), largura ajustável e lembrada; no topo as abas
+  fixas: **Git · Arquivos · Notas**. Mesmo cartão inset do terminal, mesma tipografia.
 - O Git segue **a aba ativa** (repositório do `cwd` do terminal, na máquina dele).
   As Notas são globais.
+
+### Arquivos
+
+No jeito do explorador do VS Code (dono, 2026-12-16): a árvore da pasta do
+**último terminal focado** (focar um editor não muda), pastas antes, sem
+`.git`; a busca fica sempre no topo (pelo nome antes do caminho; num
+repositório, só o que o `.gitignore` não esconde). O arquivo abre no
+**cartão ao lado dos terminais**, o mesmo do diff do Git: um só cartão, o
+último aberto aparece. É o editor de sempre (Ctrl+S, aviso de mudança no
+disco). Host remoto ainda não.
 
 ### Notas
 

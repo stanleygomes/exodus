@@ -245,6 +245,11 @@ invalid_name = "nome de nota inválido: \"{name}\""
 io = "erro de disco nas notas: {detail}"
 not_found = "nota não encontrada: {name}"
 
+[files]
+no_folder = "Foque um terminal para ver os arquivos da pasta dele."
+remote = "Arquivos de host remoto ainda não aparecem aqui."
+search = "Buscar arquivos"
+
 [find]
 counter = "{current} de {total}"
 
@@ -482,6 +487,7 @@ open = "Abrir"
 
 [panel]
 hide = "Esconder painel (Ctrl+Shift+E)"
+tab_files = "Arquivos"
 tab_git = "Git"
 tab_notes = "Notas"
 

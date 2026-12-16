@@ -1,5 +1,5 @@
 //! Painel direito (DESIGN.md § Painel direito): o mesmo cartão inset do
-//! terminal, com as abas fixas **Git · Notas** no topo. Ctrl+Shift+E
+//! terminal, com as abas fixas **Git · Arquivos · Notas** no topo. Ctrl+Shift+E
 //! (`panel.toggle`) abre e fecha; a casca (`app/panel.rs`) cuida da
 //! largura, do arrasto da borda e de salvar no `config.toml`.
 //!
@@ -22,6 +22,7 @@ use gpui::{
 };
 
 use crate::app::theme::{self, BORDER, HOVER, SELECTED, TEXT, TEXT_DIM};
+use crate::files::{FilesEvent, FilesView, Place};
 use crate::git_panel::{GitTarget, GitView};
 use crate::notes::{NotesEvent, NotesView};
 
@@ -34,6 +35,8 @@ pub enum PanelEvent {
     Note(NotesEvent),
     /// O botão de esconder do cabeçalho (o mesmo do Ctrl+Shift+E).
     Hide,
+    /// A aba Arquivos pediu para abrir um arquivo no cartão.
+    OpenFile(PathBuf),
 }
 
 /// Conteúdo do painel (o cartão e a borda de arrastar são da casca).
@@ -43,11 +46,15 @@ pub struct PanelView {
     notes_dir: Option<PathBuf>,
     git: Option<Entity<GitView>>,
     git_target: GitTarget,
+    files: Option<Entity<FilesView>>,
+    /// A pasta dos arquivos (guardada até a aba nascer).
+    files_place: Place,
     mono: SharedString,
     focus: FocusHandle,
     /// A nota da aba ativa (passada à lista quando ela nasce).
     active_note: Option<PathBuf>,
     _notes_sub: Option<Subscription>,
+    _files_sub: Option<Subscription>,
 }
 
 impl EventEmitter<PanelEvent> for PanelView {}
@@ -66,10 +73,13 @@ impl PanelView {
             notes_dir,
             git: None,
             git_target: GitTarget::default(),
+            files: None,
+            files_place: Place::None,
             mono,
             focus: cx.focus_handle(),
             active_note: None,
             _notes_sub: None,
+            _files_sub: None,
         }
     }
 
@@ -100,6 +110,7 @@ impl PanelView {
         let target = match self.tab {
             PanelTab::Notes => self.ensure_notes(window, cx).map(|n| n.focus_handle(cx)),
             PanelTab::Git => Some(self.ensure_git(window, cx).focus_handle(cx)),
+            PanelTab::Files => Some(self.ensure_files(window, cx).focus_handle(cx)),
         };
         window.focus(&target.unwrap_or_else(|| self.focus.clone()), cx);
     }
@@ -163,6 +174,34 @@ impl PanelView {
         git
     }
 
+    fn ensure_files(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<FilesView> {
+        if let Some(files) = &self.files {
+            return files.clone();
+        }
+        let place = self.files_place.clone();
+        let files = cx.new(|cx| FilesView::new(place, window, cx));
+        self._files_sub = Some(cx.subscribe(&files, |_, _, e: &FilesEvent, cx| match e {
+            FilesEvent::Open(path) => cx.emit(PanelEvent::OpenFile(path.clone())),
+        }));
+        self.files = Some(files.clone());
+        files
+    }
+
+    /// A pasta do último terminal focado (a aba Arquivos segue).
+    pub fn set_files_place(&mut self, place: Place, cx: &mut Context<Self>) {
+        if let Some(files) = &self.files {
+            let p = place.clone();
+            files.update(cx, |f, cx| f.set_place(p, cx));
+        }
+        self.files_place = place;
+    }
+
+    /// A aba Arquivos, se já foi criada (a casca marca o arquivo aberto).
+    #[must_use]
+    pub const fn files(&self) -> Option<&Entity<FilesView>> {
+        self.files.as_ref()
+    }
+
     fn ensure_notes(
         &mut self,
         window: &Window,
@@ -208,6 +247,11 @@ impl PanelView {
         div().size_full().child(git).into_any_element()
     }
 
+    fn files_body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let files = self.ensure_files(window, cx);
+        div().size_full().child(files).into_any_element()
+    }
+
     fn notes_body(&mut self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         match self.ensure_notes(window, cx) {
             Some(notes) => div().size_full().child(notes).into_any_element(),
@@ -232,6 +276,7 @@ impl Render for PanelView {
         let body = match self.tab {
             PanelTab::Git => self.git_body(window, cx),
             PanelTab::Notes => self.notes_body(window, cx),
+            PanelTab::Files => self.files_body(window, cx),
         };
         div()
             .id("panel")
@@ -251,6 +296,7 @@ impl Render for PanelView {
                     .border_b_1()
                     .border_color(theme::color(BORDER))
                     .child(self.tab_button(PanelTab::Git, t!("panel.tab_git"), cx))
+                    .child(self.tab_button(PanelTab::Files, t!("panel.tab_files"), cx))
                     .child(self.tab_button(PanelTab::Notes, t!("panel.tab_notes"), cx))
                     .child(div().flex_1())
                     .child(

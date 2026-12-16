@@ -97,6 +97,8 @@ choice_enum! {
         Git = "git",
         /// Global notes.
         Notes = "notes",
+        /// Files of the focused terminal's folder.
+        Files = "files",
     }
 }
 

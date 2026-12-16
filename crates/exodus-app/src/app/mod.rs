@@ -15,6 +15,7 @@ mod confirm;
 mod diff_card;
 mod drag;
 mod editors;
+mod file_card;
 mod fleet;
 mod git_chip;
 mod hidden;

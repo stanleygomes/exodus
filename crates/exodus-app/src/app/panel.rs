@@ -13,16 +13,18 @@ use gpui::{
 use super::TabKey;
 use super::theme::{self, BORDER, CARD_BG, CARD_MARGIN, CARD_RADIUS};
 use super::{Root, SIDEBAR_W};
+use crate::files::Place as FilesPlace;
 use crate::git_panel::GitTarget;
 use crate::git_panel::target::Place;
 use crate::panel::{PanelEvent, PanelView, width};
+use exodus_core::config::PanelTab;
 use exodus_proto::BlockId;
 
 /// Estado do painel na casca.
 #[derive(Default)]
 pub(super) struct PanelSlot {
     /// A vista, criada no primeiro uso.
-    view: Option<Entity<PanelView>>,
+    pub(super) view: Option<Entity<PanelView>>,
     /// Aberto agora.
     pub(super) open: bool,
     /// Largura pedida (a da tela é limitada pela janela).
@@ -35,6 +37,10 @@ pub(super) struct PanelSlot {
     git_visible: bool,
     /// As notas foram avisadas de que estão na tela.
     notes_visible: bool,
+    /// A aba Arquivos está na tela.
+    files_visible: bool,
+    /// A pasta que a aba Arquivos mostra.
+    files_place: FilesPlace,
     /// A nota da aba ativa, como a lista sabe.
     active_note: Option<std::path::PathBuf>,
     /// O painel (aba e bloco) cujo repositório o Git mostra: o chip dele
@@ -44,6 +50,12 @@ pub(super) struct PanelSlot {
     pub(super) chips: super::git_chip::Chips,
     /// O painel do diff ao lado do terminal (criado no primeiro diff).
     pub(super) diff_pane: Option<Entity<crate::git_panel::DiffPane>>,
+    /// O arquivo aberto pela aba Arquivos, no mesmo lugar do diff.
+    pub(super) file_card: Option<super::file_card::FileCard>,
+    /// Qual dos dois o cartão mostra (o último aberto).
+    pub(super) side: super::diff_card::Side,
+    /// O diff que o Git mostrava (um novo passa à frente do arquivo).
+    pub(super) diff_seen: Option<String>,
     _sub: Option<Subscription>,
 }
 
@@ -102,6 +114,7 @@ impl Root {
                 }
                 PanelEvent::Note(e) => r.on_note_event(e, window, cx),
                 PanelEvent::Hide => r.toggle_panel(window, cx),
+                PanelEvent::OpenFile(path) => r.open_file_card(path.clone(), window, cx),
             }),
         );
         self.panel.view = Some(view.clone());
@@ -234,6 +247,40 @@ impl Root {
             self.panel.git_visible = visible;
             view.update(cx, |p, cx| p.set_git_visible(visible, cx));
         }
+        self.sync_files(&view, tab, cx);
+    }
+
+    /// A aba Arquivos segue a pasta do último terminal focado (editor
+    /// focado não muda nada); ao voltar à tela, relê o disco.
+    fn sync_files(&mut self, view: &Entity<PanelView>, tab: PanelTab, cx: &mut Context<Self>) {
+        if let Some(place) = self.terminal_place()
+            && self.panel.files_place != place
+        {
+            self.panel.files_place = place.clone();
+            view.update(cx, |p, cx| p.set_files_place(place, cx));
+        }
+        let shown = self.panel.open && tab == PanelTab::Files;
+        if self.panel.files_visible != shown {
+            self.panel.files_visible = shown;
+            if let Some(files) = view.read(cx).files().cloned().filter(|_| shown) {
+                files.update(cx, |f, cx| f.refresh(cx));
+            }
+        }
+    }
+
+    /// A pasta do terminal na tela; `None` = a aba ativa não é terminal.
+    fn terminal_place(&self) -> Option<FilesPlace> {
+        let key = self.active.as_ref().filter(|k| !k.is_local())?;
+        if !self.host_is_local(&key.host) {
+            return Some(FilesPlace::Remote);
+        }
+        let tab = self.ws.tab(key)?;
+        let pane = tab.block.as_ref().and_then(|b| tab.pane(b)).unwrap_or(tab);
+        let dir = pane
+            .cwd
+            .clone()
+            .or_else(|| pane.process.as_ref()?.cwd.clone())?;
+        Some(FilesPlace::Dir(dir.into()))
     }
 
     /// O alvo do painel focado; se ele é uma pasta local fora de

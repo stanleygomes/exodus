@@ -25,6 +25,7 @@ pub mod blink;
 pub mod cli;
 pub mod connection;
 pub mod editor;
+pub mod files;
 pub mod fleet;
 pub mod fonts;
 pub mod git_panel;

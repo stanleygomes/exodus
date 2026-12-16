@@ -1,0 +1,218 @@
+//! O desenho da aba Arquivos: a busca fixa no topo e, embaixo, a árvore
+//! ou os resultados da busca, nas linhas da lista do Git.
+
+use std::ops::Range;
+use std::path::PathBuf;
+
+use gpui::{
+    AnyElement, Context, InteractiveElement, IntoElement, ParentElement, Render, SharedString,
+    Styled, Window, div, prelude::FluentBuilder, px, radians, uniform_list,
+};
+
+use super::tree::Row;
+use super::{FilesView, Place};
+use crate::app::chrome::icon;
+use crate::app::theme::{self, HOVER, ROW_SELECTED, TEXT, TEXT_DIM};
+use crate::press::Press;
+
+/// Altura de uma linha (a da lista do Git).
+const LIST_ROW_H: f32 = 28.0;
+/// Recuo por nível da árvore.
+const INDENT: f32 = 12.0;
+
+/// O que uma linha mostra (ver [`FilesView::parts`]).
+struct Parts {
+    path: PathBuf,
+    name: String,
+    depth: usize,
+    dir: bool,
+    open: bool,
+    folder: String,
+}
+
+/// Uma linha da lista: da árvore ou da busca (caminho relativo).
+#[derive(Debug, Clone)]
+enum Line {
+    Tree(Row),
+    Hit(String),
+}
+
+impl FilesView {
+    fn lines(&self) -> Vec<Line> {
+        if !self.query.trim().is_empty() {
+            return self.hits.iter().cloned().map(Line::Hit).collect();
+        }
+        self.tree
+            .as_ref()
+            .map(|t| t.rows().into_iter().map(Line::Tree).collect())
+            .unwrap_or_default()
+    }
+
+    fn message(&self) -> Option<&'static str> {
+        match &self.place {
+            Place::None => Some(t!("files.no_folder")),
+            Place::Remote => Some(t!("files.remote")),
+            Place::Dir(_) if !self.query.trim().is_empty() && self.hits.is_empty() => {
+                Some(t!("search.nothing"))
+            }
+            Place::Dir(_) => None,
+        }
+    }
+
+    /// O que uma linha mostra: caminho, nome, nível, se é pasta (e
+    /// aberta) e, na busca, a pasta do arquivo.
+    fn parts(&self, line: &Line) -> Parts {
+        match line {
+            Line::Tree(r) => Parts {
+                path: r.node.path.clone(),
+                name: r.node.name.clone(),
+                depth: r.depth,
+                dir: r.node.dir,
+                open: r.open,
+                folder: String::new(),
+            },
+            Line::Hit(rel) => {
+                let (folder, name) = rel.rsplit_once('/').unwrap_or(("", rel));
+                let root = self.tree.as_ref().map(|t| t.root().join(rel));
+                Parts {
+                    path: root.unwrap_or_else(|| PathBuf::from(rel)),
+                    name: name.to_owned(),
+                    depth: 0,
+                    dir: false,
+                    open: false,
+                    folder: folder.to_owned(),
+                }
+            }
+        }
+    }
+
+    fn line(&self, i: usize, line: &Line, cx: &mut Context<Self>) -> AnyElement {
+        let Parts {
+            path,
+            name,
+            depth,
+            dir,
+            open,
+            folder,
+        } = self.parts(line);
+        let on = !dir && self.selected.as_ref() == Some(&path);
+        let target = path.clone();
+        let row = div()
+            .id(("files-row", i))
+            .h_full()
+            .flex()
+            .items_center()
+            .gap(px(5.0))
+            .pl(px(6.0 + INDENT * depth as f32))
+            .pr(px(8.0))
+            .rounded(px(theme::ROW_RADIUS - 3.0))
+            .text_size(px(13.0))
+            .cursor_pointer()
+            .map(|d| {
+                if on {
+                    d.bg(theme::color(ROW_SELECTED))
+                        .text_color(theme::on_selected(TEXT))
+                } else {
+                    d.text_color(theme::color(TEXT))
+                        .hover(|s| s.bg(theme::color(HOVER)))
+                }
+            })
+            .on_press(cx.listener(move |v, _, _, cx| {
+                if dir {
+                    v.toggle(&target, cx);
+                } else {
+                    v.open(target.clone(), cx);
+                }
+            }))
+            .child(chevron(dir, open))
+            .child(
+                div()
+                    .flex_none()
+                    .max_w(px(260.0))
+                    .truncate()
+                    .child(SharedString::from(name)),
+            )
+            .when(!folder.is_empty(), |d| d.child(folder_label(folder, on)));
+        div()
+            .w_full()
+            .h(px(LIST_ROW_H))
+            .px(px(6.0))
+            .child(row)
+            .into_any_element()
+    }
+
+    fn search_bar(&self) -> AnyElement {
+        div()
+            .flex_none()
+            .p(px(8.0))
+            .child(
+                div()
+                    .h(px(28.0))
+                    .rounded(px(6.0))
+                    .overflow_hidden()
+                    .child(self.search.clone()),
+            )
+            .into_any_element()
+    }
+}
+
+/// A pasta do arquivo, apagada, ao lado do nome (resultado da busca).
+fn folder_label(folder: String, on: bool) -> impl IntoElement {
+    div()
+        .flex_1()
+        .min_w_0()
+        .truncate()
+        .text_size(px(12.0))
+        .text_color(if on {
+            theme::on_selected(TEXT_DIM)
+        } else {
+            theme::color(TEXT_DIM)
+        })
+        .child(SharedString::from(folder))
+}
+
+/// A seta das pastas (vazio do mesmo tamanho nos arquivos, para alinhar).
+fn chevron(dir: bool, open: bool) -> AnyElement {
+    if !dir {
+        return div().flex_none().size(px(13.0)).into_any_element();
+    }
+    let angle: f32 = if open { 0.0 } else { -90.0 };
+    gpui::svg()
+        .data(icon::CHEVRON_DOWN)
+        .flex_none()
+        .size(px(13.0))
+        .text_color(theme::color(TEXT_DIM))
+        .with_transformation(gpui::Transformation::rotate(radians(angle.to_radians())))
+        .into_any_element()
+}
+
+impl Render for FilesView {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let lines = self.lines();
+        let body = match self.message() {
+            Some(text) if lines.is_empty() => div()
+                .p(px(14.0))
+                .text_size(px(12.5))
+                .text_color(theme::color(TEXT_DIM))
+                .child(text)
+                .into_any_element(),
+            _ => uniform_list(
+                "files-list",
+                lines.len(),
+                cx.processor(move |v: &mut Self, range: Range<usize>, _, cx| {
+                    range
+                        .filter_map(|i| lines.get(i).map(|l| v.line(i, l, cx)))
+                        .collect::<Vec<_>>()
+                }),
+            )
+            .size_full()
+            .into_any_element(),
+        };
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .child(self.search_bar())
+            .child(div().flex_1().min_h_0().child(body))
+    }
+}
