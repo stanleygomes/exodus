@@ -191,6 +191,9 @@ pub struct Seen {
     /// Versão cujo aviso da lateral foi fechado no `×`.
     #[serde(default)]
     pub dismissed: Option<String>,
+    /// Última versão que abriu (para o "Atualizado" depois de atualizar).
+    #[serde(default)]
+    pub ran: Option<String>,
 }
 
 impl Seen {
@@ -207,6 +210,19 @@ impl Seen {
             .ok()
             .and_then(|t| serde_json::from_str(&t).ok())
             .unwrap_or_default()
+    }
+
+    /// Marca `current` como a versão que abriu; devolve se ela é nova
+    /// (atualizou desde a última vez). Sem registro de versão aberta, conta
+    /// como atualizado só quem já tinha sido avisado desta versão (quem
+    /// atualizou antes do registro existir); instalação nova não conta.
+    pub fn open(&mut self, current: &str) -> bool {
+        let updated = match &self.ran {
+            Some(ran) => ran != current,
+            None => self.notified.as_deref() == Some(current),
+        };
+        self.ran = Some(current.to_owned());
+        updated
     }
 
     /// Grava (cria a pasta se faltar).
@@ -335,11 +351,35 @@ mod tests {
         let seen = Seen {
             notified: Some("1.4.0".into()),
             dismissed: None,
+            ran: Some("1.3.0".into()),
         };
         seen.save(&path)?;
         assert_eq!(Seen::load(&path), seen);
         std::fs::write(&path, "{")?;
         assert_eq!(Seen::load(&path), Seen::default());
         Ok(())
+    }
+
+    #[test]
+    fn open_says_when_the_version_changed() {
+        let mut fresh = Seen::default();
+        assert!(!fresh.open("1.4.0"), "instalação nova");
+        assert!(!fresh.open("1.4.0"), "mesma versão");
+        assert!(fresh.open("1.5.0"), "atualizou");
+        assert_eq!(fresh.ran.as_deref(), Some("1.5.0"));
+
+        let mut old = Seen {
+            notified: Some("1.4.0".into()),
+            ..Seen::default()
+        };
+        assert!(old.open("1.4.0"), "avisado antes do registro e atualizou");
+        let mut other = Seen {
+            notified: Some("1.5.0".into()),
+            ..Seen::default()
+        };
+        assert!(
+            !other.open("1.4.0"),
+            "avisado de outra, ainda não atualizou"
+        );
     }
 }

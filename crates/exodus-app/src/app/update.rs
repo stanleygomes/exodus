@@ -8,6 +8,9 @@
 //! ver o progresso); instalado por `.deb`/AppImage, abre a
 //! página da release. Build de desenvolvimento não pergunta, a não ser
 //! com `EXODUS_UPDATE_URL` (testes: um JSON local, `file://`).
+//!
+//! Na primeira abertura depois de atualizar, o mesmo lugar mostra
+//! "Atualizado" com o link para a página da release que roda.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -36,6 +39,8 @@ pub(super) struct UpdateSlot {
     release: Option<Release>,
     seen: Seen,
     seen_path: Option<PathBuf>,
+    /// Abriu numa versão nova (cartão de "atualizado" até o `×`).
+    updated: bool,
     _task: Option<Task<()>>,
 }
 
@@ -54,6 +59,10 @@ impl Root {
             .map(|p| Seen::path(p.state_dir()));
         self.update.seen = path.as_deref().map(Seen::load).unwrap_or_default();
         self.update.seen_path = path;
+        if self.update.seen.ran.as_deref() != Some(update_check::CURRENT) {
+            self.update.updated = self.update.seen.open(update_check::CURRENT);
+            self.save_seen();
+        }
         self.update._task = Some(cx.spawn(async move |this, cx| {
             loop {
                 match this.update(cx, |r, _| r.config.notifications.updates) {
@@ -131,48 +140,49 @@ impl Root {
         }
     }
 
-    /// O cartão do pé da lateral, se há versão nova não dispensada.
+    /// O cartão do pé da lateral: versão nova não dispensada ou, sem
+    /// ela, "atualizado" na primeira abertura da versão nova.
     pub(super) fn update_card(&self, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
-        let release = self.update.release.as_ref()?;
-        if self.update.seen.dismissed.as_ref() == Some(&release.version) {
+        let fresh = self
+            .update
+            .release
+            .as_ref()
+            .filter(|r| self.update.seen.dismissed.as_ref() != Some(&r.version));
+        if let Some(release) = fresh {
+            let actions = self.update_actions(release.notes_url.clone(), cx);
+            let close = cx.listener(|this, _, _, cx| this.dismiss_update(cx));
+            return Some(card(t!("update.title"), &release.version, close, actions));
+        }
+        if !self.update.updated {
             return None;
         }
-        let head = div()
-            .flex()
-            .flex_row()
-            .items_center()
-            .child(
-                div()
-                    .flex_1()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(theme::color(TEXT))
-                    .child(t!("update.title")),
-            )
-            .child(
-                chrome::small_svg_button("update-close", chrome::icon::CLOSE)
-                    .on_press(cx.listener(|this, _, _, cx| this.dismiss_update(cx))),
-            );
-        Some(
+        let close = cx.listener(|this, _, _, cx| this.dismiss_updated(cx));
+        Some(card(
+            t!("update.updated"),
+            update_check::CURRENT,
+            close,
+            self.updated_actions(cx),
+        ))
+    }
+
+    /// Fecha o "atualizado" (só volta na próxima versão).
+    fn dismiss_updated(&mut self, cx: &mut Context<Self>) {
+        self.update.updated = false;
+        cx.notify();
+    }
+
+    /// O link para a página da release que roda (e fecha o cartão).
+    fn updated_actions(&self, cx: &mut Context<Self>) -> Div {
+        div().pt(px(4.0)).child(
             div()
-                .id("update")
-                .mx(px(8.0))
-                .mb(px(6.0))
-                .p(px(10.0))
-                .flex()
-                .flex_col()
-                .gap(px(2.0))
-                .rounded(px(CARD_RADIUS))
-                .border_1()
-                .border_color(theme::color(BORDER))
-                .bg(theme::color(GROUP_BG))
-                .text_size(px(12.0))
-                .child(head)
-                .child(
-                    div()
-                        .text_color(theme::color(TEXT_DIM))
-                        .child(t!("update.version", version = release.version)),
-                )
-                .child(self.update_actions(release.notes_url.clone(), cx)),
+                .id("update-changes")
+                .text_color(theme::color(ACCENT))
+                .hover(|s| s.underline())
+                .on_press(cx.listener(|this, _, _, cx| {
+                    cx.open_url(&release_page(update_check::CURRENT));
+                    this.dismiss_updated(cx);
+                }))
+                .child(t!("update.changes")),
         )
     }
 
@@ -208,6 +218,52 @@ impl Root {
     }
 }
 
+/// O cartão: título, `×`, "Exodus X.Y.Z" e as ações.
+fn card(
+    title: &'static str,
+    version: &str,
+    close: impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static,
+    actions: Div,
+) -> Stateful<Div> {
+    let head = div()
+        .flex()
+        .flex_row()
+        .items_center()
+        .child(
+            div()
+                .flex_1()
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(theme::color(TEXT))
+                .child(title),
+        )
+        .child(chrome::small_svg_button("update-close", chrome::icon::CLOSE).on_press(close));
+    div()
+        .id("update")
+        .mx(px(8.0))
+        .mb(px(6.0))
+        .p(px(10.0))
+        .flex()
+        .flex_col()
+        .gap(px(2.0))
+        .rounded(px(CARD_RADIUS))
+        .border_1()
+        .border_color(theme::color(BORDER))
+        .bg(theme::color(GROUP_BG))
+        .text_size(px(12.0))
+        .child(head)
+        .child(
+            div()
+                .text_color(theme::color(TEXT_DIM))
+                .child(t!("update.version", version = version)),
+        )
+        .child(actions)
+}
+
+/// A página da release `version` no GitHub (a tag é `v` + versão).
+fn release_page(version: &str) -> String {
+    format!("{}/releases/tag/v{version}", env!("CARGO_PKG_REPOSITORY"))
+}
+
 /// Mostra o comando, roda o instalador e, se deu certo, o texto de
 /// reiniciar (`$1`, fora do script: sem aspas a escapar). A aba fica
 /// aberta no fim para ler a saída. A versão vai explícita: sem ela o
@@ -232,5 +288,16 @@ fn newer(check: Check) -> Option<Release> {
     match check {
         Check::Newer(r) => Some(r),
         Check::UpToDate | Check::Failed => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn pagina_da_release_que_roda() {
+        assert_eq!(
+            super::release_page("1.0.0-beta.8"),
+            "https://github.com/stanleygomes/exodus/releases/tag/v1.0.0-beta.8"
+        );
     }
 }

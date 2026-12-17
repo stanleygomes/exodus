@@ -727,11 +727,13 @@ open_folder = "Open Folder"
 
 [update]
 body = "Exodus {version} is available."
+changes = "See what’s new"
 install = "Update"
 notes = "What's New"
 restart = "Done. Restart Exodus to use the new version."
 session = "Exodus update"
 title = "New version available"
+updated = "Updated"
 version = "Exodus {version}"
 
 [time]
