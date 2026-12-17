@@ -28,6 +28,14 @@ pub enum TermEvent {
         /// Corpo.
         body: String,
     },
+    /// O programa copiou texto (OSC 52). `primary` = seleção primária do
+    /// X/Wayland (colar com o botão do meio), senão a área de transferência.
+    Clipboard {
+        /// Para a seleção primária.
+        primary: bool,
+        /// O texto copiado.
+        text: String,
+    },
 }
 
 /// Posição do scroll da viewport, em linhas.
@@ -99,6 +107,10 @@ impl Term {
                 Event::DesktopNotification { title, body } => {
                     TermEvent::Notification { title, body }
                 }
+                Event::ClipboardWrite(write) => match clipboard_text(&write) {
+                    Some(mapped) => mapped,
+                    None => continue,
+                },
                 _ => continue,
             };
             self.events.push(mapped);
@@ -247,4 +259,23 @@ pub(crate) fn format(
     let mut out = Vec::new();
     formatter.format_to(&mut out)?;
     Ok(String::from_utf8(out)?)
+}
+
+/// O texto de uma cópia OSC 52 (a primeira representação em texto).
+/// Limpar a área de transferência (sem conteúdo) é ignorado: o programa
+/// não apaga o que o usuário copiou.
+fn clipboard_text(write: &ghostty_vt::terminal::ClipboardWrite) -> Option<TermEvent> {
+    let content = write
+        .contents
+        .iter()
+        .find(|c| c.mime.starts_with("text/") || c.mime.is_empty())?;
+    let text = String::from_utf8_lossy(&content.data).into_owned();
+    if text.is_empty() {
+        return None;
+    }
+    let primary = !matches!(
+        write.location,
+        ghostty_vt::terminal::ClipboardLocation::Standard
+    );
+    Some(TermEvent::Clipboard { primary, text })
 }

@@ -283,7 +283,7 @@ impl TerminalView {
                 break;
             }
         }
-        self.pull_term_events();
+        self.pull_term_events(cx);
         self.find_on_output(cx);
         self.restart_blink();
         self.probe.batch_applied();
@@ -316,10 +316,21 @@ impl TerminalView {
         true
     }
 
-    fn pull_term_events(&mut self) {
+    fn pull_term_events(&mut self, cx: &mut Context<Self>) {
         for event in self.term.take_events() {
-            if let exodus_term::TermEvent::Title(t) = event {
-                self.title = t.into();
+            match event {
+                exodus_term::TermEvent::Title(t) => self.title = t.into(),
+                // OSC 52: o programa copiou (o Claude Code, ao selecionar com
+                // o mouse). O Rex não tem tela; quem copia é o Exodus.
+                exodus_term::TermEvent::Clipboard { primary, text } => {
+                    let item = gpui::ClipboardItem::new_string(text);
+                    if primary {
+                        cx.write_to_primary(item);
+                    } else {
+                        cx.write_to_clipboard(item);
+                    }
+                }
+                _ => {}
             }
         }
     }

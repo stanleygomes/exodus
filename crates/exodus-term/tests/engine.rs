@@ -189,3 +189,23 @@ fn selecionar_suja_a_linha() {
             .contains(CellFlags::SELECTED)
     );
 }
+
+#[test]
+fn osc52_vira_copia_para_a_area_de_transferencia() {
+    let mut t = term();
+    // "olá" em base64; `c` = área de transferência, `p` = seleção primária.
+    t.feed(b"\x1b]52;c;b2zDoQ==\x07\x1b]52;p;b2zDoQ==\x07\x1b]52;c;\x07");
+    assert_eq!(
+        t.take_events(),
+        vec![
+            TermEvent::Clipboard {
+                primary: false,
+                text: "olá".into()
+            },
+            TermEvent::Clipboard {
+                primary: true,
+                text: "olá".into()
+            },
+        ]
+    );
+}
