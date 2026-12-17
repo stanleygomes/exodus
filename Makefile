@@ -1,6 +1,14 @@
 # Exodus: alvos do dia a dia. `make check` = o que o CI roda.
 export PATH := $(HOME)/.cargo/bin:$(HOME)/.local/zig:$(PATH)
 
+# Terminal do Rex (sobe antes do login) não tem tela: usa a da sessão
+# gráfica, senão o app roda sem janela.
+ifeq ($(WAYLAND_DISPLAY)$(DISPLAY),)
+  ifneq ($(wildcard $(XDG_RUNTIME_DIR)/wayland-0),)
+    export WAYLAND_DISPLAY := wayland-0
+  endif
+endif
+
 .DEFAULT_GOAL := help
 .PHONY: help check fmt run run-isolated test bench structure release-preview package
 
