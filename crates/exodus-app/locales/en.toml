@@ -108,7 +108,7 @@ no_value = "{flag} needs a value"
 unix_relative = "a unix address needs an absolute path: {addr}"
 unknown_option = "unknown option: {option}"
 unsupported = "unsupported address: {addr} (use unix:///path/rex.sock)"
-usage = "usage: exodus [--endpoint unix:///path/rex.sock] [--session <id|label>]"
+usage = "usage: exodus [--endpoint unix:///path/rex.sock] [--session <id|label>] [--version]"
 
 [common]
 list_and = "{a} and {b}"

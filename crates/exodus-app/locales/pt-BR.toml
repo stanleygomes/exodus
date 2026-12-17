@@ -108,7 +108,7 @@ no_value = "{flag} sem valor"
 unix_relative = "endereço unix precisa de caminho absoluto: {addr}"
 unknown_option = "opção desconhecida: {option}"
 unsupported = "endereço não suportado: {addr} (use unix:///caminho/rex.sock)"
-usage = "uso: exodus [--endpoint unix:///caminho/rex.sock] [--session <id|rótulo>]"
+usage = "uso: exodus [--endpoint unix:///caminho/rex.sock] [--session <id|rótulo>] [--version]"
 
 [common]
 list_and = "{a} e {b}"

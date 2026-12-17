@@ -1,4 +1,5 @@
-//! Linha de comando: `exodus [--endpoint <endereço>] [--session <id|rótulo>]`.
+//! Linha de comando: `exodus [--endpoint <endereço>] [--session <id|rótulo>]`
+//! ou `exodus --version` (instaladores comparam com a última release).
 
 use anyhow::{Context, Result, bail};
 use exodus_proto::Endpoint;
@@ -10,6 +11,8 @@ pub struct Args {
     pub endpoint: Option<String>,
     /// Sessão (ID ou rótulo). `None` = a primeira; sem nenhuma, cria uma.
     pub session: Option<String>,
+    /// `--version`: só imprime a versão e sai (sem abrir a janela).
+    pub version: bool,
 }
 
 /// Ajuda curta (no idioma do sistema: a CLI roda antes do config).
@@ -24,6 +27,7 @@ impl Args {
         let mut out = Self {
             endpoint: None,
             session: None,
+            version: false,
         };
         let mut it = args.into_iter();
         while let Some(arg) = it.next() {
@@ -42,6 +46,7 @@ impl Args {
                         Some(value().with_context(|| t!("cli.no_value", flag = "--session"))?)
                 }
                 "--help" | "-h" => bail!("{}", usage()),
+                "--version" | "-V" => out.version = true,
                 other => bail!("{}\n{}", t!("cli.unknown_option", option = other), usage()),
             }
         }
@@ -95,5 +100,12 @@ mod tests {
         assert!(parse(&["--nada"]).is_err());
         assert!(parse(&["--session"]).is_err());
         assert!(parse_endpoint("unix:rex.sock").is_err());
+    }
+
+    #[test]
+    fn version_so_pede_a_versao() {
+        assert!(parse(&["--version"]).unwrap().version);
+        assert!(parse(&["-V"]).unwrap().version);
+        assert!(!parse(&[]).unwrap().version);
     }
 }

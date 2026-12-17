@@ -14,6 +14,7 @@ make run                 # o Rex de verdade (socket local), release
 make run-isolated        # rex server isolado e descartável (/bin/sh)
 EXODUS_SHELL=/bin/zsh make run-isolated
 exodus --endpoint unix:///abs/rex.sock --session <id|rótulo>
+exodus --version         # "exodus 1.2.3" (o genesis compara com a release)
 ```
 
 Sem `--session`: a primeira sessão; sem nenhuma, cria `exodus` com o shell

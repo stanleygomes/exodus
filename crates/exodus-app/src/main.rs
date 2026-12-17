@@ -1,5 +1,7 @@
 //! Binário `exodus`.
 
+use std::io::Write as _;
+
 use exodus_app::cli::Args;
 use exodus_app::connection::Pick;
 use exodus_app::terminal_view::font::{DEFAULT_SIZE, TermFont};
@@ -27,6 +29,12 @@ fn main() -> anyhow::Result<()> {
     // partir da janela (LiveConfig).
     exodus_app::i18n::set_locale(exodus_app::i18n::Locale::detect());
     let args = Args::parse(std::env::args().skip(1))?;
+    if args.version {
+        // "exodus 1.2.3": o instalador do genesis compara com a release.
+        let mut out = std::io::stdout().lock();
+        writeln!(out, "exodus {}", env!("CARGO_PKG_VERSION"))?; // no-i18n: saída de máquina
+        return Ok(());
+    }
     let endpoint = args.endpoint()?;
     // Sem Rex rodando na máquina, sobe um (modo invisível).
     let local = exodus_app::connection::ensure_local(&endpoint);
