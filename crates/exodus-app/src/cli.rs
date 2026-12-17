@@ -79,6 +79,17 @@ pub fn parse_endpoint(addr: &str) -> Result<Endpoint> {
     bail!("{}", t!("cli.unsupported", addr = addr))
 }
 
+/// Há tela para abrir a janela? Sem `WAYLAND_DISPLAY` nem `DISPLAY` (um
+/// terminal do Rex, que sobe antes do login) o GPUI roda sem janela e
+/// fica parado sem avisar; melhor dizer como abrir.
+pub fn check_display(var: impl Fn(&str) -> Option<String>) -> Result<()> {
+    let has = |k: &str| var(k).is_some_and(|v| !v.is_empty());
+    if has("WAYLAND_DISPLAY") || has("DISPLAY") {
+        return Ok(());
+    }
+    bail!("{}", t!("cli.no_display"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -107,5 +118,21 @@ mod tests {
         assert!(parse(&["--version"]).unwrap().version);
         assert!(parse(&["-V"]).unwrap().version);
         assert!(!parse(&[]).unwrap().version);
+    }
+
+    #[test]
+    fn sem_tela_avisa_em_vez_de_travar() {
+        let env = |pairs: &'static [(&'static str, &'static str)]| {
+            move |k: &str| {
+                pairs
+                    .iter()
+                    .find(|(n, _)| *n == k)
+                    .map(|(_, v)| (*v).to_owned())
+            }
+        };
+        assert!(check_display(env(&[])).is_err());
+        assert!(check_display(env(&[("DISPLAY", "")])).is_err());
+        assert!(check_display(env(&[("WAYLAND_DISPLAY", "wayland-0")])).is_ok());
+        assert!(check_display(env(&[("DISPLAY", ":0")])).is_ok());
     }
 }

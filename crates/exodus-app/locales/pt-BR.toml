@@ -103,6 +103,7 @@ panel_tip = "Git, Arquivos e Notas"
 terminal_failed = "terminal não abriu: {error}"
 
 [cli]
+no_display = "sem tela para abrir a janela (WAYLAND_DISPLAY e DISPLAY vazios, como num terminal do Rex). Tente: WAYLAND_DISPLAY=wayland-0 exodus"
 no_local_socket = "não achei o socket local do Rex"
 no_value = "{flag} sem valor"
 unix_relative = "endereço unix precisa de caminho absoluto: {addr}"

@@ -35,6 +35,7 @@ fn main() -> anyhow::Result<()> {
         writeln!(out, "exodus {}", env!("CARGO_PKG_VERSION"))?; // no-i18n: saída de máquina
         return Ok(());
     }
+    exodus_app::cli::check_display(|k| std::env::var(k).ok())?;
     let endpoint = args.endpoint()?;
     // Sem Rex rodando na máquina, sobe um (modo invisível).
     let local = exodus_app::connection::ensure_local(&endpoint);

@@ -103,6 +103,7 @@ panel_tip = "Git, Files and Notes"
 terminal_failed = "terminal didn’t open: {error}"
 
 [cli]
+no_display = "no screen to open the window on (WAYLAND_DISPLAY and DISPLAY are empty, as in a Rex terminal). Try: WAYLAND_DISPLAY=wayland-0 exodus"
 no_local_socket = "couldn’t find the local Rex socket"
 no_value = "{flag} needs a value"
 unix_relative = "a unix address needs an absolute path: {addr}"
