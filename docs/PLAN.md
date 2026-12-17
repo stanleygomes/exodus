@@ -1,8 +1,7 @@
 # Exodus — client do Rex para Linux — Plano
 
 > Documento vivo. Atualizado durante o planejamento (entrevista em 2026-12-12).
-> Status: **v1 implementada** (2026-12-13), aguardando validação do dono e a
-> release (§8).
+> Status: **v1.0.0 lançada** (2026-12-17), validada pelo dono nas betas.
 
 ## 1. Objetivo
 
