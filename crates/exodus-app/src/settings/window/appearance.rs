@@ -1,5 +1,5 @@
 //! Aparência: modo Automático/Claro/Escuro, tema claro e escuro (galeria
-//! com prévia `Aa ~/ ▮` + paleta) e o Vidro com a intensidade. Também a
+//! de 3 por linha com prévia `Aa ~/ ▮` + paleta) e o Vidro com a intensidade. Também a
 //! página Idioma, que é separada.
 
 use crate::press::Press;
@@ -10,12 +10,12 @@ use gpui::{
 };
 
 use super::SettingsWindow;
-use crate::app::theme::{self, ACCENT, BORDER};
+use crate::app::theme::{self, ACCENT, BORDER, CARD_RADIUS, TEXT, TEXT_DIM};
 use crate::i18n::{self, Locale};
 use crate::settings::edit::Edit;
 use crate::settings::slider::slider;
 use crate::settings::themes::{TermTheme, to_u32};
-use crate::settings::widgets::{card, choice, dim, footnote, radio, section};
+use crate::settings::widgets::{card, choice, dim, footnote, section};
 
 impl SettingsWindow {
     pub(super) fn appearance_page(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -136,6 +136,8 @@ impl SettingsWindow {
         card(rows)
     }
 
+    /// Galeria de 3 por linha (como no Rex do celular): a escolhida ganha
+    /// o anel de destaque em volta e o nome aceso.
     fn gallery(
         &self,
         themes: &[TermTheme],
@@ -143,69 +145,125 @@ impl SettingsWindow {
         (dark, showing_dark): (bool, bool),
         cx: &mut Context<Self>,
     ) -> gpui::Div {
-        let mut grid = div().flex().flex_row().flex_wrap().gap(px(10.0));
-        for (i, t) in themes.iter().enumerate() {
-            // Do lado que não está na tela, o clique também fixa o modo
-            // nesse lado: senão nada mudaria à vista.
-            let edit = if dark != showing_dark {
-                Edit::ShowTheme(t.name.clone(), dark)
-            } else if dark {
-                Edit::DarkTheme(t.name.clone())
-            } else {
-                Edit::LightTheme(t.name.clone())
-            };
-            let id = ElementId::NamedInteger(if dark { "dark" } else { "light" }.into(), i as u64);
-            grid = grid.child(
-                div()
-                    .id(id)
-                    .w(px(150.0))
-                    .flex()
-                    .flex_col()
-                    .gap(px(4.0))
-                    .items_center()
-                    .on_press(self.on(edit, cx))
-                    .child(preview(t, t.name == chosen))
-                    .child(div().text_size(px(12.0)).child(t.name.clone()))
-                    .child(radio(t.name == chosen)),
-            );
+        let side = if dark { "dark" } else { "light" };
+        let mut grid = div().flex().flex_col().gap(px(14.0));
+        for (r, row) in themes.chunks(PER_ROW).enumerate() {
+            let mut line = div().flex().flex_row().gap(px(12.0));
+            for (c, t) in row.iter().enumerate() {
+                // Do lado que não está na tela, o clique também fixa o modo
+                // nesse lado: senão nada mudaria à vista.
+                let edit = if dark != showing_dark {
+                    Edit::ShowTheme(t.name.clone(), dark)
+                } else if dark {
+                    Edit::DarkTheme(t.name.clone())
+                } else {
+                    Edit::LightTheme(t.name.clone())
+                };
+                let id = ElementId::NamedInteger(side.into(), (r * PER_ROW + c) as u64);
+                let on = t.name == chosen;
+                line = line.child(
+                    div()
+                        .id(id)
+                        .flex_1()
+                        .min_w_0()
+                        .flex()
+                        .flex_col()
+                        .gap(px(6.0))
+                        .items_center()
+                        .on_press(self.on(edit, cx))
+                        .child(preview(t, on))
+                        .child(
+                            div()
+                                .text_size(px(12.0))
+                                .text_color(theme::color(if on { TEXT } else { TEXT_DIM }))
+                                .child(t.name.clone()),
+                        ),
+                );
+            }
+            // A última linha incompleta guarda o lugar das que faltam.
+            for _ in row.len()..PER_ROW {
+                line = line.child(div().flex_1());
+            }
+            grid = grid.child(line);
         }
         grid
     }
 }
 
-/// Miniatura: fundo do tema, `Aa ~/ ▮` e a paleta normal (1–6).
+/// Temas por linha da galeria.
+const PER_ROW: usize = 3;
+
+/// Mistura `b` sobre `a` (0xRRGGBB) na proporção `t`.
+fn mix(a: u32, b: u32, t: f32) -> u32 {
+    let ch = |v: u32, s: u32| ((v >> s) & 0xff) as f32;
+    let one = |s: u32| {
+        let v = ch(a, s) + (ch(b, s) - ch(a, s)) * t;
+        (v.round().clamp(0.0, 255.0) as u32) << s
+    };
+    one(16) | one(8) | one(0)
+}
+
+/// Miniatura: fundo do tema, `Aa`, `~/` num chip, o cursor e a paleta
+/// normal (0–7) em bolinhas sobrepostas. Escolhida: anel de destaque
+/// separado do cartão (a borda transparente guarda o lugar nas outras).
 fn preview(t: &TermTheme, chosen: bool) -> gpui::Div {
+    let bg = to_u32(t.background);
     let fg = to_u32(t.foreground);
     let color = |i: u8| t.color(i).map_or(fg, to_u32);
-    let strip = div()
+    let dots = div()
         .flex()
         .flex_row()
-        .gap(px(3.0))
-        .children((1..=6).map(|i| div().size(px(10.0)).rounded(px(2.0)).bg(rgb(color(i)))));
-    div()
-        .h(px(70.0))
+        .pl(px(6.0))
+        .children((0..=7).map(|i| {
+            div()
+                .size(px(20.0))
+                .ml(px(-6.0))
+                .rounded_full()
+                .border_2()
+                .border_color(rgb(bg))
+                .bg(rgb(color(i)))
+        }));
+    let head = div()
+        .flex()
+        .flex_row()
+        .items_center()
+        .gap(px(8.0))
+        .child(div().text_size(px(20.0)).text_color(rgb(fg)).child("Aa"))
+        .child(
+            div()
+                .px(px(5.0))
+                .rounded(px(5.0))
+                .bg(rgb(mix(bg, color(4), 0.3)))
+                .text_size(px(13.0))
+                .text_color(rgb(fg))
+                .child("~/"),
+        )
+        .child(
+            div()
+                .w(px(8.0))
+                .h(px(20.0))
+                .rounded(px(3.0))
+                .bg(rgb(t.cursor.map_or(fg, to_u32))),
+        );
+    let card = div()
+        .w_full()
+        .h(px(84.0))
         .p(px(10.0))
         .flex()
         .flex_col()
         .justify_between()
-        .rounded(px(theme::PILL_RADIUS))
-        .bg(rgb(to_u32(t.background)))
+        .rounded(px(CARD_RADIUS))
+        .bg(rgb(bg))
         .border_1()
         .border_color(theme::color(BORDER))
-        .when(chosen, |d| d.border_2().border_color(theme::color(ACCENT)))
-        .child(
-            div()
-                .flex()
-                .flex_row()
-                .gap(px(6.0))
-                .text_size(px(14.0))
-                .child(div().text_color(rgb(fg)).child("Aa"))
-                .child(div().text_color(rgb(color(4))).child("~/"))
-                .child(
-                    div()
-                        .text_color(rgb(t.cursor.map_or(fg, to_u32)))
-                        .child("▮"),
-                ),
-        )
-        .child(strip)
+        .child(head)
+        .child(dots);
+    div()
+        .w_full()
+        .p(px(3.0))
+        .rounded(px(CARD_RADIUS + 4.0))
+        .border_2()
+        .border_color(gpui::transparent_black())
+        .when(chosen, |d| d.border_color(theme::color(ACCENT)))
+        .child(card)
 }

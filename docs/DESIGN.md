@@ -556,7 +556,10 @@ referência): escolha única é **lista com ✓** no destaque (idioma, vidro,
 fonte, "ao fechar a última aba", suspensão), sem controle segmentado.
 Modo: duas miniaturas da janela (Claro/Escuro, nas cores do tema de cada
 lado) com nome e bolinha de seleção embaixo, e a linha **Automático** com
-chave. Tamanho da fonte e intensidade do vidro: **slider de passos** (`A`
+chave. Temas claro e escuro (dono, 2026-12-17, com o Rex do celular de
+referência): galeria de **3 por linha**, cartão com `Aa`, `~/` num chip,
+o cursor e a paleta 0–7 em bolinhas sobrepostas; a escolhida ganha um
+anel de destaque em volta e o nome aceso, sem bolinha de seleção. Tamanho da fonte e intensidade do vidro: **slider de passos** (`A`
 pequeno, trilho com um ponto por passo, bolinha branca, `A` grande; clicar
 ou arrastar). Chave ligada verde (`#34c759`). Dicas longas viram nota
 cinza embaixo do cartão. O véu atrás bloqueia o mouse (`occlude`): o
