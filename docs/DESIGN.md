@@ -406,6 +406,24 @@ destaque do tema, colada no nome da sessão e do host (mesmo recolhidos), para
 achar rápido o que precisa de você. Sem número (dono, 2026-12-16): quantas e
 qual estado ficam no "N precisam de você" do topo e no status de cada aba.
 
+### Retomar depois de reiniciar (dono, 2026-12-17)
+
+Reiniciou o PC com agentes abertos: ao abrir o Exodus, cada um volta no
+mesmo painel com a conversa de antes, sem perguntar (como no Orca). O Rex
+devolve o bloco com o shell na mesma pasta; o Exodus digita o comando de
+retomar do agente, com as flags de quando foi aberto (modo, modelo,
+permissões), sem o prompt solto.
+
+- Claude Code: `claude … --resume <id>` (id em `~/.claude/sessions/<pid>.json`).
+- Antigravity: `agy … --conversation <id>` (o `presence/<id>.lock` aberto).
+- Codex: `codex resume … --last` (a conversa roda num serviço à parte, sem
+  id no processo do painel: retoma a mais recente da pasta).
+
+Sem instalar ganchos nos agentes (o Orca instala): só lê os arquivos que
+eles já mantêm. Saiu do agente com o Exodus aberto, esquece; só retoma o
+que estava aberto quando a máquina desligou (`boot_id` diferente). Só host
+local. Anotações em `~/.local/state/exodus/resume.json`.
+
 ## Boas-vindas
 
 Primeiro acesso (dono, 2026-12-16): sem tela nova, quatro etapas no

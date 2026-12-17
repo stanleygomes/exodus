@@ -5,6 +5,7 @@
 //! desenho (`chrome`, `sidebar`, `rows`, `card`, `search`, `menu`).
 
 mod actions;
+mod agent_resume;
 mod agent_titles;
 mod agents;
 mod attention;
@@ -119,6 +120,7 @@ pub struct Root {
     menu: bool,
     /// Títulos de conversa do Antigravity (vigia e último conjunto).
     agent_titles: agent_titles::AgentTitles,
+    resume: agent_resume::AgentResume,
     /// O multiplexador (painéis lado a lado).
     panes: panes::Panes,
     font: TermFont,
@@ -200,6 +202,7 @@ impl Root {
             menu: false,
             panes: panes::Panes::default(),
             agent_titles: agent_titles::AgentTitles::default(),
+            resume: agent_resume::AgentResume::default(),
             focus: cx.focus_handle(),
             window_title: SharedString::default(),
             view_error: None,

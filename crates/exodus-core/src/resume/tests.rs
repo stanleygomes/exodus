@@ -1,0 +1,175 @@
+use super::*;
+
+fn proc(name: &str, argv: &[&str], pid: u32) -> ForegroundProcess {
+    ForegroundProcess {
+        name: name.to_owned(),
+        argv0: argv.first().map(|s| (*s).to_owned()),
+        argv: argv.iter().map(|s| (*s).to_owned()).collect(),
+        pid: Some(pid),
+        ..ForegroundProcess::default()
+    }
+}
+
+fn strings(v: &[&str]) -> Vec<String> {
+    v.iter().map(|s| (*s).to_owned()).collect()
+}
+
+/// `~/.claude/sessions/<pid>.json` como o Claude Code grava.
+fn claude_home(pid: u32, session: &str) -> tempfile::TempDir {
+    let home = tempfile::tempdir().unwrap();
+    let dir = home.path().join(".claude").join("sessions");
+    std::fs::create_dir_all(&dir).unwrap();
+    let body =
+        format!(r#"{{"pid":{pid},"sessionId":"{session}","cwd":"/p","kind":"interactive"}}"#);
+    std::fs::write(dir.join(format!("{pid}.json")), body).unwrap();
+    home
+}
+
+#[test]
+fn claude_volta_com_as_flags_e_a_conversa_dele() {
+    let home = claude_home(4_000_000_042, "8a4e-uuid");
+    let p = proc(
+        "claude",
+        &[
+            "claude",
+            "--dangerously-skip-permissions",
+            "--model",
+            "opus",
+            "-r",
+            "velha",
+            "conserta o bug",
+        ],
+        4_000_000_042,
+    );
+    assert_eq!(
+        command_for(home.path(), &p),
+        Some(strings(&[
+            "claude",
+            "--dangerously-skip-permissions",
+            "--model",
+            "opus",
+            "--resume",
+            "8a4e-uuid"
+        ]))
+    );
+}
+
+#[test]
+fn claude_sem_arquivo_do_pid_nao_retoma() {
+    let home = claude_home(4_000_000_042, "x");
+    assert_eq!(
+        command_for(home.path(), &proc("claude", &["claude"], 4_000_000_007)),
+        None
+    );
+}
+
+#[test]
+fn codex_retoma_a_mais_recente_da_pasta() {
+    let home = tempfile::tempdir().unwrap();
+    let p = proc(
+        "codex",
+        &["codex", "-m", "o3", "--full-auto", "faz x"],
+        4_000_000_009,
+    );
+    assert_eq!(
+        command_for(home.path(), &p),
+        Some(strings(&[
+            "codex",
+            "resume",
+            "-m",
+            "o3",
+            "--full-auto",
+            "--last"
+        ]))
+    );
+}
+
+#[test]
+fn programa_comum_nao_retoma() {
+    let home = tempfile::tempdir().unwrap();
+    assert_eq!(
+        command_for(home.path(), &proc("vim", &["vim", "a.rs"], 4_000_000_003)),
+        None
+    );
+    assert_eq!(
+        command_for(home.path(), &proc("zsh", &["zsh"], 4_000_000_003)),
+        None
+    );
+}
+
+#[test]
+fn flags_do_agy_tiram_a_conversa_e_o_prompt() {
+    let r = RECIPES.iter().find(|r| r.program == "agy").unwrap();
+    let args = strings(&[
+        "--dangerously-skip-permissions",
+        "-r",
+        "abc",
+        "-i",
+        "oi",
+        "--mode",
+        "plan",
+        "--continue",
+    ]);
+    assert_eq!(
+        kept_flags(&args, r),
+        strings(&["--dangerously-skip-permissions", "--mode", "plan"])
+    );
+}
+
+#[test]
+fn linha_do_shell_cita_so_o_que_precisa() {
+    let line = shell_line(&strings(&[
+        "claude",
+        "--model",
+        "opus 4",
+        "--resume",
+        "8a4e-uuid",
+    ]));
+    assert_eq!(
+        line.as_deref(),
+        Some("claude --model 'opus 4' --resume 8a4e-uuid\n")
+    );
+    assert_eq!(shell_line(&strings(&["claude", "it's"])), None);
+    assert_eq!(shell_line(&strings(&["claude", "a\nb"])), None);
+}
+
+#[test]
+fn so_retoma_depois_de_reiniciar() {
+    let mut s = ResumeStore::default();
+    let e = Entry {
+        argv: strings(&["claude", "--resume", "x"]),
+        boot: "boot-1".into(),
+    };
+    assert!(s.set("block:a", e.clone()));
+    assert!(!s.set("block:a", e), "igual não muda");
+    assert_eq!(
+        s.pending("block:a", "boot-1"),
+        None,
+        "mesmo boot: o agente saiu"
+    );
+    assert_eq!(
+        s.pending("block:a", "boot-2"),
+        Some(strings(&["claude", "--resume", "x"]).as_slice())
+    );
+    assert!(s.remove("block:a"));
+    assert_eq!(s.pending("block:a", "boot-2"), None);
+}
+
+#[test]
+fn grava_e_le_o_arquivo() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = ResumeStore::path(dir.path());
+    assert_eq!(ResumeStore::load(&path), ResumeStore::default());
+    let mut s = ResumeStore::default();
+    s.set(
+        "block:a",
+        Entry {
+            argv: strings(&["agy", "--conversation", "c1"]),
+            boot: "b".into(),
+        },
+    );
+    s.save(&path).unwrap();
+    assert_eq!(ResumeStore::load(&path), s);
+    std::fs::write(&path, "{").unwrap();
+    assert_eq!(ResumeStore::load(&path), ResumeStore::default());
+}

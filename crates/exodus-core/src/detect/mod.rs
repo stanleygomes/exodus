@@ -19,6 +19,12 @@ pub use folder::DirItem;
 pub use icons::{all_ids, color_of};
 pub use process::is_shell;
 
+/// O ícone do agente que roda em `p` (`agent.claude`...), se for um.
+#[must_use]
+pub fn agent_icon(p: &ForegroundProcess) -> Option<&'static str> {
+    process::agent_for_process(p).map(|d| d.icon)
+}
+
 /// Lists the entries of a folder (the app implements it with `list_dir`).
 pub trait DirLister {
     /// Entries of `path`, or `None` when it cannot be listed.
