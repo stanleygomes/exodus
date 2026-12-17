@@ -145,17 +145,17 @@ impl TerminalView {
         let cols = self.term.size().map_or(0, |s| s.0);
         let drag = Drag::start(
             Unit::from_clicks(e.click_count),
-            at,
+            self.term.screen_pos(at),
             &self.row_chars(at.row),
             cols,
         );
+        self.drag = Some(drag);
         if drag.moved {
-            let (a, b) = drag.extend(at, &self.row_chars(at.row), cols);
-            let _ = self.term.select(a, b, false);
+            self.drag_to(at);
         } else {
             let _ = self.term.clear_selection();
         }
-        self.drag = Some(drag);
+        self.start_autoscroll(w, cx);
         cx.notify();
     }
 
@@ -177,6 +177,7 @@ impl TerminalView {
     }
 
     pub(super) fn on_mouse_up(&mut self, e: &MouseUpEvent, _: &mut Window, cx: &mut Context<Self>) {
+        self.autoscroll = None;
         if self.drag.take().is_some() {
             if let Ok(Some(text)) = self.term.selection_text() {
                 cx.write_to_primary(ClipboardItem::new_string(text));
@@ -200,15 +201,10 @@ impl TerminalView {
         let Some(at) = self.cell_at(e.position) else {
             return;
         };
-        if let Some(mut drag) = self.drag {
-            let cols = self.term.size().map_or(0, |s| s.0);
-            let (a, b) = drag.extend(at, &self.row_chars(at.row), cols);
-            if drag.moved || a != b {
-                drag.moved = true;
-                let _ = self.term.select(a, b, false);
+        if self.drag.is_some() {
+            if self.drag_to(at) {
                 cx.notify();
             }
-            self.drag = Some(drag);
         } else if let Some(button) = e.pressed_button
             && self.program_wants_mouse(&e.modifiers)
             && self.last_motion.replace(at) != Some(at)

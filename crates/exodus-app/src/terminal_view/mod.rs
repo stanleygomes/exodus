@@ -4,6 +4,7 @@
 //! do `exodus-proto` (tarefas em `link.rs`); a tela só redesenha quando o
 //! terminal mudou (`cx.notify`), então parado não gasta CPU.
 
+mod autoscroll;
 mod bench_hooks;
 mod blink;
 mod cache;
@@ -94,6 +95,7 @@ pub struct TerminalView {
     resize: ResizeState,
     resize_task: Option<Task<()>>,
     drag: Option<Drag>,
+    autoscroll: Option<Task<()>>,
     focus: FocusHandle,
     stats: FrameStats,
     probe: Probe,
@@ -214,6 +216,7 @@ impl TerminalView {
             resize: ResizeState::default(),
             resize_task: None,
             drag: None,
+            autoscroll: None,
             focus,
             stats: FrameStats::default(),
             probe: Probe::default(),

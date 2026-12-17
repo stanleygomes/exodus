@@ -209,3 +209,22 @@ fn osc52_vira_copia_para_a_area_de_transferencia() {
         ]
     );
 }
+
+#[test]
+fn selecao_presa_ao_conteudo_atravessa_a_rolagem() {
+    let mut t = Term::new(20, 3, 1 << 20).unwrap();
+    for i in 0..10 {
+        t.feed(format!("linha {i}\r\n").as_bytes());
+    }
+    // Viewport no fim: "linha 8", "linha 9", "". Rola 4 para cima.
+    t.scroll(-4);
+    let start = t.screen_pos(GridPos::new(0, 0));
+    assert_eq!(start.row, 4);
+    t.scroll_to_bottom();
+    let end = t.screen_pos(GridPos::new(6, 1));
+    t.select_screen(start, end).unwrap();
+    assert_eq!(
+        t.selection_text().unwrap().as_deref(),
+        Some("linha 4\nlinha 5\nlinha 6\nlinha 7\nlinha 8\nlinha 9")
+    );
+}

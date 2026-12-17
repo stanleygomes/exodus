@@ -1,8 +1,9 @@
 //! Seleção com o mouse: arrastar (célula), duplo clique (palavra) e
-//! triplo clique (linha). Coordenadas da viewport; o `Term` guarda a
-//! seleção presa ao conteúdo.
+//! triplo clique (linha). Coordenadas do conteúdo inteiro (histórico +
+//! tela): a seleção continua certa quando a viewport rola no meio do
+//! arrasto.
 
-use exodus_term::GridPos;
+use exodus_term::ScreenPos;
 
 /// Unidade da seleção, pelo número de cliques.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,7 +33,7 @@ impl Unit {
 pub struct Drag {
     unit: Unit,
     /// Começo e fim da unidade sob o clique inicial.
-    anchor: (GridPos, GridPos),
+    anchor: (ScreenPos, ScreenPos),
     /// O mouse já saiu da célula do clique (um clique simples não seleciona).
     pub moved: bool,
 }
@@ -72,7 +73,7 @@ pub fn word_bounds(row: &[char], col: u16) -> (u16, u16) {
 impl Drag {
     /// Começa no clique `at`; `row` = caracteres da linha clicada.
     #[must_use]
-    pub fn start(unit: Unit, at: GridPos, row: &[char], cols: u16) -> Self {
+    pub fn start(unit: Unit, at: ScreenPos, row: &[char], cols: u16) -> Self {
         let anchor = unit_bounds(unit, at, row, cols);
         Self {
             unit,
@@ -89,44 +90,24 @@ impl Drag {
 
     /// Seleção (início, fim) com o mouse em `to`; `row` = linha de `to`.
     #[must_use]
-    pub fn extend(&self, to: GridPos, row: &[char], cols: u16) -> (GridPos, GridPos) {
+    pub fn extend(&self, to: ScreenPos, row: &[char], cols: u16) -> (ScreenPos, ScreenPos) {
         let (a0, a1) = self.anchor;
         let (t0, t1) = unit_bounds(self.unit, to, row, cols);
-        if before(to, a0) {
-            (t0, a1)
-        } else {
-            (a0, t1.max_pos(a1))
-        }
+        if to < a0 { (t0, a1) } else { (a0, t1.max(a1)) }
     }
 }
 
-fn unit_bounds(unit: Unit, at: GridPos, row: &[char], cols: u16) -> (GridPos, GridPos) {
+fn unit_bounds(unit: Unit, at: ScreenPos, row: &[char], cols: u16) -> (ScreenPos, ScreenPos) {
     match unit {
         Unit::Cell => (at, at),
         Unit::Word => {
             let (s, e) = word_bounds(row, at.col);
-            (GridPos::new(s, at.row), GridPos::new(e, at.row))
+            (ScreenPos::new(s, at.row), ScreenPos::new(e, at.row))
         }
         Unit::Line => (
-            GridPos::new(0, at.row),
-            GridPos::new(cols.saturating_sub(1), at.row),
+            ScreenPos::new(0, at.row),
+            ScreenPos::new(cols.saturating_sub(1), at.row),
         ),
-    }
-}
-
-/// `a` vem antes de `b` na ordem de leitura.
-#[must_use]
-pub fn before(a: GridPos, b: GridPos) -> bool {
-    (a.row, a.col) < (b.row, b.col)
-}
-
-trait MaxPos {
-    fn max_pos(self, other: Self) -> Self;
-}
-
-impl MaxPos for GridPos {
-    fn max_pos(self, other: Self) -> Self {
-        if before(self, other) { other } else { self }
     }
 }
 
@@ -169,26 +150,26 @@ mod tests {
     #[test]
     fn arrastar_para_tras_e_para_frente() {
         let row = chars("abc def ghi");
-        let d = Drag::start(Unit::Cell, GridPos::new(4, 1), &row, 11);
+        let d = Drag::start(Unit::Cell, ScreenPos::new(4, 1), &row, 11);
         assert!(!d.moved);
         assert_eq!(
-            d.extend(GridPos::new(2, 0), &row, 11),
-            (GridPos::new(2, 0), GridPos::new(4, 1))
+            d.extend(ScreenPos::new(2, 0), &row, 11),
+            (ScreenPos::new(2, 0), ScreenPos::new(4, 1))
         );
-        let w = Drag::start(Unit::Word, GridPos::new(5, 0), &row, 11);
+        let w = Drag::start(Unit::Word, ScreenPos::new(5, 0), &row, 11);
         assert!(w.moved);
         assert_eq!(
-            w.extend(GridPos::new(9, 0), &row, 11),
-            (GridPos::new(4, 0), GridPos::new(10, 0))
+            w.extend(ScreenPos::new(9, 0), &row, 11),
+            (ScreenPos::new(4, 0), ScreenPos::new(10, 0))
         );
         assert_eq!(
-            w.extend(GridPos::new(1, 0), &row, 11),
-            (GridPos::new(0, 0), GridPos::new(6, 0))
+            w.extend(ScreenPos::new(1, 0), &row, 11),
+            (ScreenPos::new(0, 0), ScreenPos::new(6, 0))
         );
-        let l = Drag::start(Unit::Line, GridPos::new(3, 2), &row, 11);
+        let l = Drag::start(Unit::Line, ScreenPos::new(3, 2), &row, 11);
         assert_eq!(
-            l.extend(GridPos::new(0, 4), &row, 11),
-            (GridPos::new(0, 2), GridPos::new(10, 4))
+            l.extend(ScreenPos::new(0, 4), &row, 11),
+            (ScreenPos::new(0, 2), ScreenPos::new(10, 4))
         );
     }
 }
