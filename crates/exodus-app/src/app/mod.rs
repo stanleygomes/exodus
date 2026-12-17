@@ -40,6 +40,7 @@ mod quit;
 mod rows;
 mod search;
 mod search_field;
+mod session_close;
 mod session_rename;
 mod settings_link;
 mod side_search;

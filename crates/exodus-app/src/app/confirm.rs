@@ -30,6 +30,9 @@ const DANGER: u32 = 0xdc26_26ff;
 pub(super) enum Ask {
     /// Destruir a sessão desta aba (a última dela).
     Destroy(TabKey),
+    /// Fechar a sessão inteira pelo `×` do cabeçalho na lateral (a chave
+    /// é uma aba dela, a ativa se for dela).
+    CloseSession(TabKey),
     /// Fechar a janela com estas abas de editor modificadas.
     Quit(Vec<TabKey>),
     /// Fechar este painel, que tem agente ou programa rodando.
@@ -104,8 +107,10 @@ impl Root {
     fn answer_confirm(&mut self, a: Answer, window: &mut Window, cx: &mut Context<Self>) {
         let Some(c) = self.confirm.take() else { return };
         match c.ask {
-            Ask::Destroy(key) if a == Answer::Yes => self.destroy_now(&key, cx),
-            Ask::Destroy(_) => {}
+            Ask::Destroy(key) | Ask::CloseSession(key) if a == Answer::Yes => {
+                self.destroy_now(&key, cx);
+            }
+            Ask::Destroy(_) | Ask::CloseSession(_) => {}
             Ask::ClosePane(key, block) if a == Answer::Yes => {
                 self.close_pane_now(key, block, cx);
             }
@@ -204,7 +209,7 @@ pub(super) fn scrim(light: bool) -> u32 {
 
 fn title(ask: &Ask, label: &str) -> String {
     match ask {
-        Ask::Destroy(_) => t!("dialog.destroy_title", label = label),
+        Ask::Destroy(_) | Ask::CloseSession(_) => t!("dialog.destroy_title", label = label),
         Ask::Quit(keys) => tp!("dialog.quit", keys.len()),
         Ask::ClosePane(..) => t!("dialog.close_pane_title", name = label),
     }
@@ -213,6 +218,7 @@ fn title(ask: &Ask, label: &str) -> String {
 fn detail(ask: &Ask) -> &'static str {
     match ask {
         Ask::Destroy(_) => t!("dialog.destroy_detail"),
+        Ask::CloseSession(_) => t!("dialog.close_session_detail"),
         Ask::Quit(_) => t!("dialog.quit_detail"),
         Ask::ClosePane(..) => t!("dialog.close_pane_detail"),
     }
@@ -221,7 +227,7 @@ fn detail(ask: &Ask) -> &'static str {
 /// Os botões do diálogo: id, texto, resposta e se é o principal.
 fn buttons(ask: &Ask) -> Vec<(&'static str, &'static str, Answer, bool)> {
     match ask {
-        Ask::Destroy(_) => vec![
+        Ask::Destroy(_) | Ask::CloseSession(_) => vec![
             ("confirm-no", t!("dialog.cancel"), Answer::No, false),
             ("confirm-yes", t!("dialog.close_session"), Answer::Yes, true),
         ],

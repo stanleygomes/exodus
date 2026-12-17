@@ -170,7 +170,6 @@ impl Root {
             tab: false,
             label: s.label.clone().into(),
         };
-        let (h2, s2) = (host.id.clone(), s.id.clone());
         let target = DropTarget {
             host: host.id.clone(),
             session: s.id.clone(),
@@ -199,14 +198,7 @@ impl Root {
             .on_drop(cx.listener(move |this, d: &Dragged, _, cx| this.drop_on(d, &target, pos, cx)))
             .on_press(Self::session_click(host, s, cx))
             .child(self.session_label(host, s))
-            .child(
-                chrome::small_svg_button(format!("session-new:{}", s.id), chrome::icon::PLUS)
-                    .invisible()
-                    .group_hover(group.clone(), |st| st.visible())
-                    .on_press(cx.listener(move |this, _, _, cx| {
-                        this.new_tab(Some((h2.clone(), s2.clone())), cx);
-                    })),
-            )
+            .children(Self::session_buttons(host, s, &group, cx))
             .child(
                 chrome::chevron_button(format!("session-fold:{}", s.id), s.collapsed)
                     .when(!s.collapsed, |d| {
