@@ -86,6 +86,7 @@ impl Root {
             .text_size(px(14.0))
             .child(top)
             .child(self.sidebar_search(cx))
+            .children(self.update_card(cx))
             .children(self.waiting_banner(cx))
             .child(
                 div()
@@ -97,7 +98,6 @@ impl Root {
                     .pb(px(8.0))
                     .children(hosts),
             )
-            .children(self.update_card(cx))
             .child(self.sidebar_footer(cx))
     }
 

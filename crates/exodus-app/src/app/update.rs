@@ -24,7 +24,7 @@ use gpui::{
 use serde_json::json;
 
 use super::chrome;
-use super::theme::{self, ACCENT, BORDER, CARD_RADIUS, GROUP_BG, TEXT, TEXT_DIM};
+use super::theme::{self, ACCENT, CARD_RADIUS, TEXT, TEXT_DIM};
 use super::{LOCAL_HOST, Root};
 use crate::notify::Cmd;
 use crate::press::Press;
@@ -218,7 +218,8 @@ impl Root {
     }
 }
 
-/// O cartão: título, `×`, "Exodus X.Y.Z" e as ações.
+/// O cartão: título, `×`, "Exodus X.Y.Z" e as ações. Fica embaixo da
+/// busca, empurrando a lista.
 fn card(
     title: &'static str,
     version: &str,
@@ -240,15 +241,18 @@ fn card(
     div()
         .id("update")
         .mx(px(8.0))
-        .mb(px(6.0))
+        .mt(px(2.0))
+        .mb(px(8.0))
         .p(px(10.0))
         .flex()
         .flex_col()
         .gap(px(2.0))
         .rounded(px(CARD_RADIUS))
         .border_1()
-        .border_color(theme::color(BORDER))
-        .bg(theme::color(GROUP_BG))
+        // Embaixo da busca, tingido com o destaque do tema (dono,
+        // 2026-12-17: no rodapé ficava escondido).
+        .border_color(theme::with_alpha(ACCENT >> 8, 0.45))
+        .bg(theme::with_alpha(ACCENT >> 8, 0.14))
         .text_size(px(12.0))
         .child(head)
         .child(
