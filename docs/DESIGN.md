@@ -306,6 +306,15 @@ de 18 px: configurações, painel, `≡` (ordenação de sessões e abas) e
 reabrir aba fechada (quando há). A lupa saiu daqui (o campo do topo
 faz o papel). O "olho" do Rex fica fora da v1.
 
+### Janela
+
+(dono, 2026-12-17) Reabre com o tamanho, a posição e o maximizado/tela
+cheia de quando fechou (`~/.local/state/exodus/window.json`). Grava ao
+fechar e meio segundo depois de cada mudança (o app morto sem fechar
+também guarda). No Wayland a posição é do compositor (o GNOME põe onde
+quiser); o tamanho e o maximizado valem. Se a posição gravada não cai em
+nenhuma tela (monitor desligado), centraliza com o tamanho gravado.
+
 ### Versão nova
 
 (dono, 2026-12-14) Ao abrir e a cada 24 h o app pergunta ao GitHub pela

@@ -57,10 +57,10 @@ mod welcome;
 use exodus_core::config::{Config, GlassMode, Paths};
 use exodus_core::keymap::Keymap;
 use gpui::{
-    App, AppContext, Bounds, Context, FocusHandle, InteractiveElement, IntoElement, ParentElement,
-    Render, SharedString, Styled, Subscription, TaskExt, TitlebarOptions, Window,
-    WindowBackgroundAppearance, WindowBounds, WindowDecorations, WindowOptions, div,
-    prelude::FluentBuilder, px, size,
+    App, AppContext, Context, FocusHandle, InteractiveElement, IntoElement, ParentElement, Render,
+    SharedString, Styled, Subscription, TaskExt, TitlebarOptions, Window,
+    WindowBackgroundAppearance, WindowDecorations, WindowOptions, div, prelude::FluentBuilder, px,
+    size,
 };
 
 use crate::connection::Pick;
@@ -339,14 +339,14 @@ impl Render for Root {
 pub fn open_window(endpoint: exodus_proto::Endpoint, pick: Pick, font: TermFont, cx: &mut App) {
     crate::fonts::load(cx);
     let mut boot = Boot::load();
-    let bounds = Bounds::centered(None, window_size(boot.bench.as_ref()), cx);
+    let bounds = quit::open_bounds(boot.paths.as_ref(), boot.bench.as_ref(), cx);
     let paths = boot.paths.take();
     let dark = settings_link::appearance_is_dark(cx.window_appearance());
     let live = cx.new(|cx| LiveConfig::new(paths, dark, cx));
     // Vidro forçado já abre translúcido; o Automático espera a detecção.
     let glass = live.read(cx).config().appearance.glass == GlassMode::On;
     let options = WindowOptions {
-        window_bounds: Some(WindowBounds::Windowed(bounds)),
+        window_bounds: Some(bounds),
         titlebar: Some(TitlebarOptions {
             title: Some("Exodus".into()), // no-i18n: nome do app
             ..Default::default()
@@ -367,6 +367,7 @@ pub fn open_window(endpoint: exodus_proto::Endpoint, pick: Pick, font: TermFont,
             r.watch_activation(window, cx);
             r.link_settings(window, cx);
             r.guard_close(window, cx);
+            r.watch_bounds(window, cx);
         });
         let focus = root.read(cx).focus.clone();
         window.focus(&focus, cx);
@@ -388,13 +389,5 @@ impl Boot {
             paths: Paths::from_env().ok(),
             bench: crate::bench::Config::from_env(),
         }
-    }
-}
-
-/// Tamanho inicial; no modo benchmark, o da grade alvo (ultrawide).
-fn window_size(bench: Option<&crate::bench::Config>) -> gpui::Size<gpui::Pixels> {
-    match bench {
-        Some(_) => crate::bench::window_size(),
-        None => size(px(1100.0), px(680.0)),
     }
 }
