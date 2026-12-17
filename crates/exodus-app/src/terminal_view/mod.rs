@@ -378,7 +378,7 @@ impl Render for TerminalView {
             // cartão: sem isto o canto de baixo saía reto (dono,
             // 2026-12-14, visível no Slate). Raio de dentro da borda de 1 px.
             .rounded_b(px(crate::app::theme::PANE_RADIUS - 1.0))
-            .cursor(gpui::CursorStyle::IBeam)
+            .cursor(self.mouse_cursor())
             .on_key_down(cx.listener(Self::on_key_down))
             .on_mouse_down(gpui::MouseButton::Left, cx.listener(Self::on_left_down))
             .on_mouse_down(gpui::MouseButton::Right, cx.listener(Self::on_other_down))

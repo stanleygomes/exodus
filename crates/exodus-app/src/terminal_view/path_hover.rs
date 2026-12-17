@@ -45,6 +45,8 @@ impl EventEmitter<PathEvent> for TerminalView {}
 pub(super) struct PathHover {
     /// Trechos sublinhados (um link pode ocupar várias linhas).
     pub underline: Spans,
+    /// Ctrl em cima de algo clicável: cursor de mãozinha.
+    pointer: bool,
     menu: Option<(Point<Pixels>, Hit)>,
 }
 
@@ -61,9 +63,21 @@ impl TerminalView {
             Some((spans, Hit::Path(_))) if ctrl => spans,
             _ => Spans::new(),
         };
-        if now != self.paths.underline {
+        let pointer = ctrl && !now.is_empty();
+        if now != self.paths.underline || pointer != self.paths.pointer {
             self.paths.underline = now;
+            self.paths.pointer = pointer;
             cx.notify();
+        }
+    }
+
+    /// Cursor do mouse: mãozinha com Ctrl sobre link ou caminho (o
+    /// Ctrl+clique abre), senão o de texto.
+    pub(super) const fn mouse_cursor(&self) -> gpui::CursorStyle {
+        if self.paths.pointer {
+            gpui::CursorStyle::PointingHand
+        } else {
+            gpui::CursorStyle::IBeam
         }
     }
 
