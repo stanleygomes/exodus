@@ -1,12 +1,10 @@
 //! Caminhos de arquivo e links na tela do terminal (M12; links: dono,
-//! 2026-12-14, como no Orca): com Ctrl segurado, o que está sob o mouse
-//! ganha sublinhado; Ctrl+clique abre (caminho no editor do Exodus, link
+//! 2026-12-14, como no Orca): link sob o mouse ganha sublinhado (caminho
+//! só com Ctrl, como no terminal do GNOME); Ctrl+clique abre (caminho no editor do Exodus, link
 //! no navegador); clique direito abre o menu. Caminho: editor do Exodus,
 //! `$EDITOR` numa aba nova, pasta, copiar. Link: navegador, copiar. Quem
 //! resolve o caminho contra a pasta da aba e age é a casca
 //! ([`PathEvent`]); o link a vista resolve sozinha.
-
-use std::ops::Range;
 
 use gpui::{
     AnyElement, ClipboardItem, Context, EventEmitter, InteractiveElement, IntoElement, MouseButton,
@@ -15,9 +13,9 @@ use gpui::{
 };
 
 use super::TerminalView;
+use super::hit::{Hit, Spans};
 use crate::app::theme::{self, FLOAT_BORDER, FLOAT_TINT, HOVER, TEXT};
-use crate::editor::path_link::{self, PathHit};
-use crate::editor::url_link::{self, UrlHit};
+use crate::editor::path_link::PathHit;
 
 /// O que fazer com o caminho clicado.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -30,22 +28,6 @@ pub enum PathEvent {
     Folder(PathHit),
     /// Copiar o caminho completo.
     Copy(PathHit),
-}
-
-/// O que está sob o mouse: caminho ou link.
-#[derive(Debug, Clone)]
-enum Hit {
-    Path(PathHit),
-    Url(UrlHit),
-}
-
-impl Hit {
-    fn cols(&self) -> Range<usize> {
-        match self {
-            Self::Path(h) => h.cols.clone(),
-            Self::Url(h) => h.cols.clone(),
-        }
-    }
 }
 
 /// Uma linha do menu: avisa a casca, abre o link ou copia.
@@ -61,38 +43,26 @@ impl EventEmitter<PathEvent> for TerminalView {}
 /// Estado do sublinhado e do menu.
 #[derive(Debug, Default)]
 pub(super) struct PathHover {
-    /// Linha da tela e colunas sublinhadas.
-    pub underline: Option<(u16, Range<usize>)>,
+    /// Trechos sublinhados (um link pode ocupar várias linhas).
+    pub underline: Spans,
     menu: Option<(Point<Pixels>, Hit)>,
 }
 
 impl TerminalView {
-    fn path_at(&self, p: Point<Pixels>) -> Option<(u16, Hit)> {
-        let at = self.cell_at(p)?;
-        let row = self.row_chars(at.row);
-        let col = usize::from(at.col);
-        let hit = url_link::find_at(&row, col)
-            .map(Hit::Url)
-            .or_else(|| path_link::find_at(&row, col).map(Hit::Path));
-        hit.map(|h| (at.row, h))
+    fn path_at(&self, p: Point<Pixels>) -> Option<(Spans, Hit)> {
+        self.hit_at(self.cell_at(p)?)
     }
 
-    /// Mouse andou (ou Ctrl mudou): liga/desliga o sublinhado.
+    /// Mouse andou (ou Ctrl mudou): liga/desliga o sublinhado. Link
+    /// sublinha sempre (como no terminal do GNOME); caminho só com Ctrl.
     pub(super) fn hover_path(&mut self, p: Point<Pixels>, ctrl: bool, cx: &mut Context<Self>) {
-        let now = if ctrl {
-            self.path_at(p).map(|(row, h)| (row, h.cols()))
-        } else {
-            None
+        let now = match self.path_at(p) {
+            Some((spans, Hit::Url(_))) => spans,
+            Some((spans, Hit::Path(_))) if ctrl => spans,
+            _ => Spans::new(),
         };
         if now != self.paths.underline {
             self.paths.underline = now;
-            cx.notify();
-        }
-    }
-
-    /// Ctrl solto: some o sublinhado.
-    pub(super) fn ctrl_released(&mut self, cx: &mut Context<Self>) {
-        if self.paths.underline.take().is_some() {
             cx.notify();
         }
     }

@@ -15,6 +15,7 @@
 mod color;
 mod contrast;
 mod grid;
+mod links;
 mod render;
 mod search;
 mod selection;

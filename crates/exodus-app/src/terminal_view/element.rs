@@ -185,8 +185,8 @@ struct Grid<'a> {
     cell: CellSize,
     /// Ocorrências da busca na viewport.
     spans: &'a [super::find::state::Span],
-    /// Caminho sob o mouse com Ctrl (linha, colunas).
-    underline: Option<(u16, std::ops::Range<usize>)>,
+    /// Link (ou caminho, com Ctrl) sob o mouse: (linha, colunas).
+    underline: super::hit::Spans,
     /// Texto em composição no IME (só com foco).
     preedit: Option<String>,
 }
@@ -210,7 +210,7 @@ impl Grid<'_> {
         } else if lit || !focused {
             self.paint_cursor(origin, focused, window, cx);
         }
-        if let Some((row, cols)) = &self.underline {
+        for (row, cols) in &self.underline {
             #[allow(clippy::cast_precision_loss)]
             let at = point(
                 origin.x + px(cell.width * cols.start as f32),

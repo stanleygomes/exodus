@@ -23,7 +23,7 @@ impl GridPos {
         Self { col, row }
     }
 
-    fn point(self) -> Point {
+    pub(crate) fn point(self) -> Point {
         Point::Viewport(PointCoordinate {
             x: self.col,
             y: u32::from(self.row),
