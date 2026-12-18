@@ -23,7 +23,7 @@ impl Root {
             .notes_dir(cx)
             .and_then(|d| NoteStore::new(d).and_then(|s| s.path(id)).ok());
         if let Some(path) = path {
-            self.open_file_card(path, window, cx);
+            self.open_file_card(path, None, window, cx);
         }
     }
 
@@ -35,7 +35,7 @@ impl Root {
         cx: &mut Context<Self>,
     ) {
         match e {
-            NotesEvent::Open(path) => self.open_file_card(path.clone(), window, cx),
+            NotesEvent::Open(path) => self.open_file_card(path.clone(), None, window, cx),
             NotesEvent::Trashed(path) => self.drop_file_card(path, cx),
         }
     }

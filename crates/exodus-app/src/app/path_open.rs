@@ -1,6 +1,7 @@
 //! O que fazer com um caminho clicado no terminal (M12): resolve contra a
-//! pasta da aba e abre no editor do Exodus, no `$EDITOR` numa aba nova do
-//! Rex (na pasta do arquivo) ou a pasta pelo sistema (`xdg-open`).
+//! pasta da aba e abre no editor do Exodus (no cartão ao lado dos
+//! terminais), no `$EDITOR` numa aba nova do Rex (na pasta do arquivo) ou
+//! a pasta pelo sistema (`xdg-open`).
 
 use std::path::{Path, PathBuf};
 
@@ -38,6 +39,12 @@ impl Root {
         };
         let local = key.host == LOCAL_HOST;
         match e {
+            // Local: no cartão ao lado dos terminais, na mesma aba (dono,
+            // 2026-12-18). Remoto: o cartão só lê disco local, vai em aba.
+            PathEvent::Open(_) if local => {
+                let at = hit.line.map(|l| (l, hit.col.unwrap_or(1)));
+                self.open_file_card(path, at, window, cx);
+            }
             PathEvent::Open(_) => {
                 let at = hit.line.map(|l| (l, hit.col.unwrap_or(1)));
                 self.open_editor(path, at, Some(key.clone()), window, cx);

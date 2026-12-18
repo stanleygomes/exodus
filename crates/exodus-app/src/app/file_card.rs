@@ -23,35 +23,40 @@ pub(super) struct FileCard {
     pub(super) zoomed: bool,
     modified: bool,
     /// O arquivo pedido enquanto este perguntava se descarta a mudança.
-    next: Option<PathBuf>,
+    next: Option<(PathBuf, Option<(u32, u32)>)>,
     _sub: Subscription,
 }
 
 impl Root {
-    /// Abre `path` no cartão (o mesmo arquivo: só foca). Com mudança não
-    /// salva no atual, o editor pergunta e o novo abre depois.
+    /// Abre `path` no cartão (o mesmo arquivo: só foca), na linha e
+    /// coluna `at` se vier. Com mudança não salva no atual, o editor
+    /// pergunta e o novo abre depois.
     pub(super) fn open_file_card(
         &mut self,
         path: PathBuf,
+        at: Option<(u32, u32)>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         self.panel.side = Side::File;
         if let Some(card) = &mut self.panel.file_card {
             if card.path == path {
+                if let Some((l, c)) = at {
+                    card.view.update(cx, |v, cx| v.goto(l, c, window, cx));
+                }
                 let focus = card.view.focus_handle(cx);
                 window.focus(&focus, cx);
                 return cx.notify();
             }
             if card.modified {
-                card.next = Some(path);
+                card.next = Some((path, at));
                 card.view.update(cx, EditorTab::request_close);
                 return cx.notify();
             }
         }
         let mono = self.font.family.clone();
         let file = path.clone();
-        let view = cx.new(|cx| EditorTab::new(file, None, false, mono, window, cx));
+        let view = cx.new(|cx| EditorTab::new(file, at, false, mono, window, cx));
         let sub = cx.subscribe_in(&view, window, |r, _, e: &TabEvent, window, cx| {
             r.on_file_card_event(e, window, cx);
         });
@@ -79,7 +84,7 @@ impl Root {
                 let next = self.panel.file_card.take().and_then(|c| c.next);
                 self.mark_file(None, cx);
                 if let Some(next) = next {
-                    self.open_file_card(next, window, cx);
+                    self.open_file_card(next.0, next.1, window, cx);
                 }
             }
         }
