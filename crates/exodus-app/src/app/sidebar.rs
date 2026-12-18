@@ -311,6 +311,7 @@ impl Root {
     fn sidebar_footer(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let reopen = (self.closed > 0).then(|| {
             chrome::footer_button("reopen", chrome::icon::REOPEN)
+                .tooltip(super::history_tip::text(t!("action.tab_reopen")))
                 .on_press(cx.listener(|this, _, _, cx| this.reopen(cx)))
         });
         div()
@@ -324,12 +325,14 @@ impl Root {
             .child(self.settings_button(cx))
             .child(self.panel_footer_button(cx))
             .child(
-                chrome::footer_button("sort", chrome::icon::SORT).on_press(cx.listener(
-                    |this, _, _, cx| {
+                chrome::footer_button("sort", chrome::icon::SORT)
+                    .when(!self.menu, |d| {
+                        d.tooltip(super::history_tip::text(t!("sidebar.sort_tip")))
+                    })
+                    .on_press(cx.listener(|this, _, _, cx| {
                         this.menu = !this.menu;
                         cx.notify();
-                    },
-                )),
+                    })),
             )
             .child(self.awake_button(cx))
             .children(reopen)

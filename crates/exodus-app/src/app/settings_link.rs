@@ -250,6 +250,7 @@ impl Root {
         let problems = self.live.read(cx).store().problem_count();
         super::chrome::footer_button("settings", super::chrome::icon::GEAR)
             .relative()
+            .tooltip(super::history_tip::text(t!("action.settings")))
             .on_press(cx.listener(|this, _, window, cx| this.open_settings(window, cx)))
             .when(problems > 0, |d| {
                 d.child(

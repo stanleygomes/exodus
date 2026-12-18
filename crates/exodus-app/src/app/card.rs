@@ -48,12 +48,12 @@ impl Root {
 
     /// Recolhe/mostra a lateral (Ctrl+Shift+B).
     pub(super) fn sidebar_toggle(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        chrome::svg_button("sidebar-toggle", chrome::icon::SIDEBAR).on_press(cx.listener(
-            |this, _, _, cx| {
+        chrome::svg_button("sidebar-toggle", chrome::icon::SIDEBAR)
+            .tooltip(super::history_tip::text(t!("action.sidebar_toggle")))
+            .on_press(cx.listener(|this, _, _, cx| {
                 this.sidebar = !this.sidebar;
                 cx.notify();
-            },
-        ))
+            }))
     }
 
     /// O menu dos apps (Git · Arquivos · Notas), aceso com algum aberto.

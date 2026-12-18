@@ -685,10 +685,11 @@ section_font = "Fonte"
 size = "Tamanho"
 
 [sidebar]
+add_host = "Conectar um host"
 awake_off = "Manter o computador ligado enquanto o Exodus estiver aberto"
 awake_on = "Mantendo o computador ligado enquanto o Exodus estiver aberto"
-add_host = "Conectar um host"
 search = "Buscar"
+sort_tip = "Ordenar"
 
 [sidebar.sort]
 activity = "Atividade"
