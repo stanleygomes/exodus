@@ -104,8 +104,9 @@ pub(crate) mod icon {
     pub(crate) const SEARCH: &[u8] = ui!("search");
     /// Recolher/mostrar a lateral.
     pub(crate) const SIDEBAR: &[u8] = ui!("sidebar");
-    /// Abrir/fechar o painel direito (Git · Notas).
-    pub(crate) const PANEL: &[u8] = ui!("sidebar-right");
+    /// O menu dos apps (Git · Arquivos · Notas): uma grade, não uma
+    /// lateral (eles abrem como painéis).
+    pub(crate) const PANEL: &[u8] = ui!("apps");
     /// Nova aba.
     pub(crate) const PLUS: &[u8] = ui!("plus");
     /// Manter o computador acordado (xícara de café).
