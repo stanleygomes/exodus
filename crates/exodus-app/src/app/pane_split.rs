@@ -296,8 +296,12 @@ impl Root {
         cx.notify();
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(wait).await;
-            if let Err(e) = close_block(&control, &session, &block).await {
-                tracing::warn!(error = %e, "fechar o painel falhou");
+            match close_block(&control, &session, &block).await {
+                Ok(()) => {
+                    let _ =
+                        this.update(cx, |r, cx| r.show_undo(super::undo_toast::Closed::Pane, cx));
+                }
+                Err(e) => tracing::warn!(error = %e, "fechar o painel falhou"),
             }
             // O layout novo do Rex já tirou o painel; se o pedido falhou,
             // ele volta ao lugar.

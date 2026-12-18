@@ -75,7 +75,8 @@ Seguir o **espírito** (layout, ritmo, sobriedade), desenhado por nós: nada de 
     perguntam antes no mesmo diálogo da sessão),
     Ctrl+Alt+setas foca o vizinho (pela árvore, sem dar volta),
     Ctrl+Alt+Shift+setas move a divisória mais próxima 5% (como no tmux).
-    Ctrl+T e Ctrl+Shift+T abrem aba nova; quem precisar do Ctrl+T no shell
+    Ctrl+T abre aba nova e Ctrl+Shift+T reabre a última fechada (dono,
+    2026-12-18, como no navegador); quem precisar do Ctrl+T no shell
     desliga com `"ctrl+t" = "none"`.
   - **Arrastar o painel** pelo cabeçalho (com mais de um): solto na borda
     de outro painel, vai para aquele lado (`session.move_block`); no meio
@@ -305,7 +306,12 @@ Depois dele, o "N precisam de você".
 de 18 px, cada um com tooltip: configurações, apps (grade), `≡`
 (ordenação de sessões e abas) e o café (manter o computador ligado).
 O ↺ de reabrir aba fechada saiu (dono, 2026-12-18: ícone de refresh
-não diz "reabrir"); reabrir fica no atalho `tab.reopen`. A lupa saiu
+não diz "reabrir"); reabrir é `Ctrl+Shift+T` e o aviso de desfazer.
+
+**Aviso de desfazer** (dono, 2026-12-18): fechar aba, painel ou sessão
+mostra embaixo, no centro da coluna principal, "Aba fechada", o atalho
+de reabrir e a contagem dos ~60 s que o Rex guarda o que fechou (depois
+ele mata os processos), com "Reabrir" e `×`. Reabrir tira o aviso. A lupa saiu
 daqui (o campo do topo faz o papel). O "olho" do Rex fica fora da v1.
 
 ### Janela

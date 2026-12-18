@@ -6,7 +6,7 @@ use super::key::Key;
 /// Defaults as `(key text, action)`, in display order.
 const TABLE: [(&str, Action); 29] = [
     ("ctrl+t", Action::TabNew),
-    ("ctrl+shift+t", Action::TabNew),
+    ("ctrl+shift+t", Action::TabReopen),
     ("ctrl+shift+w", Action::PaneClose),
     ("ctrl+shift+d", Action::PaneSplitRight),
     ("ctrl+alt+shift+d", Action::PaneSplitDown),

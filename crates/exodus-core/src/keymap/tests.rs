@@ -18,7 +18,7 @@ fn overrides(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
 fn defaults_follow_the_plan() {
     let map = Keymap::defaults();
     assert!(map.issues().is_empty());
-    assert_eq!(map.lookup(&key("ctrl+shift+t")), Some(Action::TabNew));
+    assert_eq!(map.lookup(&key("ctrl+shift+t")), Some(Action::TabReopen));
     assert_eq!(
         map.lookup(&key("ctrl+shift+pagedown")),
         Some(Action::TabNext)
@@ -57,7 +57,7 @@ fn override_replaces_and_marks_customized() {
 
 #[test]
 fn same_as_default_is_not_customized() {
-    let map = Keymap::from_overrides(&overrides(&[("ctrl+shift+t", "tab.new")]));
+    let map = Keymap::from_overrides(&overrides(&[("ctrl+t", "tab.new")]));
     assert!(map.bindings().iter().all(|b| !b.customized));
 }
 
@@ -78,15 +78,12 @@ fn none_frees_a_default_key() {
 
 #[test]
 fn conflict_keeps_the_default_and_is_reported() {
-    let map = Keymap::from_overrides(&overrides(&[
-        ("ctrl+shift+t", "copy"),
-        ("Ctrl+Shift+T", "paste"),
-    ]));
-    assert_eq!(map.lookup(&key("ctrl+shift+t")), Some(Action::TabNew));
+    let map = Keymap::from_overrides(&overrides(&[("ctrl+t", "copy"), ("Ctrl+T", "paste")]));
+    assert_eq!(map.lookup(&key("ctrl+t")), Some(Action::TabNew));
     assert_eq!(
         map.issues(),
         [Issue::Conflict {
-            key: key("ctrl+shift+t"),
+            key: key("ctrl+t"),
             actions: vec![Action::Paste, Action::Copy]
         }]
     );

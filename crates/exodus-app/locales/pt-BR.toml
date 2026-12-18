@@ -97,7 +97,7 @@ working = "trabalhando há {time}"
 [card]
 exited = "saiu ({code})"
 no_connection = "sem conexão: {reason}"
-no_tabs = "nenhuma aba: Ctrl+Shift+T abre uma"
+no_tabs = "nenhuma aba: Ctrl+T abre uma"
 opening = "abrindo…"
 panel_tip = "Git, Arquivos e Notas"
 terminal_failed = "terminal não abriu: {error}"
@@ -729,6 +729,14 @@ copy = "Copiar caminho"
 open_editor = "Abrir no editor do Exodus"
 open_external = "Abrir no $EDITOR (aba nova)"
 open_folder = "Abrir a pasta"
+
+[undo]
+hint = "{key} reabre · {secs} s para desfazer"
+hint_no_key = "{secs} s para desfazer"
+pane = "Painel fechado"
+reopen = "Reabrir"
+session = "Sessão fechada"
+tab = "Aba fechada"
 
 [update]
 body = "O Exodus {version} está disponível."

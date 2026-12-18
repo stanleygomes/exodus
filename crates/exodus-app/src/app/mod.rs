@@ -54,6 +54,7 @@ pub mod theme;
 mod tour;
 mod tour_shots;
 pub(crate) mod traffic;
+mod undo_toast;
 mod update;
 mod welcome;
 
@@ -62,8 +63,7 @@ use exodus_core::keymap::Keymap;
 use gpui::{
     App, AppContext, Context, FocusHandle, InteractiveElement, IntoElement, ParentElement, Render,
     SharedString, Styled, Subscription, TaskExt, TitlebarOptions, Window,
-    WindowBackgroundAppearance, WindowDecorations, WindowOptions, div, prelude::FluentBuilder, px,
-    size,
+    WindowBackgroundAppearance, WindowDecorations, WindowOptions, prelude::FluentBuilder, px, size,
 };
 
 use crate::connection::Pick;
@@ -72,7 +72,7 @@ use crate::settings::window::SettingsWindow;
 use crate::terminal_view::font::TermFont;
 use crate::workspace::order::SortPrefs;
 use crate::workspace::{TabKey, Workspace};
-use theme::{UI_FONT, WINDOW_BG};
+use theme::UI_FONT;
 
 /// ID do host local no modelo.
 pub const LOCAL_HOST: &str = "local";
@@ -103,6 +103,8 @@ pub struct Root {
     initial: Option<String>,
     /// Já criou a sessão padrão (server vazio).
     created_default: bool,
+    /// O aviso de desfazer o último fechamento.
+    undo: Option<undo_toast::UndoToast>,
     /// A lateral em cache (só se refaz quando a raiz muda).
     side_pane: Option<gpui::Entity<pane::SidebarPane>>,
     _self_sub: Option<Subscription>,
@@ -190,6 +192,7 @@ impl Root {
             initial: pick.session.clone(),
             created_default: false,
             side_pane: None,
+            undo: None,
             _self_sub: None,
             window_active: true,
             activation_sub: None,
@@ -286,34 +289,7 @@ impl Render for Root {
         self.ensure_pane_views(window, cx);
         let (outer, inner, corner) = chrome::window_frame(window);
         self.corner = corner;
-        let main = div()
-            .flex_1()
-            .min_w_0()
-            .h_full()
-            .flex()
-            .flex_col()
-            .bg(theme::solid(WINDOW_BG))
-            .rounded_r(px(corner))
-            .when(!self.sidebar, |d| d.rounded_l(px(corner)))
-            // Lateral aberta: sem barra; os botões da janela ficam no topo
-            // da lateral e só uma faixa da margem arrasta a janela.
-            .map(|d| {
-                if self.sidebar {
-                    d.child(chrome::draggable(
-                        div().flex_none().h(px(theme::CARD_MARGIN)),
-                    ))
-                } else {
-                    d.child(self.main_titlebar(window, cx))
-                }
-            })
-            .child(
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    .flex()
-                    .flex_row()
-                    .child(self.card(cx)),
-            );
+        let main = self.main_column(corner, window, cx);
         let content = inner
             .id("root")
             .flex()

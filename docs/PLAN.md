@@ -361,7 +361,7 @@ arquivo de terceiros dentro dos pacotes.
 - [x] Atalhos: Linux não tem Command. Super é do GNOME (abre o overview, Super+H
       etc.) → **atalhos do app em Ctrl+Shift** (padrão de terminal Linux; Ctrl
       sozinho é do programa no terminal). Proposta v1:
-      Ctrl+T/Ctrl+Shift+T nova aba · Ctrl+Shift+W fecha o painel (o último
+      Ctrl+T nova aba · Ctrl+Shift+T reabre a fechada · Ctrl+Shift+W fecha o painel (o último
       fecha a aba) · Ctrl+Shift+D / Ctrl+Alt+Shift+D divide à direita/embaixo
       · Ctrl+Shift+Enter maximiza · Ctrl+Alt+setas foca · Ctrl+Alt+Shift+
       setas redimensiona (dono, 2026-12-14) · Ctrl+Shift+N nova sessão ·

@@ -10,7 +10,7 @@ const FILE: &str = r#"[
     { "key": "ctrl+r", "command": "workbench.action.togglePanel" },
     { "key": "ctrl+l", "command": "workbench.action.quickOpen", "when": "terminalFocus" },
     { "key": "ctrl+alt+s", "command": "workbench.action.files.save" },
-    { "key": "ctrl+shift+t", "command": "workbench.action.reopenClosedEditor" },
+    { "key": "ctrl+t", "command": "workbench.action.reopenClosedEditor" },
     { "key": "ctrl+k ctrl+s", "command": "workbench.action.files.saveAll" },
 ]"#;
 
@@ -68,7 +68,7 @@ fn todos_nao_liga_tecla_do_terminal() {
     assert_eq!(s.mark(List::Ready, l), Mark::On, "confirmada fica");
     s.set_all(List::Conflicts, true);
     let merged = s.merged(&BTreeMap::new());
-    assert_eq!(merged["ctrl+shift+t"], "tab.reopen");
+    assert_eq!(merged["ctrl+t"], "tab.reopen");
     assert_eq!(merged["ctrl+l"], "session.switch");
     assert!(!merged.contains_key("ctrl+r"));
 }

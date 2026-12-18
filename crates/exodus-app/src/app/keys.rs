@@ -136,7 +136,7 @@ mod tests {
     fn atalhos_padrao_da_casca() {
         let map = Keymap::defaults();
         let cases = [
-            ("ctrl-shift-t", Some(Action::TabNew)),
+            ("ctrl-shift-t", Some(Action::TabReopen)),
             ("ctrl-shift-w", Some(Action::PaneClose)),
             ("ctrl-t", Some(Action::TabNew)),
             ("ctrl-shift-d", Some(Action::PaneSplitRight)),
@@ -194,7 +194,7 @@ mod tests {
         assert_eq!(shell_key(&map, &down("alt-3", true), true), None);
         assert_eq!(
             shell_key(&map, &down("ctrl-shift-t", false), true),
-            Some(ShellKey::Run(Action::TabNew))
+            Some(ShellKey::Run(Action::TabReopen))
         );
     }
 

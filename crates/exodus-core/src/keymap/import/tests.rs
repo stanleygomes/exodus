@@ -36,7 +36,7 @@ const VSCODE: &str = r#"// Place your key bindings in this file to override the 
     { "key": "ctrl+alt+q", "command": "workbench.action.quickOpen",
       "when": "editorTextFocus" },
     // conflicts with Exodus defaults
-    { "key": "ctrl+shift+t", "command": "workbench.action.reopenClosedEditor" },
+    { "key": "ctrl+t", "command": "workbench.action.reopenClosedEditor" },
     { "key": "ctrl+shift+b", "command": "workbench.action.toggleSidebarVisibility" },
 ]
 "#;
@@ -118,7 +118,7 @@ fn detects_conflicts_with_current_bindings() {
     let plan = plan_of(VSCODE);
     assert_eq!(plan.conflicts.len(), 1, "{:#?}", plan.conflicts);
     let c = &plan.conflicts[0];
-    assert_eq!(c.key, key("ctrl+shift+t"));
+    assert_eq!(c.key, key("ctrl+t"));
     assert_eq!(c.action, Action::TabReopen);
     assert_eq!(c.current, Some(Action::TabNew));
     // Against the user's overrides too.
@@ -210,7 +210,7 @@ fn finds_only_existing_sources() {
 }
 
 const HAND: &str = "# my config\n[terminal]\nfont_size = 15 # big\nodd = 1\n\n\
-                    [keybindings]\n\"Ctrl+Shift+T\" = \"session.new\" # mine\n\
+                    [keybindings]\n\"Ctrl+T\" = \"session.new\" # mine\n\
                     \"alt+2\" = \"none\"\n";
 
 #[test]
@@ -222,7 +222,7 @@ fn applying_keeps_the_rest_of_the_file() {
     let mut config = Config::load(&paths).unwrap().config;
     let keymap = Keymap::from_overrides(&config.keybindings);
     let plan = plan(VSCODE, &keymap).unwrap();
-    let conflict = plan.conflicts.iter().find(|e| e.key == key("ctrl+shift+t"));
+    let conflict = plan.conflicts.iter().find(|e| e.key == key("ctrl+t"));
     assert_eq!(conflict.unwrap().current, Some(Action::SessionNew));
     let mut chosen: Vec<&Entry> = plan.ready.iter().filter(|e| !e.guarded).collect();
     chosen.extend(conflict);
@@ -232,8 +232,8 @@ fn applying_keeps_the_rest_of_the_file() {
         .unwrap();
     assert!(text.starts_with("# my config\n[terminal]\nfont_size = 15 # big\nodd = 1\n"));
     assert!(text.contains("\"alt+2\" = \"none\""), "{text}");
-    assert!(!text.contains("Ctrl+Shift+T"), "replaced spelling: {text}");
-    assert!(text.contains("\"ctrl+shift+t\" = \"tab.reopen\""), "{text}");
+    assert!(!text.contains("Ctrl+T"), "replaced spelling: {text}");
+    assert!(text.contains("\"ctrl+t\" = \"tab.reopen\""), "{text}");
     assert!(text.contains("\"ctrl+d\" = \"none\""), "{text}");
     assert!(!text.contains("ctrl+r"), "guarded entry left out: {text}");
     let map = Keymap::from_overrides(&Config::parse(&text).unwrap().config.keybindings);

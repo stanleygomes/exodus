@@ -330,7 +330,7 @@ mod tests {
         let close = rows.iter().find(|r| r.action == Action::PaneClose).unwrap();
         assert_eq!(close.group, Group::Panes);
         let reopen = rows.iter().find(|r| r.action == Action::TabReopen).unwrap();
-        assert_eq!(reopen.key, None, "sem tecla padrão, mas na lista");
+        assert_eq!(reopen.key.as_deref(), Some("Ctrl+Shift+T"));
         let groups: Vec<Group> = rows.iter().map(|r| r.group).collect();
         assert!(groups.contains(&Group::Window) && groups.contains(&Group::Terminal));
     }
@@ -346,8 +346,8 @@ mod tests {
         ]);
         let rows = rows(&km);
         let new: Vec<&Row> = rows.iter().filter(|r| r.action == Action::TabNew).collect();
-        assert_eq!(new.len(), 3, "os dois padrões continuam e a nova entra");
-        assert!(new[2].customized && new[2].key.as_deref() == Some("Ctrl+Shift+Y"));
+        assert_eq!(new.len(), 2, "o padrão continua e a nova entra");
+        assert!(new[1].customized && new[1].key.as_deref() == Some("Ctrl+Shift+Y"));
         let goto1 = rows
             .iter()
             .find(|r| r.action == Action::TabGoto(1))

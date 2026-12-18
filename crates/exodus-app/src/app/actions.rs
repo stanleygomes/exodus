@@ -11,6 +11,7 @@ use exodus_proto::{SessionId, shell_layout};
 use gpui::{Context, KeyDownEvent, Window};
 use serde_json::json;
 
+use super::undo_toast::Closed;
 use super::{Root, keys};
 use crate::connection::NEW_SESSION_LABEL;
 use crate::workspace::TabKey;
@@ -139,7 +140,7 @@ impl Root {
             return;
         };
         let fut = close_window(&control, &key.session, &key.window);
-        self.send_close(key, futures_box(fut), cx);
+        self.send_close(key, (Closed::Tab, futures_box(fut)), cx);
     }
 
     /// Fechar o último painel de `key` destrói a sessão (e `close_tab`
@@ -159,18 +160,19 @@ impl Root {
             return;
         };
         let fut = destroy_session(&control, &key.session);
-        self.send_close(key, futures_box(fut), cx);
+        self.send_close(key, (Closed::Session, futures_box(fut)), cx);
     }
 
-    /// Manda o fechamento (o "reabrir" fica no atalho).
-    fn send_close(&mut self, key: &TabKey, fut: BoxFut, cx: &mut Context<Self>) {
+    /// Manda o fechamento; aceito, mostra o aviso de desfazer.
+    fn send_close(&mut self, key: &TabKey, (what, fut): (Closed, BoxFut), cx: &mut Context<Self>) {
         if self.active.as_ref() == Some(key) {
             self.fallback = self.neighbor(key);
         }
-        cx.spawn(async move |_, _| {
-            if let Err(e) = fut.await {
-                tracing::warn!(error = %e, "fechar falhou");
+        cx.spawn(async move |this, cx| match fut.await {
+            Ok(()) => {
+                let _ = this.update(cx, |r, cx| r.show_undo(what, cx));
             }
+            Err(e) => tracing::warn!(error = %e, "fechar falhou"),
         })
         .detach();
     }
@@ -185,6 +187,7 @@ impl Root {
         let Some(control) = self.control(&host) else {
             return;
         };
+        self.hide_undo(cx);
         let fut = undo_close(&control);
         cx.spawn(async move |this, cx| match fut.await {
             Ok(Some((session, window))) => {

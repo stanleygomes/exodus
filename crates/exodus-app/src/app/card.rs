@@ -11,7 +11,7 @@ use gpui::{
 use super::chrome;
 use super::pane_card::PANE_RADIUS;
 use super::rows::Problem;
-use super::theme::{self, BORDER, CARD_BG, CARD_MARGIN, SELECTED, TEXT_DIM};
+use super::theme::{self, BORDER, CARD_BG, CARD_MARGIN, SELECTED, TEXT_DIM, WINDOW_BG};
 use super::{Root, TITLEBAR_H, TabKey};
 use crate::terminal_view::Status;
 use crate::workspace::TabKind;
@@ -78,6 +78,46 @@ impl Root {
             .on_press(cx.listener(|this, _, _, cx| {
                 this.toggle_apps_menu(super::dock::MenuAt::Footer, cx);
             }))
+    }
+
+    /// A coluna principal: a barra (ou a faixa que arrasta), os cartões
+    /// e o aviso de desfazer flutuando embaixo.
+    pub(super) fn main_column(
+        &self,
+        corner: f32,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        div()
+            .relative()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .flex()
+            .flex_col()
+            .bg(theme::solid(WINDOW_BG))
+            .rounded_r(px(corner))
+            .when(!self.sidebar, |d| d.rounded_l(px(corner)))
+            // Lateral aberta: sem barra; os botões da janela ficam no topo
+            // da lateral e só uma faixa da margem arrasta a janela.
+            .map(|d| {
+                if self.sidebar {
+                    d.child(chrome::draggable(
+                        div().flex_none().h(px(theme::CARD_MARGIN)),
+                    ))
+                } else {
+                    d.child(self.main_titlebar(window, cx))
+                }
+            })
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .flex()
+                    .flex_row()
+                    .child(self.card(cx)),
+            )
+            .children(self.undo_toast(cx))
     }
 
     /// `+`: nova aba na sessão atual.

@@ -31,7 +31,7 @@ const VSCODE: &str = r#"// keybindings.json de verdade tem comentário
 [
     { "key": "ctrl+alt+s", "command": "workbench.action.files.save" },
     { "key": "ctrl+r", "command": "workbench.action.togglePanel" },
-    { "key": "ctrl+shift+t", "command": "workbench.action.reopenClosedEditor" },
+    { "key": "ctrl+t", "command": "workbench.action.reopenClosedEditor" },
     { "key": "ctrl+k ctrl+c", "command": "editor.action.addCommentLine" },
 ]"#;
 
@@ -61,7 +61,7 @@ fn importar_grava_so_keybindings_e_protege_o_terminal() {
     let text = std::fs::read_to_string(paths.config_file()).unwrap();
     assert!(text.starts_with(HAND), "{text}");
     assert!(text.contains("\"ctrl+alt+s\" = \"editor.save\""), "{text}");
-    assert!(text.contains("\"ctrl+shift+t\" = \"tab.reopen\""), "{text}");
+    assert!(text.contains("\"ctrl+t\" = \"tab.reopen\""), "{text}");
     let key = |k: &str| Key::parse(k).unwrap();
     assert_eq!(store.keymap().lookup(&key("ctrl+r")), None);
     assert_eq!(
