@@ -108,6 +108,8 @@ pub(crate) mod icon {
     pub(crate) const PANEL: &[u8] = ui!("sidebar-right");
     /// Nova aba.
     pub(crate) const PLUS: &[u8] = ui!("plus");
+    /// Manter o computador acordado (xícara de café).
+    pub(crate) const AWAKE: &[u8] = ui!("awake");
     /// Ordenação.
     pub(crate) const SORT: &[u8] = ui!("sort");
     /// Fechar.

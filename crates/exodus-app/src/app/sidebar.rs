@@ -331,6 +331,7 @@ impl Root {
                     },
                 )),
             )
+            .child(self.awake_button(cx))
             .children(reopen)
     }
 }

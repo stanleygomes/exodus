@@ -685,6 +685,8 @@ section_font = "Fonte"
 size = "Tamanho"
 
 [sidebar]
+awake_off = "Manter o computador ligado enquanto o Exodus estiver aberto"
+awake_on = "Mantendo o computador ligado enquanto o Exodus estiver aberto"
 add_host = "Conectar um host"
 search = "Buscar"
 

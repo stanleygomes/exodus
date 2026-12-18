@@ -9,6 +9,7 @@ mod agent_resume;
 mod agent_titles;
 mod agents;
 mod attention;
+mod awake;
 mod badge;
 mod card;
 mod card_side;
