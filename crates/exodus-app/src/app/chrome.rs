@@ -119,8 +119,6 @@ pub(crate) mod icon {
     pub(crate) const CHECK: &[u8] = ui!("check");
     /// Aberto.
     pub(crate) const CHEVRON_DOWN: &[u8] = ui!("chevron-down");
-    /// Reabrir a aba fechada.
-    pub(crate) const REOPEN: &[u8] = ui!("reopen");
     /// Configurações.
     pub(crate) const GEAR: &[u8] = ui!("gear");
     /// Nota.

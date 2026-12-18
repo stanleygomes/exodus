@@ -302,9 +302,11 @@ texto, então é um botão: cursor de mãozinha, não o I (dono, 2026-12-14).
 Depois dele, o "N precisam de você".
 
 **Rodapé** (dono, 2026-12-14): tudo à esquerda, botões de 32 px com ícone
-de 18 px: configurações, painel, `≡` (ordenação de sessões e abas) e
-reabrir aba fechada (quando há). A lupa saiu daqui (o campo do topo
-faz o papel). O "olho" do Rex fica fora da v1.
+de 18 px, cada um com tooltip: configurações, apps (grade), `≡`
+(ordenação de sessões e abas) e o café (manter o computador ligado).
+O ↺ de reabrir aba fechada saiu (dono, 2026-12-18: ícone de refresh
+não diz "reabrir"); reabrir fica no atalho `tab.reopen`. A lupa saiu
+daqui (o campo do topo faz o papel). O "olho" do Rex fica fora da v1.
 
 ### Janela
 

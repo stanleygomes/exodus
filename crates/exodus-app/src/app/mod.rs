@@ -103,8 +103,6 @@ pub struct Root {
     initial: Option<String>,
     /// Já criou a sessão padrão (server vazio).
     created_default: bool,
-    /// Fechamentos que dá para desfazer nesta execução.
-    closed: usize,
     /// A lateral em cache (só se refaz quando a raiz muda).
     side_pane: Option<gpui::Entity<pane::SidebarPane>>,
     _self_sub: Option<Subscription>,
@@ -191,7 +189,6 @@ impl Root {
             fallback: None,
             initial: pick.session.clone(),
             created_default: false,
-            closed: 0,
             side_pane: None,
             _self_sub: None,
             window_active: true,

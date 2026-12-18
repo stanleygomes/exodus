@@ -162,19 +162,15 @@ impl Root {
         self.send_close(key, futures_box(fut), cx);
     }
 
-    /// Manda o fechamento; só conta para o "reabrir" se o server aceitou.
+    /// Manda o fechamento (o "reabrir" fica no atalho).
     fn send_close(&mut self, key: &TabKey, fut: BoxFut, cx: &mut Context<Self>) {
         if self.active.as_ref() == Some(key) {
             self.fallback = self.neighbor(key);
         }
-        cx.spawn(async move |this, cx| match fut.await {
-            Ok(()) => {
-                let _ = this.update(cx, |r, cx| {
-                    r.closed += 1;
-                    cx.notify();
-                });
+        cx.spawn(async move |_, _| {
+            if let Err(e) = fut.await {
+                tracing::warn!(error = %e, "fechar falhou");
             }
-            Err(e) => tracing::warn!(error = %e, "fechar falhou"),
         })
         .detach();
     }
@@ -193,7 +189,6 @@ impl Root {
         cx.spawn(async move |this, cx| match fut.await {
             Ok(Some((session, window))) => {
                 let _ = this.update(cx, |r, cx| {
-                    r.closed = r.closed.saturating_sub(1);
                     r.expect_tab(
                         TabKey {
                             host,

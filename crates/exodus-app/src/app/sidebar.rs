@@ -309,11 +309,6 @@ impl Root {
     }
 
     fn sidebar_footer(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let reopen = (self.closed > 0).then(|| {
-            chrome::footer_button("reopen", chrome::icon::REOPEN)
-                .tooltip(super::history_tip::text(t!("action.tab_reopen")))
-                .on_press(cx.listener(|this, _, _, cx| this.reopen(cx)))
-        });
         div()
             .h(px(44.0))
             .flex_none()
@@ -335,7 +330,6 @@ impl Root {
                     })),
             )
             .child(self.awake_button(cx))
-            .children(reopen)
     }
 }
 

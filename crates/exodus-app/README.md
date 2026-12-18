@@ -149,7 +149,7 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
 - **Atalhos:** `exodus-core::keymap` (com `[keybindings]` do config) num
   `capture_key_down` da raiz, antes do terminal: nova aba, fechar
   (desfazível: `undoable` + `client.undo_close`), reabrir (sem tecla
-  padrão no keymap; botão ↺ no rodapé), nova sessão, próxima/anterior,
+  padrão no keymap), nova sessão, próxima/anterior,
   Alt+1..9 (vai ao programa se ele está na tela alternativa), busca
   (Ctrl+K), lateral (Ctrl+Shift+B). Repetição de tecla segurada é
   engolida (segurar Ctrl+Shift+W não fecha em cascata). Configurações
