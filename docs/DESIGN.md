@@ -286,9 +286,9 @@ nossos (traço de 1,5 px, grade de 16), nunca glifo de fonte.
 - `•••` animado = **agente trabalhando** (só os pontos, como no Rex; o
   tempo fica na dica) (`program_status` = `working`; ver seção Agentes).
 - Ícone empilhado (cartões atrás) = a aba tem mais de um painel (ver
-  "Multiplexador"). Cartões do mesmo tamanho,
-  mais escuros, deslocados 3 px para cima e para a direita (a borda só de
-  cima, de 4 px, lia como um risco solto acima do ícone).
+  "Multiplexador"). Até dois cartões atrás, mais escuros, cada um 14%
+  menor, centrados e subindo 3 px reto (dono, 2026-12-18, como a pilha
+  do app do Claude): menores, a beira de cima mostra os cantos inteiros.
 - Ponto azul no ícone = bell/aviso não visto.
 
 ### Topo e rodapé da lateral

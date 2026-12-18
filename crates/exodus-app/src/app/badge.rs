@@ -2,8 +2,8 @@
 //! da marca com acabamento de ícone de app do macOS (gradiente vertical
 //! sutil, mais claro em cima, e borda de 1 px mais clara), como o `>_` do
 //! Rex. Aba com splits ganha o ícone empilhado: o painel focado na
-//! frente e, atrás (deslocados para cima e para a direita), cartões com
-//! os outros painéis.
+//! frente e, atrás (menores e subindo reto), cartões com os outros
+//! painéis.
 
 use exodus_core::detect::Detection;
 use gpui::{
@@ -22,8 +22,10 @@ const SIDE: f32 = 22.0;
 const PROMPT_GREEN: u32 = 0x4ADE80;
 /// Quantos cartões atrás, no máximo.
 const MAX_BEHIND: usize = 2;
-/// Deslocamento de cada cartão de trás (para cima e para a direita).
+/// Quanto cada cartão de trás sobe acima do da frente.
 const STACK_STEP: f32 = 3.0;
+/// Quanto cada cartão de trás encolhe, em fração do lado.
+const STACK_SHRINK: f32 = 0.14;
 /// Lado do ponto de aviso (bell), com o anel de 2 px.
 const DOT: f32 = 10.0;
 
@@ -175,28 +177,29 @@ pub(super) fn tab_badge_with(tab: &Tab, side: f32, mono: bool) -> AnyElement {
         return badge(&tab.detection, tab.unseen, side, mono);
     }
     let n = tab.panes.len().min(MAX_BEHIND);
-    // De trás para a frente: cada cartão do mesmo tamanho, deslocado para
-    // cima e para a direita. Só para cima, a borda de 4 px que sobrava
-    // era mais fina que o canto arredondado e virava um risco solto.
-    // A pilha toda fica centrada na caixa de um ícone (dono, 2026-12-16:
-    // com três painéis ela subia 6 px e encostava no texto): o da frente
-    // desce e vai para a esquerda metade do deslocamento total.
+    let w = width_of(side.round());
+    // De trás para a frente, como a pilha do app do Claude (dono,
+    // 2026-12-18): cada cartão de trás um pouco menor, centrado e subindo
+    // reto, então a beira de cima mostra os cantos arredondados inteiros.
+    // A pilha toda fica centrada na caixa de um ícone (dono, 2026-12-16):
+    // o da frente desce metade da subida total.
     let half = STACK_STEP * n as f32 / 2.0;
     let cards = (0..n).rev().map(|i| {
-        let step = STACK_STEP * (i + 1) as f32;
+        let level = (i + 1) as f32;
+        let small = (side * (1.0 - STACK_SHRINK * level)).round();
         div()
             .absolute()
-            .top(px(half - step))
-            .left(px(step - half))
-            .child(behind(&tab.panes[i].detection, side, mono))
+            .top(px(half - STACK_STEP * level))
+            .left(px((w - width_of(small)) / 2.0))
+            .child(behind(&tab.panes[i].detection, small, mono))
     });
     div()
         .relative()
         .flex_none()
-        .w(px(width_of(side.round())))
+        .w(px(w))
         .h(px(side.round()))
         .children(cards)
-        .child(div().absolute().top(px(half)).left(px(-half)).child(badge(
+        .child(div().absolute().top(px(half)).left_0().child(badge(
             &tab.detection,
             tab.unseen,
             side,
