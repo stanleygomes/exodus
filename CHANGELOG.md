@@ -1,5 +1,20 @@
 # Changelog
 
+## v1.0.2 — 2026-12-18
+
+### Novidades
+- feat(terminal): Ctrl+clique em arquivo abre no cartão da mesma aba ([a5f3f5a](https://github.com/stanleygomes/exodus/commit/a5f3f5a41a3320ad3f6667effbcc1de27d5cfd25))
+- feat(tabs): Ctrl+Shift+T reabre e aviso de desfazer com contagem ([0696609](https://github.com/stanleygomes/exodus/commit/0696609ca1c6a7859840d215a712fa70021b9181))
+- feat(sidebar): tooltip em todos os botões da lateral ([39ee8a5](https://github.com/stanleygomes/exodus/commit/39ee8a5c6957d089a9daf087aea2af67dc680828))
+
+### Correções
+- fix(panes): devolve o teclado ao painel que sobra ao fechar outro ([baedf99](https://github.com/stanleygomes/exodus/commit/baedf992e40c18d9e981999e93056a422901a6a3))
+
+### Outros
+- style(sidebar): pilha de painéis com cartões menores subindo reto ([2240944](https://github.com/stanleygomes/exodus/commit/22409442c21c9746207f2c27a748c8eb3467a0cb))
+- refactor(sidebar): remove o botão de reabrir aba do rodapé ([495aa75](https://github.com/stanleygomes/exodus/commit/495aa75df397e5ea3329d01000f335a8372329b2))
+- style(sidebar): ícone de grade no botão dos apps ([230a4b3](https://github.com/stanleygomes/exodus/commit/230a4b3fbafdf4fde454e4014517c2f98946c73a))
+
 ## v1.0.1 — 2026-12-18
 
 ### Novidades
