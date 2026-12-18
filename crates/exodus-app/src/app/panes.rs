@@ -95,13 +95,18 @@ impl Root {
     /// O Rex mudou o painel focado da aba na tela: o teclado vai junto,
     /// se estava num painel dela (não rouba de busca, diálogo, editor).
     fn follow_focus(&mut self, focused: PaneKey, window: &mut Window, cx: &mut Context<Self>) {
-        if self.panes.followed.as_ref() == Some(&focused) {
+        // Teclado em lugar nenhum (o painel focado acabou de fechar e a
+        // vista dele sumiu): volta ao painel focado, mesmo já seguido;
+        // sem isso, os atalhos param até um clique.
+        let lost = window.focused(cx).is_none();
+        if self.panes.followed.as_ref() == Some(&focused) && !lost {
             return;
         }
-        let was_here = self
-            .views
-            .iter()
-            .any(|(k, v)| k.tab == focused.tab && v.focus_handle(cx).is_focused(window));
+        let was_here = lost
+            || self
+                .views
+                .iter()
+                .any(|(k, v)| k.tab == focused.tab && v.focus_handle(cx).is_focused(window));
         let first = self
             .panes
             .followed
