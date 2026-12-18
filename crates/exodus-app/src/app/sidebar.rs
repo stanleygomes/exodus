@@ -72,9 +72,14 @@ impl Root {
                         ),
                 ),
         );
-        let hosts: Vec<AnyElement> = (0..self.ws.hosts.len())
-            .map(|i| self.host_block(i, cx))
-            .collect();
+        // O pulso do rodapé troca a árvore pela lista de agentes.
+        let hosts: Vec<AnyElement> = if self.agent_view {
+            self.agent_rows(cx)
+        } else {
+            (0..self.ws.hosts.len())
+                .map(|i| self.host_block(i, cx))
+                .collect()
+        };
         div()
             .w(px(SIDEBAR_W))
             .flex_none()
@@ -87,7 +92,8 @@ impl Root {
             .child(top)
             .child(self.sidebar_search(cx))
             .children(self.update_card(cx))
-            .children(self.waiting_banner(cx))
+            // No modo agentes o grupo "precisa de você" já diz isso.
+            .children(self.waiting_banner(cx).filter(|_| !self.agent_view))
             .child(
                 div()
                     .id("sidebar-list")
@@ -329,6 +335,7 @@ impl Root {
                         cx.notify();
                     })),
             )
+            .child(self.agents_button(cx))
             .child(self.awake_button(cx))
     }
 }

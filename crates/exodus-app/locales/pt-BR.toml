@@ -691,6 +691,14 @@ awake_on = "Mantendo o computador ligado enquanto o Exodus estiver aberto"
 search = "Buscar"
 sort_tip = "Ordenar"
 
+[sidebar.agents]
+done = "Concluído"
+empty = "Nenhum agente aberto"
+off = "Agentes"
+on = "Voltar às sessões"
+waiting = "Precisa de você"
+working = "Trabalhando"
+
 [sidebar.sort]
 activity = "Atividade"
 manual = "Manual"

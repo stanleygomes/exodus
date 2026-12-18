@@ -109,6 +109,8 @@ pub(crate) mod icon {
     pub(crate) const PANEL: &[u8] = ui!("apps");
     /// Nova aba.
     pub(crate) const PLUS: &[u8] = ui!("plus");
+    /// A lista de agentes na lateral (linha de pulso).
+    pub(crate) const PULSE: &[u8] = ui!("pulse");
     /// Manter o computador acordado (xícara de café).
     pub(crate) const AWAKE: &[u8] = ui!("awake");
     /// Ordenação.

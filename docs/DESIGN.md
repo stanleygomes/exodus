@@ -304,9 +304,20 @@ Depois dele, o "N precisam de você".
 
 **Rodapé** (dono, 2026-12-14): tudo à esquerda, botões de 32 px com ícone
 de 18 px, cada um com tooltip: configurações, apps (grade), `≡`
-(ordenação de sessões e abas) e o café (manter o computador ligado).
-O ↺ de reabrir aba fechada saiu (dono, 2026-12-18: ícone de refresh
+(ordenação de sessões e abas), o pulso (agentes) e o café (manter o
+computador ligado). O ↺ de reabrir aba fechada saiu (dono, 2026-12-18: ícone de refresh
 não diz "reabrir"); reabrir é `Ctrl+Shift+T` e o aviso de desfazer.
+
+**Modo agentes** (dono, 2026-12-18, como a lista do app do Rex no
+celular; nada de painel novo): o pulso do rodapé troca a árvore da
+lateral pela lista de todos os agentes de todos os hosts, em "Precisa de
+você" (`blocked` ou erro), "Trabalhando" e "Concluído" (terminou ou
+parado), o mais recente primeiro. A linha: ícone (ponto azul se terminou
+e não foi visto), nome da aba ou a pergunta de quem espera, a marca de
+estado, a sessão (e o host, com mais de um) e "há 4 min". Clicar leva à
+aba; o pulso de novo volta às sessões. O "N precisam de você" some
+nesse modo (o grupo já diz). Só agentes de abas abertas: o Rex não
+guarda o estado de terminal fechado.
 
 **Aviso de desfazer** (dono, 2026-12-18): fechar aba, painel ou sessão
 mostra embaixo, no centro da coluna principal, "Aba fechada", o atalho

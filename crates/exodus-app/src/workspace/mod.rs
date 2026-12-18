@@ -16,6 +16,7 @@
 //! - [`agents`]: estado dos agentes (`exodus_core::agents`), atenção,
 //!   notificações e histórico.
 
+pub mod agent_list;
 mod agent_titles;
 pub mod agents;
 mod apply;

@@ -5,6 +5,7 @@
 //! desenho (`chrome`, `sidebar`, `rows`, `card`, `search`, `menu`).
 
 mod actions;
+mod agent_list;
 mod agent_resume;
 mod agent_titles;
 mod agents;
@@ -119,6 +120,8 @@ pub struct Root {
     /// Confirmação de fechar a sessão aberta.
     confirm: Option<confirm::Confirm>,
     menu: bool,
+    /// A lateral mostra a lista de agentes em vez das sessões.
+    agent_view: bool,
     /// Títulos de conversa do Antigravity (vigia e último conjunto).
     agent_titles: agent_titles::AgentTitles,
     resume: agent_resume::AgentResume,
@@ -170,7 +173,6 @@ impl Root {
         live: gpui::Entity<LiveConfig>,
         cx: &mut Context<Self>,
     ) -> Self {
-        let Boot { bench, .. } = boot;
         let config = live.read(cx).config().clone();
         let mut ws = Workspace::new();
         ws.add_host(LOCAL_HOST, &local_label(&config));
@@ -201,14 +203,15 @@ impl Root {
             renaming: None,
             confirm: None,
             menu: false,
+            agent_view: false,
             panes: panes::Panes::default(),
             agent_titles: agent_titles::AgentTitles::default(),
             resume: agent_resume::AgentResume::default(),
             focus: cx.focus_handle(),
             window_title: SharedString::default(),
             view_error: None,
-            welcome: welcome::Welcome::load(bench.is_some(), cx),
-            bench,
+            welcome: welcome::Welcome::load(boot.bench.is_some(), cx),
+            bench: boot.bench,
             toured: std::env::var("EXODUS_TOUR")
                 .map_or(true, |v| !matches!(v.as_str(), "1" | "panel" | "shots")),
             agent: agents::AgentShell::default(),
