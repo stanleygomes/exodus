@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.0.1 — 2026-12-18
+
+### Novidades
+- feat(power): botão na lateral para manter o computador ligado ([6376b6f](https://github.com/stanleygomes/exodus/commit/6376b6f3bd5ebcafc4bbbd660ce4663f48476872))
+
 ## v1.0.0 — 2026-12-17
 
 ### Breaking changes
