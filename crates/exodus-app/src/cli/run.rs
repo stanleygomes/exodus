@@ -14,9 +14,9 @@ use super::Flow;
 use crate::git_panel::history::{from_now, local_time, now};
 
 /// Uma falha: código de saída e mensagem para a stderr.
-struct Fail(u8, String);
+pub(super) struct Fail(pub(super) u8, pub(super) String);
 
-type Done = Result<String, Fail>;
+pub(super) type Done = Result<String, Fail>;
 
 impl From<ClientError> for Fail {
     fn from(e: ClientError) -> Self {
@@ -60,6 +60,7 @@ pub fn run(cli: Cli) -> Flow {
         } => format(&input, lang.as_deref(), minify),
         Command::Jwt(input) => jwt(&input, json),
         Command::Peek(input) => peek(&input, json),
+        Command::Notes(cmd) => super::notes::run(&cmd, json),
         Command::Show {
             input,
             name,
@@ -94,7 +95,7 @@ fn finish(done: Done) -> Flow {
 }
 
 /// O texto de uma ferramenta e a extensão do arquivo, se veio de um.
-fn read(input: &Input) -> Result<(String, Option<String>), Fail> {
+pub(super) fn read(input: &Input) -> Result<(String, Option<String>), Fail> {
     let io = |e: std::io::Error| Fail(1, t!("cli.io", error = e));
     match input {
         Input::Text(t) => Ok((t.clone(), None)),
@@ -177,7 +178,7 @@ fn url_params(v: &Value) -> String {
     out
 }
 
-fn pretty(v: &Value) -> String {
+pub(super) fn pretty(v: &Value) -> String {
     serde_json::to_string_pretty(v).unwrap_or_default()
 }
 

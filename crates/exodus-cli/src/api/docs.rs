@@ -182,6 +182,16 @@ pub const METHODS: &[Method] = &[
               URL. Returns a list of {kind, …}.",
         params: &[],
     },
+    Method {
+        name: "notes",
+        runs: Runs::Local,
+        usage: "exodus notes [list | search <words> | show <id> | new <title> [-|file] \
+                | append <id> <text|->]",
+        doc: "The Exodus notes (Markdown files): list and search return [{id, title, \
+              modified, preview}], show prints the text, new returns {id}, append adds a \
+              line at the end. An open Exodus picks up the change.",
+        params: &[],
+    },
 ];
 
 /// Um método pelo nome.

@@ -3,6 +3,7 @@
 //! com gente (textos do catálogo) ou com máquina (`--json`). Sem
 //! subcomando, abre a janela.
 
+mod notes;
 mod render;
 mod run;
 

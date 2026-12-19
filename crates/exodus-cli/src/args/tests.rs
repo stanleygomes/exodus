@@ -154,3 +154,38 @@ fn tabs_agents_focus_e_events() {
     ));
     assert!(matches!(parse(&["tabs", "x"]), Err(ArgsError::Usage(_))));
 }
+
+#[test]
+fn notas() {
+    use crate::notes::NotesCmd;
+    let notes = |v: &[&str]| -> NotesCmd {
+        match cmd(&[&["notes"], v].concat()) {
+            Command::Notes(n) => n,
+            other => panic!("não é notes: {other:?}"),
+        }
+    };
+    assert_eq!(notes(&[]), NotesCmd::List);
+    assert_eq!(
+        notes(&["search", "deploy", "prod"]),
+        NotesCmd::Search("deploy prod".into())
+    );
+    assert_eq!(notes(&["show", "Deploy"]), NotesCmd::Show("Deploy".into()));
+    let new = NotesCmd::New {
+        title: "Ideias".into(),
+        body: Some(Input::Stdin),
+    };
+    assert_eq!(notes(&["new", "Ideias", "-"]), new);
+    let append = NotesCmd::Append {
+        id: "Ideias".into(),
+        text: Input::Text("mais uma".into()),
+    };
+    assert_eq!(notes(&["append", "Ideias", "mais", "uma"]), append);
+    assert!(matches!(
+        parse(&["notes", "show"]),
+        Err(ArgsError::Usage(_))
+    ));
+    assert!(matches!(
+        parse(&["notes", "nada"]),
+        Err(ArgsError::Usage(_))
+    ));
+}

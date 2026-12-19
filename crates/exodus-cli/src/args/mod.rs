@@ -62,6 +62,8 @@ pub enum Command {
         /// `--format`: formatar antes (linguagem pelo nome ou pelo texto).
         format: bool,
     },
+    /// `notes …`: as notas, sem janela.
+    Notes(crate::notes::NotesCmd),
     /// Um pedido ao app aberto.
     App(AppCall),
 }
@@ -146,12 +148,63 @@ fn subcommand(sub: &str, args: Vec<String>) -> Result<Command, ArgsError> {
         "agents" if n == 0 => Command::App(AppCall::Agents),
         "events" if n == 0 => Command::App(AppCall::Events),
         "focus" => app::focus(args)?,
+        "notes" => Command::Notes(notes(args)?),
         "api" | "call" | "jwt" | "peek" | "diff" | "status" | "open" | "notify" | "tabs"
         | "sessions" | "agents" | "events" => {
             return Err(ArgsError::Usage(usage(sub)));
         }
         other => return Err(ArgsError::UnknownCommand(other.to_owned())),
     })
+}
+
+/// `notes [list | search <palavras> | show <id> | new <título> [-|arquivo]
+/// | append <id> <texto…|->]`.
+fn notes(args: Vec<String>) -> Result<crate::notes::NotesCmd, ArgsError> {
+    use crate::notes::NotesCmd;
+    let bad = || ArgsError::Usage(usage("notes"));
+    let rest = args.get(1..).unwrap_or_default();
+    let words = || rest.join(" ");
+    let one = || match rest {
+        [x] => Ok(x.clone()),
+        _ => Err(bad()),
+    };
+    Ok(match args.first().map(String::as_str) {
+        None | Some("list") if rest.is_empty() => NotesCmd::List,
+        Some("search") if !rest.is_empty() => NotesCmd::Search(words()),
+        Some("show") => NotesCmd::Show(one()?),
+        Some("new") => match rest {
+            [title] => NotesCmd::New {
+                title: title.clone(),
+                body: None,
+            },
+            [title, src] => NotesCmd::New {
+                title: title.clone(),
+                body: Some(body_input(src)?),
+            },
+            _ => return Err(bad()),
+        },
+        Some("append") => match rest {
+            [id, src] if src == "-" => NotesCmd::Append {
+                id: id.clone(),
+                text: Input::Stdin,
+            },
+            [id, text @ ..] if !text.is_empty() => NotesCmd::Append {
+                id: id.clone(),
+                text: Input::Text(text.join(" ")),
+            },
+            _ => return Err(bad()),
+        },
+        _ => return Err(bad()),
+    })
+}
+
+/// O corpo de uma nota nova: `-` (entrada padrão) ou um arquivo.
+fn body_input(src: &str) -> Result<Input, ArgsError> {
+    if src == "-" {
+        Ok(Input::Stdin)
+    } else {
+        Ok(Input::File(file_arg(src)?))
+    }
 }
 
 /// `--endpoint`/`-e` e `--session`/`-s`, com valor separado ou `=`.
