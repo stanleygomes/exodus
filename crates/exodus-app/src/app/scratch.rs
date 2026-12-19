@@ -76,11 +76,7 @@ fn time_note(line: &str, times: &[(&str, i64)], now: i64) -> Option<String> {
     let (_, secs) = times
         .iter()
         .find(|(k, _)| line.starts_with(&format!("    \"{k}\": ")))?; // no-i18n: chave JSON
-    let date = jiff::Timestamp::from_second(*secs)
-        .ok()?
-        .to_zoned(jiff::tz::TimeZone::system())
-        .strftime("%Y-%m-%d %H:%M") // no-i18n: formato de data
-        .to_string();
+    let date = crate::git_panel::history::local_time(*secs)?;
     Some(format!(
         "{date} · {}",
         crate::git_panel::history::from_now(*secs, now)

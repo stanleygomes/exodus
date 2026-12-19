@@ -40,6 +40,10 @@ the way the book of Exodus is the departure into freedom.
 - **Decode JWT.** Select a token in a terminal, right-click › Decode JWT:
   header and claims open next to the terminals, with `exp`, `iat` and `nbf`
   as dates ("expires in 2 h"). Read only; the signature is not checked.
+- **Read what the output shows.** Right-click a selection and the menu offers
+  only what fits: Base64 and `%XX` URLs decoded, URL parameters listed, a UUID's
+  version and creation time, a Unix timestamp as a date. Short results show in
+  the menu itself (click copies); JSON opens formatted next to the terminals.
 - English and Brazilian Portuguese, light and dark themes, rebindable shortcuts.
 
 ## Requirements

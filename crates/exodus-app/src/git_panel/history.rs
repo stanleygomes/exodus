@@ -116,6 +116,15 @@ fn span(secs: i64) -> Option<String> {
     })
 }
 
+/// Data e hora locais de um instante Unix: `2026-12-19 07:34`.
+#[must_use]
+pub fn local_time(secs: i64) -> Option<String> {
+    let zoned = jiff::Timestamp::from_second(secs)
+        .ok()?
+        .to_zoned(jiff::tz::TimeZone::system());
+    Some(zoned.strftime("%Y-%m-%d %H:%M").to_string()) // no-i18n: formato de data
+}
+
 /// Agora em segundos Unix.
 #[must_use]
 pub fn now() -> i64 {

@@ -772,11 +772,20 @@ open_external = "Abrir no $EDITOR (aba nova)"
 open_folder = "Abrir a pasta"
 
 [terminal.selection]
+base64 = "Base64 → {text}"
 copy = "Copiar"
 decode_jwt = "Decodificar JWT"
 format_json = "Abrir JSON formatado"
 format_xml = "Abrir XML formatado"
+timestamp = "{date} · {when}"
 title = "Seleção"
+url = "URL → {text}"
+uuid = "UUID v{version}"
+uuid_time = "UUID v{version} · {date} · {when}"
+
+[terminal.selection.query]
+one = "Ver parâmetro da URL ({count})"
+other = "Ver parâmetros da URL ({count})"
 
 [undo]
 hint = "{key} reabre · {secs} s para desfazer"

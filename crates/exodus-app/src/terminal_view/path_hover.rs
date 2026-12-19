@@ -50,9 +50,12 @@ pub struct OpenFileCard(pub bool);
 
 impl gpui::Global for OpenFileCard {}
 
-/// Uma linha do menu: avisa a casca, abre o link ou copia.
+/// Uma linha do menu: `(id, rótulo, ação)`.
+pub(super) type Entry = (&'static str, SharedString, Act);
+
+/// O que uma linha do menu faz: avisa a casca, abre o link ou copia.
 #[derive(Clone)]
-enum Act {
+pub(super) enum Act {
     Emit(PathEvent),
     Browse(String),
     Copy(String),
@@ -130,7 +133,7 @@ impl TerminalView {
         let Some(text) = self.term.selection_text().ok().flatten() else {
             return false;
         };
-        if selection_entries(&text).len() < 2 {
+        if super::selection_menu::entries(&text).len() < 2 {
             return false;
         }
         self.paths.menu = Some((e.position, MenuFor::Selection(text)));
@@ -141,7 +144,7 @@ impl TerminalView {
     /// O menu do caminho ou do link, se aberto.
     pub(super) fn path_menu(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let (at, hit) = self.paths.menu.clone()?;
-        let item = |id: &'static str, label: &'static str, act: Act| {
+        let item = |id: &'static str, label: SharedString, act: Act| {
             div()
                 .id(id)
                 .px(px(10.0))
@@ -149,6 +152,7 @@ impl TerminalView {
                 .rounded(px(6.0))
                 .hover(|s| s.bg(theme::color(HOVER)))
                 .cursor_pointer()
+                .truncate()
                 .child(label)
                 .on_mouse_down(
                     MouseButton::Left,
@@ -174,7 +178,7 @@ impl TerminalView {
             .collect();
         let panel = div()
             .id("path-menu")
-            .w(px(260.0))
+            .w(px(320.0))
             .p(px(6.0))
             .rounded(px(10.0))
             .bg(theme::with_alpha(FLOAT_TINT, 0.97))
@@ -201,101 +205,62 @@ impl TerminalView {
 }
 
 /// O título do menu e as linhas: `(id, rótulo, ação)`.
-fn entries(menu: MenuFor, card: bool) -> (SharedString, Vec<(&'static str, &'static str, Act)>) {
+fn entries(menu: MenuFor, card: bool) -> (SharedString, Vec<Entry>) {
     let hit = match menu {
         MenuFor::Hit(hit) => hit,
         MenuFor::Selection(text) => {
             return (
                 t!("terminal.selection.title").into(),
-                selection_entries(&text),
+                super::selection_menu::entries(&text),
             );
         }
     };
     match hit {
         Hit::Path(h) => (h.path.clone().into(), path_entries(h, card)),
-        Hit::Url(h) => (
-            h.url.clone().into(),
-            vec![
-                (
-                    "link-open",
-                    t!("terminal.link.open_browser"),
-                    Act::Browse(h.url.clone()),
-                ),
-                ("link-copy", t!("terminal.link.copy"), Act::Copy(h.url)),
-            ],
-        ),
+        Hit::Url(h) => {
+            let mut lines = vec![(
+                "link-open",
+                t!("terminal.link.open_browser").into(),
+                Act::Browse(h.url.clone()),
+            )];
+            // Escapes e parâmetros do link, como na seleção.
+            lines.extend(super::selection_menu::url_entries(&h.url));
+            let copy = t!("terminal.link.copy").into();
+            lines.push(("link-copy", copy, Act::Copy(h.url.clone())));
+            (h.url.into(), lines)
+        }
     }
-}
-
-/// A linguagem da seleção, se for JSON ou XML que formata sem erro (YAML
-/// não: quase todo texto é YAML válido).
-fn formattable(text: &str) -> Option<(exodus_core::format::Lang, &'static str)> {
-    use exodus_core::format::{Lang, json, pretty};
-    let t = text.trim();
-    let (lang, label) = if json::looks_like(t) {
-        (Lang::Json, t!("terminal.selection.format_json"))
-    } else if t.starts_with('<') && t.ends_with('>') {
-        (Lang::Xml, t!("terminal.selection.format_xml"))
-    } else {
-        return None;
-    };
-    pretty(lang, t).is_ok().then_some((lang, label))
-}
-
-/// As linhas do menu da seleção: as ferramentas que a entendem e copiar.
-fn selection_entries(text: &str) -> Vec<(&'static str, &'static str, Act)> {
-    let mut out = Vec::new();
-    if let Some((lang, label)) = formattable(text) {
-        out.push((
-            "sel-format",
-            label,
-            Act::Emit(PathEvent::Format(lang, text.to_owned())),
-        ));
-    }
-    if exodus_core::format::jwt::decode(text).is_ok() {
-        out.push((
-            "sel-jwt",
-            t!("terminal.selection.decode_jwt"),
-            Act::Emit(PathEvent::DecodeJwt(text.to_owned())),
-        ));
-    }
-    out.push((
-        "sel-copy",
-        t!("terminal.selection.copy"),
-        Act::Copy(text.to_owned()),
-    ));
-    out
 }
 
 /// As linhas do menu de um caminho; `card`: há arquivo aberto no cartão
 /// para comparar.
-fn path_entries(h: PathHit, card: bool) -> Vec<(&'static str, &'static str, Act)> {
+fn path_entries(h: PathHit, card: bool) -> Vec<Entry> {
     let compare = card.then(|| {
         (
             "path-compare",
-            t!("terminal.path.compare"),
+            t!("terminal.path.compare").into(),
             Act::Emit(PathEvent::Compare(h.clone())),
         )
     });
     let mut out = vec![
         (
             "path-open",
-            t!("terminal.path.open_editor"),
+            t!("terminal.path.open_editor").into(),
             Act::Emit(PathEvent::Open(h.clone())),
         ),
         (
             "path-ext",
-            t!("terminal.path.open_external"),
+            t!("terminal.path.open_external").into(),
             Act::Emit(PathEvent::External(h.clone())),
         ),
         (
             "path-dir",
-            t!("terminal.path.open_folder"),
+            t!("terminal.path.open_folder").into(),
             Act::Emit(PathEvent::Folder(h.clone())),
         ),
         (
             "path-copy",
-            t!("terminal.path.copy"),
+            t!("terminal.path.copy").into(),
             Act::Emit(PathEvent::Copy(h)),
         ),
     ];

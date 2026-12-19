@@ -1,5 +1,4 @@
 //! Um terminal na tela: estado (`Term` + conexão), desenho e entrada.
-//!
 //! O `Term` é `!Send`: vive aqui, na thread da UI. A rede chega por canais
 //! do `exodus-proto` (tarefas em `link.rs`); a tela só redesenha quando o
 //! terminal mudou (`cx.notify`), então parado não gasta CPU.
@@ -33,6 +32,7 @@ pub mod resize;
 mod retry;
 pub mod runs;
 pub mod selection;
+mod selection_menu;
 
 use exodus_proto::{Control, DataEvent, KeyInput};
 use exodus_term::Term;

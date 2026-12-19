@@ -772,11 +772,20 @@ open_external = "Open in $EDITOR (new tab)"
 open_folder = "Open Folder"
 
 [terminal.selection]
+base64 = "Base64 → {text}"
 copy = "Copy"
 decode_jwt = "Decode JWT"
 format_json = "Open Formatted JSON"
 format_xml = "Open Formatted XML"
+timestamp = "{date} · {when}"
 title = "Selection"
+url = "URL → {text}"
+uuid = "UUID v{version}"
+uuid_time = "UUID v{version} · {date} · {when}"
+
+[terminal.selection.query]
+one = "View URL parameter ({count})"
+other = "View URL parameters ({count})"
 
 [undo]
 hint = "{key} reopens it · {secs} s left to undo"
