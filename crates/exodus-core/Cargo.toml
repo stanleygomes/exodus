@@ -9,6 +9,9 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+malva = "0.16"
+markup_fmt = "0.28"
+pretty_yaml = "0.6"
 notify = "9"
 rusqlite = { version = "0.44", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }

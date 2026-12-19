@@ -1,10 +1,13 @@
 //! Text formatters for the editor and the terminal selection (owner,
 //! 2026-12-19: the "format" of the Solomon dev tools, inside the flow).
-//! Each one reindents without rebuilding values, so numbers, escapes and
-//! key order come out exactly as they went in.
+//! JSON is ours and keeps numbers, escapes and key order exactly as
+//! written; the other languages reuse well-tested formatters ([`Lang`]).
 
 pub mod json;
 pub mod jwt;
+mod lang;
+
+pub use lang::{Lang, minify, pretty};
 
 /// Where and why a text could not be formatted. `line` and `col` count
 /// from 1; `col` counts characters, not bytes.
@@ -40,6 +43,10 @@ pub enum ErrorKind {
     /// Nesting deeper than the limit.
     #[error("nesting too deep")]
     TooDeep,
+    /// A syntax error as the formatter of the language reports it
+    /// (English, from the library).
+    #[error("{0}")]
+    Syntax(String),
 }
 
 impl FormatError {
