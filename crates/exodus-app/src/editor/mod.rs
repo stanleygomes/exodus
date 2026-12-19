@@ -17,6 +17,7 @@ mod diff_rows;
 pub mod file;
 mod find_bar;
 mod find_bar_view;
+mod format;
 mod header;
 pub mod keys;
 pub mod lang;

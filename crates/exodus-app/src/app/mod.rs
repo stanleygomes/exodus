@@ -42,6 +42,7 @@ mod path_open;
 mod quit;
 mod requests;
 mod rows;
+mod scratch;
 mod search;
 mod search_field;
 mod session_close;

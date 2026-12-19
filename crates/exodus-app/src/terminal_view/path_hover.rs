@@ -17,7 +17,7 @@ use super::hit::{Hit, Spans};
 use crate::app::theme::{self, FLOAT_BORDER, FLOAT_TINT, HOVER, TEXT};
 use crate::editor::path_link::PathHit;
 
-/// O que fazer com o caminho clicado.
+/// O que fazer com o caminho clicado (ou com o texto selecionado).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PathEvent {
     /// Abrir no editor do Exodus.
@@ -30,6 +30,15 @@ pub enum PathEvent {
     Copy(PathHit),
     /// Comparar com o arquivo aberto no cartão ao lado dos terminais.
     Compare(PathHit),
+    /// Abrir o JSON selecionado, formatado, no cartão (já validado).
+    FormatJson(String),
+}
+
+/// Sobre o que é o menu: um caminho ou link, ou o texto selecionado.
+#[derive(Debug, Clone)]
+enum MenuFor {
+    Hit(Hit),
+    Selection(String),
 }
 
 /// Há um arquivo aberto no cartão ao lado dos terminais (a casca liga e
@@ -56,7 +65,7 @@ pub(super) struct PathHover {
     pub underline: Spans,
     /// Ctrl em cima de algo clicável: cursor de mãozinha.
     pointer: bool,
-    menu: Option<(Point<Pixels>, Hit)>,
+    menu: Option<(Point<Pixels>, MenuFor)>,
 }
 
 impl TerminalView {
@@ -108,7 +117,21 @@ impl TerminalView {
         let Some((_, hit)) = self.path_at(e.position) else {
             return false;
         };
-        self.paths.menu = Some((e.position, hit));
+        self.paths.menu = Some((e.position, MenuFor::Hit(hit)));
+        cx.notify();
+        true
+    }
+
+    /// Clique direito com texto selecionado que alguma ferramenta entende
+    /// (JSON): abre o menu da seleção. `true` = tratou.
+    pub(super) fn selection_menu_at(&mut self, e: &MouseDownEvent, cx: &mut Context<Self>) -> bool {
+        let Some(text) = self.term.selection_text().ok().flatten() else {
+            return false;
+        };
+        if selection_entries(&text).len() < 2 {
+            return false;
+        }
+        self.paths.menu = Some((e.position, MenuFor::Selection(text)));
         cx.notify();
         true
     }
@@ -176,7 +199,16 @@ impl TerminalView {
 }
 
 /// O título do menu e as linhas: `(id, rótulo, ação)`.
-fn entries(hit: Hit, card: bool) -> (SharedString, Vec<(&'static str, &'static str, Act)>) {
+fn entries(menu: MenuFor, card: bool) -> (SharedString, Vec<(&'static str, &'static str, Act)>) {
+    let hit = match menu {
+        MenuFor::Hit(hit) => hit,
+        MenuFor::Selection(text) => {
+            return (
+                t!("terminal.selection.title").into(),
+                selection_entries(&text),
+            );
+        }
+    };
     match hit {
         Hit::Path(h) => (h.path.clone().into(), path_entries(h, card)),
         Hit::Url(h) => (
@@ -191,6 +223,26 @@ fn entries(hit: Hit, card: bool) -> (SharedString, Vec<(&'static str, &'static s
             ],
         ),
     }
+}
+
+/// As linhas do menu da seleção: as ferramentas que a entendem e copiar.
+fn selection_entries(text: &str) -> Vec<(&'static str, &'static str, Act)> {
+    let mut out = Vec::new();
+    let json = exodus_core::format::json::looks_like(text)
+        && exodus_core::format::json::pretty(text, exodus_core::format::Indent::Spaces(2)).is_ok();
+    if json {
+        out.push((
+            "sel-json",
+            t!("terminal.selection.format_json"),
+            Act::Emit(PathEvent::FormatJson(text.to_owned())),
+        ));
+    }
+    out.push((
+        "sel-copy",
+        t!("terminal.selection.copy"),
+        Act::Copy(text.to_owned()),
+    ));
+    out
 }
 
 /// As linhas do menu de um caminho; `card`: há arquivo aberto no cartão

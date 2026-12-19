@@ -171,8 +171,8 @@ impl TerminalView {
         {
             self.last_motion = Some(at);
             self.send_mouse("press", e.button, at, &e.modifiers, cx);
-        } else if e.button == MouseButton::Right {
-            self.path_menu_at(e, cx);
+        } else if e.button == MouseButton::Right && !self.path_menu_at(e, cx) {
+            self.selection_menu_at(e, cx);
         }
     }
 

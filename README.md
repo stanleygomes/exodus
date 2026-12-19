@@ -32,6 +32,10 @@ the way the book of Exodus is the departure into freedom.
 - **Compare files and text.** `exodus diff old new` from any terminal,
   right-click a path › Compare with Open File, or compare the open file with
   the clipboard. The diff opens next to the terminals.
+- **Format JSON.** Select JSON in a terminal, right-click › Open Formatted
+  JSON. In the editor, Format (Ctrl+Shift+I) pretty-prints it, Shift+click
+  minifies; numbers and key order stay exactly as written, errors point to
+  the line and column.
 - English and Brazilian Portuguese, light and dark themes, rebindable shortcuts.
 
 ## Requirements

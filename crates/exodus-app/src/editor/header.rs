@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use gpui::{
     AnyElement, Context, IntoElement, ParentElement, SharedString, StatefulInteractiveElement,
-    Styled, Window, div, px,
+    Styled, Window, div, prelude::FluentBuilder, px,
 };
 
 use super::compare::CompareWith;
@@ -21,7 +21,6 @@ impl EditorTab {
     pub(super) fn header(&self, status: String, cx: &mut Context<Self>) -> AnyElement {
         let dot = if self.modified { "● " } else { "" };
         let ready = matches!(self.body, Body::Ready(_));
-        let wrap = self.editor().is_some_and(|e| e.read(cx).wraps());
         let mut row = div()
             .flex()
             .items_center()
@@ -42,24 +41,18 @@ impl EditorTab {
                         crate::path_text::shorten_local(&self.path.to_string_lossy(), 2)
                     ))),
             )
-            .child(div().text_color(ui_color(TEXT_DIM)).child(status));
+            .child(
+                // Encolhe antes dos botões (o cartão é estreito).
+                div()
+                    .min_w_0()
+                    .flex_shrink_1()
+                    .truncate()
+                    .text_color(ui_color(TEXT_DIM))
+                    .child(status),
+            );
         if ready {
             row = row
-                .child(
-                    button(
-                        "ed-wrap",
-                        if wrap {
-                            t!("editor.wrap_on")
-                        } else {
-                            t!("editor.wrap")
-                        },
-                    )
-                    .on_press(cx.listener(|t, _, _, cx| {
-                        if let Some(ed) = t.editor() {
-                            ed.update(cx, |e, cx| e.set_wrap(!e.wraps(), cx));
-                        }
-                    })),
-                )
+                .child(self.wrap_button(cx))
                 .child(
                     button("ed-diff", t!("editor.view_changes"))
                         .on_press(cx.listener(|t, _, w, cx| t.toggle_diff(w, cx))),
@@ -71,12 +64,37 @@ impl EditorTab {
                         )))
                         .on_press(cx.listener(|t, _, w, cx| t.compare_clipboard(w, cx))),
                 )
+                .when(self.can_format(), |d| d.child(self.format_button(cx)))
                 .child(
                     button("ed-save", t!("editor.save"))
                         .on_press(cx.listener(|t, _, w, cx| t.save(false, w, cx))),
                 );
         }
         row.into_any_element()
+    }
+
+    /// Liga e desliga a quebra de linha.
+    fn wrap_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let wrap = self.editor().is_some_and(|e| e.read(cx).wraps());
+        let label = if wrap {
+            t!("editor.wrap_on")
+        } else {
+            t!("editor.wrap")
+        };
+        button("ed-wrap", label).on_press(cx.listener(|t, _, _, cx| {
+            if let Some(ed) = t.editor() {
+                ed.update(cx, |e, cx| e.set_wrap(!e.wraps(), cx));
+            }
+        }))
+    }
+
+    /// "Formatar" (Shift+clique compacta).
+    fn format_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        button("ed-format", t!("editor.format.button"))
+            .tooltip(crate::app::history_tip::text(t!("editor.format.tip")))
+            .on_press(cx.listener(|t, e: &gpui::ClickEvent, w, cx| {
+                t.format_doc(e.modifiers().shift, w, cx);
+            }))
     }
 
     /// Compara o texto do editor com o que está na área de transferência.

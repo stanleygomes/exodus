@@ -29,6 +29,7 @@ impl Root {
             | PathEvent::Folder(h)
             | PathEvent::Compare(h) => h,
             PathEvent::Copy(h) => return self.copy_hit(key, h, cx),
+            PathEvent::FormatJson(text) => return self.open_formatted_json(text, window, cx),
         };
         let Some(path) = self.resolve_hit(key, hit) else {
             return;
@@ -42,7 +43,7 @@ impl Root {
             }
             PathEvent::Compare(_) => self.compare_in_card(path, window, cx),
             PathEvent::Folder(_) => open_folder(&path, cx),
-            PathEvent::Copy(_) => {}
+            PathEvent::Copy(_) | PathEvent::FormatJson(_) => {}
         }
     }
 

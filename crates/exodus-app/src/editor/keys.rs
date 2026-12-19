@@ -35,7 +35,7 @@ pub fn resolve(keymap: &Keymap, key: Key) -> Option<EditorKey> {
 fn to_key(e: EditorAction, extend: bool) -> EditorKey {
     use EditorAction as E;
     let cmd = match e {
-        E::Save | E::Find | E::Replace | E::GotoLine => return EditorKey::Tab(e),
+        E::Save | E::Find | E::Replace | E::GotoLine | E::Format => return EditorKey::Tab(e),
         E::Undo => Command::Undo,
         E::Redo => Command::Redo,
         E::SelectNext => Command::SelectNext,

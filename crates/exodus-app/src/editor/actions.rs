@@ -67,6 +67,7 @@ impl EditorTab {
             EditorAction::Find => self.open_find(false, window, cx),
             EditorAction::Replace => self.open_find(true, window, cx),
             EditorAction::GotoLine => self.open_goto(window, cx),
+            EditorAction::Format => self.format_doc(false, window, cx),
             _ => {}
         }
     }

@@ -40,6 +40,7 @@ copy_line_up = "Duplicate lines above"
 doc_end = "End of file"
 doc_start = "Start of file"
 find = "Find in file"
+format = "Format document (JSON)"
 goto_line = "Go to line"
 line_end = "End of line"
 line_start = "Start of line"
@@ -224,6 +225,11 @@ nothing = "none"
 replace = "Replace"
 replace_with = "Replace with"
 
+[editor.format]
+button = "Format"
+tip = "Format the JSON (Ctrl+Shift+I) · Shift+click minifies"
+unsupported = "Formatting works for JSON files for now."
+
 [error]
 gone = "the session or terminal no longer exists"
 io = "{path}: {detail}"
@@ -248,6 +254,15 @@ syntax = "Invalid TOML: {detail}"
 table_list = "expected a list of tables"
 unknown_field = "{path}: unknown field"
 watch = "file watcher: {detail}"
+
+[error.format]
+at = "{what} (line {line}, column {col})"
+end = "the text ends too early"
+number = "invalid number"
+string = "invalid string"
+too_deep = "nested too deep"
+trailing = "text after the end"
+unexpected = "unexpected '{char}'"
 
 [error.import]
 format = "not a keybindings.json: {detail}"
@@ -748,6 +763,11 @@ copy = "Copy Path"
 open_editor = "Open in Exodus Editor"
 open_external = "Open in $EDITOR (new tab)"
 open_folder = "Open Folder"
+
+[terminal.selection]
+copy = "Copy"
+format_json = "Open Formatted JSON"
+title = "Selection"
 
 [undo]
 hint = "{key} reopens it · {secs} s left to undo"

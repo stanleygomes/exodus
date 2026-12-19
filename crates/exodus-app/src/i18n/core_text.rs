@@ -3,6 +3,7 @@
 //! English, for logs), and these functions put them in the UI language.
 
 use exodus_core::config::{ConfigError, Invalid, Warning, WarningKind};
+use exodus_core::format::{ErrorKind, FormatError};
 use exodus_core::keymap::import::ImportError;
 use exodus_core::notes::NoteError;
 
@@ -71,4 +72,18 @@ pub fn import_error(e: &ImportError) -> String {
         ImportError::Format(d) => t!("error.import.format", detail = d),
         ImportError::NotAList => t!("error.import.not_a_list").to_owned(),
     }
+}
+
+/// Why a text could not be formatted, with line and column.
+#[must_use]
+pub fn format_error(e: &FormatError) -> String {
+    let what = match &e.kind {
+        ErrorKind::Unexpected(c) => t!("error.format.unexpected", char = c),
+        ErrorKind::UnexpectedEnd => t!("error.format.end").to_owned(),
+        ErrorKind::BadString => t!("error.format.string").to_owned(),
+        ErrorKind::BadNumber => t!("error.format.number").to_owned(),
+        ErrorKind::TrailingText => t!("error.format.trailing").to_owned(),
+        ErrorKind::TooDeep => t!("error.format.too_deep").to_owned(),
+    };
+    t!("error.format.at", what = what, line = e.line, col = e.col)
 }

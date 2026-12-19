@@ -36,6 +36,8 @@ pub enum EditorAction {
     Outdent,
     /// `editor.toggle_wrap`
     ToggleWrap,
+    /// `editor.format`: pretty-print the document (JSON); Shift minifies.
+    Format,
     /// `editor.doc_start`
     DocStart,
     /// `editor.doc_end`
@@ -56,7 +58,7 @@ pub enum EditorAction {
 
 use EditorAction as E;
 
-const TABLE: [(EditorAction, &str, &str); 22] = [
+const TABLE: [(EditorAction, &str, &str); 23] = [
     (E::Save, "editor.save", "Save the file"),
     (E::Undo, "editor.undo", "Undo"),
     (E::Redo, "editor.redo", "Redo"),
@@ -91,6 +93,7 @@ const TABLE: [(EditorAction, &str, &str); 22] = [
         "editor.toggle_wrap",
         "Turn line wrapping on or off",
     ),
+    (E::Format, "editor.format", "Format the document (JSON)"),
     (
         E::DocStart,
         "editor.doc_start",
@@ -110,7 +113,7 @@ const TABLE: [(EditorAction, &str, &str); 22] = [
 ];
 
 /// Default keys, VS Code style.
-pub(super) const DEFAULTS: [(&str, EditorAction); 23] = [
+pub(super) const DEFAULTS: [(&str, EditorAction); 24] = [
     ("ctrl+s", E::Save),
     ("ctrl+z", E::Undo),
     ("ctrl+y", E::Redo),
@@ -126,6 +129,7 @@ pub(super) const DEFAULTS: [(&str, EditorAction); 23] = [
     ("shift+alt+down", E::CopyLineDown),
     ("shift+tab", E::Outdent),
     ("alt+z", E::ToggleWrap),
+    ("ctrl+shift+i", E::Format),
     ("ctrl+home", E::DocStart),
     ("ctrl+end", E::DocEnd),
     ("ctrl+left", E::WordLeft),
@@ -138,7 +142,7 @@ pub(super) const DEFAULTS: [(&str, EditorAction); 23] = [
 
 impl EditorAction {
     /// Every editor action, in display order.
-    pub const ALL: [EditorAction; 22] = [
+    pub const ALL: [EditorAction; 23] = [
         E::Save,
         E::Undo,
         E::Redo,
@@ -153,6 +157,7 @@ impl EditorAction {
         E::CopyLineDown,
         E::Outdent,
         E::ToggleWrap,
+        E::Format,
         E::DocStart,
         E::DocEnd,
         E::WordLeft,

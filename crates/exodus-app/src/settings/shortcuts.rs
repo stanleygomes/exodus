@@ -162,6 +162,7 @@ fn editor_label(action: EditorAction) -> &'static str {
         E::CopyLineDown => t!("action.editor.copy_line_down"),
         E::Outdent => t!("action.editor.outdent"),
         E::ToggleWrap => t!("action.editor.toggle_wrap"),
+        E::Format => t!("action.editor.format"),
         E::DocStart => t!("action.editor.doc_start"),
         E::DocEnd => t!("action.editor.doc_end"),
         E::WordLeft => t!("action.editor.word_left"),
