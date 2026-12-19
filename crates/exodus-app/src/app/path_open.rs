@@ -24,36 +24,52 @@ impl Root {
         cx: &mut Context<Self>,
     ) {
         let hit = match e {
-            PathEvent::Open(h) | PathEvent::External(h) | PathEvent::Folder(h) => h,
-            PathEvent::Copy(h) => {
-                // O caminho completo, se resolve; senão como está escrito.
-                let full = self.resolve_hit(key, h);
-                let text =
-                    full.map_or_else(|| h.path.clone(), |p| p.to_string_lossy().into_owned());
-                cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
-                return;
-            }
+            PathEvent::Open(h)
+            | PathEvent::External(h)
+            | PathEvent::Folder(h)
+            | PathEvent::Compare(h) => h,
+            PathEvent::Copy(h) => return self.copy_hit(key, h, cx),
         };
         let Some(path) = self.resolve_hit(key, hit) else {
             return;
         };
         let local = key.host == LOCAL_HOST;
         match e {
-            // Local: no cartão ao lado dos terminais, na mesma aba (dono,
-            // 2026-12-18). Remoto: o cartão só lê disco local, vai em aba.
-            PathEvent::Open(_) if local => {
-                let at = hit.line.map(|l| (l, hit.col.unwrap_or(1)));
-                self.open_file_card(path, at, window, cx);
-            }
-            PathEvent::Open(_) => {
-                let at = hit.line.map(|l| (l, hit.col.unwrap_or(1)));
-                self.open_editor(path, at, Some(key.clone()), window, cx);
-            }
+            PathEvent::Open(_) => self.open_path_hit(key, path, hit, window, cx),
             PathEvent::External(_) => self.open_external(key, &path, hit, cx),
-            PathEvent::Folder(_) if local => open_folder(&path, cx),
-            PathEvent::Folder(_) => tracing::info!("abrir pasta de host remoto: sem suporte"),
+            PathEvent::Compare(_) | PathEvent::Folder(_) if !local => {
+                tracing::info!("comparar ou abrir pasta de host remoto: sem suporte");
+            }
+            PathEvent::Compare(_) => self.compare_in_card(path, window, cx),
+            PathEvent::Folder(_) => open_folder(&path, cx),
             PathEvent::Copy(_) => {}
         }
+    }
+
+    /// Abrir no editor. Local: no cartão ao lado dos terminais, na mesma
+    /// aba (dono, 2026-12-18). Remoto: o cartão só lê disco local, vai em
+    /// aba.
+    fn open_path_hit(
+        &mut self,
+        key: &TabKey,
+        path: PathBuf,
+        hit: &PathHit,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let at = hit.line.map(|l| (l, hit.col.unwrap_or(1)));
+        if key.host == LOCAL_HOST {
+            self.open_file_card(path, at, window, cx);
+        } else {
+            self.open_editor(path, at, Some(key.clone()), window, cx);
+        }
+    }
+
+    /// Copia o caminho completo, se resolve; senão como está escrito.
+    fn copy_hit(&self, key: &TabKey, h: &PathHit, cx: &mut Context<Self>) {
+        let full = self.resolve_hit(key, h);
+        let text = full.map_or_else(|| h.path.clone(), |p| p.to_string_lossy().into_owned());
+        cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
     }
 
     /// O caminho absoluto (no host local, só se existir). Sem a pasta da

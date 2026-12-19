@@ -13,6 +13,7 @@ use gpui::{AppContext, Context, Entity, Focusable, IntoElement, Subscription, Wi
 use super::Root;
 use super::diff_card::{Shown, Side};
 use crate::editor::tab::{EditorTab, TabEvent};
+use crate::terminal_view::path_hover::OpenFileCard;
 use crate::workspace::TabKey;
 
 /// O arquivo no cartão.
@@ -155,7 +156,26 @@ impl Root {
     }
 
     /// Marca na aba Arquivos o arquivo aberto no cartão.
+    /// Compara o arquivo do cartão com `other` (o diff abre no cartão).
+    pub(super) fn compare_in_card(
+        &mut self,
+        other: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(card) = &self.panel.file_card else {
+            return;
+        };
+        self.panel.side = Side::File;
+        let with = crate::editor::compare::CompareWith::File(other);
+        card.view
+            .update(cx, |v, cx| v.compare_with(with, window, cx));
+        cx.notify();
+    }
+
     fn mark_file(&self, path: Option<PathBuf>, cx: &mut Context<Self>) {
+        // O menu do caminho no terminal oferece comparar com este.
+        cx.set_global(OpenFileCard(path.is_some()));
         let files = self
             .panel
             .view

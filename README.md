@@ -23,6 +23,9 @@ live sessions you see on the Mac and iPhone.
 - **Notes.** Markdown notes listed like Apple Notes, each opening in its own tab.
 - **Built-in editor** for quick edits, plus search across tabs, sessions and
   notes (Ctrl+K).
+- **Compare files and text.** `exodus diff old new` from any terminal,
+  right-click a path › Compare with Open File, or compare the open file with
+  the clipboard. The diff opens next to the terminals.
 - English and Brazilian Portuguese, light and dark themes, rebindable shortcuts.
 
 ## Requirements

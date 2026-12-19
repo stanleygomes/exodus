@@ -1,5 +1,9 @@
 //! Linha de comando: `exodus [--endpoint <endereço>] [--session <id|rótulo>]`
-//! ou `exodus --version` (instaladores comparam com a última release).
+//! ou `exodus --version` (instaladores comparam com a última release) ou
+//! `exodus diff <antigo> <novo>` (abre o diff no Exodus aberto; ver
+//! [`crate::ipc`]).
+
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
 use exodus_proto::Endpoint;
@@ -13,6 +17,8 @@ pub struct Args {
     pub session: Option<String>,
     /// `--version`: só imprime a versão e sai (sem abrir a janela).
     pub version: bool,
+    /// `diff <antigo> <novo>`: os dois arquivos, em caminho absoluto.
+    pub diff: Option<(PathBuf, PathBuf)>,
 }
 
 /// Ajuda curta (no idioma do sistema: a CLI roda antes do config).
@@ -28,8 +34,16 @@ impl Args {
             endpoint: None,
             session: None,
             version: false,
+            diff: None,
         };
-        let mut it = args.into_iter();
+        let mut it = args.into_iter().peekable();
+        if it.peek().is_some_and(|a| a == "diff") {
+            it.next();
+            let (Some(old), Some(new)) = (it.next(), it.next()) else {
+                bail!("{}", t!("cli.diff_usage"));
+            };
+            out.diff = Some((file_arg(&old)?, file_arg(&new)?));
+        }
         while let Some(arg) = it.next() {
             let (flag, inline) = match arg.split_once('=') {
                 Some((f, v)) => (f.to_owned(), Some(v.to_owned())),
@@ -60,6 +74,15 @@ impl Args {
             Some(addr) => parse_endpoint(addr),
         }
     }
+}
+
+/// Um arquivo do `diff`: precisa existir; vira caminho absoluto.
+fn file_arg(arg: &str) -> Result<PathBuf> {
+    let path = std::path::absolute(Path::new(arg))?;
+    if !path.is_file() {
+        bail!("{}", t!("cli.not_a_file", path = arg));
+    }
+    Ok(path)
 }
 
 /// `unix:///abs/rex.sock` ou um caminho absoluto puro.
@@ -111,6 +134,19 @@ mod tests {
         assert!(parse(&["--nada"]).is_err());
         assert!(parse(&["--session"]).is_err());
         assert!(parse_endpoint("unix:rex.sock").is_err());
+    }
+
+    #[test]
+    fn diff_pede_dois_arquivos_que_existem() {
+        let dir = std::env::temp_dir();
+        let a = dir.join(format!("exodus-cli-a-{}", std::process::id()));
+        std::fs::write(&a, "x").unwrap();
+        let s = a.to_string_lossy().into_owned();
+        let got = parse(&["diff", &s, &s]).unwrap().diff.unwrap();
+        assert_eq!(got, (a.clone(), a.clone()));
+        assert!(parse(&["diff", &s]).is_err());
+        assert!(parse(&["diff", &s, "/nao/existe"]).is_err());
+        let _ = std::fs::remove_file(a);
     }
 
     #[test]

@@ -22,6 +22,8 @@ pub enum DiffSource {
     Commit(String),
     /// Um stash (só leitura).
     Stash(usize),
+    /// O arquivo do editor contra outro arquivo ou texto (só leitura).
+    Compare(crate::editor::compare::CompareWith),
 }
 
 impl DiffSource {

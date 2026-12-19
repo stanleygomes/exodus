@@ -48,6 +48,7 @@ pub fn file_diff(
             .into_iter()
             .find(|f| f.path() == path)),
         DiffSource::Stash(i) => Ok(repo.stash_diff(*i)?.into_iter().find(|f| f.path() == path)),
+        DiffSource::Compare(_) => Ok(None),
     }
 }
 

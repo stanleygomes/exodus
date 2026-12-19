@@ -40,6 +40,7 @@ mod panel;
 mod panes;
 mod path_open;
 mod quit;
+mod requests;
 mod rows;
 mod search;
 mod search_field;
@@ -349,6 +350,7 @@ pub fn open_window(endpoint: exodus_proto::Endpoint, pick: Pick, font: TermFont,
             r.link_settings(window, cx);
             r.guard_close(window, cx);
             r.watch_bounds(window, cx);
+            r.serve_requests(window, cx);
         });
         let focus = root.read(cx).focus.clone();
         window.focus(&focus, cx);

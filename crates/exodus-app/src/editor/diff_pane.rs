@@ -14,7 +14,7 @@ use gpui::{
     ScrollEvent, SharedString, Styled, UniformListScrollHandle, Window, div, px, uniform_list,
 };
 
-use super::changes::{self, Changes};
+use super::compare::{self, CompareWith, Loaded};
 use super::style;
 use super::tab::{EditorTab, Notice};
 use crate::app::theme::color as ui_color;
@@ -30,7 +30,8 @@ pub(super) const ROW_H: f32 = 20.0;
 /// O diff aberto na aba.
 pub struct DiffPane {
     pub(super) doc: DiffDoc,
-    repo: Repo,
+    /// O repositório (só no diff do git).
+    repo: Option<Repo>,
     pub(super) old_spans: Vec<Vec<Span>>,
     pub(super) new_spans: Vec<Vec<Span>>,
     scroll: UniformListScrollHandle,
@@ -39,9 +40,6 @@ pub struct DiffPane {
     /// Há staged e não staged: o cabeçalho deixa trocar.
     both: bool,
 }
-
-/// O que a tarefa de fundo devolve.
-type Loaded = Option<(Changes, Vec<Vec<Span>>, Vec<Vec<Span>>)>;
 
 impl EditorTab {
     /// Abre (ou fecha) o diff do arquivo, lido numa tarefa de fundo.
@@ -77,6 +75,12 @@ impl EditorTab {
         self.load_diff(want, false, window, cx);
     }
 
+    /// Compara o texto do editor com outro arquivo ou texto (o diff abre
+    /// no lugar do editor, como o "Ver mudanças").
+    pub fn compare_with(&mut self, with: CompareWith, window: &mut Window, cx: &mut Context<Self>) {
+        self.load_diff(DiffSource::Compare(with), true, window, cx);
+    }
+
     fn load_diff(
         &mut self,
         want: DiffSource,
@@ -86,55 +90,56 @@ impl EditorTab {
     ) {
         let path = self.path.clone();
         let (lang, theme) = (self.lang, style::syntax_theme(cx));
-        let task = cx.background_spawn(async move {
-            let ch = changes::load(&path, want)?;
-            let diff = ch.diff.as_ref()?;
-            let new_text = ch.new_text.clone().unwrap_or_else(|| {
-                std::fs::read_to_string(&path)
-                    .unwrap_or_else(|_| changes::side_from_hunks(diff, true))
-            });
-            let old_text = ch
-                .old_text
-                .clone()
-                .unwrap_or_else(|| changes::side_from_hunks(diff, false));
-            let old = changes::side_spans(lang, &theme, &old_text);
-            let new = changes::side_spans(lang, &theme, &new_text);
-            Some((ch, old, new))
-        });
+        let current = self.editor().map(|e| e.read(cx).text());
+        let compare = matches!(want, DiffSource::Compare(_));
+        let task =
+            cx.background_spawn(async move { compare::load(&path, want, current, (lang, &theme)) });
         cx.spawn_in(window, async move |this, cx| {
-            let loaded: Loaded = task.await;
-            let _ = this.update_in(cx, |t, _, cx| t.diff_loaded(loaded, open, cx));
+            let loaded = task.await;
+            let _ = this.update_in(cx, |t, _, cx| t.diff_loaded(loaded, (open, compare), cx));
         })
         .detach();
     }
 
-    fn diff_loaded(&mut self, loaded: Loaded, open: bool, cx: &mut Context<Self>) {
+    fn diff_loaded(
+        &mut self,
+        loaded: Loaded,
+        (open, compare): (bool, bool),
+        cx: &mut Context<Self>,
+    ) {
         if !open && self.diff.is_none() {
             return;
         }
-        let Some((ch, old_spans, new_spans)) = loaded else {
-            self.diff = None;
-            if open {
-                self.notice = Some(Notice::Info(t!("editor.diff.no_changes").into()));
+        let ready = match loaded {
+            Loaded::Ready(r) => *r,
+            Loaded::Same | Loaded::Failed(_) => {
+                self.diff = None;
+                if open {
+                    let text = match loaded {
+                        Loaded::Failed(e) => e,
+                        _ if compare => t!("editor.diff.same").to_owned(),
+                        _ => t!("editor.diff.no_changes").to_owned(),
+                    };
+                    self.notice = Some(Notice::Info(text.into()));
+                }
+                cx.notify();
+                return;
             }
-            cx.notify();
-            return;
         };
-        let Some(file) = ch.diff else { return };
         let layout = self.diff.as_ref().map_or(Layout::Unified, |d| d.doc.layout);
         let (scroll, scroll_x) = self.diff.take().map_or_else(
             || (UniformListScrollHandle::new(), 0.0),
             |d| (d.scroll, d.scroll_x),
         );
         self.diff = Some(DiffPane {
-            doc: DiffDoc::new(file, ch.source, layout),
-            repo: ch.repo,
-            old_spans,
-            new_spans,
+            doc: DiffDoc::new(ready.file, ready.source, layout),
+            repo: ready.repo,
+            old_spans: ready.old_spans,
+            new_spans: ready.new_spans,
             scroll,
             scroll_x,
             dragging: false,
-            both: ch.both,
+            both: ready.both,
         });
         cx.notify();
     }
@@ -142,6 +147,7 @@ impl EditorTab {
     /// Stage/descartar as linhas escolhidas (ou o trecho `hunk`).
     fn apply_picks(&mut self, action: PatchAction, window: &mut Window, cx: &mut Context<Self>) {
         let Some(d) = &self.diff else { return };
+        let Some(repo) = d.repo.clone() else { return };
         let picks = d.doc.picks();
         if picks.is_empty() {
             return;
@@ -151,7 +157,6 @@ impl EditorTab {
             picks,
             action,
         };
-        let repo = d.repo.clone();
         let task = cx.background_spawn(async move { ops::run(&repo, &op) });
         cx.spawn_in(window, async move |this, cx| {
             let r = task.await;
@@ -231,6 +236,9 @@ impl EditorTab {
 
     /// Qual lado está aberto e, com staged e não staged, o botão que troca.
     fn side_switch(&self, d: &DiffPane, cx: &mut Context<Self>) -> AnyElement {
+        if let DiffSource::Compare(with) = &d.doc.source {
+            return dim(t!("editor.diff.compare_with", name = with.label())).into_any_element();
+        }
         let staged = d.doc.source == DiffSource::Staged;
         let side = dim(if staged {
             t!("editor.diff.staged")

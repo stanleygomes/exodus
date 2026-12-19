@@ -35,6 +35,14 @@ fn main() -> anyhow::Result<()> {
         writeln!(out, "exodus {}", env!("CARGO_PKG_VERSION"))?; // no-i18n: saída de máquina
         return Ok(());
     }
+    if let Some((old, new)) = args.diff.clone() {
+        // Com o Exodus aberto, o diff vai para ele; senão abre com o diff.
+        let req = exodus_app::ipc::Request::Diff { old, new };
+        if exodus_app::ipc::send(&req).is_ok() {
+            return Ok(());
+        }
+        exodus_app::ipc::queue(req);
+    }
     exodus_app::cli::check_display(|k| std::env::var(k).ok())?;
     let endpoint = args.endpoint()?;
     // Sem Rex rodando na máquina, sobe um (modo invisível).

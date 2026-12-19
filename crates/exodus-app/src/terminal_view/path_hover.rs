@@ -28,7 +28,16 @@ pub enum PathEvent {
     Folder(PathHit),
     /// Copiar o caminho completo.
     Copy(PathHit),
+    /// Comparar com o arquivo aberto no cartão ao lado dos terminais.
+    Compare(PathHit),
 }
+
+/// Há um arquivo aberto no cartão ao lado dos terminais (a casca liga e
+/// desliga): o menu do caminho ganha "Comparar com o arquivo aberto".
+#[derive(Debug, Default, Clone, Copy)]
+pub struct OpenFileCard(pub bool);
+
+impl gpui::Global for OpenFileCard {}
 
 /// Uma linha do menu: avisa a casca, abre o link ou copia.
 #[derive(Clone)]
@@ -132,7 +141,8 @@ impl TerminalView {
                     }),
                 )
         };
-        let (title, entries) = entries(hit);
+        let card = cx.try_global::<OpenFileCard>().is_some_and(|g| g.0);
+        let (title, entries) = entries(hit, card);
         let items: Vec<_> = entries
             .into_iter()
             .map(|(id, label, act)| item(id, label, act))
@@ -166,33 +176,9 @@ impl TerminalView {
 }
 
 /// O título do menu e as linhas: `(id, rótulo, ação)`.
-fn entries(hit: Hit) -> (SharedString, Vec<(&'static str, &'static str, Act)>) {
+fn entries(hit: Hit, card: bool) -> (SharedString, Vec<(&'static str, &'static str, Act)>) {
     match hit {
-        Hit::Path(h) => (
-            h.path.clone().into(),
-            vec![
-                (
-                    "path-open",
-                    t!("terminal.path.open_editor"),
-                    Act::Emit(PathEvent::Open(h.clone())),
-                ),
-                (
-                    "path-ext",
-                    t!("terminal.path.open_external"),
-                    Act::Emit(PathEvent::External(h.clone())),
-                ),
-                (
-                    "path-dir",
-                    t!("terminal.path.open_folder"),
-                    Act::Emit(PathEvent::Folder(h.clone())),
-                ),
-                (
-                    "path-copy",
-                    t!("terminal.path.copy"),
-                    Act::Emit(PathEvent::Copy(h)),
-                ),
-            ],
-        ),
+        Hit::Path(h) => (h.path.clone().into(), path_entries(h, card)),
         Hit::Url(h) => (
             h.url.clone().into(),
             vec![
@@ -205,6 +191,45 @@ fn entries(hit: Hit) -> (SharedString, Vec<(&'static str, &'static str, Act)>) {
             ],
         ),
     }
+}
+
+/// As linhas do menu de um caminho; `card`: há arquivo aberto no cartão
+/// para comparar.
+fn path_entries(h: PathHit, card: bool) -> Vec<(&'static str, &'static str, Act)> {
+    let compare = card.then(|| {
+        (
+            "path-compare",
+            t!("terminal.path.compare"),
+            Act::Emit(PathEvent::Compare(h.clone())),
+        )
+    });
+    let mut out = vec![
+        (
+            "path-open",
+            t!("terminal.path.open_editor"),
+            Act::Emit(PathEvent::Open(h.clone())),
+        ),
+        (
+            "path-ext",
+            t!("terminal.path.open_external"),
+            Act::Emit(PathEvent::External(h.clone())),
+        ),
+        (
+            "path-dir",
+            t!("terminal.path.open_folder"),
+            Act::Emit(PathEvent::Folder(h.clone())),
+        ),
+        (
+            "path-copy",
+            t!("terminal.path.copy"),
+            Act::Emit(PathEvent::Copy(h)),
+        ),
+    ];
+    // Logo abaixo de "abrir no editor".
+    if let Some(c) = compare {
+        out.insert(1, c);
+    }
+    out
 }
 
 /// O `sh` que abre o `$EDITOR`: `$1` = arquivo, `$2` = linha (ou vazio).
