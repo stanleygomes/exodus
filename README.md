@@ -1,5 +1,7 @@
 # Exodus
 
+**Your Rex sessions, set free on the Linux desktop.**
+
 A native Linux desktop client for Rex: machines,
 sessions and tabs in a sidebar, one GPU-rendered terminal per tab, and the same
 live sessions you see on the Mac and iPhone.
@@ -7,6 +9,10 @@ live sessions you see on the Mac and iPhone.
 ![Exodus: sidebar with sessions, a terminal and the Git panel](docs/screenshots/main.png)
 
 > Independent project, not affiliated with Superlogical. Requires a Rex server.
+
+**Why "Exodus"?** Rex keeps your terminals alive, but its apps live on the Mac
+and iPhone. Exodus is the way out: the same live sessions, leaving for Linux,
+the way the book of Exodus is the departure into freedom.
 
 ## Features
 
@@ -43,8 +49,6 @@ curl -fsSL https://raw.githubusercontent.com/stanleygomes/exodus/master/bin/get.
 This installs the latest release into `~/.local` without sudo. Uninstall with
 `... | bash -s -- --uninstall`.
 
-> **No release has been published yet.** Until then, build from source.
-
 Each release also ships a `.deb`, a `.tar.gz` and an AppImage.
 
 ## Build from source
@@ -75,7 +79,20 @@ ssh -N -L /tmp/rex-remote.sock:/run/user/<uid>/rex/server.sock my-server &
 exodus --endpoint unix:///tmp/rex-remote.sock
 ```
 
-`exodus help` lists the commands and options.
+## Command line
+
+```sh
+exodus                          # open the window
+exodus diff old.json new.json   # compare two files in the open Exodus
+exodus --session work           # open a session by ID or label
+exodus --endpoint <address>     # use another Rex (unix:///path/rex.sock or https://...)
+exodus --version
+exodus help                     # every command and option
+```
+
+`exodus diff` works from any terminal, including the ones inside Exodus: the
+diff opens next to the terminals of the window that is already open, or in a
+new window when none is.
 
 ## Configuration
 
