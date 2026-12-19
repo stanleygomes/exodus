@@ -142,7 +142,12 @@ fn subcommand(sub: &str, args: Vec<String>) -> Result<Command, ArgsError> {
         "open" if n == 1 => app::open(&args[0])?,
         "show" => app::show(args)?,
         "notify" if n > 0 => app::notify(args)?,
-        "api" | "call" | "jwt" | "peek" | "diff" | "status" | "open" | "notify" => {
+        "tabs" | "sessions" if n == 0 => Command::App(AppCall::Tabs),
+        "agents" if n == 0 => Command::App(AppCall::Agents),
+        "events" if n == 0 => Command::App(AppCall::Events),
+        "focus" => app::focus(args)?,
+        "api" | "call" | "jwt" | "peek" | "diff" | "status" | "open" | "notify" | "tabs"
+        | "sessions" | "agents" | "events" => {
             return Err(ArgsError::Usage(usage(sub)));
         }
         other => return Err(ArgsError::UnknownCommand(other.to_owned())),

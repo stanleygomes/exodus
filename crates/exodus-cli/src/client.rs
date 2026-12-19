@@ -57,3 +57,26 @@ pub fn call(req: &Request) -> Result<Value, ClientError> {
         None => Err(ClientError::BadReply),
     }
 }
+
+/// Assina os eventos ([`crate::api::AppCall::Events`]): cada linha vai
+/// para `on_event` até ela devolver `false` ou a conexão cair.
+pub fn subscribe(mut on_event: impl FnMut(&str) -> bool) -> Result<(), ClientError> {
+    let s = connect()?;
+    s.set_read_timeout(Some(TIMEOUT))?;
+    writeln!(&s, "{}", crate::api::AppCall::Events.request().encode())?;
+    let mut reader = BufReader::new(&s);
+    let mut line = String::new();
+    reader.read_line(&mut line)?;
+    match protocol::decode_reply(&line) {
+        Some(Ok(_)) => {}
+        Some(Err(e)) => return Err(ClientError::Api(e)),
+        None => return Err(ClientError::BadReply),
+    }
+    s.set_read_timeout(None)?;
+    loop {
+        line.clear();
+        if reader.read_line(&mut line)? == 0 || !on_event(line.trim_end()) {
+            return Ok(());
+        }
+    }
+}

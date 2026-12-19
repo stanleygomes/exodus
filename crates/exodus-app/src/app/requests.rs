@@ -52,6 +52,19 @@ impl Root {
                     "pid": std::process::id(),
                 }));
             }
+            AppCall::Tabs => return Ok(self.api_tabs()),
+            AppCall::Agents => return Ok(self.api_agents()),
+            // O socket atende (a conexão vira a dos eventos).
+            AppCall::Events => return Ok(Value::Null),
+            AppCall::Focus { host, session, tab } => {
+                return self.api_focus(
+                    host.as_deref(),
+                    session.as_deref(),
+                    tab.as_deref(),
+                    window,
+                    cx,
+                );
+            }
             AppCall::Notify { title, body } => {
                 let title = title.unwrap_or_else(|| "Exodus".to_owned()); // no-i18n: nome do app
                 self.notifier(cx).send(Cmd::Plain(title, body));

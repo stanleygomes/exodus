@@ -42,6 +42,21 @@ pub enum AppCall {
         /// Nome do rascunho (a extensão escolhe o realce: `saida.json`).
         name: Option<String>,
     },
+    /// Hosts, sessões e abas que a janela mostra.
+    Tabs,
+    /// As abas com agente e o estado de cada um.
+    Agents,
+    /// Traz a janela para a frente e, se pedido, mostra uma aba.
+    Focus {
+        /// Host (ID ou nome); `None` = qualquer um, o local primeiro.
+        host: Option<String>,
+        /// Sessão (ID ou rótulo).
+        session: Option<String>,
+        /// Aba (ID ou nome).
+        tab: Option<String>,
+    },
+    /// Fica na conexão recebendo eventos (uma linha JSON cada).
+    Events,
     /// Uma notificação do sistema em nome do Exodus.
     Notify {
         /// Título (padrão: "Exodus").
@@ -61,6 +76,10 @@ impl AppCall {
             Self::Open { .. } => "open",
             Self::Show { .. } => "show",
             Self::Notify { .. } => "notify",
+            Self::Tabs => "tabs",
+            Self::Agents => "agents",
+            Self::Focus { .. } => "focus",
+            Self::Events => "events",
         }
     }
 
@@ -69,7 +88,11 @@ impl AppCall {
     pub fn params(&self) -> Map<String, Value> {
         let b = Builder::default();
         match self {
-            Self::Status => b,
+            Self::Status | Self::Tabs | Self::Agents | Self::Events => b,
+            Self::Focus { host, session, tab } => b
+                .opt("host", host.clone())
+                .opt("session", session.clone())
+                .opt("tab", tab.clone()),
             Self::Diff { old, new } => b.path("old", old).path("new", new),
             Self::Open { path, line, col } => {
                 b.path("path", path).opt("line", *line).opt("col", *col)
@@ -93,6 +116,14 @@ impl AppCall {
         let p = &req.params;
         Ok(match req.method.as_str() {
             "status" => Self::Status,
+            "tabs" => Self::Tabs,
+            "agents" => Self::Agents,
+            "events" => Self::Events,
+            "focus" => Self::Focus {
+                host: opt_string(p, "host")?,
+                session: opt_string(p, "session")?,
+                tab: opt_string(p, "tab")?,
+            },
             "diff" => Self::Diff {
                 old: abs_path(p, "old")?,
                 new: abs_path(p, "new")?,
@@ -144,6 +175,14 @@ mod tests {
             AppCall::Notify {
                 title: None,
                 body: "pronto".into(),
+            },
+            AppCall::Tabs,
+            AppCall::Agents,
+            AppCall::Events,
+            AppCall::Focus {
+                host: None,
+                session: Some("dev".into()),
+                tab: None,
             },
         ];
         for call in calls {

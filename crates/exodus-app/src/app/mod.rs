@@ -9,6 +9,7 @@ mod agent_list;
 mod agent_resume;
 mod agent_titles;
 mod agents;
+mod api_state;
 mod attention;
 mod awake;
 mod badge;

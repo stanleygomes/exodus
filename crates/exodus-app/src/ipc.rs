@@ -7,6 +7,7 @@
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::{UnixListener, UnixStream};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -98,9 +99,59 @@ fn converse(stream: &UnixStream, deliver: &dyn Fn(Incoming)) -> io::Result<()> {
         if line.trim().is_empty() {
             continue;
         }
+        if is_events(&line) {
+            return subscribe(stream, &line);
+        }
         let (id, outcome) = handle(&line, deliver);
         writeln!(out, "{}", protocol::encode_reply(&id, &outcome))?;
     }
+}
+
+/// Pedido de assinar os eventos?
+fn is_events(line: &str) -> bool {
+    Request::decode(line)
+        .ok()
+        .and_then(|r| AppCall::from_request(&r).ok())
+        .is_some_and(|c| c == AppCall::Events)
+}
+
+/// Quem assina os eventos (a conexão fica aberta só para eles).
+static SUBSCRIBERS: Mutex<Vec<UnixStream>> = Mutex::new(Vec::new());
+/// Quantos são (para a janela não montar evento à toa).
+static SUBSCRIBED: AtomicUsize = AtomicUsize::new(0);
+/// Assinante que não lê não segura a janela mais que isto.
+const EVENT_WRITE: Duration = Duration::from_millis(100);
+
+fn subscribers() -> std::sync::MutexGuard<'static, Vec<UnixStream>> {
+    SUBSCRIBERS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+fn subscribe(stream: &UnixStream, line: &str) -> io::Result<()> {
+    let id = Request::decode(line).map(|r| r.id).unwrap_or(Value::Null);
+    let ok = Ok(serde_json::json!({ "subscribed": true }));
+    let mut out = stream;
+    writeln!(out, "{}", protocol::encode_reply(&id, &ok))?;
+    stream.set_write_timeout(Some(EVENT_WRITE))?;
+    let mut subs = subscribers();
+    subs.push(stream.try_clone()?);
+    SUBSCRIBED.store(subs.len(), Ordering::Relaxed);
+    Ok(())
+}
+
+/// Há quem escute os eventos?
+#[must_use]
+pub fn has_subscribers() -> bool {
+    SUBSCRIBED.load(Ordering::Relaxed) > 0
+}
+
+/// Manda um evento a todos; quem fechou sai da lista.
+pub fn emit(event: &Value) {
+    let line = format!("{event}\n");
+    let mut subs = subscribers();
+    subs.retain(|mut s| s.write_all(line.as_bytes()).is_ok());
+    SUBSCRIBED.store(subs.len(), Ordering::Relaxed);
 }
 
 fn handle(line: &str, deliver: &dyn Fn(Incoming)) -> (Value, Outcome) {

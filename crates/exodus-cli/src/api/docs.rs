@@ -113,6 +113,52 @@ pub const METHODS: &[Method] = &[
         ],
     },
     Method {
+        name: "tabs",
+        runs: Runs::App,
+        usage: "exodus tabs",
+        doc: "What the window shows, across every host: {hosts: [{id, label, status, \
+              sessions: [{id, label, tabs: [{id, kind, name, title, cwd, app, agent, \
+              active, path}]}]}]}. Session and tab ids are Rex ids: rex -S <host> \
+              takes them (send, capture, split).",
+        params: &[],
+    },
+    Method {
+        name: "agents",
+        runs: Runs::App,
+        usage: "exodus agents",
+        doc: "Tabs running an agent: [{host, session, session_label, tab, name, agent, \
+              since_ms, message}]. agent is working, blocked (waiting for the user), done \
+              or error.",
+        params: &[],
+    },
+    Method {
+        name: "focus",
+        runs: Runs::App,
+        usage: "exodus focus [<session> [<tab>]] [--host <host>]",
+        doc: "Bring the window to the front and, if given, show a tab. Ids or names; \
+              without a tab, the session's current tab. Returns {host, session, tab}.",
+        params: &[
+            opt("session", "string", "session id or label"),
+            opt("tab", "string", "tab id or name"),
+            opt(
+                "host",
+                "string",
+                "host id or name (default: any, local first)",
+            ),
+        ],
+    },
+    Method {
+        name: "events",
+        runs: Runs::App,
+        usage: "exodus events",
+        doc: "Keep the connection open and receive one JSON line per event: \
+              {event: \"agent\", host, session, tab, name, state, previous} when an \
+              agent changes state, {event: \"focus\", host, session, tab, name} when \
+              the shown tab changes. The first line is the reply {result: \
+              {subscribed: true}}.",
+        params: &[],
+    },
+    Method {
         name: "format",
         runs: Runs::Local,
         usage: "exodus format [file|-] [--lang <lang>] [--minify]",

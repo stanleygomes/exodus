@@ -129,3 +129,28 @@ fn open_show_e_notify() {
     );
     assert!(matches!(parse(&["notify"]), Err(ArgsError::Usage(_))));
 }
+
+#[test]
+fn tabs_agents_focus_e_events() {
+    assert_eq!(cmd(&["tabs"]), Command::App(AppCall::Tabs));
+    assert_eq!(cmd(&["sessions"]), Command::App(AppCall::Tabs));
+    assert_eq!(cmd(&["agents", "--json"]), Command::App(AppCall::Agents));
+    assert_eq!(cmd(&["events"]), Command::App(AppCall::Events));
+    let focus = |h: Option<&str>, s: Option<&str>, t: Option<&str>| {
+        Command::App(AppCall::Focus {
+            host: h.map(Into::into),
+            session: s.map(Into::into),
+            tab: t.map(Into::into),
+        })
+    };
+    assert_eq!(cmd(&["focus"]), focus(None, None, None));
+    assert_eq!(
+        cmd(&["focus", "dev", "logs", "--host=pc"]),
+        focus(Some("pc"), Some("dev"), Some("logs"))
+    );
+    assert!(matches!(
+        parse(&["focus", "a", "b", "c"]),
+        Err(ArgsError::Usage(_))
+    ));
+    assert!(matches!(parse(&["tabs", "x"]), Err(ArgsError::Usage(_))));
+}

@@ -69,6 +69,7 @@ pub fn run(cli: Cli) -> Flow {
             return deliver(call, json);
         }
         Command::App(AppCall::Status) => return status(json),
+        Command::App(AppCall::Events) => events(json),
         Command::App(call) => app_call(&call, json),
     };
     finish(done)
@@ -229,11 +230,30 @@ fn show(input: &Input, name: Option<String>, format: bool, json: bool) -> Flow {
 /// Um pedido que só faz sentido com o Exodus aberto.
 fn app_call(call: &AppCall, json: bool) -> Done {
     let v = client::call(&call.request())?;
+    match call {
+        AppCall::Tabs if !json => return Ok(super::render::tabs(&v)),
+        AppCall::Agents if !json => return Ok(super::render::agents(&v)),
+        AppCall::Focus { .. } if !json => return Ok(String::new()),
+        _ => {}
+    }
     Ok(if json || !v.is_null() {
         pretty(&v)
     } else {
         String::new()
     })
+}
+
+/// `events`: uma linha por evento até o app fechar (ou a saída).
+fn events(json: bool) -> Done {
+    let mut out = std::io::stdout().lock();
+    client::subscribe(|line| {
+        let text = match serde_json::from_str::<Value>(line) {
+            Ok(v) if !json => super::render::event(&v),
+            _ => line.to_owned(),
+        };
+        writeln!(out, "{text}").and_then(|()| out.flush()).is_ok()
+    })?;
+    Ok(String::new())
 }
 
 /// `status`: fechado também responde, com código 1.

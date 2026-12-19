@@ -81,6 +81,29 @@ pub(super) fn notify(args: Vec<String>) -> Result<Command, ArgsError> {
     }))
 }
 
+/// `focus [sessão [aba]] [--host h]`.
+pub(super) fn focus(args: Vec<String>) -> Result<Command, ArgsError> {
+    let (mut host, mut words) = (None, Vec::new());
+    let mut it = args.into_iter();
+    while let Some(arg) = it.next() {
+        match arg.as_str() {
+            "--host" => host = Some(it.next().ok_or(ArgsError::NoValue(arg))?),
+            s if s.starts_with("--host=") => host = Some(s["--host=".len()..].to_owned()),
+            s if s.starts_with('-') => return Err(ArgsError::UnknownOption(arg)),
+            _ => words.push(arg),
+        }
+    }
+    if words.len() > 2 {
+        return Err(ArgsError::Usage(usage("focus")));
+    }
+    let mut words = words.into_iter();
+    Ok(Command::App(AppCall::Focus {
+        host,
+        session: words.next(),
+        tab: words.next(),
+    }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -3,6 +3,7 @@
 //! com gente (textos do catálogo) ou com máquina (`--json`). Sem
 //! subcomando, abre a janela.
 
+mod render;
 mod run;
 
 use anyhow::{Result, bail};

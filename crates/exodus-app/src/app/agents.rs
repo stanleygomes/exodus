@@ -34,6 +34,8 @@ pub(super) struct AgentShell {
     tick: Option<(Duration, Task<()>)>,
     /// Trazer a janela para frente no próximo desenho ("Abrir").
     raise: bool,
+    /// O último estado mandado nos eventos da API.
+    pub(super) api_seen: super::api_state::Seen,
 }
 
 impl Root {
@@ -62,6 +64,7 @@ impl Root {
     /// Depois de mudar o modelo: notificações, contador e histórico.
     pub(super) fn agents_changed(&mut self, cx: &mut Context<Self>) {
         self.sync_power(cx);
+        self.api_events();
         let out = self.ws.take_agent_output();
         let waiting = self.ws.waiting(&self.prefs).len();
         if out.is_empty() && self.agent.notifier.is_none() && waiting == 0 {
