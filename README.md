@@ -29,6 +29,9 @@ the way the book of Exodus is the departure into freedom.
 - **Notes.** Markdown notes listed like Apple Notes, each opening in its own tab.
 - **Built-in editor** for quick edits, plus search across tabs, sessions and
   notes (Ctrl+K).
+- **An API for agents and scripts.** `exodus open`, `show`, `notify`,
+  `tabs`, `agents`, `events` and more, from any terminal or over a socket:
+  see [Exodus as an API](#exodus-as-an-api).
 - **Compare files and text.** `exodus diff old new` from any terminal,
   right-click a path › Compare with Open File, or compare the open file with
   the clipboard. The diff opens next to the terminals.
@@ -95,16 +98,61 @@ exodus --endpoint unix:///tmp/rex-remote.sock
 
 ```sh
 exodus                          # open the window
-exodus diff old.json new.json   # compare two files in the open Exodus
 exodus --session work           # open a session by ID or label
 exodus --endpoint <address>     # use another Rex (unix:///path/rex.sock or https://...)
 exodus --version
 exodus help                     # every command and option
 ```
 
-`exodus diff` works from any terminal, including the ones inside Exodus: the
-diff opens next to the terminals of the window that is already open, or in a
-new window when none is.
+`exodus diff`, `exodus open` and `exodus show` work from any terminal,
+including the ones inside Exodus: the file opens next to the terminals of the
+window that is already open, or in a new window when none is.
+
+## Exodus as an API
+
+The command line is also an API for scripts, third-party apps and AI agents.
+Every command takes `--json` and exits non-zero when it fails. Terminal
+control (sessions, `send`, `capture`, splits, layout) is already the Rex API
+(`rex api list`); Exodus adds what only the desktop client knows or does.
+
+With Exodus open:
+
+```sh
+exodus status                        # open? version and process
+exodus open src/main.rs:42:7         # open a file in the card, at line and column
+exodus diff old.json new.json        # compare two files next to the terminals
+cargo test 2>&1 | exodus show        # show a result in the card (--format, --name out.json)
+exodus notify "Build finished"       # desktop notification (--title CI)
+exodus tabs                          # hosts, sessions and tabs, with the Rex ids
+exodus agents                        # tabs running an agent and their state
+exodus focus work logs               # bring the window up and show a tab
+exodus events --json                 # one JSON line per event: agent state, shown tab
+```
+
+No window needed:
+
+```sh
+exodus format config.yaml            # JSON, YAML, CSS, SCSS, Less, HTML, XML
+curl -s $URL | exodus format         # --minify, --lang
+exodus jwt "$TOKEN" --json           # header, claims, expiry (not verified)
+exodus peek 0192b4d5-0a44-7cc3-...   # what a text is: JWT, UUID, timestamp, Base64, URL
+exodus notes search deploy           # notes: list, search, show, new, append
+```
+
+`exodus api` lists every method with its parameters (`--json` for the
+schema). Apps can skip the command and talk to the socket directly: one JSON
+line per request on `$XDG_RUNTIME_DIR/exodus/app.sock` (a folder only the
+user can open), answered on the same connection:
+
+```text
+→ {"id": 1, "method": "open", "params": {"path": "/abs/file.rs", "line": 42}}
+← {"id": 1, "result": null}
+→ {"id": 2, "method": "tabs"}
+← {"id": 2, "result": {"hosts": [...]}}
+```
+
+`exodus call <method> '<json params>'` does the same from a shell. The code
+lives in [`crates/exodus-cli`](crates/exodus-cli).
 
 ## Configuration
 
