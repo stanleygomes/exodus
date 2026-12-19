@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.0.3 — 2026-12-19
+
+### Novidades
+- feat(sidebar): modo agentes no pulso do rodapé ([f03ef48](https://github.com/stanleygomes/exodus/commit/f03ef48d95e3cb322e8f53a0599d058702a31185))
+
+### Outros
+- docs(readme): atualiza o print com a lateral atual ([f330198](https://github.com/stanleygomes/exodus/commit/f330198e9ac4489fec3a7f1203edac3f1ce411b3))
+
 ## v1.0.2 — 2026-12-18
 
 ### Novidades
