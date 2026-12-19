@@ -9,6 +9,7 @@ pub mod agent_title;
 pub mod agents;
 pub mod config;
 pub mod detect;
+pub mod format;
 pub mod git;
 pub mod hosts;
 pub mod keymap;
