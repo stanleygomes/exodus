@@ -19,12 +19,20 @@ pub struct Args {
     pub version: bool,
     /// `diff <antigo> <novo>`: os dois arquivos, em caminho absoluto.
     pub diff: Option<(PathBuf, PathBuf)>,
+    /// `help`, `--help` ou `-h`: só mostra a ajuda e sai.
+    pub help: bool,
 }
 
 /// Ajuda curta (no idioma do sistema: a CLI roda antes do config).
 #[must_use]
 pub fn usage() -> &'static str {
     t!("cli.usage")
+}
+
+/// A ajuda completa (`exodus help`): comandos e opções.
+#[must_use]
+pub fn help() -> &'static str {
+    t!("cli.help")
 }
 
 impl Args {
@@ -35,8 +43,13 @@ impl Args {
             session: None,
             version: false,
             diff: None,
+            help: false,
         };
         let mut it = args.into_iter().peekable();
+        if it.peek().is_some_and(|a| a == "help") {
+            out.help = true;
+            return Ok(out);
+        }
         if it.peek().is_some_and(|a| a == "diff") {
             it.next();
             let (Some(old), Some(new)) = (it.next(), it.next()) else {
@@ -59,7 +72,7 @@ impl Args {
                     out.session =
                         Some(value().with_context(|| t!("cli.no_value", flag = "--session"))?)
                 }
-                "--help" | "-h" => bail!("{}", usage()),
+                "--help" | "-h" => out.help = true,
                 "--version" | "-V" => out.version = true,
                 other => bail!("{}\n{}", t!("cli.unknown_option", option = other), usage()),
             }
@@ -147,6 +160,14 @@ mod tests {
         assert!(parse(&["diff", &s]).is_err());
         assert!(parse(&["diff", &s, "/nao/existe"]).is_err());
         let _ = std::fs::remove_file(a);
+    }
+
+    #[test]
+    fn help_nas_tres_formas() {
+        assert!(parse(&["help"]).unwrap().help);
+        assert!(parse(&["--help"]).unwrap().help);
+        assert!(parse(&["-h"]).unwrap().help);
+        assert!(!parse(&[]).unwrap().help);
     }
 
     #[test]

@@ -104,6 +104,7 @@ terminal_failed = "terminal não abriu: {error}"
 
 [cli]
 diff_usage = "uso: exodus diff <arquivo antigo> <arquivo novo>"
+help = "Exodus: os terminais do Rex no desktop Linux.\n\nUso:\n  exodus [opções]                abre a janela\n  exodus diff <antigo> <novo>    compara dois arquivos no Exodus aberto\n  exodus help                    mostra esta ajuda\n\nOpções:\n  -e, --endpoint <endereço>  Rex a usar (unix:///caminho/rex.sock ou https://...)\n  -s, --session <id|rótulo>  sessão para abrir\n  -V, --version              mostra a versão\n  -h, --help                 mostra esta ajuda"
 no_display = "sem tela para abrir a janela (WAYLAND_DISPLAY e DISPLAY vazios, como num terminal do Rex). Tente: WAYLAND_DISPLAY=wayland-0 exodus"
 no_local_socket = "não achei o socket local do Rex"
 no_value = "{flag} sem valor"

@@ -75,6 +75,8 @@ ssh -N -L /tmp/rex-remote.sock:/run/user/<uid>/rex/server.sock my-server &
 exodus --endpoint unix:///tmp/rex-remote.sock
 ```
 
+`exodus help` lists the commands and options.
+
 ## Configuration
 
 | What | Where |

@@ -29,6 +29,11 @@ fn main() -> anyhow::Result<()> {
     // partir da janela (LiveConfig).
     exodus_app::i18n::set_locale(exodus_app::i18n::Locale::detect());
     let args = Args::parse(std::env::args().skip(1))?;
+    if args.help {
+        let mut out = std::io::stdout().lock();
+        writeln!(out, "{}", exodus_app::cli::help())?;
+        return Ok(());
+    }
     if args.version {
         // "exodus 1.2.3": o instalador do genesis compara com a release.
         let mut out = std::io::stdout().lock();
