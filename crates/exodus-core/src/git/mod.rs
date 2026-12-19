@@ -41,6 +41,7 @@
 mod blame;
 mod branch;
 mod commit;
+mod compare;
 mod conflict;
 mod diff;
 mod diff_parse;
@@ -59,6 +60,7 @@ mod sync;
 pub use blame::BlameLine;
 pub use branch::Branch;
 pub use commit::{MESSAGE_LIMIT, MessageReport, check_message, line_fits, line_length};
+pub use compare::{CompareSide, compare};
 pub use conflict::{ConflictFile, ConflictRegion, Resolution, Segment};
 pub use diff::{DiffLine, FileDiff, FileState, Hunk, LineKind, parse_diff};
 pub use diff_parse::parse_diff_bytes;
