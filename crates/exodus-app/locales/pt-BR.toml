@@ -485,6 +485,12 @@ ssh_no_rex = "o Rex não está rodando naquela máquina"
 unauthorized = "sem permissão no tailnet"
 unresolved = "endereço não encontrado (Tailscale ligado?)"
 
+[jwt]
+expired = "expirou {when}"
+expires = "expira {when}"
+no_exp = "sem expiração"
+unverified = "assinatura não verificada: só leitura"
+
 [meta]
 language_name = "Português (Brasil)"
 
@@ -766,6 +772,7 @@ open_folder = "Abrir a pasta"
 
 [terminal.selection]
 copy = "Copiar"
+decode_jwt = "Decodificar JWT"
 format_json = "Abrir JSON formatado"
 title = "Seleção"
 
@@ -791,6 +798,7 @@ version = "Exodus {version}"
 [time]
 ago = "há {time}"
 hours = "{h} h {m}"
+in = "em {time}"
 now = "agora"
 
 [time.days]

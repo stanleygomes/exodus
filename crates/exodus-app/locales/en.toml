@@ -485,6 +485,12 @@ ssh_no_rex = "Rex is not running on that machine"
 unauthorized = "not allowed on the tailnet"
 unresolved = "address not found (is Tailscale on?)"
 
+[jwt]
+expired = "expired {when}"
+expires = "expires {when}"
+no_exp = "no expiry"
+unverified = "signature not verified: read only"
+
 [meta]
 language_name = "English"
 
@@ -766,6 +772,7 @@ open_folder = "Open Folder"
 
 [terminal.selection]
 copy = "Copy"
+decode_jwt = "Decode JWT"
 format_json = "Open Formatted JSON"
 title = "Selection"
 
@@ -791,6 +798,7 @@ version = "Exodus {version}"
 [time]
 ago = "{time} ago"
 hours = "{h} h {m}"
+in = "in {time}"
 now = "just now"
 
 [time.days]

@@ -36,6 +36,9 @@ the way the book of Exodus is the departure into freedom.
   JSON. In the editor, Format (Ctrl+Shift+I) pretty-prints it, Shift+click
   minifies; numbers and key order stay exactly as written, errors point to
   the line and column.
+- **Decode JWT.** Select a token in a terminal, right-click › Decode JWT:
+  header and claims open next to the terminals, with `exp`, `iat` and `nbf`
+  as dates ("expires in 2 h"). Read only; the signature is not checked.
 - English and Brazilian Portuguese, light and dark themes, rebindable shortcuts.
 
 ## Requirements

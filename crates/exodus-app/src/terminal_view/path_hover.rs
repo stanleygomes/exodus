@@ -32,6 +32,8 @@ pub enum PathEvent {
     Compare(PathHit),
     /// Abrir o JSON selecionado, formatado, no cartão (já validado).
     FormatJson(String),
+    /// Abrir o JWT selecionado, decodificado, no cartão (já validado).
+    DecodeJwt(String),
 }
 
 /// Sobre o que é o menu: um caminho ou link, ou o texto selecionado.
@@ -235,6 +237,13 @@ fn selection_entries(text: &str) -> Vec<(&'static str, &'static str, Act)> {
             "sel-json",
             t!("terminal.selection.format_json"),
             Act::Emit(PathEvent::FormatJson(text.to_owned())),
+        ));
+    }
+    if exodus_core::format::jwt::decode(text).is_ok() {
+        out.push((
+            "sel-jwt",
+            t!("terminal.selection.decode_jwt"),
+            Act::Emit(PathEvent::DecodeJwt(text.to_owned())),
         ));
     }
     out.push((

@@ -89,16 +89,31 @@ impl History {
 /// "agora", "há 5 min", "há 3 h", "há 2 dias", "há 4 meses", "há 2 anos".
 #[must_use]
 pub fn relative(timestamp: i64, now: i64) -> String {
-    let secs = (now - timestamp).max(0);
-    let time = match secs {
-        0..60 => return t!("time.now").to_owned(),
+    match span(now - timestamp) {
+        Some(time) => t!("time.ago", time = time),
+        None => t!("time.now").to_owned(),
+    }
+}
+
+/// Como [`relative`], mas também para o futuro: "em 2 h".
+#[must_use]
+pub fn from_now(timestamp: i64, now: i64) -> String {
+    match span(timestamp - now) {
+        Some(time) => t!("time.in", time = time),
+        None => relative(timestamp, now),
+    }
+}
+
+/// "5 min", "3 h", "2 dias"…; `None` abaixo de um minuto (ou negativo).
+fn span(secs: i64) -> Option<String> {
+    Some(match secs {
+        ..60 => return None,
         60..3_600 => tp!("time.minutes", secs / 60),
         3_600..86_400 => tp!("time.hours_only", secs / 3_600),
         86_400..2_592_000 => tp!("time.days", secs / 86_400),
         2_592_000..31_536_000 => tp!("time.months", secs / 2_592_000),
         _ => tp!("time.years", secs / 31_536_000),
-    };
-    t!("time.ago", time = time)
+    })
 }
 
 /// Agora em segundos Unix.
@@ -122,6 +137,8 @@ mod tests {
         assert_eq!(relative(0, 3 * 86_400), "há 3 dias");
         assert_eq!(relative(0, 2_592_000), "há 1 mês");
         assert_eq!(relative(0, 2 * 31_536_000), "há 2 anos");
+        assert_eq!(from_now(7_200, 0), "em 2 h");
+        assert_eq!(from_now(0, 3 * 86_400), "há 3 dias");
     }
 
     #[test]
