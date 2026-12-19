@@ -65,7 +65,7 @@ pub fn decode(text: &str) -> Result<Jwt, JwtError> {
     let mut parts = t.split('.');
     let mut part = || -> Result<String, JwtError> {
         let raw = parts.next().ok_or(JwtError::Shape)?;
-        let bytes = b64url(raw).ok_or(JwtError::Part)?;
+        let bytes = super::peek::decode_base64(raw).ok_or(JwtError::Part)?;
         String::from_utf8(bytes).map_err(|_| JwtError::Part)
     };
     let (header, payload) = (part()?, part()?);
@@ -81,29 +81,6 @@ pub fn decode(text: &str) -> Result<Jwt, JwtError> {
 
 fn is_b64url(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'-' || b == b'_'
-}
-
-/// base64url without padding (a trailing `=` is tolerated).
-fn b64url(text: &str) -> Option<Vec<u8>> {
-    let mut out = Vec::with_capacity(text.len() * 3 / 4);
-    let (mut acc, mut bits) = (0u32, 0u32);
-    for b in text.trim_end_matches('=').bytes() {
-        let v = match b {
-            b'A'..=b'Z' => b - b'A',
-            b'a'..=b'z' => b - b'a' + 26,
-            b'0'..=b'9' => b - b'0' + 52,
-            b'-' | b'+' => 62,
-            b'_' | b'/' => 63,
-            _ => return None,
-        };
-        acc = (acc << 6) | u32::from(v);
-        bits += 6;
-        if bits >= 8 {
-            bits -= 8;
-            out.push(u8::try_from((acc >> bits) & 0xff).ok()?);
-        }
-    }
-    Some(out)
 }
 
 #[cfg(test)]
@@ -136,6 +113,5 @@ mod tests {
         assert!(!looks_like("a.b.c"));
         assert!(!looks_like("eyJhbGciOiJIUzI1NiJ9.e30"));
         assert_eq!(decode("eyJub3Rqc29u.e30.x"), Err(JwtError::Part));
-        assert_eq!(b64url("aGk"), Some(b"hi".to_vec()));
     }
 }

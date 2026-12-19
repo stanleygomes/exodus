@@ -6,6 +6,7 @@
 pub mod json;
 pub mod jwt;
 mod lang;
+pub mod peek;
 
 pub use lang::{Lang, minify, pretty};
 
