@@ -16,9 +16,10 @@ Superlogical. O dono não lê Rust: **qualidade é o que a máquina checa**.
 | `exodus-proto` | Protocolo Rex (control + data). Sem UI. |
 | `exodus-term` | libghostty-vt (Zig 0.17) com API segura. |
 | `exodus-core` | Lógica sem UI: config, atalhos, agentes, hosts, notas, git. |
+| `exodus-cli` | CLI como API: argumentos, protocolo do socket, ferramentas locais. |
 | `exodus-app` | GPUI, binário `exodus`. |
 
-Dependências só descem (`app → core → proto`, `app → term`), checado em
+Dependências só descem (`app → cli → core → proto`, `app → term`), checado em
 `crates/exodus-app/tests/structure.rs`. `bench/` mede desempenho;
 `tests/fixtures/` guarda tráfego gravado do Rex.
 

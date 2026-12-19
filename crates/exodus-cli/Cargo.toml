@@ -1,0 +1,20 @@
+[package]
+name = "exodus-cli"
+description = "Exodus command line and API: arguments, the app socket protocol and the tools that run without the window"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+exodus-core = { path = "../exodus-core" }
+serde_json = "1"
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

@@ -4,6 +4,7 @@ members = [
   "crates/exodus-proto",
   "crates/exodus-term",
   "crates/exodus-core",
+  "crates/exodus-cli",
   "crates/exodus-app",
 ]
 

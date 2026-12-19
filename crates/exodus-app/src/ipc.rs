@@ -1,83 +1,43 @@
-//! Pedidos de fora para o Exodus já aberto (dono, 2026-12-19): hoje só
-//! `exodus diff a b`. O app aberto escuta um socket Unix do usuário em
-//! `$XDG_RUNTIME_DIR/exodus/app.sock` (pasta 0700); o comando manda uma
-//! linha JSON e espera `ok`. Sem app aberto (ou sem `XDG_RUNTIME_DIR`), o
-//! comando abre a janela com o pedido na fila ([`queue`]).
+//! O lado do app no socket da API (`exodus_cli::protocol`): o primeiro
+//! Exodus aberto escuta `$XDG_RUNTIME_DIR/exodus/app.sock` (pasta 0700),
+//! cada conexão numa thread, e cada pedido vai para a janela, que
+//! responde por um canal. Pedidos de antes da janela (o `exodus diff` que
+//! abriu o app) esperam na fila ([`queue`]).
 
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::{UnixListener, UnixStream};
-use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::mpsc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use serde_json::{Value, json};
+use exodus_cli::api::AppCall;
+use exodus_cli::client::socket_path;
+use exodus_cli::protocol::{self, ApiError, ErrorCode, Request};
+use serde_json::Value;
 
-/// Tamanho máximo de um pedido (uma linha).
-const MAX_LINE: u64 = 64 * 1024;
-/// Espera do comando pela resposta do app.
-const TIMEOUT: Duration = Duration::from_secs(3);
+/// Quanto o pedido espera pela janela (um pouco menos que o comando).
+const ANSWER_WITHIN: Duration = Duration::from_secs(4);
+/// Conexão parada sem pedido fecha depois disto.
+const IDLE: Duration = Duration::from_secs(300);
 
-/// Um pedido.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Request {
-    /// Comparar `old` com `new` (caminhos absolutos): `new` abre no cartão.
-    Diff {
-        /// O lado antigo.
-        old: PathBuf,
-        /// O lado novo (o arquivo que abre no editor do cartão).
-        new: PathBuf,
-    },
+/// O resultado de um pedido.
+pub type Outcome = Result<Value, ApiError>;
+
+/// Um pedido para a janela e por onde responder (`None` nos da fila).
+pub struct Incoming {
+    /// O pedido.
+    pub call: AppCall,
+    /// Onde a resposta vai.
+    pub reply: Option<mpsc::Sender<Outcome>>,
 }
 
-impl Request {
-    /// A linha JSON do pedido.
-    #[must_use]
-    pub fn encode(&self) -> String {
-        match self {
-            Self::Diff { old, new } => {
-                json!({ "diff": [old.to_string_lossy(), new.to_string_lossy()] }).to_string()
-            }
+impl Incoming {
+    /// Responde (quem perguntou pode já ter ido embora).
+    pub fn answer(self, outcome: Outcome) {
+        if let Some(tx) = self.reply {
+            let _ = tx.send(outcome);
         }
-    }
-
-    /// Lê uma linha; `None` se não é um pedido conhecido.
-    #[must_use]
-    pub fn decode(line: &str) -> Option<Self> {
-        let v: Value = serde_json::from_str(line).ok()?;
-        let pair = v.get("diff")?.as_array()?;
-        let path = |i: usize| -> Option<PathBuf> {
-            let p = PathBuf::from(pair.get(i)?.as_str()?);
-            p.is_absolute().then_some(p)
-        };
-        (pair.len() == 2).then_some(())?;
-        Some(Self::Diff {
-            old: path(0)?,
-            new: path(1)?,
-        })
-    }
-}
-
-/// Onde o app escuta; `None` sem `XDG_RUNTIME_DIR`.
-#[must_use]
-pub fn socket_path() -> Option<PathBuf> {
-    let dir = std::env::var_os("XDG_RUNTIME_DIR").filter(|d| !d.is_empty())?;
-    Some(PathBuf::from(dir).join("exodus").join("app.sock"))
-}
-
-/// Manda o pedido ao app aberto. Erro = não há app escutando.
-pub fn send(req: &Request) -> io::Result<()> {
-    let path = socket_path().ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))?;
-    let mut s = UnixStream::connect(path)?;
-    s.set_read_timeout(Some(TIMEOUT))?;
-    s.set_write_timeout(Some(TIMEOUT))?;
-    writeln!(s, "{}", req.encode())?;
-    let mut reply = String::new();
-    BufReader::new(s).read_line(&mut reply)?;
-    if reply.trim() == "ok" {
-        Ok(())
-    } else {
-        Err(io::Error::other(reply.trim().to_owned()))
     }
 }
 
@@ -99,51 +59,86 @@ pub fn listen() -> io::Result<Option<UnixListener>> {
     UnixListener::bind(&path).map(Some)
 }
 
-/// Atende os pedidos numa thread própria; cada um vai para `deliver`.
-pub fn serve(listener: UnixListener, deliver: impl Fn(Request) + Send + 'static) {
+/// Atende as conexões; cada pedido vai para `deliver`.
+pub fn serve(listener: UnixListener, deliver: impl Fn(Incoming) + Send + Sync + 'static) {
+    let deliver = Arc::new(deliver);
     let spawned = std::thread::Builder::new()
         .name("exodus-ipc".into())
         .spawn(move || {
             for stream in listener.incoming().flatten() {
-                if let Err(e) = answer(stream, &deliver) {
-                    tracing::debug!(error = %e, "pedido de fora recusado");
+                let deliver = Arc::clone(&deliver);
+                let conn = std::thread::Builder::new()
+                    .name("exodus-ipc-conn".into())
+                    .spawn(move || {
+                        if let Err(e) = converse(&stream, &*deliver) {
+                            tracing::debug!(error = %e, "conexão da API caiu");
+                        }
+                    });
+                if let Err(e) = conn {
+                    tracing::warn!(error = %e, "sem thread para a conexão da API");
                 }
             }
         });
     if let Err(e) = spawned {
-        tracing::warn!(error = %e, "sem thread para os pedidos de fora");
+        tracing::warn!(error = %e, "sem thread para a API");
     }
 }
 
-fn answer(stream: UnixStream, deliver: &impl Fn(Request)) -> io::Result<()> {
-    stream.set_read_timeout(Some(TIMEOUT))?;
-    let mut line = String::new();
-    BufReader::new((&stream).take(MAX_LINE)).read_line(&mut line)?;
-    let mut out = &stream;
-    match Request::decode(&line) {
-        Some(req) => {
-            deliver(req);
-            writeln!(out, "ok")
+/// Um pedido por linha até a conexão fechar.
+fn converse(stream: &UnixStream, deliver: &dyn Fn(Incoming)) -> io::Result<()> {
+    stream.set_read_timeout(Some(IDLE))?;
+    let mut reader = BufReader::new(stream);
+    let mut out = stream;
+    loop {
+        let mut line = String::new();
+        let limit = u64::try_from(protocol::MAX_LINE).unwrap_or(u64::MAX);
+        if (&mut reader).take(limit).read_line(&mut line)? == 0 {
+            return Ok(());
         }
-        None => writeln!(out, "unknown request"), // no-i18n: protocolo
+        if line.trim().is_empty() {
+            continue;
+        }
+        let (id, outcome) = handle(&line, deliver);
+        writeln!(out, "{}", protocol::encode_reply(&id, &outcome))?;
     }
 }
 
-/// Pedidos que chegaram antes da janela (o próprio `exodus diff` que
-/// abriu o app).
-static QUEUED: Mutex<Vec<Request>> = Mutex::new(Vec::new());
+fn handle(line: &str, deliver: &dyn Fn(Incoming)) -> (Value, Outcome) {
+    let req = match Request::decode(line) {
+        Ok(req) => req,
+        Err((id, e)) => return (id, Err(e)),
+    };
+    let call = match AppCall::from_request(&req) {
+        Ok(call) => call,
+        Err(e) => return (req.id, Err(e)),
+    };
+    let (tx, rx) = mpsc::channel();
+    deliver(Incoming {
+        call,
+        reply: Some(tx),
+    });
+    // no-i18n: protocolo
+    let late = "the window did not answer";
+    let outcome = rx
+        .recv_timeout(ANSWER_WITHIN)
+        .unwrap_or_else(|_| Err(ApiError::new(ErrorCode::Timeout, late)));
+    (req.id, outcome)
+}
+
+/// Pedidos que chegaram antes da janela.
+static QUEUED: Mutex<Vec<AppCall>> = Mutex::new(Vec::new());
 
 /// Põe um pedido na fila da abertura.
-pub fn queue(req: Request) {
+pub fn queue(call: AppCall) {
     QUEUED
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .push(req);
+        .push(call);
 }
 
 /// Tira os pedidos da fila da abertura.
 #[must_use]
-pub fn take_queued() -> Vec<Request> {
+pub fn take_queued() -> Vec<AppCall> {
     std::mem::take(
         &mut *QUEUED
             .lock()
@@ -156,18 +151,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn ida_e_volta_do_pedido() {
-        let r = Request::Diff {
-            old: "/a/x.json".into(),
-            new: "/b/y.json".into(),
-        };
-        assert_eq!(Request::decode(&r.encode()), Some(r));
-    }
-
-    #[test]
-    fn recusa_relativo_e_lixo() {
-        assert_eq!(Request::decode(r#"{"diff":["a","/b"]}"#), None);
-        assert_eq!(Request::decode(r#"{"diff":["/a"]}"#), None);
-        assert_eq!(Request::decode("nada"), None);
+    fn responde_com_o_id_e_valida_antes_da_janela() {
+        let ok = |inc: Incoming| inc.answer(Ok(Value::Bool(true)));
+        let (id, out) = handle(r#"{"id":9,"method":"status"}"#, &ok);
+        assert_eq!((id, out), (Value::from(9), Ok(Value::Bool(true))));
+        let never = |_: Incoming| panic!("não devia chegar na janela");
+        let (_, out) = handle(r#"{"method":"nada"}"#, &never);
+        assert_eq!(out.unwrap_err().code, ErrorCode::UnknownMethod);
+        let (_, out) = handle("lixo", &never);
+        assert_eq!(out.unwrap_err().code, ErrorCode::Parse);
     }
 }

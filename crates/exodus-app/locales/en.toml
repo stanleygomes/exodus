@@ -104,16 +104,37 @@ panel_tip = "Git, Files and Notes"
 terminal_failed = "terminal didn’t open: {error}"
 
 [cli]
-diff_usage = "usage: exodus diff <old file> <new file>"
-help = "Exodus: Rex terminals on the Linux desktop.\n\nUsage:\n  exodus [options]               open the window\n  exodus diff <old> <new>        compare two files in the open Exodus\n  exodus help                    show this help\n\nOptions:\n  -e, --endpoint <address>  Rex to use (unix:///path/rex.sock or https://...)\n  -s, --session <id|label>  session to open\n  -V, --version             print the version\n  -h, --help                show this help"
+api_app = "With Exodus open (API socket or exodus call):"
+api_error = "Exodus refused: {error}"
+api_local = "No window (they run in the command itself):"
+api_unknown = "unknown method: {method} (see exodus api)"
+bad_params = "call params must be a JSON object"
+bad_reply = "bad reply from Exodus"
+help = "Exodus: Rex terminals on the Linux desktop.\n\nUsage:\n  exodus [options]               open the window\n  exodus help                    show this help\n\nWith Exodus open:\n  exodus status                  whether it is open (version and process)\n  exodus diff <old> <new>        compare two files in the card (opens Exodus if closed)\n  exodus call <method> [json]    call any API method\n\nNo window:\n  exodus format [file|-]         format JSON, YAML, CSS, SCSS, Less, HTML or XML\n      --lang <language>          when the extension doesn’t tell\n      --minify                   compact (JSON); same as exodus minify\n  exodus jwt [token|-]           decode a JWT (signature not verified)\n  exodus peek [text|-]           say what a text is: JWT, UUID, timestamp, Base64, URL\n  exodus api [method]            list the API methods and parameters\n\nOptions:\n  -e, --endpoint <address>  Rex to use (unix:///path/rex.sock or https://...)\n  -s, --session <id|label>  session to open\n      --json                JSON output, for scripts and agents\n  -V, --version             print the version\n  -h, --help                show this help\n\nSessions, terminals and layout are the Rex API: rex api list."
+io = "read or write error: {error}"
+jwt_invalid = "not a readable JWT"
 no_display = "no screen to open the window on (WAYLAND_DISPLAY and DISPLAY are empty, as in a Rex terminal). Try: WAYLAND_DISPLAY=wayland-0 exodus"
 no_local_socket = "couldn’t find the local Rex socket"
 no_value = "{flag} needs a value"
 not_a_file = "not a file: {path}"
+not_running = "Exodus is not open"
+status_open = "Exodus {version} open (process {pid})"
 unix_relative = "a unix address needs an absolute path: {addr}"
+unknown_command = "unknown command: {command}"
 unknown_option = "unknown option: {option}"
 unsupported = "unsupported address: {addr} (use unix:///path/rex.sock)"
-usage = "usage: exodus [--endpoint unix:///path/rex.sock] [--session <id|label>] [--version] | exodus diff <old file> <new file>"
+usage = "usage: exodus [options] | exodus <command> (see exodus help)"
+usage_of = "usage: {usage}"
+
+[cli.format]
+bad_lang = "no formatter for {lang} (json, yaml, css, scss, less, html, xml)"
+no_lang = "unknown language: use --lang (json, yaml, css, scss, less, html, xml)"
+no_minify = "only JSON minifies"
+
+[cli.peek]
+json = "valid JSON (exodus format formats it)"
+jwt = "JWT (exodus jwt decodes it)"
+nothing = "didn’t recognize the text"
 
 [common]
 list_and = "{a} and {b}"

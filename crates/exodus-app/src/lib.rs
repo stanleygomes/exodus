@@ -40,6 +40,7 @@ pub mod path_text;
 pub mod power;
 pub mod press;
 pub mod probe;
+pub mod readable;
 pub mod settings;
 pub mod terminal_view;
 pub mod text_edit;

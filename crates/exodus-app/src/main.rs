@@ -1,8 +1,9 @@
-//! Binário `exodus`.
+//! Binário `exodus`: abre a janela ou roda um subcomando da API
+//! (`exodus help`).
 
-use std::io::Write as _;
+use std::process::ExitCode;
 
-use exodus_app::cli::Args;
+use exodus_app::cli::Flow;
 use exodus_app::connection::Pick;
 use exodus_app::terminal_view::font::{DEFAULT_SIZE, TermFont};
 use gpui::App;
@@ -23,38 +24,30 @@ fn init_log() {
         .init();
 }
 
-fn main() -> anyhow::Result<()> {
+fn main() -> anyhow::Result<ExitCode> {
     init_log();
     // A CLI fala no idioma do sistema; o `[appearance] language` vale a
     // partir da janela (LiveConfig).
     exodus_app::i18n::set_locale(exodus_app::i18n::Locale::detect());
-    let args = Args::parse(std::env::args().skip(1))?;
-    if args.help {
-        let mut out = std::io::stdout().lock();
-        writeln!(out, "{}", exodus_app::cli::help())?;
-        return Ok(());
-    }
-    if args.version {
-        // "exodus 1.2.3": o instalador do genesis compara com a release.
-        let mut out = std::io::stdout().lock();
-        writeln!(out, "exodus {}", env!("CARGO_PKG_VERSION"))?; // no-i18n: saída de máquina
-        return Ok(());
-    }
-    if let Some((old, new)) = args.diff.clone() {
-        // Com o Exodus aberto, o diff vai para ele; senão abre com o diff.
-        let req = exodus_app::ipc::Request::Diff { old, new };
-        if exodus_app::ipc::send(&req).is_ok() {
-            return Ok(());
+    let cli = match exodus_app::cli::parse(std::env::args().skip(1)) {
+        Ok(cli) => cli,
+        Err(msg) => {
+            use std::io::Write as _;
+            let _ = writeln!(std::io::stderr().lock(), "exodus: {msg}"); // no-i18n: prefixo
+            return Ok(ExitCode::from(2));
         }
-        exodus_app::ipc::queue(req);
-    }
+    };
+    let (endpoint, session) = match exodus_app::cli::run(cli) {
+        Flow::Exit(code) => return Ok(ExitCode::from(code)),
+        Flow::Window { endpoint, session } => (endpoint, session),
+    };
     exodus_app::cli::check_display(|k| std::env::var(k).ok())?;
-    let endpoint = args.endpoint()?;
+    let endpoint = exodus_app::cli::endpoint(endpoint.as_deref())?;
     // Sem Rex rodando na máquina, sobe um (modo invisível).
     let local = exodus_app::connection::ensure_local(&endpoint);
     tracing::debug!(?local, "rex local");
     let pick = Pick {
-        session: args.session.clone(),
+        session,
         shell_options: None,
     };
     let font = TermFont::detect(exodus_app::bench::font_size().unwrap_or(DEFAULT_SIZE));
@@ -62,5 +55,5 @@ fn main() -> anyhow::Result<()> {
         exodus_app::app::open_window(endpoint, pick, font, cx);
         cx.activate(true);
     });
-    Ok(())
+    Ok(ExitCode::SUCCESS)
 }

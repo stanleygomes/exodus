@@ -1460,6 +1460,7 @@ version = "0.0.1"
 dependencies = [
  "anyhow",
  "async-channel",
+ "exodus-cli",
  "exodus-core",
  "exodus-proto",
  "exodus-term",
@@ -1500,6 +1501,16 @@ dependencies = [
  "unicode-width",
  "wayland-client",
  "zbus 5.19.0",
+]
+
+[[package]]
+name = "exodus-cli"
+version = "0.0.1"
+dependencies = [
+ "exodus-core",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
