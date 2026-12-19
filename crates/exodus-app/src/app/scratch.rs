@@ -1,29 +1,32 @@
 //! Rascunhos que o Exodus cria para abrir no cartão (dono, 2026-12-19): o
-//! JSON selecionado no terminal, formatado, e o JWT decodificado. Ficam na pasta de cache
+//! JSON ou XML selecionado no terminal, formatado, e o JWT decodificado. Ficam na pasta de cache
 //! (`~/.cache/exodus/scratch`), com nome pela hora: dá para salvar,
 //! editar e comparar como qualquer arquivo.
 
 use std::path::PathBuf;
 
-use exodus_core::format::{Indent, json, jwt};
+use exodus_core::format::{self, Lang, jwt};
 use gpui::{Context, Window};
 
 use super::Root;
 
 impl Root {
-    /// Formata o JSON e abre num rascunho no cartão ao lado dos terminais.
-    pub(super) fn open_formatted_json(
+    /// Formata a seleção e abre num rascunho no cartão ao lado dos
+    /// terminais.
+    pub(super) fn open_formatted(
         &mut self,
+        lang: Lang,
         text: &str,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Ok(pretty) = json::pretty(text, Indent::Spaces(2)) else {
+        let Ok(pretty) = format::pretty(lang, text.trim()) else {
             return;
         };
-        match write_scratch("json", "json", &pretty) {
+        let ext = if lang == Lang::Xml { "xml" } else { "json" }; // no-i18n: extensão
+        match write_scratch("selection", ext, &pretty) {
             Ok(path) => self.open_file_card(path, None, window, cx),
-            Err(e) => tracing::warn!(error = %e, "rascunho do JSON não gravou"),
+            Err(e) => tracing::warn!(error = %e, "rascunho formatado não gravou"),
         }
     }
 }

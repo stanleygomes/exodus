@@ -32,10 +32,11 @@ the way the book of Exodus is the departure into freedom.
 - **Compare files and text.** `exodus diff old new` from any terminal,
   right-click a path › Compare with Open File, or compare the open file with
   the clipboard. The diff opens next to the terminals.
-- **Format JSON.** Select JSON in a terminal, right-click › Open Formatted
-  JSON. In the editor, Format (Ctrl+Shift+I) pretty-prints it, Shift+click
-  minifies; numbers and key order stay exactly as written, errors point to
-  the line and column.
+- **Format files.** Format (Ctrl+Shift+I) in the editor formats JSON, YAML,
+  CSS, SCSS, Less, HTML and XML, keeping comments; Shift+click minifies JSON.
+  JSON numbers and key order stay exactly as written, and errors point to the
+  line and column. Select JSON or XML in a terminal, right-click › Open
+  Formatted.
 - **Decode JWT.** Select a token in a terminal, right-click › Decode JWT:
   header and claims open next to the terminals, with `exp`, `iat` and `nbf`
   as dates ("expires in 2 h"). Read only; the signature is not checked.

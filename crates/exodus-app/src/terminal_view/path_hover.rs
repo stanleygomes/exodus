@@ -30,8 +30,8 @@ pub enum PathEvent {
     Copy(PathHit),
     /// Comparar com o arquivo aberto no cartão ao lado dos terminais.
     Compare(PathHit),
-    /// Abrir o JSON selecionado, formatado, no cartão (já validado).
-    FormatJson(String),
+    /// Abrir a seleção formatada no cartão (JSON ou XML, já validada).
+    Format(exodus_core::format::Lang, String),
     /// Abrir o JWT selecionado, decodificado, no cartão (já validado).
     DecodeJwt(String),
 }
@@ -227,16 +227,29 @@ fn entries(menu: MenuFor, card: bool) -> (SharedString, Vec<(&'static str, &'sta
     }
 }
 
+/// A linguagem da seleção, se for JSON ou XML que formata sem erro (YAML
+/// não: quase todo texto é YAML válido).
+fn formattable(text: &str) -> Option<(exodus_core::format::Lang, &'static str)> {
+    use exodus_core::format::{Lang, json, pretty};
+    let t = text.trim();
+    let (lang, label) = if json::looks_like(t) {
+        (Lang::Json, t!("terminal.selection.format_json"))
+    } else if t.starts_with('<') && t.ends_with('>') {
+        (Lang::Xml, t!("terminal.selection.format_xml"))
+    } else {
+        return None;
+    };
+    pretty(lang, t).is_ok().then_some((lang, label))
+}
+
 /// As linhas do menu da seleção: as ferramentas que a entendem e copiar.
 fn selection_entries(text: &str) -> Vec<(&'static str, &'static str, Act)> {
     let mut out = Vec::new();
-    let json = exodus_core::format::json::looks_like(text)
-        && exodus_core::format::json::pretty(text, exodus_core::format::Indent::Spaces(2)).is_ok();
-    if json {
+    if let Some((lang, label)) = formattable(text) {
         out.push((
-            "sel-json",
-            t!("terminal.selection.format_json"),
-            Act::Emit(PathEvent::FormatJson(text.to_owned())),
+            "sel-format",
+            label,
+            Act::Emit(PathEvent::Format(lang, text.to_owned())),
         ));
     }
     if exodus_core::format::jwt::decode(text).is_ok() {

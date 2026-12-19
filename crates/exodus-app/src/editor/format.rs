@@ -1,28 +1,33 @@
 //! Formatar o documento (dono, 2026-12-19: o "formatar" das dev tools do
-//! Solomon, dentro do editor): JSON por enquanto, com o formatador do
-//! core (`exodus_core::format`), que não mexe em número nem na ordem das
-//! chaves. Vira uma edição só: Ctrl+Z desfaz. Erro vai para o aviso da
-//! aba com linha e coluna.
+//! Solomon, dentro do editor). A linguagem sai da extensão do arquivo e o
+//! formatador do core (`exodus_core::format`): JSON nosso (não mexe em
+//! número nem na ordem das chaves), YAML, CSS/SCSS/Less, HTML e XML pelos
+//! formatadores do dprint. Vira uma edição só: Ctrl+Z desfaz. Erro vai
+//! para o aviso da aba com linha e coluna.
 
-use exodus_core::format::{Indent, json};
+use exodus_core::format::{self, Lang};
 use gpui::{Context, Window};
 
-use super::lang::Lang;
 use super::tab::{EditorTab, Notice};
 use crate::i18n::core_text;
 
 impl EditorTab {
-    /// Se o botão "Formatar" aparece (a linguagem tem formatador).
-    pub(super) fn can_format(&self) -> bool {
-        self.lang == Some(Lang::Json)
+    /// A linguagem com formatador do arquivo, pela extensão.
+    pub(super) fn format_lang(&self) -> Option<Lang> {
+        Lang::of_extension(self.path.extension()?.to_str()?)
     }
 
-    /// Formata (ou, `minify`, compacta) o texto todo.
+    /// Se o botão "Formatar" aparece.
+    pub(super) fn can_format(&self) -> bool {
+        self.format_lang().is_some()
+    }
+
+    /// Formata (ou, `minify` em JSON, compacta) o texto todo.
     pub(super) fn format_doc(&mut self, minify: bool, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.can_format() {
+        let Some(lang) = self.format_lang() else {
             self.notice = Some(Notice::Info(t!("editor.format.unsupported").into()));
             return cx.notify();
-        }
+        };
         let Some(ed) = self.editor().cloned() else {
             return;
         };
@@ -30,10 +35,10 @@ impl EditorTab {
             return;
         }
         let text = ed.read(cx).text();
-        let done = if minify {
-            json::minify(&text)
+        let done = if minify && lang.minifies() {
+            format::minify(lang, &text)
         } else {
-            json::pretty(&text, Indent::Spaces(2))
+            format::pretty(lang, &text)
         };
         match done {
             Ok(out) => {

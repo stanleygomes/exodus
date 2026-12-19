@@ -84,6 +84,7 @@ pub fn format_error(e: &FormatError) -> String {
         ErrorKind::BadNumber => t!("error.format.number").to_owned(),
         ErrorKind::TrailingText => t!("error.format.trailing").to_owned(),
         ErrorKind::TooDeep => t!("error.format.too_deep").to_owned(),
+        ErrorKind::Syntax(detail) => t!("error.format.syntax", detail = detail),
     };
     t!("error.format.at", what = what, line = e.line, col = e.col)
 }

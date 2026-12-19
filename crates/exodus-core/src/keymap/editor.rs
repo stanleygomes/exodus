@@ -36,7 +36,7 @@ pub enum EditorAction {
     Outdent,
     /// `editor.toggle_wrap`
     ToggleWrap,
-    /// `editor.format`: pretty-print the document (JSON); Shift minifies.
+    /// `editor.format`: format the document by its extension.
     Format,
     /// `editor.doc_start`
     DocStart,
@@ -93,7 +93,7 @@ const TABLE: [(EditorAction, &str, &str); 23] = [
         "editor.toggle_wrap",
         "Turn line wrapping on or off",
     ),
-    (E::Format, "editor.format", "Format the document (JSON)"),
+    (E::Format, "editor.format", "Format the document"),
     (
         E::DocStart,
         "editor.doc_start",
