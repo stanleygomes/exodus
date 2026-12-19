@@ -46,7 +46,7 @@ impl Root {
 }
 
 /// Grava `text` num rascunho novo `{name}-{hora}.{ext}`.
-fn write_scratch(name: &str, ext: &str, text: &str) -> std::io::Result<PathBuf> {
+pub(super) fn write_scratch(name: &str, ext: &str, text: &str) -> std::io::Result<PathBuf> {
     let paths = exodus_core::config::Paths::from_env().map_err(std::io::Error::other)?;
     let dir = paths.cache_dir().join("scratch");
     std::fs::create_dir_all(&dir)?;

@@ -8,6 +8,8 @@ use serde_json::{Map, Value};
 
 use crate::api::AppCall;
 
+mod app;
+
 /// De onde vem o texto de uma ferramenta.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Input {
@@ -50,6 +52,16 @@ pub enum Command {
     Jwt(Input),
     /// `peek [texto|-]`.
     Peek(Input),
+    /// `show [arquivo|-] [--name n] [--format]`: o texto vai para o
+    /// cartão.
+    Show {
+        /// O texto.
+        input: Input,
+        /// `--name`: nome do rascunho.
+        name: Option<String>,
+        /// `--format`: formatar antes (linguagem pelo nome ou pelo texto).
+        format: bool,
+    },
     /// Um pedido ao app aberto.
     App(AppCall),
 }
@@ -87,7 +99,7 @@ pub enum ArgsError {
 }
 
 /// O uso de um subcomando (o de [`crate::api::METHODS`]).
-fn usage(name: &str) -> &'static str {
+pub(crate) fn usage(name: &str) -> &'static str {
     crate::api::method(name).map_or("exodus help", |m| m.usage)
 }
 
@@ -127,7 +139,10 @@ fn subcommand(sub: &str, args: Vec<String>) -> Result<Command, ArgsError> {
             new: file_arg(&args[1])?,
         }),
         "status" if n == 0 => Command::App(AppCall::Status),
-        "api" | "call" | "jwt" | "peek" | "diff" | "status" => {
+        "open" if n == 1 => app::open(&args[0])?,
+        "show" => app::show(args)?,
+        "notify" if n > 0 => app::notify(args)?,
+        "api" | "call" | "jwt" | "peek" | "diff" | "status" | "open" | "notify" => {
             return Err(ArgsError::Usage(usage(sub)));
         }
         other => return Err(ArgsError::UnknownCommand(other.to_owned())),
@@ -180,7 +195,7 @@ fn format_args(mut minify: bool, args: Vec<String>) -> Result<Command, ArgsError
 }
 
 /// Um texto no argumento, ou a entrada padrão.
-fn text_input(arg: Option<String>) -> Input {
+pub(crate) fn text_input(arg: Option<String>) -> Input {
     match arg {
         None => Input::Stdin,
         Some(a) if a == "-" => Input::Stdin,
@@ -205,7 +220,7 @@ pub fn parse_params(text: &str) -> Result<Map<String, Value>, ArgsError> {
 }
 
 /// Um arquivo que precisa existir; vira caminho absoluto.
-fn file_arg(arg: &str) -> Result<PathBuf, ArgsError> {
+pub(crate) fn file_arg(arg: &str) -> Result<PathBuf, ArgsError> {
     let path = std::path::absolute(Path::new(arg)).map_err(|_| ArgsError::NotAFile(arg.into()))?;
     if !path.is_file() {
         return Err(ArgsError::NotAFile(arg.to_owned()));
@@ -214,103 +229,4 @@ fn file_arg(arg: &str) -> Result<PathBuf, ArgsError> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn parse(v: &[&str]) -> Result<Cli, ArgsError> {
-        Cli::parse(v.iter().map(|s| (*s).to_owned()))
-    }
-
-    fn cmd(v: &[&str]) -> Command {
-        parse(v).unwrap().command
-    }
-
-    #[test]
-    fn janela_com_endpoint_e_sessao() {
-        let want = Command::Window {
-            endpoint: Some("unix:///tmp/r.sock".into()),
-            session: Some("dev".into()),
-        };
-        assert_eq!(
-            cmd(&["--endpoint", "unix:///tmp/r.sock", "--session=dev"]),
-            want
-        );
-        assert_eq!(
-            parse(&["--session"]),
-            Err(ArgsError::NoValue("--session".into()))
-        );
-        assert!(matches!(
-            parse(&["--nada"]),
-            Err(ArgsError::UnknownOption(_))
-        ));
-        assert!(matches!(
-            parse(&["nada"]),
-            Err(ArgsError::UnknownCommand(_))
-        ));
-    }
-
-    #[test]
-    fn help_version_e_json() {
-        for h in ["help", "--help", "-h"] {
-            assert_eq!(cmd(&[h]), Command::Help);
-        }
-        assert_eq!(cmd(&["-V"]), Command::Version);
-        let cli = parse(&["status", "--json"]).unwrap();
-        assert_eq!(
-            (cli.command, cli.json),
-            (Command::App(AppCall::Status), true)
-        );
-        assert_eq!(
-            parse(&["status", "x"]),
-            Err(ArgsError::Usage("exodus status"))
-        );
-    }
-
-    #[test]
-    fn diff_pede_dois_arquivos_que_existem() {
-        let f = tempfile::NamedTempFile::new().unwrap();
-        let s = f.path().to_string_lossy().into_owned();
-        let want = AppCall::Diff {
-            old: f.path().into(),
-            new: f.path().into(),
-        };
-        assert_eq!(cmd(&["diff", &s, &s]), Command::App(want));
-        assert!(matches!(parse(&["diff", &s]), Err(ArgsError::Usage(_))));
-        assert!(matches!(
-            parse(&["diff", &s, "/nao/existe"]),
-            Err(ArgsError::NotAFile(_))
-        ));
-    }
-
-    #[test]
-    fn ferramentas_e_call() {
-        let fmt = |input, lang: Option<&str>, minify| Command::Format {
-            input,
-            lang: lang.map(Into::into),
-            minify,
-        };
-        assert_eq!(cmd(&["format"]), fmt(Input::Stdin, None, false));
-        assert_eq!(
-            cmd(&["minify", "-", "--lang=json"]),
-            fmt(Input::Stdin, Some("json"), true)
-        );
-        assert_eq!(
-            cmd(&["format", "-l", "yaml", "-m"]),
-            fmt(Input::Stdin, Some("yaml"), true)
-        );
-        assert!(matches!(
-            parse(&["format", "/nao/existe"]),
-            Err(ArgsError::NotAFile(_))
-        ));
-        assert_eq!(
-            cmd(&["jwt", "eyJ"]),
-            Command::Jwt(Input::Text("eyJ".into()))
-        );
-        assert_eq!(cmd(&["peek", "-"]), Command::Peek(Input::Stdin));
-        let Command::Call(m, p) = cmd(&["call", "status", r#"{"a":1}"#]) else {
-            panic!("não é call");
-        };
-        assert_eq!((m.as_str(), p.len()), ("status", 1));
-        assert_eq!(parse(&["call", "x", "[1]"]), Err(ArgsError::BadParams));
-    }
-}
+mod tests;

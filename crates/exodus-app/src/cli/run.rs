@@ -60,8 +60,16 @@ pub fn run(cli: Cli) -> Flow {
         } => format(&input, lang.as_deref(), minify),
         Command::Jwt(input) => jwt(&input, json),
         Command::Peek(input) => peek(&input, json),
-        Command::App(call @ AppCall::Diff { .. }) => return diff(call),
+        Command::Show {
+            input,
+            name,
+            format,
+        } => return show(&input, name, format, json),
+        Command::App(call @ (AppCall::Diff { .. } | AppCall::Open { .. })) => {
+            return deliver(call, json);
+        }
         Command::App(AppCall::Status) => return status(json),
+        Command::App(call) => app_call(&call, json),
     };
     finish(done)
 }
@@ -177,9 +185,12 @@ fn raw_call(req: &Request) -> Done {
     Ok(pretty(&client::call(req)?))
 }
 
-/// Com o Exodus aberto o diff vai para ele; senão abre com o diff.
-fn diff(call: AppCall) -> Flow {
+/// Pedidos que abrem o Exodus se ele está fechado (`diff`, `open`,
+/// `show`): com ele aberto vão pelo socket; senão abrem a janela com o
+/// pedido na fila.
+fn deliver(call: AppCall, json: bool) -> Flow {
     match client::call(&call.request()) {
+        Ok(v) if json => finish(Ok(pretty(&v))),
         Ok(_) => Flow::Exit(0),
         Err(ClientError::NotRunning) => {
             crate::ipc::queue(call);
@@ -190,6 +201,39 @@ fn diff(call: AppCall) -> Flow {
         }
         Err(e) => finish(Err(e.into())),
     }
+}
+
+/// `show`: o texto (formatado, se pedido) vai para o cartão.
+fn show(input: &Input, name: Option<String>, format: bool, json: bool) -> Flow {
+    let text = match read(input).and_then(|(text, ext)| {
+        if !format {
+            return Ok(text);
+        }
+        let ext = name
+            .as_deref()
+            .and_then(|n| n.rsplit_once('.'))
+            .map(|(_, e)| e)
+            .or(ext.as_deref());
+        let lang = tools::pick_lang(None, ext, &text)?;
+        Ok(tools::format_text(lang, &text, false)?)
+    }) {
+        Ok(text) => text,
+        Err(fail) => return finish(Err(fail)),
+    };
+    if text.len() >= exodus_cli::protocol::MAX_LINE - 4096 {
+        return finish(Err(Fail(1, t!("cli.too_big").to_owned())));
+    }
+    deliver(AppCall::Show { text, name }, json)
+}
+
+/// Um pedido que só faz sentido com o Exodus aberto.
+fn app_call(call: &AppCall, json: bool) -> Done {
+    let v = client::call(&call.request())?;
+    Ok(if json || !v.is_null() {
+        pretty(&v)
+    } else {
+        String::new()
+    })
 }
 
 /// `status`: fechado também responde, com código 1.

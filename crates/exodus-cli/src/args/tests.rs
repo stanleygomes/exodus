@@ -1,0 +1,131 @@
+//! Os argumentos de cada comando.
+
+use super::*;
+
+fn parse(v: &[&str]) -> Result<Cli, ArgsError> {
+    Cli::parse(v.iter().map(|s| (*s).to_owned()))
+}
+
+fn cmd(v: &[&str]) -> Command {
+    parse(v).unwrap().command
+}
+
+#[test]
+fn janela_com_endpoint_e_sessao() {
+    let want = Command::Window {
+        endpoint: Some("unix:///tmp/r.sock".into()),
+        session: Some("dev".into()),
+    };
+    assert_eq!(
+        cmd(&["--endpoint", "unix:///tmp/r.sock", "--session=dev"]),
+        want
+    );
+    assert_eq!(
+        parse(&["--session"]),
+        Err(ArgsError::NoValue("--session".into()))
+    );
+    assert!(matches!(
+        parse(&["--nada"]),
+        Err(ArgsError::UnknownOption(_))
+    ));
+    assert!(matches!(
+        parse(&["nada"]),
+        Err(ArgsError::UnknownCommand(_))
+    ));
+}
+
+#[test]
+fn help_version_e_json() {
+    for h in ["help", "--help", "-h"] {
+        assert_eq!(cmd(&[h]), Command::Help);
+    }
+    assert_eq!(cmd(&["-V"]), Command::Version);
+    let cli = parse(&["status", "--json"]).unwrap();
+    assert_eq!(
+        (cli.command, cli.json),
+        (Command::App(AppCall::Status), true)
+    );
+    assert_eq!(
+        parse(&["status", "x"]),
+        Err(ArgsError::Usage("exodus status"))
+    );
+}
+
+#[test]
+fn diff_pede_dois_arquivos_que_existem() {
+    let f = tempfile::NamedTempFile::new().unwrap();
+    let s = f.path().to_string_lossy().into_owned();
+    let want = AppCall::Diff {
+        old: f.path().into(),
+        new: f.path().into(),
+    };
+    assert_eq!(cmd(&["diff", &s, &s]), Command::App(want));
+    assert!(matches!(parse(&["diff", &s]), Err(ArgsError::Usage(_))));
+    assert!(matches!(
+        parse(&["diff", &s, "/nao/existe"]),
+        Err(ArgsError::NotAFile(_))
+    ));
+}
+
+#[test]
+fn ferramentas_e_call() {
+    let fmt = |input, lang: Option<&str>, minify| Command::Format {
+        input,
+        lang: lang.map(Into::into),
+        minify,
+    };
+    assert_eq!(cmd(&["format"]), fmt(Input::Stdin, None, false));
+    assert_eq!(
+        cmd(&["minify", "-", "--lang=json"]),
+        fmt(Input::Stdin, Some("json"), true)
+    );
+    assert_eq!(
+        cmd(&["format", "-l", "yaml", "-m"]),
+        fmt(Input::Stdin, Some("yaml"), true)
+    );
+    assert!(matches!(
+        parse(&["format", "/nao/existe"]),
+        Err(ArgsError::NotAFile(_))
+    ));
+    assert_eq!(
+        cmd(&["jwt", "eyJ"]),
+        Command::Jwt(Input::Text("eyJ".into()))
+    );
+    assert_eq!(cmd(&["peek", "-"]), Command::Peek(Input::Stdin));
+    let Command::Call(m, p) = cmd(&["call", "status", r#"{"a":1}"#]) else {
+        panic!("não é call");
+    };
+    assert_eq!((m.as_str(), p.len()), ("status", 1));
+    assert_eq!(parse(&["call", "x", "[1]"]), Err(ArgsError::BadParams));
+}
+
+#[test]
+fn open_show_e_notify() {
+    let f = tempfile::NamedTempFile::new().unwrap();
+    let s = f.path().to_string_lossy().into_owned();
+    let want = AppCall::Open {
+        path: f.path().into(),
+        line: Some(4),
+        col: Some(2),
+    };
+    assert_eq!(cmd(&["open", &format!("{s}:4:2")]), Command::App(want));
+    assert!(matches!(
+        parse(&["open", "/nao/existe:3"]),
+        Err(ArgsError::NotAFile(_))
+    ));
+    let show = Command::Show {
+        input: Input::Stdin,
+        name: Some("r.json".into()),
+        format: true,
+    };
+    assert_eq!(cmd(&["show", "--name", "r.json", "-f"]), show);
+    let note = AppCall::Notify {
+        title: Some("CI".into()),
+        body: "build ok".into(),
+    };
+    assert_eq!(
+        cmd(&["notify", "build", "ok", "--title=CI"]),
+        Command::App(note)
+    );
+    assert!(matches!(parse(&["notify"]), Err(ArgsError::Usage(_))));
+}

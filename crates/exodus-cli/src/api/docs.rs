@@ -1,0 +1,160 @@
+//! A descrição dos métodos (`exodus api`): onde rodam, o comando
+//! equivalente e os parâmetros. Em inglês, como o `rex api`.
+
+use serde_json::{Value, json};
+
+/// Onde um método roda.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Runs {
+    /// No Exodus aberto, pelo socket (ou `exodus call`).
+    App,
+    /// No próprio comando, sem janela.
+    Local,
+}
+
+/// Um parâmetro de um método.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Param {
+    /// O nome no fio.
+    pub name: &'static str,
+    /// O tipo JSON (`"string"`, `"integer"`…).
+    pub kind: &'static str,
+    /// Obrigatório.
+    pub required: bool,
+    /// O que é.
+    pub doc: &'static str,
+}
+
+/// Um método da API.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Method {
+    /// O nome (`"diff"`).
+    pub name: &'static str,
+    /// Onde roda.
+    pub runs: Runs,
+    /// O comando equivalente.
+    pub usage: &'static str,
+    /// O que faz e o que devolve.
+    pub doc: &'static str,
+    /// Os parâmetros (vazio nos locais: eles leem argumentos).
+    pub params: &'static [Param],
+}
+
+const fn opt(name: &'static str, kind: &'static str, doc: &'static str) -> Param {
+    Param {
+        name,
+        kind,
+        required: false,
+        doc,
+    }
+}
+
+const fn req(name: &'static str, kind: &'static str, doc: &'static str) -> Param {
+    Param {
+        name,
+        kind,
+        required: true,
+        doc,
+    }
+}
+
+/// Todos os métodos, na ordem do `exodus api`.
+pub const METHODS: &[Method] = &[
+    Method {
+        name: "status",
+        runs: Runs::App,
+        usage: "exodus status",
+        doc: "Whether Exodus is open. Returns {version, pid}.",
+        params: &[],
+    },
+    Method {
+        name: "diff",
+        runs: Runs::App,
+        usage: "exodus diff <old> <new>",
+        doc: "Compare two files: new opens in the side card with the diff against old. \
+              Opens Exodus if it is closed.",
+        params: &[
+            req("old", "string", "absolute path of the old side"),
+            req("new", "string", "absolute path of the new side"),
+        ],
+    },
+    Method {
+        name: "open",
+        runs: Runs::App,
+        usage: "exodus open <file>[:line[:col]]",
+        doc: "Open a file in the side card editor, at a line and column if given. \
+              Opens Exodus if it is closed.",
+        params: &[
+            req("path", "string", "absolute path"),
+            opt("line", "integer", "line, from 1"),
+            opt("col", "integer", "column, from 1"),
+        ],
+    },
+    Method {
+        name: "show",
+        runs: Runs::App,
+        usage: "<command> | exodus show [file|-] [--name <name.ext>] [--format]",
+        doc: "Show a text in the side card, in a new scratch file the user can edit and \
+              save: a result an agent wants the user to see. The name's extension picks \
+              the highlighting. Returns {path}. Opens Exodus if it is closed.",
+        params: &[
+            req("text", "string", "the text (up to about 1 MiB)"),
+            opt("name", "string", "scratch file name, like result.json"),
+        ],
+    },
+    Method {
+        name: "notify",
+        runs: Runs::App,
+        usage: "exodus notify <text> [--title <title>]",
+        doc: "A desktop notification from Exodus: an agent calling the user.",
+        params: &[
+            req("body", "string", "the text"),
+            opt("title", "string", "the title (default: Exodus)"),
+        ],
+    },
+    Method {
+        name: "format",
+        runs: Runs::Local,
+        usage: "exodus format [file|-] [--lang <lang>] [--minify]",
+        doc: "Format JSON, YAML, CSS, SCSS, Less, HTML or XML to stdout. The language comes \
+              from the extension or --lang. Exit 1 with line:column on a syntax error.",
+        params: &[],
+    },
+    Method {
+        name: "jwt",
+        runs: Runs::Local,
+        usage: "exodus jwt [token|-]",
+        doc: "Decode a JWT (signature not verified). Returns {header, payload, times, \
+              expired}.",
+        params: &[],
+    },
+    Method {
+        name: "peek",
+        runs: Runs::Local,
+        usage: "exodus peek [text|-]",
+        doc: "Say what a text is and decode it: JWT, JSON, UUID, Unix timestamp, Base64, \
+              URL. Returns a list of {kind, …}.",
+        params: &[],
+    },
+];
+
+/// Um método pelo nome.
+#[must_use]
+pub fn method(name: &str) -> Option<&'static Method> {
+    METHODS.iter().find(|m| m.name == name)
+}
+
+/// A descrição de um método em JSON (`exodus api --json`).
+#[must_use]
+pub fn describe(m: &Method) -> Value {
+    let params: Vec<Value> = m
+        .params
+        .iter()
+        .map(|p| json!({ "name": p.name, "type": p.kind, "required": p.required, "doc": p.doc }))
+        .collect();
+    let runs = match m.runs {
+        Runs::App => "app",
+        Runs::Local => "local",
+    };
+    json!({ "name": m.name, "runs": runs, "usage": m.usage, "doc": m.doc, "params": params })
+}
