@@ -4,6 +4,7 @@
 //! key order come out exactly as they went in.
 
 pub mod json;
+pub mod jwt;
 
 /// Where and why a text could not be formatted. `line` and `col` count
 /// from 1; `col` counts characters, not bytes.
