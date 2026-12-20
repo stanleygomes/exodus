@@ -1,5 +1,30 @@
 # Changelog
 
+## v1.1.0 — 2026-12-20
+
+### Novidades
+- feat(cli): adiciona exodus notes para ler e escrever notas ([f6149d9](https://github.com/stanleygomes/exodus/commit/f6149d98aef4e64564fdcedaea97fc19dd2c4777))
+- feat(cli): adiciona tabs, agents, focus e events à API ([459bb2f](https://github.com/stanleygomes/exodus/commit/459bb2fde412d1175540d05620d55781933e024d))
+- feat(cli): adiciona open, show e notify à API do Exodus ([4f03824](https://github.com/stanleygomes/exodus/commit/4f03824759a57badfed7da6eee52c638d8e287cf))
+- feat(cli): cria crate exodus-cli com a API do Exodus ([9c72942](https://github.com/stanleygomes/exodus/commit/9c729424f0b17b9f57006ecc3f974d3f10cd575a))
+- feat(terminal): menu da seleção lê Base64, URL, UUID e timestamp ([323c53c](https://github.com/stanleygomes/exodus/commit/323c53c3caf67088d07af02081da81ef1fcb7f21))
+- feat(format): reconhece Base64, URL, UUID e timestamp em texto ([c5944ca](https://github.com/stanleygomes/exodus/commit/c5944caaf283a2200e4147036fe86e57b33d6f23))
+- feat(editor): botão Formatar vale para toda linguagem com formatador ([e339292](https://github.com/stanleygomes/exodus/commit/e339292913e80db720d7955a4f34559cc136adc0))
+- feat(format): formata YAML, CSS, SCSS, Less, HTML e XML ([74b3c0e](https://github.com/stanleygomes/exodus/commit/74b3c0ee8d402e9bb4932d0017faa55bbcdcdc6c))
+- feat(terminal): decodifica JWT selecionado e abre no cartão ([2d523e1](https://github.com/stanleygomes/exodus/commit/2d523e116aa29898efabd5b5eb64526b24c7209e))
+- feat(format): decodifica header e claims de JWT ([60b3a07](https://github.com/stanleygomes/exodus/commit/60b3a07e60a699006ca05f24559ed9e257aaae65))
+- feat(editor): formata JSON no editor e a partir da seleção do terminal ([9192d05](https://github.com/stanleygomes/exodus/commit/9192d0592ff7bee76474cef8363edb50ecff0e9c))
+- feat(format): formata e compacta JSON sem alterar valores ([6457907](https://github.com/stanleygomes/exodus/commit/64579077990d2efbc13372aa196aeef53f711578))
+- feat(diff): compara arquivos e textos no cartão ao lado dos terminais ([bfabd9b](https://github.com/stanleygomes/exodus/commit/bfabd9b567cf6993e7d6d2b0a2ac38188317bc41))
+- feat(git): compara dois arquivos ou textos fora de repositório ([3479c35](https://github.com/stanleygomes/exodus/commit/3479c35a2661dcfde1c88799358b077789e92e19))
+
+### Correções
+- fix(cli): exodus help mostra os comandos sem sair com erro ([de9461d](https://github.com/stanleygomes/exodus/commit/de9461d5cc7cb9e4c23e9ab9d091afca3a84e2c9))
+
+### Outros
+- docs(readme): documenta o Exodus como API para scripts e agentes ([54e0187](https://github.com/stanleygomes/exodus/commit/54e0187ff5749e234d4f37f24ce6b68a2c8a4950))
+- docs(readme): slogan, origem do nome e seção da linha de comando ([cc31df6](https://github.com/stanleygomes/exodus/commit/cc31df6c62cf2c51646ca12ab7bcdec4a7694409))
+
 ## v1.0.3 — 2026-12-19
 
 ### Novidades
