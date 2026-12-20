@@ -115,6 +115,8 @@ pub(crate) mod icon {
     pub(crate) const AWAKE: &[u8] = ui!("awake");
     /// Ordenação.
     pub(crate) const SORT: &[u8] = ui!("sort");
+    /// Renomear (o lápis do cabeçalho da sessão).
+    pub(crate) const PENCIL: &[u8] = ui!("pencil");
     /// Fechar.
     pub(crate) const CLOSE: &[u8] = ui!("close");
     /// Marcado (a escolha numa lista, como no iOS).

@@ -748,6 +748,7 @@ size = "Tamanho"
 add_host = "Conectar um host"
 awake_off = "Manter o computador ligado enquanto o Exodus estiver aberto"
 awake_on = "Mantendo o computador ligado enquanto o Exodus estiver aberto"
+rename_session = "Renomear sessão"
 search = "Buscar"
 sort_tip = "Ordenar"
 
