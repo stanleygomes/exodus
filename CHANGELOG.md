@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.2.0 — 2026-12-21
+
+### Novidades
+- feat(sidebar): adiciona lápis para renomear a sessão no cabeçalho ([38e1251](https://github.com/stanleygomes/exodus/commit/38e1251c2cd8c94b20466f1ed2cc014a97273fcb))
+
 ## v1.1.0 — 2026-12-20
 
 ### Novidades
