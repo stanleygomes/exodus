@@ -324,9 +324,9 @@ impl TerminalView {
         for event in self.term.take_events() {
             match event {
                 exodus_term::TermEvent::Title(t) => self.title = t.into(),
-                // OSC 52: o programa copiou (o Claude Code, ao selecionar com
-                // o mouse). O Rex não tem tela; quem copia é o Exodus.
-                exodus_term::TermEvent::Clipboard { primary, text } => {
+                // OSC 52: o programa copiou (o Claude Code, ao selecionar com o
+                // mouse). Só o painel em uso: saída em segundo plano não copia.
+                exodus_term::TermEvent::Clipboard { primary, text } if self.focused => {
                     let item = gpui::ClipboardItem::new_string(text);
                     if primary {
                         cx.write_to_primary(item);
