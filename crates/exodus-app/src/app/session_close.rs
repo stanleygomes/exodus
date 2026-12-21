@@ -39,6 +39,7 @@ impl Root {
         let new = chrome::small_svg_button(format!("session-new:{}", s.id), chrome::icon::PLUS)
             .invisible()
             .group_hover(group.clone(), |st| st.visible())
+            .tooltip(super::history_tip::text(t!("action.tab_new")))
             .on_press(cx.listener(move |this, _, _, cx| {
                 this.new_tab(Some((h2.clone(), s2.clone())), cx);
             }));
@@ -46,6 +47,7 @@ impl Root {
             chrome::small_svg_button(format!("session-close:{}", s.id), chrome::icon::CLOSE)
                 .invisible()
                 .group_hover(group.clone(), |st| st.visible())
+                .tooltip(super::history_tip::text(t!("sidebar.close_session")))
                 .on_press(cx.listener(move |this, _, _, cx| {
                     this.ask_close_session(&h3, &s3, cx);
                 }));

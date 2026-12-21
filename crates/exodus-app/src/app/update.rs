@@ -18,8 +18,8 @@ use std::time::Duration;
 use exodus_core::update::{self, Install, Release, Seen};
 use exodus_proto::shell_layout;
 use gpui::{
-    AppContext, Context, Div, FontWeight, InteractiveElement, ParentElement, Stateful, Styled,
-    Task, div, px,
+    AppContext, Context, Div, FontWeight, InteractiveElement, ParentElement, Stateful,
+    StatefulInteractiveElement, Styled, Task, div, px,
 };
 use serde_json::json;
 
@@ -237,7 +237,11 @@ fn card(
                 .text_color(theme::color(TEXT))
                 .child(title),
         )
-        .child(chrome::small_svg_button("update-close", chrome::icon::CLOSE).on_press(close));
+        .child(
+            chrome::small_svg_button("update-close", chrome::icon::CLOSE)
+                .tooltip(super::history_tip::text(t!("update.dismiss")))
+                .on_press(close),
+        );
     div()
         .id("update")
         .mx(px(8.0))

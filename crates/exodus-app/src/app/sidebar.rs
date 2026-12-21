@@ -350,6 +350,7 @@ fn close_button(
 ) -> impl IntoElement {
     let button = chrome::small_svg_button(format!("tab-close:{window}"), chrome::icon::CLOSE);
     chrome::show_on_hover(button, group)
+        .tooltip(super::history_tip::text(t!("action.tab_close")))
         .on_press(cx.listener(move |this, _, _, cx| this.close_tab(&key, cx)))
 }
 
