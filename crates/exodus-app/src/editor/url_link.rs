@@ -16,6 +16,21 @@ pub struct UrlHit {
 
 const SCHEMES: [&str; 2] = ["https://", "http://"];
 
+/// Esquemas que um link marcado pelo programa (OSC 8) pode ter. O
+/// endereço vem da saída do terminal, que qualquer programa ou máquina
+/// remota escreve: `file://`, `smb://` e os esquemas que outros apps
+/// registram no sistema não abrem com um clique.
+const MARKED_SCHEMES: [&str; 3] = ["https://", "http://", "mailto:"];
+
+/// O link marcado pelo programa pode ser aberto?
+#[must_use]
+pub fn may_open(url: &str) -> bool {
+    MARKED_SCHEMES.iter().any(|s| {
+        url.get(..s.len())
+            .is_some_and(|head| head.eq_ignore_ascii_case(s))
+    }) && !url.chars().any(char::is_control)
+}
+
 /// Terminam um link.
 fn stops(c: char) -> bool {
     c.is_whitespace() || c.is_control() || "\"'`<>|│".contains(c) || c == '\u{FDD0}'
@@ -84,6 +99,23 @@ mod tests {
 
     fn chars(s: &str) -> Vec<char> {
         s.chars().collect()
+    }
+
+    #[test]
+    fn link_marcado_so_abre_web_e_email() {
+        assert!(may_open("https://exemplo.dev/a"));
+        assert!(may_open("HTTP://exemplo.dev"));
+        assert!(may_open("mailto:a@exemplo.dev"));
+        for bad in [
+            "file:///etc/passwd",
+            "smb://host/share",
+            "javascript:alert(1)",
+            "vscode://x",
+            "https://a\nb",
+            "",
+        ] {
+            assert!(!may_open(bad), "{bad}");
+        }
     }
 
     #[test]

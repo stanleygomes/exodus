@@ -6,7 +6,10 @@
 
 use std::path::PathBuf;
 
-use gpui::{Context, ExternalPaths, InteractiveElement, IntoElement, Styled, Window, div, px};
+use gpui::{
+    Context, ExternalPaths, InteractiveElement, IntoElement, StatefulInteractiveElement, Styled,
+    Window, div, px,
+};
 
 use super::TerminalView;
 use crate::app::theme::{self, ACCENT, PANE_RADIUS};
@@ -28,6 +31,13 @@ impl TerminalView {
                     .border_color(theme::color(ACCENT))
             })
             .on_drop(cx.listener(Self::on_file_drop))
+            // Cobre o terminal inteiro: o mouse saiu dele, o sublinhado e
+            // o endereço do link saem junto.
+            .on_hover(cx.listener(|v, over: &bool, _, cx| {
+                if !*over {
+                    v.leave_links(cx);
+                }
+            }))
     }
 
     fn on_file_drop(&mut self, paths: &ExternalPaths, window: &mut Window, cx: &mut Context<Self>) {

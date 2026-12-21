@@ -70,6 +70,9 @@ pub(super) struct PathHover {
     pub underline: Spans,
     /// Ctrl em cima de algo clicável: cursor de mãozinha.
     pointer: bool,
+    /// Link marcado pelo programa (OSC 8) sob o mouse: o endereço de
+    /// verdade, que o texto na tela não mostra.
+    tip: Option<(Point<Pixels>, SharedString)>,
     menu: Option<(Point<Pixels>, MenuFor)>,
 }
 
@@ -87,11 +90,45 @@ impl TerminalView {
             _ => Spans::new(),
         };
         let pointer = ctrl && !now.is_empty();
-        if now != self.paths.underline || pointer != self.paths.pointer {
+        let marked = self.cell_at(p).and_then(|at| self.marked_link_at(at));
+        let tip = marked.map(|url| (p, SharedString::from(url)));
+        if now != self.paths.underline || pointer != self.paths.pointer || tip != self.paths.tip {
             self.paths.underline = now;
             self.paths.pointer = pointer;
+            self.paths.tip = tip;
             cx.notify();
         }
+    }
+
+    /// O mouse saiu do terminal: nada sublinhado nem endereço à mostra.
+    pub(super) fn leave_links(&mut self, cx: &mut Context<Self>) {
+        if !self.paths.underline.is_empty() || self.paths.tip.is_some() {
+            self.paths.underline.clear();
+            self.paths.pointer = false;
+            self.paths.tip = None;
+            cx.notify();
+        }
+    }
+
+    /// O endereço do link marcado sob o mouse, ao lado dele: o programa
+    /// escolhe o texto, então quem clica vê para onde vai.
+    fn link_tip(&self) -> Option<AnyElement> {
+        let (at, url) = self.paths.tip.clone()?;
+        let at = gpui::point(at.x + px(12.0), at.y + px(18.0));
+        let tip = div()
+            .max_w(px(520.0))
+            .px(px(8.0))
+            .py(px(4.0))
+            .rounded(px(6.0))
+            .bg(theme::with_alpha(FLOAT_TINT, 0.97))
+            .border_1()
+            .border_color(theme::color(FLOAT_BORDER))
+            .text_size(px(12.0))
+            .text_color(theme::color(TEXT))
+            .font_family(theme::UI_FONT)
+            .truncate()
+            .child(url);
+        Some(deferred(anchored().position(at).child(tip)).into_any_element())
     }
 
     /// Cursor do mouse: mãozinha com Ctrl sobre link ou caminho (o
@@ -143,7 +180,9 @@ impl TerminalView {
 
     /// O menu do caminho ou do link, se aberto.
     pub(super) fn path_menu(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let (at, hit) = self.paths.menu.clone()?;
+        let Some((at, hit)) = self.paths.menu.clone() else {
+            return self.link_tip();
+        };
         let item = |id: &'static str, label: SharedString, act: Act| {
             div()
                 .id(id)

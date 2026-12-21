@@ -70,7 +70,7 @@ impl Line {
 impl TerminalView {
     /// O link ou caminho na célula, com os trechos a sublinhar.
     pub(super) fn hit_at(&self, at: GridPos) -> Option<(Spans, Hit)> {
-        if let Some(url) = self.term.hyperlink_at(at) {
+        if let Some(url) = self.marked_link_at(at) {
             return Some(self.osc8_hit(at, url));
         }
         let line = self.logical_line(at.row);
@@ -83,6 +83,14 @@ impl TerminalView {
             Hit::Path(h) => &h.cols,
         };
         Some((line.spans(cols), hit))
+    }
+
+    /// O link OSC 8 da célula, se for de um esquema que abre
+    /// ([`url_link::may_open`]); os outros são texto comum.
+    pub(super) fn marked_link_at(&self, at: GridPos) -> Option<String> {
+        self.term
+            .hyperlink_at(at)
+            .filter(|url| url_link::may_open(url))
     }
 
     /// Link OSC 8: sublinha as células vizinhas com o mesmo endereço.
