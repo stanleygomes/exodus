@@ -42,12 +42,14 @@ pub(super) fn save(image: &Image) -> std::io::Result<PathBuf> {
 }
 
 fn save_in(dir: &Path, image: &Image) -> std::io::Result<PathBuf> {
-    std::fs::create_dir_all(dir)?;
+    // Um print pode ter senha na tela: pasta e arquivo só do dono (sem
+    // `XDG_RUNTIME_DIR` a pasta fica em `/tmp`, que é de todos).
+    crate::private::dir(dir)?;
     let ms = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_millis());
     let path = dir.join(format!("image-{ms}.{}", image.format.extension())); // no-i18n: nome de arquivo
-    std::fs::write(&path, &image.bytes)?;
+    crate::private::write_new(&path, &image.bytes)?;
     Ok(path)
 }
 

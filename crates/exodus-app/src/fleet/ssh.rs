@@ -109,7 +109,7 @@ impl Drop for Tunnel {
 pub fn open(target: &Target, local: &Path) -> Result<Tunnel, Problem> {
     let remote = find_socket(target)?;
     if let Some(dir) = local.parent() {
-        create_private_dir(dir).map_err(|e| Problem::Other(e.to_string()))?;
+        crate::private::dir(dir).map_err(|e| Problem::Other(e.to_string()))?;
     }
     let _ = std::fs::remove_file(local);
     let forward = format!("{}:{remote}", local.display());
@@ -134,6 +134,9 @@ pub fn open(target: &Target, local: &Path) -> Result<Tunnel, Problem> {
     Ok(tunnel)
 }
 
+/// Pasta dos sockets locais dos túneis.
+const TUNNEL_DIR: &str = "exodus-ssh";
+
 /// Onde pôr o socket local do host `id`: só do usuário, some no logout.
 #[must_use]
 pub fn local_socket(id: &str) -> PathBuf {
@@ -143,8 +146,15 @@ pub fn local_socket(id: &str) -> PathBuf {
         .collect();
     std::env::var_os("XDG_RUNTIME_DIR")
         .map_or_else(std::env::temp_dir, PathBuf::from)
-        .join("exodus-ssh")
+        .join(TUNNEL_DIR)
         .join(format!("{safe}.sock"))
+}
+
+/// O socket é a ponta local de um túnel ([`local_socket`]): o Rex do
+/// outro lado é de outra máquina, e os arquivos daqui não existem lá.
+#[must_use]
+pub fn is_tunnel(socket: &Path) -> bool {
+    socket.parent().is_some_and(|d| d.ends_with(TUNNEL_DIR))
 }
 
 fn find_socket(target: &Target) -> Result<String, Problem> {
@@ -181,15 +191,6 @@ fn wait_ready(tunnel: &mut Tunnel) -> Result<(), Problem> {
         std::thread::sleep(Duration::from_millis(50));
     }
     Err(Problem::Down)
-}
-
-fn create_private_dir(dir: &Path) -> std::io::Result<()> {
-    use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
-    std::fs::DirBuilder::new()
-        .recursive(true)
-        .mode(0o700)
-        .create(dir)?;
-    std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
 }
 
 fn spawn_problem(e: &std::io::Error) -> Problem {
@@ -283,5 +284,7 @@ mod tests {
         let name = p.file_name().unwrap().to_string_lossy().into_owned();
         assert_eq!(name, "host-01a2----x.sock");
         assert!(p.parent().unwrap().ends_with("exodus-ssh"));
+        assert!(is_tunnel(&p));
+        assert!(!is_tunnel(Path::new("/run/user/1000/rex/server.sock")));
     }
 }

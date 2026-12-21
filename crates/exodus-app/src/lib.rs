@@ -39,6 +39,7 @@ pub mod panel;
 pub mod path_text;
 pub mod power;
 pub mod press;
+pub mod private;
 pub mod probe;
 pub mod readable;
 pub mod settings;
