@@ -31,7 +31,7 @@ jobs:
     outputs:
       tag: ${{ steps.publish.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
       - name: Tag e release
@@ -51,6 +51,11 @@ jobs:
   linux:
     needs: release
     if: ${{ needs.release.outputs.tag != '' }}
+    # o package atesta a origem dos pacotes (precisa destas duas a mais)
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     uses: ./.github/workflows/package.yml
     with:
       tag: ${{ needs.release.outputs.tag }}

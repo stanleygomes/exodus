@@ -7,7 +7,8 @@
 #   ... | bash -s -- --uninstall
 #
 # Env: EXODUS_VERSION (tag, padrão: a última), EXODUS_PREFIX (padrão ~/.local),
-#      EXODUS_SKIP_REX_CHECK=1, EXODUS_BASE_URL (testes: pasta com os downloads).
+#      EXODUS_SKIP_REX_CHECK=1, EXODUS_BASE_URL (testes: pasta com os downloads),
+#      EXODUS_SKIP_ATTESTATION=1 (não confere a origem do pacote).
 set -euo pipefail
 
 repo=https://github.com/stanleygomes/exodus
@@ -76,6 +77,23 @@ curl -fsSL --proto '=https,file' -o "$tmp/$name.tar.gz" "$base/$name.tar.gz" ||
 curl -fsSL --proto '=https,file' -o "$tmp/$name.tar.gz.sha256" "$base/$name.tar.gz.sha256" ||
   die "checksum download failed"
 (cd "$tmp" && sha256sum -c --quiet "$name.tar.gz.sha256") || die "checksum mismatch"
+
+# --- origem: o pacote saiu do Actions deste repositório? ---
+# O sha256 vem do mesmo lugar que o pacote: só pega download corrompido. A
+# atestação é assinada pelo GitHub e diz de qual workflow o pacote saiu.
+# Só as versões depois desta têm atestação; e conferir pede o `gh` logado
+# (sem ele, segue só com o sha256).
+attested_after=v1.2.0
+newer_than() { [[ $1 != "$2" && $(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1) == "$1" ]]; }
+if [[ -z ${EXODUS_BASE_URL:-} && -z ${EXODUS_SKIP_ATTESTATION:-} ]] &&
+  newer_than "$tag" "$attested_after" &&
+  command -v gh >/dev/null && gh auth status >/dev/null 2>&1; then
+  gh attestation verify "$tmp/$name.tar.gz" --repo stanleygomes/exodus \
+    --signer-workflow stanleygomes/exodus/.github/workflows/package.yml >/dev/null 2>&1 ||
+    die "could not verify that this download was built by the Exodus repository
+       (gh attestation verify failed). Not installing it.
+       EXODUS_SKIP_ATTESTATION=1 skips this check"
+fi
 tar -xzf "$tmp/$name.tar.gz" -C "$tmp"
 
 # --- instala ---

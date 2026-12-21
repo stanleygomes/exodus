@@ -14,12 +14,18 @@ on:
         default: false
   workflow_dispatch:
 
+# id-token e attestations: a atestação de origem dos pacotes (quem compilou,
+# de qual commit), que o bin/get.sh confere com `gh attestation verify`.
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 env:
   CARGO_TERM_COLOR: always
   ZIG_VERSION: 0.17.1
+  # sha256 do zig-x86_64-linux (ziglang.org/download/index.json): troca junto com a versão
+  ZIG_SHA256: 3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a
   # AppImage: ferramenta e runtime estático fixos (com sha256)
   APPIMAGETOOL_VERSION: 1.9.1
   APPIMAGETOOL_SHA256: ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
@@ -32,7 +38,7 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ inputs.tag || github.ref }}
       - name: Bibliotecas do sistema (GPUI)
@@ -45,14 +51,15 @@ jobs:
       - name: Zig
         run: |
           curl -fsSL "https://ziglang.org/download/${ZIG_VERSION}/zig-x86_64-linux-${ZIG_VERSION}.tar.xz" -o zig.tar.xz
+          echo "$ZIG_SHA256  zig.tar.xz" | sha256sum -c -
           mkdir -p "$HOME/.local/zig"
           tar -xJf zig.tar.xz -C "$HOME/.local/zig" --strip-components=1
           echo "$HOME/.local/zig" >> "$GITHUB_PATH"
       - name: Rust (rust-toolchain.toml)
         run: rustup show active-toolchain || rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - name: cargo-deb
-        uses: taiki-e/install-action@v2
+        uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2
         with:
           tool: cargo-deb
       - name: appimagetool
@@ -69,7 +76,8 @@ jobs:
         env:
           APPIMAGETOOL: ${{ runner.temp }}/appimagetool
           APPIMAGE_RUNTIME: ${{ runner.temp }}/runtime-x86_64
-        run: bin/package.sh "${{ inputs.tag || 'v0.0.0-teste' }}"
+          TAG: ${{ inputs.tag || 'v0.0.0-teste' }}
+        run: bin/package.sh "$TAG"
       - name: Conferir pacotes
         run: |
           dpkg-deb -c build/dist/*.deb
@@ -79,13 +87,22 @@ jobs:
           "$RUNNER_TEMP"/exodus-*/install.sh --prefix "$prefix" --uninstall
       - name: Pacotes do teste (artefato do workflow)
         if: ${{ !inputs.upload }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: pacotes
           path: build/dist/
           retention-days: 7
+      - name: Atestar a origem dos pacotes
+        if: ${{ inputs.upload }}
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with:
+          subject-path: |
+            build/dist/*.tar.gz
+            build/dist/*.deb
+            build/dist/*.AppImage
       - name: Anexar na release
         if: ${{ inputs.upload }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ inputs.tag }}" build/dist/* --clobber
+          TAG: ${{ inputs.tag }}
+        run: gh release upload "$TAG" build/dist/* --clobber
