@@ -11,6 +11,7 @@ use exodus_core::agents::BlockKind;
 
 use super::agents::DOTS_STEP_MS;
 use super::theme::{self, TEXT, TEXT_DIM};
+use crate::motion::MotionExt as _;
 use crate::notify::center::block_reason;
 use crate::workspace::order::{display_name, titled};
 use crate::workspace::{AgentState, Tab, TabKind};
@@ -188,7 +189,7 @@ pub(super) fn tab_line(
         .min_w_0()
         .flex_1()
         .when(selected, |d| d.text_color(theme::on_selected(theme::TEXT)))
-        .child(super::badge::tab_badge(tab))
+        .child(badge(tab, now_ms))
         .child(
             div()
                 .flex_1()
@@ -198,6 +199,22 @@ pub(super) fn tab_line(
                 .child(first)
                 .children(problem.map(problem_line)),
         )
+}
+
+/// O ícone da linha. Terminou e ninguém viu (o ✓): quica de vez em
+/// quando, como o Dock do macOS, até a aba ser vista.
+fn badge(tab: &Tab, now_ms: i64) -> gpui::AnyElement {
+    let icon = super::badge::tab_badge(tab);
+    if tab.agent != Some(AgentState::Done) {
+        return icon;
+    }
+    let every = i64::try_from(crate::motion::BOUNCE_EVERY.as_millis()).unwrap_or(i64::MAX);
+    let round = now_ms.div_euclid(every);
+    div()
+        .flex_none()
+        .child(icon)
+        .bounce(SharedString::from(format!("bounce:{}:{round}", tab.window)))
+        .into_any_element()
 }
 
 /// Marcas à direita (estado do agente, pontos de conectando); somem no

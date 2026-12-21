@@ -161,7 +161,11 @@ impl Root {
                         Some(AgentState::Working) => {
                             return Some(Duration::from_millis(DOTS_STEP_MS.unsigned_abs()));
                         }
-                        Some(AgentState::Blocked) => need = Some(WAITING_TICK),
+                        Some(AgentState::Blocked) => need = sooner(need, WAITING_TICK),
+                        // O ✓ quica a cada tanto (rows::badge).
+                        Some(AgentState::Done) => {
+                            need = sooner(need, crate::motion::BOUNCE_EVERY);
+                        }
                         _ => {}
                     }
                 }
@@ -186,6 +190,11 @@ impl Root {
             (every, task)
         });
     }
+}
+
+/// O relógio mais curto entre o que já se pedia e `every`.
+fn sooner(need: Option<Duration>, every: Duration) -> Option<Duration> {
+    Some(need.map_or(every, |n| n.min(every)))
 }
 
 fn open_history() -> Option<HistoryWriter> {

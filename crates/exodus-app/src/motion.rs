@@ -28,6 +28,33 @@ pub const COLLAPSE: Duration = Duration::from_millis(220);
 /// Troca de página e conteúdo que aparece (grupo da lateral).
 pub const REVEAL: Duration = Duration::from_millis(200);
 
+/// Um quique do ícone de quem terminou (como o do Dock do macOS ao abrir
+/// um app): sobe, cai e dá um pulinho menor.
+pub const BOUNCE: Duration = Duration::from_millis(720);
+
+/// De quanto em quanto tempo o ícone quica de novo (parado no meio, para
+/// não ficar batendo).
+pub const BOUNCE_EVERY: Duration = Duration::from_secs(6);
+
+/// Altura do primeiro pulo e do segundo (px).
+const BOUNCE_HOPS: [f32; 2] = [4.0, 1.5];
+
+/// Onde o primeiro pulo acaba, na fração do [`BOUNCE`].
+const BOUNCE_SPLIT: f32 = 0.62;
+
+/// Altura do quique em `t` (0..1 do [`BOUNCE`]): dois arcos de
+/// parábola, como algo caindo; zero no começo, no meio e no fim.
+#[must_use]
+pub fn bounce_height(t: f32) -> f32 {
+    let t = t.clamp(0.0, 1.0);
+    let (u, h) = if t < BOUNCE_SPLIT {
+        (t / BOUNCE_SPLIT, BOUNCE_HOPS[0])
+    } else {
+        ((t - BOUNCE_SPLIT) / (1.0 - BOUNCE_SPLIT), BOUNCE_HOPS[1])
+    };
+    4.0 * h * u * (1.0 - u)
+}
+
 /// Quanto o flutuante desce ao entrar (px).
 const POP_RISE: f32 = 6.0;
 
@@ -63,6 +90,14 @@ pub trait MotionExt: IntoElement + Styled + Sized + 'static {
     /// grupo da lateral que abriu).
     fn reveal(self, id: impl Into<ElementId>) -> AnimationElement<Self> {
         fade_rise(self, id, REVEAL, REVEAL_RISE)
+    }
+
+    /// Um quique ([`BOUNCE`]). Toca uma vez por `id`: um `id` novo a
+    /// cada [`BOUNCE_EVERY`] quica de novo, sem pedir quadro no meio.
+    fn bounce(self, id: impl Into<ElementId>) -> AnimationElement<Self> {
+        self.with_animation(id, Animation::new(BOUNCE), |el, t| {
+            el.relative().top(px(-bounce_height(t)))
+        })
     }
 
     /// Some com fade (painel fechando).
@@ -117,6 +152,16 @@ mod tests {
         assert!((ease_out(2.0) - 1.0).abs() < f32::EPSILON);
         // Rápido no começo: na metade do tempo já passou bem da metade.
         assert!(ease_out(0.5) > 0.8);
+    }
+
+    #[test]
+    fn quique_sobe_pouco_e_volta_ao_lugar() {
+        for t in [0.0, BOUNCE_SPLIT, 1.0] {
+            assert!(bounce_height(t).abs() < 1e-4, "{t}");
+        }
+        let top = (0..=100).map(|i| bounce_height(i as f32 / 100.0));
+        assert!(top.fold(0.0, f32::max) <= 4.0 + 1e-4);
+        assert!(bounce_height(BOUNCE_SPLIT / 2.0) > bounce_height(0.81));
     }
 
     #[test]
