@@ -88,6 +88,10 @@ impl LocalRunner {
     fn command(&self, cwd: &Path, args: &[&str]) -> Command {
         let mut cmd = Command::new(self.program.as_deref().unwrap_or("git".as_ref()));
         cmd.arg("--no-pager").args(["-c", "core.quotepath=false"]);
+        // The panel runs git by itself in whatever folder the terminal is
+        // in: a repository's own config must not get to run a program
+        // (`core.fsmonitor` is a command that `git status` executes).
+        cmd.args(["-c", "core.fsmonitor=false"]);
         for kv in &self.config {
             cmd.args(["-c", kv]);
         }

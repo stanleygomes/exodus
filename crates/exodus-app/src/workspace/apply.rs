@@ -9,7 +9,7 @@ use exodus_proto::{
 };
 
 use super::agents::{Signal, report};
-use super::icons::{clean_pwd, foreground};
+use super::icons::{foreground, tab_pwd};
 use super::view::{empty_session, rebuild_tabs};
 use super::{Host, Tab, TabKey, Workspace};
 
@@ -244,7 +244,7 @@ impl Workspace {
             }
             BlockEvent::PwdChanged(p) => {
                 if let Some(tab) = find_tab_mut(&mut self.hosts, key) {
-                    tab.cwd = Some(clean_pwd(&p.pwd));
+                    tab.cwd = tab_pwd(&key.host, &p.pwd);
                 }
                 self.invalidate_dir(key);
                 self.redetect(key)
@@ -311,7 +311,7 @@ impl Workspace {
         let Some(tab) = find_tab_mut(&mut self.hosts, key) else {
             return Vec::new();
         };
-        tab.cwd = pwd.map(clean_pwd);
+        tab.cwd = pwd.and_then(|p| tab_pwd(&key.host, p));
         self.redetect(key)
     }
 

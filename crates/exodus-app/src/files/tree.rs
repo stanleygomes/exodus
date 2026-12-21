@@ -163,7 +163,8 @@ pub fn candidates(root: &Path) -> Vec<String> {
 
 fn git_files(root: &Path) -> Option<Vec<String>> {
     let out = Command::new("git") // no-i18n: programa
-        .arg("-C")
+        // Sem `core.fsmonitor`: é um comando que o git rodaria sozinho.
+        .args(["-c", "core.fsmonitor=false", "-C"])
         .arg(root)
         .args([
             "ls-files",

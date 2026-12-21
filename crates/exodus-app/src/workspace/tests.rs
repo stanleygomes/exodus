@@ -127,7 +127,7 @@ fn processo_e_pasta_mudam_o_icone() {
     let ev = block_event(
         "block:1",
         "pwd_changed",
-        json!({"pwd": "file://box/srv/my%20crate"}),
+        json!({"pwd": "file://localhost/srv/my%20crate"}),
     );
     let fx = ws.apply_event(H, &ev);
     assert!(matches!(&fx[..], [Effect::ListDir { path, .. }] if path == "/srv/my crate"));

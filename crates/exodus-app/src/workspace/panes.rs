@@ -8,7 +8,7 @@ use exodus_proto::{BlockEvent, BlockId, SessionId};
 
 use super::Effect;
 use super::agents::report;
-use super::icons::{clean_pwd, foreground};
+use super::icons::{foreground, tab_pwd};
 use super::net::BlockInfo;
 use super::{Tab, Workspace};
 
@@ -36,7 +36,7 @@ impl Workspace {
         };
         match event {
             BlockEvent::ProcessChanged(p) => pane.process = p.foreground.as_ref().map(foreground),
-            BlockEvent::PwdChanged(p) => pane.cwd = Some(clean_pwd(&p.pwd)),
+            BlockEvent::PwdChanged(p) => pane.cwd = tab_pwd(host, &p.pwd),
             BlockEvent::TitleChanged(t) => t.title.clone_into(&mut pane.title),
             BlockEvent::ProgramStatusChanged(s) if s.id.is_empty() => {
                 pane.app = report(&s.id, &s.record).app;
@@ -65,7 +65,7 @@ impl Workspace {
             }
         }
         if let Ok(p) = &info.pwd {
-            pane.cwd = p.pwd.as_deref().map(clean_pwd);
+            pane.cwd = p.pwd.as_deref().and_then(|d| tab_pwd(&info.host, d));
         }
         if let Ok(t) = &info.title {
             t.title.clone_into(&mut pane.title);

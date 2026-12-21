@@ -135,14 +135,46 @@ pub fn foreground(p: &ProcessInfo) -> ForegroundProcess {
     }
 }
 
-/// `file://host/caminho` (OSC 7) → `/caminho`; caminho puro fica igual.
+/// A pasta da aba do host `host`: `file://host/caminho` (OSC 7) vira
+/// `/caminho`, caminho puro fica igual. No host local, um OSC 7 com o nome de
+/// outra máquina (um `ssh` dentro da aba, ou a saída de um programa) não
+/// vale: a pasta é de lá, e seguir ela aqui apontaria o Git e os Arquivos
+/// para uma pasta que ninguém escolheu. `None` = fica a do processo.
 #[must_use]
-pub fn clean_pwd(pwd: &str) -> String {
+pub fn tab_pwd(host: &str, pwd: &str) -> Option<String> {
+    let (from, path) = split_pwd(pwd);
+    let foreign = host == crate::app::LOCAL_HOST && !from.is_none_or(is_this_machine);
+    (!foreign).then_some(path)
+}
+
+/// O host (`None` sem `file://`) e o caminho de um OSC 7.
+fn split_pwd(pwd: &str) -> (Option<&str>, String) {
     let Some(rest) = pwd.strip_prefix("file://") else {
-        return pwd.to_owned();
+        return (None, pwd.to_owned());
     };
-    let path = rest.find('/').map_or("/", |i| &rest[i..]);
-    percent_decode(path)
+    let (host, path) = rest.find('/').map_or((rest, "/"), |i| rest.split_at(i));
+    (Some(host), percent_decode(path))
+}
+
+/// `host` (de um OSC 7) é esta máquina: vazio, `localhost` ou o nome
+/// dela, sem diferenciar maiúsculas nem o domínio.
+fn is_this_machine(host: &str) -> bool {
+    static NAME: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    let name = NAME
+        .get_or_init(|| std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap_or_default());
+    same_machine(host, name)
+}
+
+fn same_machine(host: &str, name: &str) -> bool {
+    let short = |h: &str| {
+        h.trim()
+            .split('.')
+            .next()
+            .unwrap_or_default()
+            .to_lowercase()
+    };
+    let host = short(host);
+    host.is_empty() || host == "localhost" || host == short(name)
 }
 
 fn percent_decode(s: &str) -> String {
@@ -280,4 +312,29 @@ pub fn luminance(rgb: u32) -> f32 {
         }
     };
     0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
+}
+
+#[cfg(test)]
+mod pwd_tests {
+    use super::*;
+
+    #[test]
+    fn osc7_de_outra_maquina_nao_vale_no_host_local() {
+        let local = crate::app::LOCAL_HOST;
+        assert_eq!(tab_pwd(local, "/a/b").as_deref(), Some("/a/b"));
+        assert_eq!(tab_pwd(local, "file:///a%20b").as_deref(), Some("/a b"));
+        assert_eq!(tab_pwd(local, "file://localhost/a").as_deref(), Some("/a"));
+        assert_eq!(tab_pwd(local, "file://outra.maquina.invalid/a"), None);
+        // Host remoto: a pasta é de lá mesmo.
+        let remote = tab_pwd("host:1", "file://outra.maquina.invalid/a");
+        assert_eq!(remote.as_deref(), Some("/a"));
+    }
+
+    #[test]
+    fn nome_da_maquina_sem_maiusculas_nem_dominio() {
+        assert!(same_machine("", "pc\n"));
+        assert!(same_machine("PC.lan", "pc\n"));
+        assert!(same_machine("pc", "pc.exemplo.dev"));
+        assert!(!same_machine("servidor", "pc\n"));
+    }
 }
