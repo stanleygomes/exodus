@@ -10,6 +10,10 @@ on:
     paths-ignore: ["docs/**", "**/*.md", "LICENSE"]
   workflow_dispatch:
 
+# Só lê o código: nenhum passo publica nada.
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -17,12 +21,14 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   ZIG_VERSION: 0.17.1
+  # sha256 do zig-x86_64-linux (ziglang.org/download/index.json): troca junto com a versão
+  ZIG_SHA256: 3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a
 
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Bibliotecas do sistema (GPUI)
         run: |
@@ -35,6 +41,7 @@ jobs:
       - name: Zig
         run: |
           curl -fsSL "https://ziglang.org/download/${ZIG_VERSION}/zig-x86_64-linux-${ZIG_VERSION}.tar.xz" -o zig.tar.xz
+          echo "$ZIG_SHA256  zig.tar.xz" | sha256sum -c -
           mkdir -p "$HOME/.local/zig"
           tar -xJf zig.tar.xz -C "$HOME/.local/zig" --strip-components=1
           "$HOME/.local/zig/zig" version
@@ -42,10 +49,10 @@ jobs:
       - name: Rust (rust-toolchain.toml)
         run: rustup show active-toolchain || rustup toolchain install
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
 
       - name: Ferramentas (deny, machete, typos)
-        uses: taiki-e/install-action@v2
+        uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2
         with:
           tool: cargo-deny,cargo-machete,typos-cli
 
