@@ -72,7 +72,10 @@ impl TerminalView {
     /// Imagem na área de transferência (host local): grava e cola o
     /// caminho. `false` = não havia imagem (ou o host é remoto).
     fn paste_image(&mut self, cx: &mut Context<Self>) -> bool {
-        if !matches!(self.endpoint, exodus_proto::Endpoint::Unix(_)) {
+        // Túnel SSH também é socket Unix, mas a máquina é outra.
+        let local = matches!(&self.endpoint, exodus_proto::Endpoint::Unix(sock)
+            if !crate::fleet::ssh::is_tunnel(sock));
+        if !local {
             return false;
         }
         let Some(image) = super::paste_image::clipboard_image(cx) else {
