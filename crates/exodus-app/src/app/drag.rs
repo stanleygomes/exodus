@@ -1,5 +1,6 @@
 //! Arrastar na lateral (sessões e abas) e o menu de ordenação. As
-//! ordens novas vão ao server (`session.move`, `session.move_window`),
+//! ordens novas vão ao server (`session.move`, `session.move_window`;
+//! aba para outra sessão, `session.transfer_window`),
 //! aplicadas já no modelo para a lista não pular; se um pedido falha, o
 //! modelo relê o server. Só o modo de ordenação vai ao `config.toml`.
 
@@ -8,9 +9,9 @@ use exodus_proto::SessionId;
 use gpui::Context;
 
 use super::Root;
-use crate::workspace::Effect;
 use crate::workspace::net::move_session;
-use crate::workspace::order::{plan_session_drop, plan_tab_drop};
+use crate::workspace::order::{plan_session_drop, plan_tab_drop, tab_order};
+use crate::workspace::{Effect, TabKey};
 
 /// Onde se pode soltar algo na lateral.
 #[derive(Debug, Clone)]
@@ -39,10 +40,18 @@ pub(super) struct Dragged {
 }
 
 impl Dragged {
-    /// Aceita soltar aqui? Sessão só em cabeçalho de sessão do mesmo host;
-    /// aba só em linha de aba da mesma sessão.
+    /// Aceita soltar aqui? Tudo só no mesmo host. Sessão: em cabeçalho de
+    /// sessão. Aba: numa linha de aba (de qualquer sessão) ou no
+    /// cabeçalho de outra sessão (vai para o fim dela).
     pub(super) fn accepts(&self, t: &DropTarget) -> bool {
-        self.tab == t.tab && self.host == t.host && (!self.tab || self.session == t.session)
+        if self.host != t.host {
+            return false;
+        }
+        match (self.tab, t.tab) {
+            (false, false) | (true, true) => true,
+            (true, false) => self.session != t.session,
+            (false, true) => false,
+        }
     }
 }
 
@@ -60,7 +69,9 @@ impl Root {
         if !d.accepts(target) {
             return;
         }
-        if d.tab {
+        if d.tab && d.session != target.session {
+            self.transfer_tab(d, target, to, cx);
+        } else if d.tab {
             self.drop_tab(d, to, cx);
         } else {
             self.drop_session(d, to, cx);
@@ -144,6 +155,86 @@ impl Root {
         .detach();
     }
 
+    /// Aba solta em outra sessão: `session.transfer_window`, antes da aba
+    /// em `to` (numa linha de aba) ou no fim (no cabeçalho). O programa
+    /// segue rodando; a aba sai de uma sessão e chega na outra pelos
+    /// eventos do server, e continua na tela se era a da tela.
+    fn transfer_tab(
+        &mut self,
+        d: &Dragged,
+        target: &DropTarget,
+        to: usize,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(window) = self.tab_window_at(&d.host, &d.session, d.from) else {
+            return;
+        };
+        let before = target
+            .tab
+            .then(|| self.tab_window_at(&target.host, &target.session, to))
+            .flatten();
+        // Aba de editor é deste app, não do Rex: não tem o que mudar lá.
+        let from = TabKey {
+            host: d.host.clone(),
+            session: d.session.clone(),
+            window: window.clone(),
+        };
+        if from.is_local()
+            || before
+                .as_ref()
+                .is_some_and(|b| b.as_str().starts_with(crate::workspace::LOCAL_PREFIX))
+        {
+            return;
+        }
+        let Some(control) = self.control(&d.host) else {
+            return;
+        };
+        if target.tab && self.prefs.tabs != SortMode::Manual {
+            self.prefs.tabs = SortMode::Manual;
+            self.save_config(cx);
+        }
+        let arrived = TabKey {
+            session: target.session.clone(),
+            ..from.clone()
+        };
+        if self.active.as_ref() == Some(&from) {
+            self.expect_tab(arrived, cx);
+        }
+        let fut = control.transfer_window(&d.session, &window, &target.session, before.as_ref());
+        let (host, sessions) = (d.host.clone(), [d.session.clone(), target.session.clone()]);
+        cx.spawn(async move |this, cx| {
+            let result = fut.await;
+            if let Err(e) = &result {
+                tracing::warn!(error = %e, "transfer_window falhou");
+            }
+            // Relê as duas: o server já mandou os eventos, mas a ordem
+            // e o foco da que recebeu vêm certos da view.
+            let _ = this.update(cx, |r, cx| {
+                let fx = sessions
+                    .into_iter()
+                    .map(|session| Effect::FetchView {
+                        host: host.clone(),
+                        session,
+                    })
+                    .collect();
+                r.run_effects(fx, cx);
+            });
+        })
+        .detach();
+    }
+
+    /// A janela da aba na posição `pos` da tela da sessão.
+    fn tab_window_at(
+        &self,
+        host: &str,
+        session: &SessionId,
+        pos: usize,
+    ) -> Option<exodus_proto::WindowId> {
+        let s = self.ws.session(host, session)?;
+        let i = *tab_order(s, self.prefs.tabs).get(pos)?;
+        Some(s.tabs.get(i)?.window.clone())
+    }
+
     /// Muda a ordenação de sessões (`sessions`) ou de abas.
     pub(super) fn set_sort(&mut self, sessions: bool, mode: SortMode, cx: &mut Context<Self>) {
         if sessions {
@@ -185,8 +276,18 @@ mod tests {
         };
         let (aba, sessao) = (dragged(true, "a"), dragged(false, "a"));
         assert!(aba.accepts(&target(true, "a")));
-        assert!(!aba.accepts(&target(false, "a")), "aba no cabeçalho");
-        assert!(!aba.accepts(&target(true, "b")), "aba de outra sessão");
+        assert!(
+            aba.accepts(&target(true, "b")),
+            "aba entre as de outra sessão"
+        );
+        assert!(
+            aba.accepts(&target(false, "b")),
+            "aba no cabeçalho de outra"
+        );
+        assert!(
+            !aba.accepts(&target(false, "a")),
+            "aba no próprio cabeçalho"
+        );
         assert!(sessao.accepts(&target(false, "b")));
         assert!(!sessao.accepts(&target(true, "a")), "sessão numa aba");
         let mut outro = target(false, "b");

@@ -317,6 +317,26 @@ impl Control {
         )
     }
 
+    /// `session.transfer_window`: moves the window, its blocks still
+    /// running, to `to` before `before` (`None` = last). Streams of its
+    /// blocks end and must be opened again through `to`. Returns the
+    /// revision of the session it left.
+    pub fn transfer_window(
+        &self,
+        session: &SessionId,
+        window: &WindowId,
+        to: &SessionId,
+        before: Option<&WindowId>,
+    ) -> impl Future<Output = Result<u64>> + Send + use<> {
+        self.revision(
+            "session.transfer_window",
+            json!({
+                "session_id": session, "window_id": window,
+                "to_session_id": to, "before_window_id": before, "focus": true,
+            }),
+        )
+    }
+
     /// `session.focus_window`; returns the revision.
     pub fn focus_window(
         &self,

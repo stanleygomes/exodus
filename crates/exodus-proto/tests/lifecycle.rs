@@ -93,3 +93,39 @@ fn dropping_the_last_control_handle_closes_the_connection() {
         .expect("connection stayed open after the last handle dropped");
     assert!(matches!(ev, Ok(ControlEvent::Closed(_))));
 }
+
+#[test]
+fn transfer_window_moves_the_tab_to_another_session() {
+    let server = RexServer::start();
+    let c = server.control();
+    let (from, _) = sh_session(&c);
+    let (to, _) = sh_session(&c);
+    let opts = serde_json::json!({ "shell": "/bin/sh", "login": false });
+    let layout = exodus_proto::shell_layout(Some(opts));
+    let win = block_on(c.new_window(&from, Some("vai"), layout)).unwrap();
+    let first = block_on(c.view(&to)).unwrap().windows[0]
+        .window_id
+        .clone()
+        .unwrap();
+    block_on(c.transfer_window(&from, &win.window_id, &to, Some(&first))).unwrap();
+    let ids = |s| -> Vec<_> {
+        let view = block_on(c.view(s)).unwrap();
+        view.windows
+            .into_iter()
+            .filter_map(|w| w.window_id)
+            .collect()
+    };
+    assert_eq!(ids(&from).len(), 1, "saiu da sessão de origem");
+    assert_eq!(
+        ids(&to),
+        [win.window_id.clone(), first],
+        "chegou antes da primeira"
+    );
+    assert_eq!(
+        block_on(c.view(&to)).unwrap().active_window_id,
+        Some(win.window_id)
+    );
+    for s in [&from, &to] {
+        block_on(c.destroy_session(s)).unwrap();
+    }
+}
