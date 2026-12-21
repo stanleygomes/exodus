@@ -18,7 +18,7 @@ use crate::workspace::TabKey;
 
 /// O arquivo no cartão.
 pub(super) struct FileCard {
-    view: Entity<EditorTab>,
+    pub(super) view: Entity<EditorTab>,
     path: PathBuf,
     /// Ocupa a área toda (os terminais somem até restaurar).
     pub(super) zoomed: bool,

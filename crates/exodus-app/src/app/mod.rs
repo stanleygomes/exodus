@@ -16,6 +16,7 @@ mod badge;
 mod card;
 mod card_side;
 pub(crate) mod chrome;
+mod close_key;
 mod confirm;
 mod diff_card;
 mod dock;

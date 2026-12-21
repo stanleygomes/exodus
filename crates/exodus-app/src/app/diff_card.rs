@@ -187,7 +187,7 @@ impl Root {
         cx.notify();
     }
 
-    fn close_side(&mut self, kind: Side, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn close_side(&mut self, kind: Side, window: &mut Window, cx: &mut Context<Self>) {
         match kind {
             Side::Diff => {
                 if let Some(p) = &self.panel.diff_pane {

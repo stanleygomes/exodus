@@ -30,6 +30,10 @@ impl Root {
             // o painel, não a aba de trás).
             return;
         }
+        if self.close_key(e, window, cx) {
+            cx.stop_propagation();
+            return;
+        }
         let alt_screen = self
             .active_view()
             .and_then(|v| v.terminal().map(|t| t.read(cx).alt_screen()))
