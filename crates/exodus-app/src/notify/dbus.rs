@@ -21,6 +21,9 @@ const LAUNCHER_PATH: &str = "/dev/exodus/Exodus/launcher";
 /// zbus no barramento de sessão.
 pub struct ZbusBus {
     conn: Connection,
+    /// O servidor lê marcação no corpo (`body-markup`): o texto, que vem
+    /// do programa da aba, vai escapado.
+    markup: bool,
 }
 
 fn err(e: zbus::Error) -> BusError {
@@ -37,8 +40,17 @@ impl ZbusBus {
             .name("exodus-notify-signals".into())
             .spawn(move || listen_signals(&listen, &tx))
             .map_err(|e| BusError(e.to_string()))?;
-        Ok(Self { conn })
+        let markup = body_markup(&conn);
+        Ok(Self { conn, markup })
     }
+}
+
+/// O servidor diz ler marcação? Sem resposta, conta que sim (escapar à
+/// toa só mostra `&lt;`; não escapar deixa o programa pôr link e imagem).
+fn body_markup(conn: &Connection) -> bool {
+    conn.call_method(Some(DEST), PATH, Some(DEST), "GetCapabilities", &())
+        .and_then(|reply| reply.body().deserialize::<Vec<String>>())
+        .map_or(true, |caps| caps.iter().any(|c| c == "body-markup"))
 }
 
 fn listen_signals(conn: &Connection, tx: &Sender<Cmd>) {
@@ -89,12 +101,17 @@ impl DesktopBus for ZbusBus {
         if note.silent {
             hints.insert("suppress-sound", Value::from(true));
         }
+        let text = if self.markup {
+            super::center::escape_markup(&note.body)
+        } else {
+            note.body.clone()
+        };
         let body = (
             "Exodus", // no-i18n: nome do app (D-Bus)
             note.replaces_id,
             APP_ID,
             note.summary.as_str(),
-            note.body.as_str(),
+            text.as_str(),
             actions,
             hints,
             note.expire_ms,

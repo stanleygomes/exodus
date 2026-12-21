@@ -187,3 +187,10 @@ fn comandos_retiram_tocam_mostram_e_contam() {
         "done com a janela focada não vai"
     );
 }
+
+#[test]
+fn corpo_escapado_nao_vira_marcacao() {
+    let got = super::center::escape_markup(r#"<a href="file:///x">a & b</a>"#);
+    assert_eq!(got, "&lt;a href=\"file:///x\"&gt;a &amp; b&lt;/a&gt;");
+    assert_eq!(super::center::escape_markup("só texto"), "só texto");
+}

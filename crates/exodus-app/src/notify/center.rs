@@ -70,6 +70,23 @@ pub fn block_reason(kind: BlockKind) -> &'static str {
     }
 }
 
+/// O corpo como texto puro para um servidor que lê marcação: o programa
+/// da aba (OSC 9/777) e a API escolhem o texto, e `<a href>` ou `<img>`
+/// dele não viram link nem imagem na notificação.
+#[must_use]
+pub fn escape_markup(body: &str) -> String {
+    let mut out = String::with_capacity(body.len());
+    for c in body.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
 /// Título e corpo da notificação; `place` diz onde (aba · sessão).
 #[must_use]
 pub fn note_text(n: &Notification, place: &str) -> (String, String) {
