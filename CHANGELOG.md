@@ -1,5 +1,25 @@
 # Changelog
 
+## v1.3.0 — 2026-12-22
+
+### Novidades
+- feat(sidebar): move aba para outra sessão arrastando ([5e43a10](https://github.com/stanleygomes/exodus/commit/5e43a109ac4bf66220ead5d61e88268ebc03f881))
+- feat(sidebar): quica o ícone da aba que terminou ([618fa33](https://github.com/stanleygomes/exodus/commit/618fa338c4ab7e64fcd68db585f55bc8699371fc))
+- feat(sidebar): adiciona tooltip nos botões que não tinham ([b09f8af](https://github.com/stanleygomes/exodus/commit/b09f8af768912f0838dc204dee4dc780dab973cc))
+- feat(app): fecha app, cartão ou editor focado com Ctrl+W ([b6ff41a](https://github.com/stanleygomes/exodus/commit/b6ff41a05be741499ef542305cfbaea6df0268c5))
+
+### Correções
+- fix(terminal): não cola caminho de imagem local em host SSH ([afce936](https://github.com/stanleygomes/exodus/commit/afce936a67651fede48ef665fad6c312ca96a893))
+- fix(app): grava imagem colada e rascunho só para o dono ([9a49e97](https://github.com/stanleygomes/exodus/commit/9a49e975956385c49f6281a851577847b151dfaa))
+- fix(notify): escapa marcação no corpo da notificação ([dd95d65](https://github.com/stanleygomes/exodus/commit/dd95d65e32d932c4de0e36e3e66e33f17092b9b1))
+- fix(terminal): aceita cópia OSC 52 só do painel com foco ([1cbd5ac](https://github.com/stanleygomes/exodus/commit/1cbd5ac518d965f177ae505e2a73f57cefb10b19))
+- fix(terminal): limita link OSC 8 a http, https e mailto ([2938afa](https://github.com/stanleygomes/exodus/commit/2938afa3b5e91f7b83f80d2d6a93411701768df5))
+- fix(git): impede config do repositório de rodar comando ([99a3699](https://github.com/stanleygomes/exodus/commit/99a3699f0cc0776c7a734416aab1da3e94e8518e))
+
+### Outros
+- ci(release): atesta a origem dos pacotes e confere no get.sh ([132f983](https://github.com/stanleygomes/exodus/commit/132f9835b5e012b256ec14b3be585404c6d758be))
+- ci: fixa actions por SHA e confere o sha256 do Zig ([2313ac6](https://github.com/stanleygomes/exodus/commit/2313ac6cee6550a91c0cea1e102c5312c48afb3c))
+
 ## v1.2.0 — 2026-12-21
 
 ### Novidades
