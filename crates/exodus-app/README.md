@@ -29,7 +29,7 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
 | `src/connection/` | cola proto ↔ term sem UI: escolher sessão/bloco, aplicar o stream no `Term`, tema (texto → `Rgb`) |
 | `src/terminal_view/` | a vista: `link.rs` (stream), `control.rs` (eventos, dono, reconexão), `retry.rs`/`resize.rs` (políticas sem UI, testadas), `element.rs` + `cache.rs` (pintura), `runs.rs`, `input.rs`/`keys.rs`/`ime.rs`/`paste.rs` (entrada; `ime.rs` também pinta o preedit), `blink.rs` (timer do pisca), `selection.rs`, `metrics.rs`, `font.rs`, `find/` (busca, Ctrl+Shift+F) |
 | `src/workspace/` | modelo da lateral **sem GPUI** (testado sem janela): `apply.rs` (eventos, views, dados da aba), `icons.rs` (`exodus-core::detect` + `list_dir`), `order.rs` (nome da linha, arrastar), `view.rs` (view do Rex → abas), `panes.rs` (painéis de abas com splits), `editors.rs` (abas locais), `requests.rs` (fila por sessão), `find.rs` (busca global), `net.rs` (pedidos de cada efeito e ações com desfazer), `agents.rs` (eventos → `exodus-core::agents`, Ctrl+Shift+J), `elapsed.rs` (textos de tempo) |
-| `src/app/` | a janela: `hub.rs` (um control por host), `fleet.rs` (lista de hosts, remotos, tela Hosts), `tabs.rs` (vistas vivas), `editors.rs` (abas de editor na casca), `path_open.rs` (caminho clicado no terminal), `actions.rs` (atalhos e cliques), `chrome.rs` (decoração própria), `sidebar.rs`/`rows.rs`/`pane.rs`, `tabstrip.rs` + `strip_tip.rs` (barra de abas), `badge.rs` (ícone da aba, empilhado com splits), `pane_menu.rs` (menu dos painéis), `drag.rs`, `card.rs`, `hidden.rs` (aba escondida que pesa), `confirm.rs`/`quit.rs`, `settings_link.rs`, `panel.rs` (vistas dos apps, alvo do Git e dos Arquivos), `dock/` (apps como painéis: abrir/fechar, Ctrl+Shift+E, `docks.json`, desenho, arrastar, menu), `search.rs`, `menu.rs`, `theme.rs` + `theme/light.rs` (tokens, regras do vidro, modo claro), `keys.rs`, `tour.rs`, `agents.rs` (notificações, dock, histórico, relógio), `attention.rs`, `history_tip.rs` |
+| `src/app/` | a janela: `hub.rs` (um control por host), `fleet.rs` (lista de hosts, remotos, tela Hosts), `tabs.rs` (vistas vivas), `editors.rs` (abas de editor na casca), `path_open.rs` (caminho clicado no terminal), `actions.rs` (atalhos e cliques), `chrome.rs` (decoração própria), `sidebar.rs`/`rows.rs`/`pane.rs`, `tabstrip.rs` + `strip_tip.rs` (barra de abas), `badge.rs` (ícone da aba, empilhado com splits), `pane_menu.rs` (menu dos painéis), `drag.rs`, `card.rs`, `hidden.rs` (aba escondida que pesa), `confirm.rs`/`quit.rs`, `settings_link.rs`, `panel.rs` (vistas dos apps, alvo do Git e dos Arquivos), `dock/` (apps como painéis: abrir/fechar, Ctrl+Shift+E, `docks.json`, desenho, arrastar, menu), `search.rs`, `menu.rs`, `theme.rs` + `theme/light.rs` (tokens, vidro desenhado, modo claro), `keys.rs`, `tour.rs`, `agents.rs` (notificações, dock, histórico, relógio), `attention.rs`, `history_tip.rs` |
 | `src/text_edit/` | editor de texto reutilizável (notas e o editor de arquivos). Sem GPUI: `buffer.rs` (rope, diário de trocas), `model.rs` + `history.rs` (várias seleções, transações, desfazer), `edit.rs`, `ops.rs` (comentar, mover/duplicar linha, recuo, Ctrl+D, ir para linha), `search.rs`, `measure.rs` (larguras: mono por caractere, proporcional pela linha moldada), `layout.rs` (quebra **incremental por linha**), `highlight.rs` (trait do realce), `keys.rs`. GPUI: `view.rs`, `commands.rs`, `input.rs`, `ime.rs`, `element.rs`, `gutter.rs` (números e marcas do git), `blink.rs` (pisca do cursor) |
 | `src/editor/` | abas de editor (M12). Sem GPUI: `lang.rs` (linguagem pelo nome/shebang), `syntax/` (tree-sitter: gramáticas sob demanda, captura → cor do tema, realce incremental), `file.rs` (ler/gravar, binário, grande, mudança de fora), `saved.rs` (lista salva), `path_link.rs` (caminhos na tela do terminal), `keys.rs` (mapa `editor.*` → comando), `changes.rs` (diff e marcas do git). GPUI: `tab.rs` (a aba), `actions.rs` (salvar, vigiar, avisos), `find_bar.rs` (Ctrl+F/H/G), `diff_pane.rs` + `diff_rows.rs` ("ver mudanças"), `style.rs` |
 | `src/notes/` | notas globais: `state.rs` (camada sem GPUI sobre `exodus-core::notes`), `markdown.rs` (realce), `preview.rs` (pulldown-cmark → blocos), `watch.rs` (notify), `index.rs` (busca global), vista em `view.rs`/`list.rs`/`page.rs` |
@@ -38,7 +38,6 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
 | `src/notify/` | notificações nativas e contador da dock: `center.rs` (lógica atrás da trait `DesktopBus`), `dbus.rs` (zbus) |
 | `src/settings/` | Configurações (M7). Sem GPUI: `store.rs` (config ao vivo), `themes.rs` (embutidos + Ghostty), `look.rs` (fonte/tema/cursor dos terminais), `shortcuts.rs` (tela Atalhos), `import.rs` (prévia do "Importar do VS Code"), `edit.rs` (cada controle = um `Edit`), `host_form.rs` (linhas e formulário da tela Hosts). Com GPUI: `hosts.rs` (ponte casca ↔ tela Hosts), `live.rs` (entidade + globais), `window.rs` + `window/` (uma página por categoria), `widgets.rs` |
 | `src/power/` | impedir suspensão: `wanted` (Nunca/Agente/Sempre), `Guard` atrás da trait `InhibitBus`, `portal.rs` (zbus: portal `Inhibit` + logind) |
-| `src/glass/` | vidro Automático: `wayland.rs` (globais do compositor), `gnome.rs` (extensões pelo D-Bus do Shell), `translucent` |
 | `src/icons.rs` | glifos do Simple Icons (`assets/simple-icons/`) e do Devicon (`assets/devicon/`) por id do `exodus-core::detect`; licenças no `LICENSE.md` de cada pasta, que vai junto nos pacotes |
 | `src/blink.rs` | fase do cursor piscante (terminal e editor), sem GPUI |
 | `src/trace.rs` | p50/p99 do quadro (base do M4) |
@@ -186,12 +185,9 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   nova troca o bloco da aba, igual nos outros clients. Para testar num
   server isolado: `rex window focus` recebe a posição da janela a partir
   de 1, não o ID.
-- **Vidro:** `glass::translucent` (modo do config + suporte detectado,
-  ver Configurações) troca o fundo da janela entre
-  `WindowBackgroundAppearance::Blurred` e `Opaque` na hora e pinta a
-  lateral a 94% (mínimo 90%); terminal sempre opaco; flutuantes com vidro
-  desenhado a 90%. Contraste ≥ 4,5:1 no pior caso testado em `theme.rs`,
-  nos dois modos.
+- **Janela opaca:** sem vidro de verdade (saiu em 2026-12-23); só os
+  flutuantes têm o vidro desenhado, a 97%. Contraste ≥ 4,5:1 no pior caso
+  testado em `theme.rs`, nos dois modos.
 - **Barra de título** (`app/card.rs`): lateral aberta = `sessão › nome
   — título`; recolhida (Ctrl+Shift+B) = abrir lateral, as abas da sessão
   atual como pílulas (`app/tabstrip.rs`), `+` e, nos dois modos, o botão
@@ -482,7 +478,7 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   casca por seção (`app/settings_link.rs`): `[terminal]`/`[appearance]`
   → `TerminalView::set_look` em todos os terminais abertos (o novo lê o
   global `ActiveLook`); `[keybindings]` → global `ActiveKeymap` (casca,
-  copiar/colar e buscar leem dele); vidro; energia. Aviso no arquivo
+  copiar/colar e buscar leem dele); energia. Aviso no arquivo
   (campo inválido, TOML quebrado, atalho em conflito) = ponto laranja no
   ⚙ e a lista no topo da janela.
 - **Janela** (Ctrl+, ou ⚙; `EXODUS_SETTINGS=1` abre na partida): janela
@@ -540,16 +536,6 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   suspensão). Trocar o modo com a trava ativa pede de novo com o motivo
   novo. Fechar o app solta tudo (`on_app_quit`; o barramento
   também solta as travas de quem saiu). Testes com dublê.
-- **Vidro Automático:** translúcido só com `ext_background_effect_manager_v1`
-  ou `org_kde_kwin_blur_manager` nos globais do Wayland, ou com uma
-  extensão do GNOME que desfoca janelas ativa (`liquid-glass@…`,
-  `blur-my-shell@…`, achadas pelo começo do UUID em `ListExtensions` de
-  `org.gnome.Shell`, acompanhando `ExtensionStateChanged`). A Blur my
-  Shell só conta com o desfoque de apps ligado (`gsettings` com a pasta
-  `schemas/` dela: `org.gnome.shell.extensions.blur-my-shell.applications
-  blur`); sem conseguir ler, não conta. Ligado força;
-  Desligado nunca. O nome `org.gnome.Shell.Extensions` é o app Extensões
-  (ativável): não chame lá.
 - **Notificações:** `[notifications]` decide (desligado = nada; "só sem
   foco" não segura o agente esperando; sem som = `suppress-sound`).
 

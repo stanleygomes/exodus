@@ -64,7 +64,7 @@ mod undo_toast;
 mod update;
 mod welcome;
 
-use exodus_core::config::{Config, GlassMode, Paths};
+use exodus_core::config::{Config, Paths};
 use exodus_core::keymap::Keymap;
 use gpui::{
     App, AppContext, Context, FocusHandle, InteractiveElement, IntoElement, ParentElement, Render,
@@ -130,7 +130,6 @@ pub struct Root {
     /// O multiplexador (painéis lado a lado).
     panes: panes::Panes,
     font: TermFont,
-    glass: bool,
     focus: FocusHandle,
     window_title: SharedString,
     view_error: Option<SharedString>,
@@ -184,7 +183,6 @@ impl Root {
             fleet,
             keymap: Keymap::from_overrides(&config.keybindings),
             panel: panel::PanelSlot::default(),
-            glass: config.appearance.glass == GlassMode::On,
             config,
             hosts: vec![hub::HostConn::new(LOCAL_HOST, endpoint)],
             views: live::Lru::new(live::MAX_LIVE_TERMINALS),
@@ -323,8 +321,6 @@ pub fn open_window(endpoint: exodus_proto::Endpoint, pick: Pick, font: TermFont,
     let paths = boot.paths.take();
     let dark = settings_link::appearance_is_dark(cx.window_appearance());
     let live = cx.new(|cx| LiveConfig::new(paths, dark, cx));
-    // Vidro forçado já abre translúcido; o Automático espera a detecção.
-    let glass = live.read(cx).config().appearance.glass == GlassMode::On;
     let options = WindowOptions {
         window_bounds: Some(bounds),
         titlebar: Some(TitlebarOptions {
@@ -333,11 +329,7 @@ pub fn open_window(endpoint: exodus_proto::Endpoint, pick: Pick, font: TermFont,
         }),
         app_id: Some("dev.exodus.Exodus".into()),
         window_decorations: Some(WindowDecorations::Client),
-        window_background: if glass {
-            WindowBackgroundAppearance::Blurred
-        } else {
-            WindowBackgroundAppearance::Opaque
-        },
+        window_background: WindowBackgroundAppearance::Opaque,
         window_min_size: Some(size(px(480.0), px(320.0))),
         ..Default::default()
     };

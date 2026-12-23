@@ -17,7 +17,6 @@ use gpui::{App, Context, EventEmitter, Global, Task};
 use super::look::Look;
 use super::store::Store;
 use super::themes::Catalog;
-use crate::glass::{self, Support};
 use crate::i18n::{self, Locale};
 
 /// O que mudou.
@@ -29,8 +28,6 @@ pub enum ConfigEvent {
     Warnings,
     /// O sistema trocou entre claro e escuro (modo Automático).
     Scheme,
-    /// O suporte a desfoque mudou (extensão ligada/desligada).
-    Glass,
     /// Abrir um arquivo numa aba do editor ("Editar atalhos", "Abrir
     /// config.toml"), na linha (1 = a primeira).
     OpenFile {
@@ -71,14 +68,13 @@ pub struct LiveConfig {
     store: Store,
     catalog: Catalog,
     system_dark: bool,
-    glass: Support,
     _tasks: Vec<Task<()>>,
 }
 
 impl EventEmitter<ConfigEvent> for LiveConfig {}
 
 impl LiveConfig {
-    /// Lê o config, vigia o arquivo e detecta o vidro. `system_dark` = o
+    /// Lê o config e vigia o arquivo e os temas. `system_dark` = o
     /// modo do sistema agora (`window.appearance()`).
     pub fn new(paths: Option<Paths>, system_dark: bool, cx: &mut Context<Self>) -> Self {
         let (store, changes) = Store::open(paths);
@@ -86,8 +82,7 @@ impl LiveConfig {
         let catalog = store
             .paths()
             .map_or_else(Catalog::default, |p| Catalog::load(&p.themes_dir()));
-        let mut tasks = vec![follow_glass(cx)];
-        tasks.extend(changes.map(|rx| follow_file(rx, cx)));
+        let mut tasks: Vec<Task<()>> = changes.map(|rx| follow_file(rx, cx)).into_iter().collect();
         tasks.extend(
             store
                 .paths()
@@ -97,7 +92,6 @@ impl LiveConfig {
             store,
             catalog,
             system_dark,
-            glass: Support::default(),
             _tasks: tasks,
         }
     }
@@ -109,7 +103,6 @@ impl LiveConfig {
             store: Store::in_memory(config, None),
             catalog: Catalog::default(),
             system_dark: true,
-            glass: Support::default(),
             _tasks: Vec::new(),
         }
     }
@@ -130,18 +123,6 @@ impl LiveConfig {
     #[must_use]
     pub const fn catalog(&self) -> &Catalog {
         &self.catalog
-    }
-
-    /// Quem desfoca o fundo.
-    #[must_use]
-    pub const fn glass_support(&self) -> &Support {
-        &self.glass
-    }
-
-    /// A lateral fica translúcida agora?
-    #[must_use]
-    pub const fn translucent(&self) -> bool {
-        glass::translucent(self.store.config().appearance.glass, &self.glass)
     }
 
     /// O visual dos terminais agora.
@@ -243,14 +224,6 @@ impl LiveConfig {
             cx.refresh_windows();
         }
     }
-
-    fn set_glass(&mut self, support: Support, cx: &mut Context<Self>) {
-        if support != self.glass {
-            self.glass = support;
-            cx.emit(ConfigEvent::Glass);
-            cx.notify();
-        }
-    }
 }
 
 /// Edições à mão: o vigia manda por um canal síncrono; uma thread repassa
@@ -306,15 +279,4 @@ fn follow_themes(dir: &std::path::Path, cx: &mut Context<LiveConfig>) -> Option<
             }
         }
     }))
-}
-
-fn follow_glass(cx: &mut Context<LiveConfig>) -> Task<()> {
-    let rx = glass::watch();
-    cx.spawn(async move |this, cx| {
-        while let Ok(support) = rx.recv().await {
-            if this.update(cx, |l, cx| l.set_glass(support, cx)).is_err() {
-                return;
-            }
-        }
-    })
 }

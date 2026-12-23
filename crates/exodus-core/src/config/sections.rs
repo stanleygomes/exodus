@@ -24,8 +24,6 @@ impl FileSection for Appearance {
             mode: r.choice("mode", d.mode),
             light_theme: r.string("light_theme", &d.light_theme),
             dark_theme: r.string("dark_theme", &d.dark_theme),
-            glass: r.choice("glass", d.glass),
-            glass_intensity: r.int("glass_intensity", 12, 0..=20) as u8,
             language: r.string("language", &d.language),
         }
     }
@@ -35,12 +33,6 @@ impl FileSection for Appearance {
         w.choice("mode", self.mode, d.mode);
         w.string("light_theme", &self.light_theme, &d.light_theme);
         w.string("dark_theme", &self.dark_theme, &d.dark_theme);
-        w.choice("glass", self.glass, d.glass);
-        let (v, dv) = (
-            i64::from(self.glass_intensity),
-            i64::from(d.glass_intensity),
-        );
-        w.int("glass_intensity", v, dv);
         w.string("language", &self.language, &d.language);
     }
 }

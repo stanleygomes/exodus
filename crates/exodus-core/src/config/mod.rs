@@ -26,8 +26,8 @@ use toml_edit::{DocumentMut, Item};
 
 pub use fields::Choice;
 pub use model::{
-    Appearance, CardSide, CloseLastTab, Config, CursorStyle, GlassMode, InhibitSuspend,
-    Notifications, Panel, PanelTab, Power, Tabs, Terminal, ThemeMode,
+    Appearance, CardSide, CloseLastTab, Config, CursorStyle, InhibitSuspend, Notifications, Panel,
+    PanelTab, Power, Tabs, Terminal, ThemeMode,
 };
 pub use paths::Paths;
 pub use warning::{Invalid, Warning, WarningKind};

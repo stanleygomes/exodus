@@ -29,8 +29,6 @@ pub enum Invalid {
     ExpectedBool,
     /// A number was expected.
     ExpectedNumber,
-    /// An integer was expected.
-    ExpectedInteger,
     /// The number is outside the accepted range.
     OutOfRange {
         /// Lowest accepted value, as written in the file.
@@ -59,7 +57,6 @@ impl fmt::Display for Invalid {
             Self::ExpectedText => f.write_str("expected a string"),
             Self::ExpectedBool => f.write_str("expected true or false"),
             Self::ExpectedNumber => f.write_str("expected a number"),
-            Self::ExpectedInteger => f.write_str("expected an integer"),
             Self::OutOfRange { lo, hi } => write!(f, "must be between {lo} and {hi}"),
             Self::ExpectedOneOf(all) => write!(f, "expected one of: {}", all.join(", ")),
             Self::ExpectedActionName => f.write_str("expected an action name; line ignored"),

@@ -115,28 +115,6 @@ impl<'a> Reader<'a> {
         }
     }
 
-    pub(super) fn int(
-        &mut self,
-        key: &'static str,
-        default: i64,
-        range: RangeInclusive<i64>,
-    ) -> i64 {
-        let Some(v) = self.value(key) else {
-            return default;
-        };
-        match v.as_integer() {
-            Some(n) if range.contains(&n) => n,
-            Some(_) => {
-                self.out_of_range(key, range.start(), range.end());
-                default
-            }
-            None => {
-                self.invalid(key, Invalid::ExpectedInteger);
-                default
-            }
-        }
-    }
-
     fn out_of_range(&mut self, key: &str, lo: impl Display, hi: impl Display) {
         self.invalid(
             key,
@@ -228,10 +206,6 @@ impl<'a> Writer<'a> {
     }
 
     pub(super) fn float(&mut self, key: &str, value: f64, default: f64) {
-        self.put(key, Value::from(value), value == default);
-    }
-
-    pub(super) fn int(&mut self, key: &str, value: i64, default: i64) {
         self.put(key, Value::from(value), value == default);
     }
 

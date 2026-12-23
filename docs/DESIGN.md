@@ -94,8 +94,7 @@ Seguir o **espírito** (layout, ritmo, sobriedade), desenhado por nós: nada de 
     com a janela ativa (os outros clients seguem o tamanho dele).
 - Terminal com respiro interno generoso (~12 px), fonte mono, sem barra de rolagem
   visível até rolar.
-- **Vidro (decidido 2026-12-13)**: ver seção "Vidro" abaixo. O cartão do
-  terminal é sempre opaco (leitura e desempenho).
+- **Vidro**: ver seção "Vidro" abaixo; a janela é sempre opaca.
 
 ## Cursor (dono, 2026-12-13)
 
@@ -110,26 +109,14 @@ que só fecha, área vazia da barra que arrasta a janela).
 
 ## Vidro
 
-Charme principal do visual Apple atual; feito sem quebrar onde não há suporte.
-
-**Onde:**
-- **Lateral translúcida** (como as barras laterais do macOS): o desfoque do
-  compositor aparece atrás de hosts/sessões/abas.
-- **Cartão do terminal sempre opaco.**
-- **Elementos flutuantes** (busca global, menus, popovers, avisos): "vidro
-  desenhado" — camada translúcida tingida, brilho fino na borda de cima, borda
-  interna clara, sombra suave. O GPUI não desfoca o conteúdo do próprio app, então
-  aqui não há desfoque real; funciona igual em qualquer sistema.
-
-**Quem desfoca o fundo** (o app só pede, nunca simula):
-1. **Protocolo do compositor**: `ext-background-effect-v1` ou
-   `org_kde_kwin_blur` — o GPUI pede sozinho com
-   `WindowBackgroundAppearance::Blurred` (KDE e compositores novos).
-2. **Extensão do GNOME** que desfoca janelas de apps (Liquid Glass, Blur my
-   Shell): detectada pela API oficial do GNOME Shell no D-Bus
-   (`org.gnome.Shell.Extensions` → `GetExtensionInfo(uuid)`, estado "ativa"), e
-   acompanhada pelo sinal `ExtensionStateChanged` (ligou/desligou a extensão →
-   o app muda na hora).
+**Janela sempre opaca** (dono, 2026-12-23): o vidro de verdade (lateral
+translúcida com o desfoque do compositor ou de uma extensão do GNOME) saiu,
+porque no Linux não funcionou bem; já vinha desligado por padrão desde
+2026-12-14. Sobrou só o **vidro desenhado** dos elementos flutuantes (busca
+global, menus, popovers, avisos): camada tingida quase opaca, brilho fino na
+borda de cima, borda interna clara, sombra suave. Não há desfoque real (o
+GPUI não desfoca o conteúdo do próprio app), então funciona igual em
+qualquer sistema. Lateral e cartão do terminal são sólidos.
 
 **Regras (sutil, como na Apple — vale para todo agente que mexer no visual):**
 
@@ -139,34 +126,17 @@ O vidro é **acabamento**, não efeito. Na dúvida, mais opaco.
 
 | Regra | Valor |
 | --- | --- |
-| Opacidade da lateral (padrão) | **94 %** (6 % deixa passar o fundo desfocado; intensidade 12 de 20) |
-| Opacidade mínima permitida (slider no máximo) | **90 %** — nunca abaixo (é o mínimo em que texto secundário sobre aba selecionada passa 4,5:1 com branco atrás) |
+| Lateral | **100 % opaca** |
 | Flutuantes (busca, menus, popovers, avisos) | **97 %** (96–98 %), tinta do tema por cima. Era 90–92 %: o GPUI não desfoca o conteúdo do app, e o print mostrou o texto do terminal legível atrás da busca (pior no claro) |
 | Cartão do terminal, campos de texto, editor de notas, diff | **100 % opaco, sempre** |
 | Texto sobre vidro | contraste ≥ 4,5:1 contra o **pior caso** (fundo branco e fundo preto atrás); se não passa, sobe a opacidade, não muda a cor do texto |
-| Desfoque | forte o bastante para o fundo virar só cor (nada legível atrás); sem desfoque disponível → sólido, nunca transparente cru |
 | Bordas | 1 px, branco 6–10 % (escuro) / preto 6–8 % (claro); brilho de topo só nos flutuantes, 1 px, ≤ 12 % |
 | Sombras | suaves e curtas (blur 16–24 px, opacidade ≤ 25 %); nada de sombra dura |
 | Saturação/tinta | leve, puxada da cor de fundo do tema; nada de arco-íris |
 | Animações | 120–200 ms, ease-out; nada de "liquid" exagerado, ondas ou distorção |
 
-- O slider "intensidade" vai de 0 % (sólido) a 20 % de transparência; padrão 12 %.
 - Proibido: janela inteira translúcida, terminal translúcido, gradientes
   chamativos, desfoque em texto corrido, efeito de refração/distorção.
-- Teste visual obrigatório antes de aceitar mudança de vidro: print com
-  wallpaper muito claro, muito escuro e muito colorido; em todos, o app tem que
-  parecer **sólido à primeira vista**.
-
-**Configuração** (Aparência › Vidro): Automático / Ligado / **Desligado**
-(padrão desde 2026-12-14, pedido do dono: mesmo com o Liquid Glass do
-GNOME o desfoque ficou longe dos prints do macOS; quem quiser liga), e
-intensidade da transparência.
-- Automático = translúcido **só** se (1) ou (2) estiver disponível; senão, fundo
-  sólido idêntico ao design sem vidro. Ubuntu 22 sem extensão, X11, sessão sem
-  compositor de blur → sólido, sem nada quebrado.
-- Ligado força translúcido (o usuário sabe o que tem); Desligado força sólido.
-- Os tokens de cor têm as duas versões (sólida e translúcida) pensadas juntas:
-  contraste de texto validado nas duas.
 
 ## Barra lateral (ref: `mac/IMG_8016`, `IMG_8018`)
 
@@ -583,14 +553,14 @@ atrás, borda clara e sombra larga; Esc, Ctrl+W, × ou clique no véu fecham),
 Aparência, Terminal, Notificações, Atalhos, Sobre. Detalhe em PLAN.md §7.1.
 
 **Cara de iOS/Mac** (dono, 2026-12-14, com prints dos Ajustes do iPhone como
-referência): escolha única é **lista com ✓** no destaque (idioma, vidro,
+referência): escolha única é **lista com ✓** no destaque (idioma,
 fonte, "ao fechar a última aba", suspensão), sem controle segmentado.
 Modo: duas miniaturas da janela (Claro/Escuro, nas cores do tema de cada
 lado) com nome e bolinha de seleção embaixo, e a linha **Automático** com
 chave. Temas claro e escuro (dono, 2026-12-17, com o Rex do celular de
 referência): galeria de **3 por linha**, cartão com `Aa`, `~/` num chip,
 o cursor e a paleta 0–7 em bolinhas sobrepostas; a escolhida ganha um
-anel de destaque em volta e o nome aceso, sem bolinha de seleção. Tamanho da fonte e intensidade do vidro: **slider de passos** (`A`
+anel de destaque em volta e o nome aceso, sem bolinha de seleção. Tamanho da fonte: **slider de passos** (`A`
 pequeno, trilho com um ponto por passo, bolinha branca, `A` grande; clicar
 ou arrastar). Chave ligada verde (`#34c759`). Dicas longas viram nota
 cinza embaixo do cartão. O véu atrás bloqueia o mouse (`occlude`): o

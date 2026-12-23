@@ -7,7 +7,7 @@
 //! - [`notify`]: notificações nativas e contador da dock (D-Bus).
 //! - [`panel`]: painel direito; [`notes`] e [`git_panel`] são as abas.
 //! - [`settings`]: config ao vivo e a janela de Configurações (M7).
-//! - [`power`]: impedir suspensão; [`glass`]: vidro Automático.
+//! - [`power`]: impedir suspensão.
 //! - [`icons`]: glifos SVG do Simple Icons para os ícones das abas.
 //! - [`blink`]: fase do cursor piscante (terminal e editor).
 //! - [`motion`]: curvas e molas das animações.
@@ -30,7 +30,6 @@ pub mod files;
 pub mod fleet;
 pub mod fonts;
 pub mod git_panel;
-pub mod glass;
 pub mod icons;
 pub mod ipc;
 pub mod motion;

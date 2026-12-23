@@ -150,7 +150,7 @@ está focada).
 | Seção | Fica | Corta (e por quê) |
 | --- | --- | --- |
 | **Hosts** | lista sincronizada com o Rex (§7.4) com status (Conectado/erro), adicionar por endereço ou pareamento, remover, renomear | SSH Key / hosts SSH (fora do escopo v1) |
-| **Aparência** | Auto/Claro/Escuro; tema claro e tema escuro (galeria com prévia `Aa ~/ ▮` + paleta); **Vidro** Automático/Ligado/Desligado + intensidade (DESIGN.md § Vidro) | "Tint with Theme" e "Match Program Backgrounds" viram comportamento fixo (sempre ligados), sem toggle |
+| **Aparência** | Auto/Claro/Escuro; tema claro e tema escuro (galeria com prévia `Aa ~/ ▮` + paleta); sem vidro: janela sempre opaca (DESIGN.md § Vidro) | "Tint with Theme" e "Match Program Backgrounds" viram comportamento fixo (sempre ligados), sem toggle |
 | **Terminal** | fonte, tamanho (−/+ com prévia ao vivo), estilo do cursor, piscar sim/não | "Improve Text Contrast" fixo ligado; "Force Theme Palette" e "Force Style" cortados |
 | **Abas** | fechar a última aba: fecha a sessão / mantém a sessão vazia | — |
 | **Energia** | não deixar o computador dormir: **Nunca** / **Enquanto um agente estiver trabalhando** / **Sempre com o app aberto**; opção separada para ignorar fechar a tampa | — |

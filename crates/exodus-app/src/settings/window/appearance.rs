@@ -1,9 +1,8 @@
 //! Aparência: modo Automático/Claro/Escuro, tema claro e escuro (galeria
-//! de 3 por linha com prévia `Aa ~/ ▮` + paleta) e o Vidro com a intensidade. Também a
+//! de 3 por linha com prévia `Aa ~/ ▮` + paleta). Também a
 //! página Idioma, que é separada.
 
 use crate::press::Press;
-use exodus_core::config::GlassMode;
 use gpui::{
     AnyElement, Context, ElementId, InteractiveElement, IntoElement, ParentElement, Styled, div,
     prelude::FluentBuilder, px, rgb,
@@ -13,9 +12,8 @@ use super::SettingsWindow;
 use crate::app::theme::{self, ACCENT, BORDER, CARD_RADIUS, TEXT, TEXT_DIM};
 use crate::i18n::{self, Locale};
 use crate::settings::edit::Edit;
-use crate::settings::slider::slider;
 use crate::settings::themes::{TermTheme, to_u32};
-use crate::settings::widgets::{card, choice, dim, footnote, section};
+use crate::settings::widgets::{card, choice, footnote, section};
 
 impl SettingsWindow {
     pub(super) fn appearance_page(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -27,7 +25,6 @@ impl SettingsWindow {
         } else {
             t!("settings.appearance.system_light")
         };
-        let support = live.glass_support().describe();
         let catalog = live.catalog().clone();
         let (light_now, dark_now) = (
             catalog.resolve(&a.light_theme, false),
@@ -49,9 +46,6 @@ impl SettingsWindow {
             .child(section(t!("settings.appearance.section_light_theme")))
             .child(self.gallery(&light, &a.light_theme, (false, showing_dark), cx))
             .child(footnote(t!("settings.appearance.themes_hint")))
-            .child(section(t!("settings.appearance.section_glass")))
-            .child(self.glass_card(a.glass, a.glass_intensity, cx))
-            .child(footnote(support))
             .into_any_element()
     }
 
@@ -95,44 +89,6 @@ impl SettingsWindow {
                 self.on(edit, cx),
             ));
         }
-        card(rows)
-    }
-
-    /// Vidro: Automático / Ligado / Desligado com ✓ e a intensidade no
-    /// slider (0–20, de 2 em 2).
-    fn glass_card(&self, mode: GlassMode, intensity: u8, cx: &mut Context<Self>) -> gpui::Div {
-        let mut rows: Vec<AnyElement> = [
-            (GlassMode::Auto, t!("settings.appearance.mode_auto")),
-            (GlassMode::On, t!("settings.appearance.glass_on")),
-            (GlassMode::Off, t!("settings.appearance.glass_off")),
-        ]
-        .into_iter()
-        .enumerate()
-        .map(|(i, (m, l))| {
-            let id = ElementId::NamedInteger("glass".into(), i as u64);
-            choice(id, l, None, mode == m, self.on(Edit::Glass(m), cx))
-        })
-        .collect();
-        #[allow(clippy::cast_possible_truncation)]
-        let pick = self.pick(|i| Edit::SetGlassIntensity((i * 2) as u8));
-        let step = usize::from(intensity.min(20) / 2);
-        rows.push(
-            div()
-                .px(px(12.0))
-                .py(px(10.0))
-                .flex()
-                .flex_col()
-                .gap(px(6.0))
-                .child(t!("settings.appearance.intensity"))
-                .child(slider(
-                    "glass-intensity",
-                    (11, step),
-                    ("0".into(), "20".into()),
-                    pick,
-                ))
-                .child(dim(t!("settings.appearance.intensity_hint")))
-                .into_any_element(),
-        );
         card(rows)
     }
 

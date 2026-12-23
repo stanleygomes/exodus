@@ -10,7 +10,7 @@ const HAND_WRITTEN: &str = "\
 # my settings
 [appearance]
 mode = \"dark\"   # always dark
-glass_intensity = 7
+language = \"en\"
 
 [terminal]
 font_size = 15
@@ -35,8 +35,6 @@ fn missing_file_is_all_defaults() {
 #[test]
 fn defaults_match_the_plan() {
     let c = Config::default();
-    assert_eq!(c.appearance.glass, GlassMode::Off);
-    assert_eq!(c.appearance.glass_intensity, 12);
     assert_eq!(c.power.inhibit_suspend, InhibitSuspend::Never);
     assert!(!c.power.inhibit_lid);
 }
@@ -45,7 +43,7 @@ fn defaults_match_the_plan() {
 fn unknown_fields_warn_and_values_load() {
     let loaded = Config::parse(HAND_WRITTEN).unwrap();
     assert_eq!(loaded.config.appearance.mode, ThemeMode::Dark);
-    assert_eq!(loaded.config.appearance.glass_intensity, 7);
+    assert_eq!(loaded.config.appearance.language, "en");
     assert_eq!(loaded.config.terminal.font_size, 15.0);
     let paths: Vec<_> = loaded.warnings.iter().map(|w| w.path.as_str()).collect();
     assert_eq!(paths, ["terminal.mystery", "future"]);
@@ -59,7 +57,7 @@ fn unknown_fields_warn_and_values_load() {
 
 #[test]
 fn invalid_values_become_defaults_with_warnings() {
-    let text = "[appearance]\nmode = \"purple\"\nglass_intensity = 90\n\
+    let text = "[appearance]\nmode = \"purple\"\nlanguage = 3\n\
                 [terminal]\nfont_size = \"big\"\ncursor_blink = 3\n";
     let loaded = Config::parse(text).unwrap();
     assert_eq!(loaded.config, Config::default());
@@ -68,7 +66,7 @@ fn invalid_values_become_defaults_with_warnings() {
         paths,
         [
             "appearance.mode",
-            "appearance.glass_intensity",
+            "appearance.language",
             "terminal.font_size",
             "terminal.cursor_blink"
         ]
@@ -110,7 +108,7 @@ fn round_trip_writes_only_the_difference() {
     let dir = tempfile::tempdir().unwrap();
     let p = paths(dir.path());
     let mut config = Config::default();
-    config.appearance.glass = GlassMode::On;
+    config.appearance.dark_theme = "Dracula".into();
     config.terminal.font_size = 16.0;
     config.hosts.hosts = vec![Host {
         id: "host:1".into(),
@@ -122,13 +120,13 @@ fn round_trip_writes_only_the_difference() {
     let text = config.save_sections(&p, &Section::ALL).unwrap();
     assert!(!text.contains("mode"), "{text}");
     assert!(!text.contains("[tabs]"), "{text}");
-    assert!(text.contains("glass = \"on\""));
+    assert!(text.contains("dark_theme = \"Dracula\""));
     let loaded = Config::load(&p).unwrap();
     assert_eq!(loaded.config, config);
     assert!(loaded.warnings.is_empty());
     // Back to defaults: the keys disappear again.
     let back = Config::default().save_sections(&p, &Section::ALL).unwrap();
-    assert!(!back.contains("glass"), "{back}");
+    assert!(!back.contains("dark_theme"), "{back}");
     assert!(!back.contains("vps"), "{back}");
 }
 
@@ -139,12 +137,12 @@ fn save_preserves_comments_order_and_unknown_fields() {
     std::fs::create_dir_all(p.config_dir()).unwrap();
     std::fs::write(p.config_file(), HAND_WRITTEN).unwrap();
     let mut config = Config::load(&p).unwrap().config;
-    config.appearance.glass_intensity = 3;
+    config.appearance.language = "pt-BR".into();
     config.appearance.mode = ThemeMode::Auto;
     config.save_sections(&p, &Section::ALL).unwrap();
     let text = std::fs::read_to_string(p.config_file()).unwrap();
     assert!(text.starts_with("# my settings\n[appearance]\n"), "{text}");
-    assert!(text.contains("glass_intensity = 3"));
+    assert!(text.contains("language = \"pt-BR\""));
     assert!(!text.contains("always dark"), "default key removed: {text}");
     assert!(text.contains("mystery = 1"));
     assert!(text.contains("[future]\nx = 1"));
@@ -153,14 +151,14 @@ fn save_preserves_comments_order_and_unknown_fields() {
 
 #[test]
 fn editing_a_value_keeps_its_trailing_comment() {
-    let mut config = Config::parse("[appearance]\nglass_intensity = 7 # mine\n")
+    let mut config = Config::parse("[appearance]\nlanguage = \"en\" # mine\n")
         .unwrap()
         .config;
-    config.appearance.glass_intensity = 9;
+    config.appearance.language = "pt-BR".into();
     let text = config
-        .render_sections("[appearance]\nglass_intensity = 7 # mine\n", &Section::ALL)
+        .render_sections("[appearance]\nlanguage = \"en\" # mine\n", &Section::ALL)
         .unwrap();
-    assert_eq!(text, "[appearance]\nglass_intensity = 9 # mine\n");
+    assert_eq!(text, "[appearance]\nlanguage = \"pt-BR\" # mine\n");
 }
 
 #[test]

@@ -27,7 +27,6 @@ fn invalid(r: &Invalid) -> String {
         Invalid::ExpectedText => t!("error.config.expected_text").to_owned(),
         Invalid::ExpectedBool => t!("error.config.expected_bool").to_owned(),
         Invalid::ExpectedNumber => t!("error.config.expected_number").to_owned(),
-        Invalid::ExpectedInteger => t!("error.config.expected_integer").to_owned(),
         Invalid::OutOfRange { lo, hi } => t!("error.config.out_of_range", lo = lo, hi = hi),
         Invalid::ExpectedOneOf(all) => t!("error.config.one_of", choices = all.join(", ")),
         Invalid::ExpectedActionName => t!("error.config.action_name").to_owned(),

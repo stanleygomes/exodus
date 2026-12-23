@@ -33,18 +33,6 @@ choice_enum! {
 }
 
 choice_enum! {
-    /// Whether the translucent "glass" look is used.
-    GlassMode {
-        /// Only when the compositor or a shell extension can blur.
-        Auto = "auto",
-        /// Forced on.
-        On = "on",
-        /// Forced off (solid).
-        Off = "off",
-    }
-}
-
-choice_enum! {
     /// Terminal cursor shape.
     CursorStyle {
         /// Filled block.
@@ -113,10 +101,6 @@ pub struct Appearance {
     pub light_theme: String,
     /// Theme name used in dark mode.
     pub dark_theme: String,
-    /// Glass mode.
-    pub glass: GlassMode,
-    /// Sidebar transparency in percent, `0..=20`.
-    pub glass_intensity: u8,
     /// UI language: `auto` (follow `LANG`) or a catalog tag such as `en`
     /// or `pt-BR`. Kept as text so a new catalog needs no change here.
     pub language: String,
@@ -176,7 +160,7 @@ pub struct Panel {
 /// The whole `config.toml`.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Config {
-    /// Theme and glass.
+    /// Theme and language.
     pub appearance: Appearance,
     /// Font and cursor.
     pub terminal: Terminal,
@@ -200,8 +184,6 @@ impl Default for Appearance {
             mode: ThemeMode::Auto,
             light_theme: "Exodus Light".into(),
             dark_theme: "Exodus Dark".into(),
-            glass: GlassMode::Off,
-            glass_intensity: 12,
             language: "auto".into(),
         }
     }

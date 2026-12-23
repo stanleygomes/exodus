@@ -1,5 +1,5 @@
 //! Tokens de cor (DESIGN.md "Tokens") e as regras numéricas do vidro
-//! (DESIGN.md "Vidro"), com o contraste checado em teste.
+//! desenhado dos flutuantes, com o contraste checado em teste.
 //!
 //! A casca é escrita com os tokens escuros abaixo; no modo claro cada cor
 //! passa por [`resolve`] na hora de pintar ([`color`], [`with_alpha`],
@@ -7,9 +7,8 @@
 //! das cores de destaque, véu branco → véu preto). Trocar o modo é só
 //! [`set_light`] e redesenhar: nada guarda cor resolvida.
 //!
-//! Quem decide se a lateral fica translúcida é `crate::glass` (modo do
-//! config + protocolo do compositor ou extensão do GNOME); sem vidro,
-//! tudo é sólido.
+//! A janela é sempre opaca (dono, 2026-12-23: o vidro de verdade não
+//! funciona bem no Linux); só os flutuantes têm o vidro desenhado.
 
 pub mod chrome;
 mod light;
@@ -56,11 +55,6 @@ pub const CARD_MARGIN: f32 = 8.0;
 /// Fonte da interface.
 pub const UI_FONT: &str = "Inter"; // no-i18n: fonte
 
-/// Opacidade padrão da lateral sobre o vidro (94%, intensidade 12).
-pub const SIDEBAR_OPACITY: f32 = 0.94;
-/// Opacidade mínima permitida da lateral (90%): abaixo disso o texto
-/// secundário sobre aba selecionada não passa 4,5:1 com branco atrás.
-pub const SIDEBAR_MIN_OPACITY: f32 = 0.90;
 /// Opacidade dos flutuantes (busca, menus): 97%. Sem desfoque de verdade
 /// (o GPUI não desfoca o próprio conteúdo), 90% deixava o texto do
 /// terminal legível atrás da busca, sobretudo no modo claro.
@@ -135,13 +129,6 @@ pub fn solid(rgb: u32) -> Hsla {
     color((rgb << 8) | 0xFF)
 }
 
-/// Opacidade da lateral para a intensidade do config (0–20 no slider =
-/// 0–10% de transparência), nunca abaixo do mínimo.
-#[must_use]
-pub fn sidebar_opacity(intensity: u8) -> f32 {
-    (1.0 - f32::from(intensity.min(20)) / 200.0).max(SIDEBAR_MIN_OPACITY)
-}
-
 /// `0xRRGGBB` com opacidade `alpha` (0–1).
 #[must_use]
 pub fn with_alpha(rgb: u32, alpha: f32) -> Rgba {
@@ -186,7 +173,7 @@ mod tests {
         over(text >> 8, (text & 0xFF) as f32 / 255.0, bg)
     }
 
-    /// Camadas da lateral sobre o vidro: cartão da sessão, seleção e
+    /// Camadas da lateral (opaca): cartão da sessão, seleção e
     /// hover (seleção e hover não se somam: o hover troca o fundo).
     const SIDEBAR_LAYERS: [&[u32]; 5] = [
         &[],
@@ -216,11 +203,7 @@ mod tests {
     }
 
     #[test]
-    fn opacidade_da_lateral_segue_as_regras() {
-        assert!((sidebar_opacity(12) - SIDEBAR_OPACITY).abs() < 1e-6);
-        assert!((sidebar_opacity(20) - SIDEBAR_MIN_OPACITY).abs() < 1e-6);
-        assert!((sidebar_opacity(200) - SIDEBAR_MIN_OPACITY).abs() < 1e-6);
-        assert!((sidebar_opacity(0) - 1.0).abs() < 1e-6);
+    fn flutuantes_seguem_as_regras() {
         assert!((0.96..=0.98).contains(&FLOAT_OPACITY));
         assert!(FLOAT_SHADOW_ALPHA <= 0.25 && (16.0..=24.0).contains(&FLOAT_SHADOW_BLUR));
         assert!((FLOAT_SHINE & 0xFF) as f32 / 255.0 <= 0.12 + 1e-3);
@@ -233,14 +216,13 @@ mod tests {
     }
 
     #[test]
-    fn texto_sobre_vidro_passa_4_5_no_pior_caso_nos_dois_modos() {
+    fn texto_da_lateral_e_flutuantes_passa_4_5_nos_dois_modos() {
         for light in [false, true] {
-            let mut backgrounds =
-                worst_cases(light, WINDOW_BG, SIDEBAR_MIN_OPACITY, &SIDEBAR_LAYERS);
+            let mut backgrounds = worst_cases(light, WINDOW_BG, 1.0, &SIDEBAR_LAYERS);
             if !light {
                 // No claro a pílula é azul opaca com texto branco (abaixo).
                 let selected: &[&[u32]] = &[&[ROW_SELECTED]];
-                backgrounds.extend(worst_cases(light, WINDOW_BG, SIDEBAR_MIN_OPACITY, selected));
+                backgrounds.extend(worst_cases(light, WINDOW_BG, 1.0, selected));
             }
             backgrounds.extend(worst_cases(light, FLOAT_TINT, FLOAT_OPACITY, &FLOAT_LAYERS));
             backgrounds.extend(worst_cases(light, CARD_BG, 1.0, &FLOAT_LAYERS));

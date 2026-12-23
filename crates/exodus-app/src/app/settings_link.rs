@@ -11,8 +11,8 @@ use std::sync::Arc;
 use exodus_core::config::Section;
 use gpui::{
     AnyElement, AppContext, Context, Entity, Focusable, InteractiveElement, IntoElement,
-    ParentElement, StatefulInteractiveElement, Styled, Window, WindowAppearance,
-    WindowBackgroundAppearance, div, prelude::FluentBuilder, px,
+    ParentElement, StatefulInteractiveElement, Styled, Window, WindowAppearance, div,
+    prelude::FluentBuilder, px,
 };
 
 use super::Root;
@@ -54,7 +54,6 @@ impl Root {
         ];
         self.apply_keymap(cx);
         self.apply_look(cx);
-        self.apply_glass(window, cx);
         self.sync_power(cx);
         if std::env::var("EXODUS_SETTINGS").is_ok_and(|v| v == "1") {
             self.open_settings(window, cx);
@@ -71,11 +70,10 @@ impl Root {
         match event {
             ConfigEvent::Sections(sections) => {
                 for s in sections {
-                    self.apply_section(*s, window, cx);
+                    self.apply_section(*s, cx);
                 }
             }
             ConfigEvent::Scheme => self.apply_look(cx),
-            ConfigEvent::Glass => self.apply_glass(window, cx),
             ConfigEvent::Warnings => {}
             ConfigEvent::OpenFile { path, line } => {
                 window.activate_window();
@@ -86,13 +84,9 @@ impl Root {
         cx.notify();
     }
 
-    fn apply_section(&mut self, s: Section, window: &mut gpui::Window, cx: &mut Context<Self>) {
+    fn apply_section(&mut self, s: Section, cx: &mut Context<Self>) {
         match s {
-            Section::Appearance => {
-                self.apply_look(cx);
-                self.apply_glass(window, cx);
-            }
-            Section::Terminal => self.apply_look(cx),
+            Section::Appearance | Section::Terminal => self.apply_look(cx),
             Section::Keybindings => self.apply_keymap(cx),
             Section::Power => self.sync_power(cx),
             // `[panel]` é lido na hora em que se usa (lado do cartão, app).
@@ -141,19 +135,6 @@ impl Root {
     pub(super) fn zoom_font(&mut self, step: Option<f32>, cx: &mut Context<Self>) {
         self.zoom = step.map_or(0.0, |s| self.zoom + s * ZOOM_STEP);
         self.apply_look(cx);
-    }
-
-    fn apply_glass(&mut self, window: &mut gpui::Window, cx: &mut Context<Self>) {
-        let translucent = self.live.read(cx).translucent();
-        if translucent != self.glass {
-            self.glass = translucent;
-            window.set_background_appearance(if translucent {
-                WindowBackgroundAppearance::Blurred
-            } else {
-                WindowBackgroundAppearance::Opaque
-            });
-            tracing::info!(translucent, "vidro");
-        }
     }
 
     /// Algum agente em `working` em qualquer aba de qualquer host?

@@ -41,14 +41,7 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
-        let bg = if self.glass {
-            theme::with_alpha(
-                WINDOW_BG,
-                theme::sidebar_opacity(self.config.appearance.glass_intensity),
-            )
-        } else {
-            theme::solid(WINDOW_BG).into()
-        };
+        let bg = theme::solid(WINDOW_BG);
         // Topo da lateral, como no Mac: as bolinhas da janela, recolher a
         // lateral e o `+` de host; na altura do cabeçalho dos painéis.
         let top = chrome::draggable(
