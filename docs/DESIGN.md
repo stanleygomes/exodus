@@ -15,17 +15,22 @@ Seguir o **espírito** (layout, ritmo, sobriedade), desenhado por nós: nada de 
   no cabeçalho dele (ver "Multiplexador"). O estado da conexão (conectando, reconectando,
   saiu, fechado) aparece só quando há problema, como uma linha laranja na
   linha da aba na lateral.
-- **Sem barra de título, botões à esquerda como no Mac** (dono, 2026-12-14,
-  em teste: "pra eu ver como fica e decidimos"). Decoração própria; com a
+- **Sem barra de título, botões à esquerda no jeito do GNOME** (dono,
+  2026-12-14; botões revistos em 2026-12-23). Decoração própria; com a
   lateral aberta não há barra: os cartões sobem até o topo e o topo da
-  lateral, na altura do cabeçalho dos painéis, traz as três bolinhas
-  (fechar `#ff5f57`, minimizar `#febc2e`, maximizar `#28c840`, 12 px), o
-  recolher lateral e, à direita, o `+` de host. Com o mouse no trio os
-  símbolos aparecem; pressionado escurece; janela sem foco, cinza. Arrastam
-  a janela: o topo da lateral, a faixa da margem de cima e o cabeçalho de
-  um painel sozinho (com vários, o cabeçalho arrasta o painel). Ignora o
-  `button-layout` do GNOME. Sem tecla Command: atalhos em Ctrl+Shift
-  (PLAN.md §9).
+  lateral, na altura do cabeçalho dos painéis, traz os botões da janela, o
+  recolher lateral e, à direita, o `+` de host. Os botões são círculos
+  neutros de 22 px com o símbolo **sempre à vista** (`×`, traço,
+  quadrado; dois quadrados com a janela maximizada), como nos apps do
+  GNOME: as bolinhas do Mac pediam hover para saber qual era qual. O
+  fechar fica no canto e só ele fica vermelho no hover; pressionado
+  escurece; janela sem foco, mais apagados. **Quais** aparecem vem do
+  `button-layout` do GNOME (só `close` = só o fechar, que aparece sempre);
+  o **lado** é sempre o esquerdo: o canto direito é do cabeçalho do
+  painel, com o próprio `×`, e dois fechar juntos fechariam a janela sem
+  querer. Arrastam a janela: o topo da lateral, a faixa da margem de cima
+  e o cabeçalho de um painel sozinho (com vários, o cabeçalho arrasta o
+  painel). Sem tecla Command: atalhos em Ctrl+Shift (PLAN.md §9).
 - **Botão dos apps** (dono, 2026-12-13; menu desde 2026-12-16): ícone
   "sidebar right" (SVG nosso, mesmo traço), dica "Git, Arquivos e Notas",
   aceso com algum app aberto na aba; no rodapé da lateral (recolhida, na

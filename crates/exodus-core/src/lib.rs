@@ -19,4 +19,5 @@ pub mod resume;
 pub mod search;
 pub mod sort;
 pub mod update;
+pub mod window_buttons;
 pub mod window_state;

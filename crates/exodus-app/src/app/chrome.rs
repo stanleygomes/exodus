@@ -137,6 +137,12 @@ pub(crate) mod icon {
     pub(crate) const MAXIMIZE: &[u8] = ui!("maximize");
     /// Voltar o painel maximizado ao layout.
     pub(crate) const RESTORE: &[u8] = ui!("restore");
+    /// Minimizar a janela (traço embaixo, como no GNOME).
+    pub(crate) const WINDOW_MINIMIZE: &[u8] = ui!("window-minimize");
+    /// Maximizar a janela (quadrado).
+    pub(crate) const WINDOW_MAXIMIZE: &[u8] = ui!("window-maximize");
+    /// Restaurar a janela maximizada (dois quadrados).
+    pub(crate) const WINDOW_RESTORE: &[u8] = ui!("window-restore");
     /// `>_` do terminal genérico (traço, como no Rex).
     pub(crate) const PROMPT: &[u8] = ui!("prompt");
 }
