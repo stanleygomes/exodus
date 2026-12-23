@@ -35,10 +35,12 @@ use crate::app::theme::chrome::Chrome;
 
 use crate::connection::parse_hex;
 
+mod catppuccin;
 pub mod check;
 mod dracula;
 mod monokai;
 mod noemi;
+pub use catppuccin::{CATPPUCCIN, CATPPUCCIN_LIGHT, catppuccin, catppuccin_light};
 pub use dracula::{DRACULA, dracula};
 pub use monokai::{MONOKAI, monokai};
 pub use noemi::{NOEMI, NOEMI_LIGHT, noemi, noemi_light};
@@ -234,6 +236,8 @@ impl Default for Catalog {
                 noemi_light(),
                 dracula(),
                 monokai(),
+                catppuccin(),
+                catppuccin_light(),
             ],
         }
     }

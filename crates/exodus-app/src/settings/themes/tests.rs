@@ -35,6 +35,8 @@ fn embutidos_um_claro_e_um_escuro_com_contraste() {
         noemi_light(),
         dracula(),
         monokai(),
+        catppuccin(),
+        catppuccin_light(),
     ] {
         let bg = to_u32(t.background);
         let ratio = crate::app::theme::contrast(to_u32(t.foreground), bg);
@@ -72,6 +74,8 @@ fn catalogo_le_a_pasta_e_resolve_nome_desconhecido() {
             NOEMI_LIGHT,
             DRACULA,
             MONOKAI,
+            CATPPUCCIN,
+            CATPPUCCIN_LIGHT,
             "Paper"
         ]
     );
@@ -80,8 +84,8 @@ fn catalogo_le_a_pasta_e_resolve_nome_desconhecido() {
         exodus_dark(),
         "embutido não é trocado"
     );
-    assert_eq!(c.by_darkness(false).count(), 3);
-    assert_eq!(c.by_darkness(true).count(), 5);
+    assert_eq!(c.by_darkness(false).count(), 4);
+    assert_eq!(c.by_darkness(true).count(), 6);
     assert_eq!(c.resolve("Sumiu", false), exodus_light());
     assert_eq!(c.resolve("Paper", true).name, "Paper");
 }
