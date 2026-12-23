@@ -145,6 +145,9 @@ exodus theme install MyTheme         # validate and save it: an open Exodus load
 
 ### Skill for AI agents
 
+In the app: **Settings › Agents** shows each agent with Install or Update,
+and Copy for any other agent. From the terminal:
+
 ```sh
 exodus skill install                 # every agent found in your home, see below
 exodus skill install --agent codex   # only one: claude, codex, agy, copilot or all

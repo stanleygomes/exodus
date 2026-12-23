@@ -45,6 +45,30 @@ impl SkillAgent {
         })
     }
 
+    /// Nome do produto, para gente.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Claude => "Claude Code",
+            Self::Codex => "Codex",
+            Self::Antigravity => "Antigravity",
+            Self::Copilot => "GitHub Copilot",
+        }
+    }
+
+    /// O `SKILL.md` do Exodus para este agente, em `home`.
+    #[must_use]
+    pub fn skill_file(self, home: &Path) -> PathBuf {
+        home.join(self.skills_dir()).join("exodus").join("SKILL.md")
+    }
+
+    /// O agente parece instalado em `home` (a pasta dele existe)? O padrão
+    /// aberto (`~/.agents`) também conta para o Codex.
+    #[must_use]
+    pub fn present(self, home: &Path, exists: impl Fn(&Path) -> bool) -> bool {
+        exists(&home.join(self.marker())) || (self == Self::Codex && exists(&home.join(".agents")))
+    }
+
     /// A pasta em `HOME` que diz que o agente está instalado.
     const fn marker(self) -> &'static str {
         match self {
@@ -100,6 +124,33 @@ pub fn targets(
         .collect()
 }
 
+/// Grava o `SKILL.md` em `path`, criando as pastas.
+pub fn write(path: &Path, text: &str) -> std::io::Result<()> {
+    path.parent().map_or(Ok(()), std::fs::create_dir_all)?;
+    std::fs::write(path, text)
+}
+
+/// Como está a skill num arquivo.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum State {
+    /// Igual à desta versão.
+    Current,
+    /// De outra versão do Exodus.
+    Outdated,
+    /// Não instalada.
+    Missing,
+}
+
+/// O estado do `SKILL.md` em `path` comparado com `text`.
+#[must_use]
+pub fn state(path: &Path, text: &str) -> State {
+    match std::fs::read_to_string(path) {
+        Ok(t) if t == text => State::Current,
+        Ok(_) => State::Outdated,
+        Err(_) => State::Missing,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -117,6 +168,20 @@ mod tests {
             all[2].1,
             Path::new("/h/.gemini/config/skills/exodus/SKILL.md")
         );
+    }
+
+    #[test]
+    fn arquivo_estado_e_presenca() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = SkillAgent::Claude.skill_file(dir.path());
+        assert!(path.ends_with(".claude/skills/exodus/SKILL.md"));
+        assert_eq!(state(&path, "a"), State::Missing);
+        write(&path, "a").unwrap();
+        assert_eq!(state(&path, "a"), State::Current);
+        assert_eq!(state(&path, "b"), State::Outdated);
+        assert!(SkillAgent::Claude.present(dir.path(), Path::is_dir));
+        assert!(!SkillAgent::Copilot.present(dir.path(), Path::is_dir));
+        assert!(SkillAgent::Codex.present(Path::new("/h"), |p| p.ends_with(".agents")));
     }
 
     #[test]

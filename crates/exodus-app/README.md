@@ -483,8 +483,9 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   ⚙ e a lista no topo da janela.
 - **Janela** (Ctrl+, ou ⚙; `EXODUS_SETTINGS=1` abre na partida): janela
   própria com decoração do app, categorias à esquerda (Hosts, Aparência,
-  Terminal, Abas, Energia, Notificações, Atalhos, Sobre), cartões à
-  direita. Atalhos: digite para buscar; "Copiar TOML" por linha; mudar é
+  Idioma, Terminal, Abas, Energia, Notificações, Atalhos, Agentes,
+  Arquivos, Sobre), cartões à direita. Agentes: a skill do Exodus por
+  agente (`exodus_cli::skill`: estado, Instalar/Atualizar, Copiar). Atalhos: digite para buscar; "Copiar TOML" por linha; mudar é
   pelo `[keybindings]`. Hosts: ver "Várias máquinas".
 - **Atalhos (M13):** "Importar do VS Code" acha os `keybindings.json` de
   VS Code, Code - OSS, VSCodium e Cursor no `XDG_CONFIG_HOME` e mostra a

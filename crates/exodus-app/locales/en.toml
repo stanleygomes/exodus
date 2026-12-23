@@ -607,6 +607,19 @@ updates = "Updates"
 version_dev = "Version {version} (development)"
 version_line = "Version {version} ({commit})"
 
+[settings.agents]
+cli = "From the terminal: exodus skill install (--agent, --dir)"
+copied = "Copied. Save it as exodus/SKILL.md in the agent's skills folder."
+copy = "Copy"
+install = "Install"
+installed = "Installed"
+intro = "The skill teaches your AI agent how to use Exodus: show a result in the side card, open files, notify you, create themes and more. After installing, start a new conversation with the agent."
+not_found = "not found on this computer · {path}"
+other = "Other agent"
+other_hint = "copy the text and save it as exodus/SKILL.md in its skills folder"
+section = "Exodus Skill"
+update = "Update"
+
 [settings.appearance]
 language_auto = "Automatic"
 language_hint = "System language: {name}"
@@ -729,6 +742,7 @@ open_folder = "Open Folder"
 themes = "Themes"
 
 [settings.page]
+agents = "Agents"
 files = "Files"
 language = "Language"
 about = "About"

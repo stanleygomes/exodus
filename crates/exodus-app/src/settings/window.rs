@@ -21,6 +21,7 @@ use super::live::LiveConfig;
 use super::widgets::OnClick;
 use crate::app::theme::{self, HOVER, TEXT, TEXT_DIM, UI_FONT, WINDOW_BG};
 
+mod agents_page;
 mod appearance;
 mod files;
 mod general;
@@ -51,6 +52,8 @@ pub enum Page {
     Notifications,
     /// Atalhos.
     Shortcuts,
+    /// Agentes de IA (a skill do Exodus).
+    Agents,
     /// Arquivos.
     Files,
     /// Sobre.
@@ -59,7 +62,7 @@ pub enum Page {
 
 impl Page {
     /// Todas, na ordem.
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::Hosts,
         Self::Appearance,
         Self::Language,
@@ -68,6 +71,7 @@ impl Page {
         Self::Power,
         Self::Notifications,
         Self::Shortcuts,
+        Self::Agents,
         Self::Files,
         Self::About,
     ];
@@ -84,6 +88,7 @@ impl Page {
             Self::Power => t!("settings.page.power"),
             Self::Notifications => t!("settings.page.notifications"),
             Self::Shortcuts => t!("settings.page.shortcuts"),
+            Self::Agents => t!("settings.page.agents"),
             Self::Files => t!("settings.page.files"),
             Self::About => t!("settings.page.about"),
         }
@@ -105,6 +110,7 @@ impl Page {
             Self::Power => ui!("power"),
             Self::Notifications => ui!("notifications"),
             Self::Shortcuts => ui!("shortcuts"),
+            Self::Agents => ui!("agents"),
             Self::Files => ui!("files"),
             Self::About => ui!("about"),
         }
@@ -133,6 +139,8 @@ pub struct SettingsWindow {
     focus: FocusHandle,
     /// O "Verificar atualizações" do Sobre.
     update: info::UpdateState,
+    /// Recado da tela Agentes (copiado, erro ao gravar).
+    skill_note: Option<gpui::SharedString>,
     _subs: [Subscription; 2],
 }
 
@@ -192,6 +200,7 @@ impl SettingsWindow {
             fonts: Vec::new(),
             focus: cx.focus_handle(),
             update: info::UpdateState::Idle,
+            skill_note: None,
             _subs: [sub, host_sub],
         }
     }

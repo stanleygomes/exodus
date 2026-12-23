@@ -607,6 +607,19 @@ updates = "Atualizações"
 version_dev = "Versão {version} (desenvolvimento)"
 version_line = "Versão {version} ({commit})"
 
+[settings.agents]
+cli = "No terminal: exodus skill install (--agent, --dir)"
+copied = "Copiado. Salve como exodus/SKILL.md na pasta de skills do agente."
+copy = "Copiar"
+install = "Instalar"
+installed = "Instalada"
+intro = "A skill ensina o seu agente de IA a usar o Exodus: mostrar um resultado no cartão lateral, abrir arquivos, notificar você, criar temas e mais. Depois de instalar, abra uma conversa nova no agente."
+not_found = "não encontrado neste computador · {path}"
+other = "Outro agente"
+other_hint = "copie o texto e salve como exodus/SKILL.md na pasta de skills dele"
+section = "Skill do Exodus"
+update = "Atualizar"
+
 [settings.appearance]
 language_auto = "Automático"
 language_hint = "Idioma do sistema: {name}"
@@ -729,6 +742,7 @@ open_folder = "Abrir pasta"
 themes = "Temas"
 
 [settings.page]
+agents = "Agentes"
 files = "Arquivos"
 language = "Idioma"
 about = "Sobre"

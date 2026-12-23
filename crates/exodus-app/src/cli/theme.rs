@@ -195,10 +195,7 @@ pub(super) fn skill(cmd: &SkillCmd, json: bool) -> Done {
         .map_err(io)?;
     let targets = targets(&home, agents, dir.as_deref(), Path::is_dir);
     for (_, path) in &targets {
-        path.parent()
-            .map_or(Ok(()), std::fs::create_dir_all)
-            .and_then(|()| std::fs::write(path, SKILL))
-            .map_err(io)?;
+        exodus_cli::skill::write(path, SKILL).map_err(io)?;
     }
     if json {
         let list: Vec<Value> = targets

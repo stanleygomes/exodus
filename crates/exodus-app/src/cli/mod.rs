@@ -8,6 +8,8 @@ mod render;
 mod run;
 mod theme;
 
+pub use theme::SKILL;
+
 use anyhow::{Result, bail};
 use exodus_cli::args::{ArgsError, Cli};
 use exodus_proto::Endpoint;
