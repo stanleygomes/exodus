@@ -275,11 +275,13 @@ fn release_page(version: &str) -> String {
 /// Mostra o comando, roda o instalador e, se deu certo, o texto de
 /// reiniciar (`$1`, fora do script: sem aspas a escapar). A aba fica
 /// aberta no fim para ler a saída. A versão vai explícita: sem ela o
-/// instalador pega o `latest`, que pula as pré-releases.
+/// instalador pega o `latest`, que pula as pré-releases. `EXODUS_FROM_APP`
+/// cala o aviso de PATH: a sessão roda com o PATH do serviço do Rex, não o
+/// do shell da pessoa (dono, 2026-12-23: avisava à toa).
 fn install_script(version: &str) -> String {
     let c = update::install_command(version);
     // no-i18n: script de shell (o texto traduzido chega em `$1`)
-    format!(r#"echo "\$ {c}"; echo; {c} && {{ echo; echo "$1"; }}"#)
+    format!(r#"export EXODUS_FROM_APP=1; echo "\$ {c}"; echo; {c} && {{ echo; echo "$1"; }}"#)
 }
 
 /// Como este binário foi instalado.

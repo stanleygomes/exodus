@@ -8,7 +8,9 @@
 #
 # Env: EXODUS_VERSION (tag, padrão: a última), EXODUS_PREFIX (padrão ~/.local),
 #      EXODUS_SKIP_REX_CHECK=1, EXODUS_BASE_URL (testes: pasta com os downloads),
-#      EXODUS_SKIP_ATTESTATION=1 (não confere a origem do pacote).
+#      EXODUS_SKIP_ATTESTATION=1 (não confere a origem do pacote),
+#      EXODUS_FROM_APP=1 (o Atualizar do app: sem o aviso de PATH, que lá é o
+#      do serviço do Rex, não o do shell da pessoa).
 set -euo pipefail
 
 repo=https://github.com/stanleygomes/exodus
@@ -104,10 +106,9 @@ tar -xzf "$tmp/$name.tar.gz" -C "$tmp"
 # --- instala ---
 "$tmp/$name/install.sh" --prefix "$prefix" >/dev/null
 say "Exodus $tag installed in $prefix/bin/exodus"
-case ":$PATH:" in
-  *":$prefix/bin:"*) ;;
-  *) warn "$prefix/bin is not in your PATH: open it from the app menu, or add it to PATH" ;;
-esac
+if [[ -z ${EXODUS_FROM_APP:-} && ":$PATH:" != *":$prefix/bin:"* ]]; then
+  warn "$prefix/bin is not in your PATH: open it from the app menu, or add it to PATH"
+fi
 if ((!rex_ok)); then
   say "Rex server not running: Exodus starts one on first launch ('rex server install' keeps it up from boot)"
 fi
