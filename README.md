@@ -146,10 +146,21 @@ exodus theme install MyTheme         # validate and save it: an open Exodus load
 ### Skill for AI agents
 
 ```sh
-exodus skill install                 # ~/.claude/skills/exodus/SKILL.md
-exodus skill install --dir ~/.codex/skills
-exodus skill                         # print it, for any other agent
+exodus skill install                 # every agent found in your home, see below
+exodus skill install --agent codex   # only one: claude, codex, agy, copilot or all
+exodus skill install --dir ~/x/skills  # any other agent's skills folder
+exodus skill                         # print it, to paste anywhere
 ```
+
+| Agent | Skills folder |
+| --- | --- |
+| Claude Code (`claude`) | `~/.claude/skills` |
+| Codex (`codex`), and others that follow the open standard | `~/.agents/skills` |
+| Antigravity (`agy`) | `~/.gemini/config/skills` |
+| GitHub Copilot CLI (`copilot`) | `~/.copilot/skills` |
+
+Without `--agent`, it installs for each agent whose folder (`~/.claude`,
+`~/.gemini`, `~/.copilot`) exists, and always in `~/.agents/skills`.
 
 The skill teaches an agent the rules of the API and the theme recipe
 (write, check, install, verify). With it installed, ask "create a Nord theme

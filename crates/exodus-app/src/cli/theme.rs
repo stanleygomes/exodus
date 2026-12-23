@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use exodus_cli::api::AppCall;
 use exodus_cli::args::{SkillCmd, ThemeCmd};
 use exodus_cli::client;
+use exodus_cli::skill::targets;
 use exodus_core::config::Paths;
 use serde_json::{Value, json};
 
@@ -178,25 +179,37 @@ pub(super) fn set(v: &Value) -> String {
     )
 }
 
-/// `exodus skill [install]`.
+/// `exodus skill [install]`: grava em cada agente e lista onde.
 pub(super) fn skill(cmd: &SkillCmd, json: bool) -> Done {
-    let SkillCmd::Install { dir } = cmd else {
+    let SkillCmd::Install { agents, dir } = cmd else {
         return Ok(SKILL.to_owned());
     };
-    let dir = match dir {
-        Some(d) => std::path::absolute(d).map_err(io)?,
-        None => std::env::var_os("HOME")
-            .map(|h| PathBuf::from(h).join(".claude").join("skills"))
-            .ok_or_else(|| Fail(1, t!("cli.skill.no_home").to_owned()))?,
-    };
-    let path = dir.join("exodus").join("SKILL.md");
-    path.parent()
-        .map_or(Ok(()), std::fs::create_dir_all)
-        .and_then(|()| std::fs::write(&path, SKILL))
+    let home = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .filter(|h| h.is_absolute())
+        .ok_or_else(|| Fail(1, t!("cli.skill.no_home").to_owned()))?;
+    let dir = dir
+        .as_deref()
+        .map(std::path::absolute)
+        .transpose()
         .map_err(io)?;
-    Ok(if json {
-        pretty(&json!({ "path": path.to_string_lossy() }))
-    } else {
-        t!("cli.skill.installed", path = path.display())
-    })
+    let targets = targets(&home, agents, dir.as_deref(), Path::is_dir);
+    for (_, path) in &targets {
+        path.parent()
+            .map_or(Ok(()), std::fs::create_dir_all)
+            .and_then(|()| std::fs::write(path, SKILL))
+            .map_err(io)?;
+    }
+    if json {
+        let list: Vec<Value> = targets
+            .iter()
+            .map(|(agent, p)| json!({ "agent": agent, "path": p.to_string_lossy() }))
+            .collect();
+        return Ok(pretty(&Value::Array(list)));
+    }
+    Ok(targets
+        .iter()
+        .map(|(agent, p)| t!("cli.skill.installed", agent = agent, path = p.display()))
+        .collect::<Vec<_>>()
+        .join("\n"))
 }

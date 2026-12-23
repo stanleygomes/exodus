@@ -55,6 +55,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Cli, String> {
         ArgsError::Usage(u) => t!("cli.usage_of", usage = u),
         ArgsError::NotAFile(path) => t!("cli.not_a_file", path = path),
         ArgsError::BadParams => t!("cli.bad_params").to_owned(),
+        ArgsError::UnknownAgent(a) => t!("cli.skill.unknown_agent", agent = a),
     })
 }
 

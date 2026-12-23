@@ -103,6 +103,9 @@ pub enum ArgsError {
     /// Arquivo que não existe.
     #[error("not a file: {0}")]
     NotAFile(String),
+    /// `--agent` que não é um agente conhecido.
+    #[error("unknown agent: {0} (claude, codex, agy, copilot or all)")]
+    UnknownAgent(String),
     /// `call` com parâmetros que não são um objeto JSON.
     #[error("params must be a JSON object")]
     BadParams,

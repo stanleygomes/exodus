@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use super::{ArgsError, Command, file_arg, usage};
 use crate::api::AppCall;
+use crate::skill::SkillAgent;
 
 /// `theme check|install`: rodam sem janela.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -19,14 +20,16 @@ pub enum ThemeCmd {
     },
 }
 
-/// `skill [install [--dir d]]`.
+/// `skill [install [--agent a]… [--dir d]]`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SkillCmd {
     /// Mostra a skill.
     Print,
-    /// Grava `<dir>/exodus/SKILL.md`.
+    /// Grava `SKILL.md` na pasta de skills de cada agente.
     Install {
-        /// `--dir`: a pasta de skills (`None` = `~/.claude/skills`).
+        /// `--agent` (repetível, vírgula ou `all`); vazio = os achados.
+        agents: Vec<SkillAgent>,
+        /// `--dir`: mais uma pasta de skills.
         dir: Option<PathBuf>,
     },
 }
@@ -57,35 +60,50 @@ pub(super) fn theme(args: &[String]) -> Result<Command, ArgsError> {
     })
 }
 
-/// `skill`, `skill install [--dir d]`.
+/// `skill`, `skill install [--agent a]… [--dir d]`.
 pub(super) fn skill(args: &[String]) -> Result<Command, ArgsError> {
+    let bad = || ArgsError::Usage(usage("skill"));
     let (flags, words) = split_flags(args)?;
-    let dir = flags
-        .iter()
-        .find(|(k, _)| k == "--dir")
-        .and_then(|(_, v)| v.clone());
-    let only_dir = flags.iter().all(|(k, _)| k == "--dir");
+    let (mut agents, mut dir) = (Vec::new(), None);
+    for (k, v) in flags {
+        match (k.as_str(), v) {
+            ("--dir", Some(d)) => dir = Some(PathBuf::from(d)),
+            ("--agent", Some(list)) => agents.extend(agent_list(&list)?),
+            _ => return Err(bad()),
+        }
+    }
     Ok(Command::Skill(match words.as_slice() {
-        [] if flags.is_empty() => SkillCmd::Print,
-        [w] if w == "install" && only_dir => SkillCmd::Install {
-            dir: dir.map(PathBuf::from),
-        },
-        _ => return Err(ArgsError::Usage(usage("skill"))),
+        [] if agents.is_empty() && dir.is_none() => SkillCmd::Print,
+        [w] if w == "install" => SkillCmd::Install { agents, dir },
+        _ => return Err(bad()),
     }))
+}
+
+/// `claude,codex` ou `all`.
+fn agent_list(list: &str) -> Result<Vec<SkillAgent>, ArgsError> {
+    if list == "all" {
+        return Ok(SkillAgent::ALL.to_vec());
+    }
+    list.split(',')
+        .map(|a| SkillAgent::parse(a.trim()).ok_or_else(|| ArgsError::UnknownAgent(a.to_owned())))
+        .collect()
 }
 
 type Flags = Vec<(String, Option<String>)>;
 
-/// Separa `--show`, `--name n`/`--name=n` e `--dir d` das palavras.
+/// Separa `--show`, `--name n`/`--name=n`, `--dir d` e `--agent a` das
+/// palavras.
 fn split_flags(args: &[String]) -> Result<(Flags, Vec<String>), ArgsError> {
     let (mut flags, mut words) = (Vec::new(), Vec::new());
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.split_once('=') {
-            Some((k @ ("--name" | "--dir"), v)) => flags.push((k.to_owned(), Some(v.to_owned()))),
+            Some((k @ ("--name" | "--dir" | "--agent"), v)) => {
+                flags.push((k.to_owned(), Some(v.to_owned())))
+            }
             _ => match a.as_str() {
                 "--show" => flags.push((a.clone(), None)),
-                "--name" | "--dir" => {
+                "--name" | "--dir" | "--agent" => {
                     let v = it.next().ok_or_else(|| ArgsError::NoValue(a.clone()))?;
                     flags.push((a.clone(), Some(v.clone())));
                 }

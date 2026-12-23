@@ -227,11 +227,36 @@ fn theme_e_skill() {
         parse(&["theme", "check", "/nao/existe"]),
         Err(ArgsError::NotAFile(_))
     ));
+}
+
+#[test]
+fn skill_e_agentes() {
     assert_eq!(cmd(&["skill"]), Command::Skill(SkillCmd::Print));
     assert_eq!(
         cmd(&["skill", "install", "--dir", "/x"]),
         Command::Skill(SkillCmd::Install {
+            agents: Vec::new(),
             dir: Some("/x".into())
         })
     );
+    use crate::skill::SkillAgent;
+    assert_eq!(
+        cmd(&["skill", "install", "--agent", "agy,codex", "--agent=claude"]),
+        Command::Skill(SkillCmd::Install {
+            agents: vec![
+                SkillAgent::Antigravity,
+                SkillAgent::Codex,
+                SkillAgent::Claude
+            ],
+            dir: None
+        })
+    );
+    assert_eq!(
+        parse(&["skill", "install", "--agent", "gpt"]),
+        Err(ArgsError::UnknownAgent("gpt".into()))
+    );
+    assert!(matches!(
+        parse(&["skill", "--agent", "all"]),
+        Err(ArgsError::Usage(_))
+    ));
 }

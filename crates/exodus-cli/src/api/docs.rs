@@ -229,10 +229,13 @@ pub const METHODS: &[Method] = &[
     Method {
         name: "skill",
         runs: Runs::Local,
-        usage: "exodus skill [install [--dir <skills dir>]]",
+        usage: "exodus skill [install [--agent <claude|codex|agy|copilot|all>] [--dir <skills dir>]]",
         doc: "The agent skill that teaches how to drive Exodus. Without arguments, prints \
-              it. install writes <dir>/exodus/SKILL.md (default dir: ~/.claude/skills). \
-              Returns {path}.",
+              it. install writes <skills dir>/exodus/SKILL.md for each agent: claude \
+              (~/.claude/skills), codex (~/.agents/skills, the open standard other agents \
+              read too), agy (~/.gemini/config/skills), copilot (~/.copilot/skills). \
+              Without --agent or --dir: every agent found in HOME, plus ~/.agents/skills. \
+              Returns [{agent, path}].",
         params: &[],
     },
 ];
