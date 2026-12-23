@@ -3,7 +3,9 @@
 
 use std::path::{Path, PathBuf};
 
+use exodus_cli::api::AppCall;
 use exodus_cli::args::{SkillCmd, ThemeCmd};
+use exodus_cli::client;
 use exodus_core::config::Paths;
 use serde_json::{Value, json};
 
@@ -49,15 +51,37 @@ fn install(file: &Path, name: Option<&str>, json: bool) -> Done {
         .and_then(|()| std::fs::copy(file, &tmp))
         .and_then(|_| std::fs::rename(&tmp, &dest))
         .map_err(io)?;
-    finish(&report, json, Some(&dest))
+    let loaded = wait_loaded(&report.name);
+    finish(&report, json, Some((&dest, loaded)))
+}
+
+/// Quanto o `install` espera o Exodus aberto reler a pasta.
+const LOAD_WITHIN: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// O Exodus aberto já carregou o tema? `None` = fechado. Sem isso, um
+/// `theme list` logo depois do `install` ainda não o via (o vigia relê
+/// a pasta um instante depois).
+fn wait_loaded(name: &str) -> Option<bool> {
+    let deadline = std::time::Instant::now() + LOAD_WITHIN;
+    loop {
+        let v = client::call(&AppCall::Themes.request()).ok()?;
+        let has = v["themes"]
+            .as_array()
+            .is_some_and(|ts| ts.iter().any(|t| t["name"] == name));
+        if has || std::time::Instant::now() >= deadline {
+            return Some(has);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
 }
 
 /// O relatório (e o caminho instalado); erro = código 1.
-fn finish(report: &Report, json: bool, installed: Option<&PathBuf>) -> Done {
+fn finish(report: &Report, json: bool, installed: Option<(&PathBuf, Option<bool>)>) -> Done {
     let text = if json {
         let mut v = report.to_json();
-        if let Some(p) = installed {
+        if let Some((p, loaded)) = installed {
             v["path"] = json!(p.to_string_lossy());
+            v["loaded"] = json!(loaded);
         }
         pretty(&v)
     } else {
@@ -70,7 +94,7 @@ fn finish(report: &Report, json: bool, installed: Option<&PathBuf>) -> Done {
     }
 }
 
-fn human(report: &Report, installed: Option<&PathBuf>) -> String {
+fn human(report: &Report, installed: Option<(&PathBuf, Option<bool>)>) -> String {
     let name = report.name.as_str();
     let mut lines = vec![match (&report.theme, report.ok()) {
         (Some(t), true) => t!("cli.theme.valid", name = name, side = side(t.is_dark())),
@@ -84,8 +108,16 @@ fn human(report: &Report, installed: Option<&PathBuf>) -> String {
             t!("cli.theme.warning", text = text)
         });
     }
-    if let Some(p) = installed {
+    if let Some((p, loaded)) = installed {
         lines.push(t!("cli.theme.installed", path = p.display()));
+        lines.push(
+            match loaded {
+                Some(true) => t!("cli.theme.loaded"),
+                Some(false) => t!("cli.theme.not_loaded"),
+                None => t!("cli.theme.closed"),
+            }
+            .to_owned(),
+        );
     }
     lines.join("\n")
 }

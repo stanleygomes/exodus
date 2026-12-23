@@ -173,7 +173,7 @@ pub const METHODS: &[Method] = &[
         runs: Runs::App,
         usage: "exodus theme set <name> [--show]",
         doc: "Use a theme for its side: a dark theme becomes the dark theme, a light one \
-              the light theme. With show, the mode switches to that side so it paints now. \
+              the light theme. With show, the mode is pinned to that side (no longer auto) so it paints now. \
               Returns {name, side, in_use}.",
         params: &[
             req("name", "string", "theme name, as theme list shows it"),
@@ -221,8 +221,9 @@ pub const METHODS: &[Method] = &[
         doc: "Terminal themes in the Ghostty format (key = value lines). check validates a \
               file: {name, dark, ok, errors, warnings}, exit 1 on errors; warnings are low \
               contrast and unknown exodus-* keys. install checks and, without errors, saves \
-              it in the themes folder (name = file name or --name): an open Exodus loads it \
-              at once. Returns {name, path, dark, warnings}.",
+              it in the themes folder (name = file name or --name) and waits for an open \
+              Exodus to load it. Returns {name, path, dark, warnings, loaded}; loaded is \
+              null when Exodus is closed.",
         params: &[],
     },
     Method {

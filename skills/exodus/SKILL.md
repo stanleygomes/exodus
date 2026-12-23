@@ -27,7 +27,8 @@ description: Drives Exodus, the Linux desktop client of the Rex terminal server,
 
 A theme is one text file in the Ghostty format, and its file name is the
 theme name. One `key = value` per line; `#` starts a comment line, never
-an inline one. Unknown keys are ignored.
+an inline one. Exodus reads only `background`, `foreground`, `cursor-color`,
+`palette` and `exodus-*`; other Ghostty keys (`selection-*`…) are ignored.
 
 ```text
 background = #1d1f21
@@ -51,19 +52,21 @@ exodus-accent = #81a2be
 1. Write the file in a scratch folder, named after the theme:
    `/tmp/<x>/<Theme Name>`.
 2. `exodus theme check <file> --json`. Fix every `errors` entry. Fix
-   `low_contrast` too, unless the user wants exact colors. The minimums are
-   7:1 for text and 4.5:1 for palette 1–6 and `exodus-text-dim`. Define all
-   16 palette colors.
-3. `exodus theme install <file> --json` saves it in the themes folder. An
-   open Exodus loads it at once, with no restart. A built-in name is
-   refused: use `--name`.
-4. Verify with `exodus theme list --json`: the name must be in `themes`,
-   which shows the app loaded it. When Exodus is closed, skip this step and
-   say the theme shows up when it opens.
-5. Apply it only if asked: `exodus theme set <name> --show --json`. `in_use`
-   must equal the name. Without `--show`, the theme only takes its side's
-   slot (light or dark).
-6. Tell the user the name, light or dark, the path, any warnings left, and
+   `low_contrast` too, unless the user wants exact colors. `what` names the
+   pair: `foreground` on `background` (7:1), palette 1–6 on `background`
+   (4.5:1), and `exodus-text` (7:1) and `exodus-text-dim` (4.5:1) on each of
+   `exodus-sidebar`, `exodus-selected` and `exodus-card`. Define all 16
+   palette colors.
+3. `exodus theme install <file> --json` saves it in the themes folder and
+   waits for an open Exodus to load it, with no restart. `loaded: true`
+   means it is in Settings › Appearance; `null` means Exodus is closed and
+   loads it when it opens. A built-in name is refused: use `--name`.
+4. Apply it only if asked: `exodus theme set <name> --json` puts it in its
+   side's slot (light or dark). If `in_use` is not the name, the other side
+   is showing. Then use `--show`, which pins the mode to that side (no
+   longer automatic), and tell the user. They switch back in Settings ›
+   Appearance.
+5. Tell the user the name, light or dark, the path, any warnings left, and
    where to pick it (Settings › Appearance, or `exodus theme set`).
 
 To edit a theme, change the file in `dir` (from `theme list`) and run
