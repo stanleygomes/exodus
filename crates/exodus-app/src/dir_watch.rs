@@ -1,13 +1,13 @@
-//! Aviso de mudança na pasta das notas (`notify`, por evento, sem
-//! polling). Manda os caminhos que mudaram: quem recebe confere a nota
-//! aberta e só relê a lista (no fundo) se mudou outra nota; o eco do
-//! próprio autosave não relê nada.
+//! Aviso de mudança numa pasta (`notify`, por evento, sem polling): a das
+//! notas e a dos temas. Manda os caminhos que mudaram: as notas conferem
+//! a nota aberta e só releem a lista (no fundo) se mudou outra; os temas
+//! releem o catálogo.
 
 use std::path::{Path, PathBuf};
 
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 
-/// Vigia `dir` (sem subpastas: a `.trash/` não interessa). O canal recebe
+/// Vigia `dir` (sem subpastas: a `.trash/` das notas não interessa). O canal recebe
 /// os caminhos de cada evento (vazio = erro do vigia: releia tudo); o
 /// vigia para quando o `RecommendedWatcher` sai de escopo.
 pub fn watch(

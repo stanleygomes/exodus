@@ -119,7 +119,7 @@ impl NotesView {
     }
 
     fn start_watch(&mut self, dir: &Path, window: &Window, cx: &mut Context<Self>) {
-        let (watcher, rx) = match super::watch::watch(dir) {
+        let (watcher, rx) = match crate::dir_watch::watch(dir) {
             Ok(pair) => pair,
             Err(e) => {
                 tracing::warn!(error = %e, "notas: sem vigia da pasta");

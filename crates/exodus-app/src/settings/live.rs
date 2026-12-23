@@ -88,6 +88,11 @@ impl LiveConfig {
             .map_or_else(Catalog::default, |p| Catalog::load(&p.themes_dir()));
         let mut tasks = vec![follow_glass(cx)];
         tasks.extend(changes.map(|rx| follow_file(rx, cx)));
+        tasks.extend(
+            store
+                .paths()
+                .and_then(|p| follow_themes(&p.themes_dir(), cx)),
+        );
         Self {
             store,
             catalog,
@@ -196,7 +201,8 @@ impl LiveConfig {
         cx.emit(ConfigEvent::OpenFile { path, line: 1 });
     }
 
-    /// Relê `themes/` (ao abrir a tela Aparência).
+    /// Relê `themes/` (ao abrir a tela Aparência e a cada mudança na
+    /// pasta): tema novo aparece na galeria e o em uso repinta.
     pub fn reload_themes(&mut self, cx: &mut Context<Self>) {
         let Some(paths) = self.store.paths() else {
             return;
@@ -273,6 +279,33 @@ fn follow_file(
             }
         }
     })
+}
+
+/// Quanto esperar depois do último evento de `themes/` (o editor grava
+/// em vários passos).
+const THEMES_SETTLE: std::time::Duration = std::time::Duration::from_millis(80);
+
+/// Tema criado, editado ou apagado em `themes/` (por um agente, à mão)
+/// vale na hora, sem reiniciar. A pasta é criada se falta: sem ela não há
+/// o que vigiar.
+fn follow_themes(dir: &std::path::Path, cx: &mut Context<LiveConfig>) -> Option<Task<()>> {
+    if let Err(e) = std::fs::create_dir_all(dir) {
+        tracing::warn!(error = %e, "pasta de temas não criada");
+        return None;
+    }
+    let (watcher, rx) = crate::dir_watch::watch(dir)
+        .inspect_err(|e| tracing::warn!(error = %e, "pasta de temas sem vigia"))
+        .ok()?;
+    Some(cx.spawn(async move |this, cx| {
+        let _watcher = watcher;
+        while rx.recv().await.is_ok() {
+            cx.background_executor().timer(THEMES_SETTLE).await;
+            while rx.try_recv().is_ok() {}
+            if this.update(cx, LiveConfig::reload_themes).is_err() {
+                return;
+            }
+        }
+    }))
 }
 
 fn follow_glass(cx: &mut Context<LiveConfig>) -> Task<()> {

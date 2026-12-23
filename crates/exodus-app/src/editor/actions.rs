@@ -174,7 +174,7 @@ impl EditorTab {
         let Some(dir) = self.path.parent() else {
             return;
         };
-        let (watcher, rx) = match crate::notes::watch::watch(dir) {
+        let (watcher, rx) = match crate::dir_watch::watch(dir) {
             Ok(pair) => pair,
             Err(e) => {
                 tracing::warn!(error = %e, "editor: sem vigia do arquivo");

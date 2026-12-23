@@ -24,6 +24,7 @@ pub mod bench;
 pub mod blink;
 pub mod cli;
 pub mod connection;
+pub mod dir_watch;
 pub mod editor;
 pub mod files;
 pub mod fleet;

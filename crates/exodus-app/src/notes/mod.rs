@@ -6,7 +6,7 @@
 //! - [`state`]: a lista sem GPUI (busca, criar, apagar, o que muda no
 //!   disco). Testada em pasta temporária.
 //! - [`dates`]: seções por data e a data no fuso local.
-//! - [`watch`]: vigia a pasta (`notify`).
+//! - [`crate::dir_watch`]: vigia a pasta (`notify`).
 //! - `view`, `list`: a vista GPUI ([`NotesView`]), criada só no primeiro
 //!   uso do painel.
 
@@ -16,7 +16,6 @@ mod list;
 pub mod state;
 pub(crate) mod style;
 mod view;
-pub mod watch;
 
 pub use view::{NotesEvent, NotesView};
 
