@@ -36,7 +36,9 @@ use crate::app::theme::chrome::Chrome;
 use crate::connection::parse_hex;
 
 pub mod check;
+mod dracula;
 mod noemi;
+pub use dracula::{DRACULA, dracula};
 pub use noemi::{NOEMI, NOEMI_LIGHT, noemi, noemi_light};
 
 /// Nome do tema escuro embutido (padrão do `config.toml`).
@@ -228,6 +230,7 @@ impl Default for Catalog {
                 slate(),
                 noemi(),
                 noemi_light(),
+                dracula(),
             ],
         }
     }
@@ -329,7 +332,7 @@ mod tests {
         let (dark, light) = (exodus_dark(), exodus_light());
         assert!(dark.is_dark() && !light.is_dark() && slate().is_dark());
         assert!(noemi().is_dark() && !noemi_light().is_dark());
-        for t in [dark, light, slate(), noemi(), noemi_light()] {
+        for t in [dark, light, slate(), noemi(), noemi_light(), dracula()] {
             let bg = to_u32(t.background);
             let ratio = crate::app::theme::contrast(to_u32(t.foreground), bg);
             assert!(ratio >= 7.0, "{}: texto {ratio:.2}", t.name);
@@ -356,14 +359,17 @@ mod tests {
         let c = Catalog::load(&dir);
         std::fs::remove_dir_all(&dir).unwrap();
         let names: Vec<&str> = c.all().iter().map(|t| t.name.as_str()).collect();
-        assert_eq!(names, [DARK, LIGHT, SLATE, NOEMI, NOEMI_LIGHT, "Paper"]);
+        assert_eq!(
+            names,
+            [DARK, LIGHT, SLATE, NOEMI, NOEMI_LIGHT, DRACULA, "Paper"]
+        );
         assert_eq!(
             c.resolve(DARK, true),
             exodus_dark(),
             "embutido não é trocado"
         );
         assert_eq!(c.by_darkness(false).count(), 3);
-        assert_eq!(c.by_darkness(true).count(), 3);
+        assert_eq!(c.by_darkness(true).count(), 4);
         assert_eq!(c.resolve("Sumiu", false), exodus_light());
         assert_eq!(c.resolve("Paper", true).name, "Paper");
     }
