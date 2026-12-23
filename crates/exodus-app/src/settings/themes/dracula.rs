@@ -37,30 +37,12 @@ pub fn dracula() -> TermTheme {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::settings::themes::check::check;
+    use crate::settings::themes::check::{check, theme_file};
 
     #[test]
     fn dracula_passa_no_check_sem_aviso() {
         let t = dracula();
-        let mut text = String::from("background = #282a36\nforeground = #f8f8f2\n");
-        for (i, c) in &t.palette {
-            text.push_str(&format!(
-                "palette = {i}=#{:06x}\n",
-                super::super::to_u32(*c)
-            ));
-        }
-        let c = t.chrome;
-        for (k, v) in [
-            ("sidebar", c.sidebar),
-            ("card", c.card),
-            ("selected", c.selected),
-            ("text", c.text),
-            ("text-dim", c.text_dim),
-            ("accent", c.accent),
-        ] {
-            text.push_str(&format!("exodus-{k} = #{:06x}\n", v.unwrap()));
-        }
-        let r = check("Dracula de teste", &text);
+        let r = check("Dracula de teste", &theme_file(&t));
         assert!(r.ok() && r.issues.is_empty(), "{:?}", r.issues);
         assert!(t.is_dark());
     }

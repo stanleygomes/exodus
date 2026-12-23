@@ -255,6 +255,35 @@ fn color_issues(t: &TermTheme) -> Vec<Issue> {
     out
 }
 
+/// O tema no formato do arquivo (testes dos embutidos: passam no
+/// `check` como um importado passaria).
+#[cfg(test)]
+pub fn theme_file(t: &TermTheme) -> String {
+    let hex = |c: u32| format!("#{c:06x}");
+    let mut text = format!(
+        "background = {}\nforeground = {}\n",
+        hex(to_u32(t.background)),
+        hex(to_u32(t.foreground))
+    );
+    for (i, c) in &t.palette {
+        text.push_str(&format!("palette = {i}={}\n", hex(to_u32(*c))));
+    }
+    let c = t.chrome;
+    for (k, v) in [
+        ("sidebar", c.sidebar),
+        ("card", c.card),
+        ("selected", c.selected),
+        ("text", c.text),
+        ("text-dim", c.text_dim),
+        ("accent", c.accent),
+    ] {
+        if let Some(v) = v {
+            text.push_str(&format!("exodus-{k} = {}\n", hex(v)));
+        }
+    }
+    text
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
