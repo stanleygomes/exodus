@@ -127,6 +127,8 @@ exodus tabs                          # hosts, sessions and tabs, with the Rex id
 exodus agents                        # tabs running an agent and their state
 exodus focus work logs               # bring the window up and show a tab
 exodus events --json                 # one JSON line per event: agent state, shown tab
+exodus theme list                    # themes the window loaded, the one in use marked
+exodus theme set Dracula --show      # use a theme (--show switches light/dark to it)
 ```
 
 No window needed:
@@ -137,7 +139,21 @@ curl -s $URL | exodus format         # --minify, --lang
 exodus jwt "$TOKEN" --json           # header, claims, expiry (not verified)
 exodus peek 0192b4d5-0a44-7cc3-...   # what a text is: JWT, UUID, timestamp, Base64, URL
 exodus notes search deploy           # notes: list, search, show, new, append
+exodus theme check MyTheme           # validate a theme file: bad colors, contrast
+exodus theme install MyTheme         # validate and save it: an open Exodus loads it now
 ```
+
+### Skill for AI agents
+
+```sh
+exodus skill install                 # ~/.claude/skills/exodus/SKILL.md
+exodus skill install --dir ~/.codex/skills
+exodus skill                         # print it, for any other agent
+```
+
+The skill teaches an agent the rules of the API and the theme recipe
+(write, check, install, verify). With it installed, ask "create a Nord theme
+for Exodus": the theme shows up in Settings › Appearance without a restart.
 
 `exodus api` lists every method with its parameters (`--json` for the
 schema). Apps can skip the command and talk to the socket directly: one JSON
@@ -160,6 +176,7 @@ lives in [`crates/exodus-cli`](crates/exodus-cli).
 | --- | --- |
 | Settings (TOML, only what differs from the defaults) | `~/.config/exodus/config.toml` |
 | Notes | `~/.config/exodus/notes/*.md` |
+| Themes (Ghostty format, `exodus-*` keys for the window colors) | `~/.config/exodus/themes/` |
 | Agent history | `~/.local/state/exodus/history.db` |
 
 Shortcuts and rebinding live in Settings › Shortcuts, which can also import

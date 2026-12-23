@@ -6,6 +6,7 @@
 mod notes;
 mod render;
 mod run;
+mod theme;
 
 use anyhow::{Result, bail};
 use exodus_cli::args::{ArgsError, Cli};

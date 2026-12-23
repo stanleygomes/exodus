@@ -189,3 +189,49 @@ fn notas() {
         Err(ArgsError::Usage(_))
     ));
 }
+
+#[test]
+fn theme_e_skill() {
+    let file = env!("CARGO_MANIFEST_PATH");
+    assert_eq!(cmd(&["theme"]), Command::App(AppCall::Themes));
+    assert_eq!(cmd(&["theme", "list"]), Command::App(AppCall::Themes));
+    let set = AppCall::SetTheme {
+        name: "Dracula".into(),
+        show: true,
+    };
+    assert_eq!(
+        cmd(&["theme", "set", "Dracula", "--show"]),
+        Command::App(set)
+    );
+    assert_eq!(
+        cmd(&["theme", "check", file]),
+        Command::Theme(ThemeCmd::Check(file.into()))
+    );
+    let install = ThemeCmd::Install {
+        file: file.into(),
+        name: Some("Night Owl".into()),
+    };
+    assert_eq!(
+        cmd(&["theme", "install", file, "--name=Night Owl"]),
+        Command::Theme(install)
+    );
+    for bad in [
+        &["theme", "set"][..],
+        &["theme", "list", "x"],
+        &["theme", "check", file, "--show"],
+        &["skill", "nada"],
+    ] {
+        assert!(matches!(parse(bad), Err(ArgsError::Usage(_))), "{bad:?}");
+    }
+    assert!(matches!(
+        parse(&["theme", "check", "/nao/existe"]),
+        Err(ArgsError::NotAFile(_))
+    ));
+    assert_eq!(cmd(&["skill"]), Command::Skill(SkillCmd::Print));
+    assert_eq!(
+        cmd(&["skill", "install", "--dir", "/x"]),
+        Command::Skill(SkillCmd::Install {
+            dir: Some("/x".into())
+        })
+    );
+}

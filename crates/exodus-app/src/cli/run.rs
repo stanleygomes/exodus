@@ -61,6 +61,8 @@ pub fn run(cli: Cli) -> Flow {
         Command::Jwt(input) => jwt(&input, json),
         Command::Peek(input) => peek(&input, json),
         Command::Notes(cmd) => super::notes::run(&cmd, json),
+        Command::Theme(cmd) => super::theme::run(&cmd, json),
+        Command::Skill(cmd) => super::theme::skill(&cmd, json),
         Command::Show {
             input,
             name,
@@ -235,6 +237,8 @@ fn app_call(call: &AppCall, json: bool) -> Done {
         AppCall::Tabs if !json => return Ok(super::render::tabs(&v)),
         AppCall::Agents if !json => return Ok(super::render::agents(&v)),
         AppCall::Focus { .. } if !json => return Ok(String::new()),
+        AppCall::Themes if !json => return Ok(super::theme::list(&v)),
+        AppCall::SetTheme { .. } if !json => return Ok(super::theme::set(&v)),
         _ => {}
     }
     Ok(if json || !v.is_null() {

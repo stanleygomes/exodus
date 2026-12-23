@@ -56,6 +56,7 @@ mod strip_tip;
 pub mod tabs;
 mod tabstrip;
 pub mod theme;
+mod theme_api;
 mod tour;
 mod tour_shots;
 pub(crate) mod traffic;

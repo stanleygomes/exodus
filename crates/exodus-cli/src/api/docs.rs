@@ -159,6 +159,28 @@ pub const METHODS: &[Method] = &[
         params: &[],
     },
     Method {
+        name: "themes",
+        runs: Runs::App,
+        usage: "exodus theme list",
+        doc: "The themes the open Exodus loaded and the ones in use: {mode, light, dark, \
+              in_use, dir, themes: [{name, dark, builtin}]}. mode is auto, light or dark; \
+              in_use is the theme painted now. A file saved in dir shows up here (and in \
+              Settings) without a restart.",
+        params: &[],
+    },
+    Method {
+        name: "set_theme",
+        runs: Runs::App,
+        usage: "exodus theme set <name> [--show]",
+        doc: "Use a theme for its side: a dark theme becomes the dark theme, a light one \
+              the light theme. With show, the mode switches to that side so it paints now. \
+              Returns {name, side, in_use}.",
+        params: &[
+            req("name", "string", "theme name, as theme list shows it"),
+            opt("show", "boolean", "switch the mode to the theme's side"),
+        ],
+    },
+    Method {
         name: "format",
         runs: Runs::Local,
         usage: "exodus format [file|-] [--lang <lang>] [--minify]",
@@ -190,6 +212,26 @@ pub const METHODS: &[Method] = &[
         doc: "The Exodus notes (Markdown files): list and search return [{id, title, \
               modified, preview}], show prints the text, new returns {id}, append adds a \
               line at the end. An open Exodus picks up the change.",
+        params: &[],
+    },
+    Method {
+        name: "theme",
+        runs: Runs::Local,
+        usage: "exodus theme [check <file> | install <file> [--name <name>]]",
+        doc: "Terminal themes in the Ghostty format (key = value lines). check validates a \
+              file: {name, dark, ok, errors, warnings}, exit 1 on errors; warnings are low \
+              contrast and unknown exodus-* keys. install checks and, without errors, saves \
+              it in the themes folder (name = file name or --name): an open Exodus loads it \
+              at once. Returns {name, path, dark, warnings}.",
+        params: &[],
+    },
+    Method {
+        name: "skill",
+        runs: Runs::Local,
+        usage: "exodus skill [install [--dir <skills dir>]]",
+        doc: "The agent skill that teaches how to drive Exodus. Without arguments, prints \
+              it. install writes <dir>/exodus/SKILL.md (default dir: ~/.claude/skills). \
+              Returns {path}.",
         params: &[],
     },
 ];

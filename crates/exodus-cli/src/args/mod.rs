@@ -9,6 +9,9 @@ use serde_json::{Map, Value};
 use crate::api::AppCall;
 
 mod app;
+mod theme;
+
+pub use theme::{SkillCmd, ThemeCmd};
 
 /// De onde vem o texto de uma ferramenta.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -64,6 +67,11 @@ pub enum Command {
     },
     /// `notes …`: as notas, sem janela.
     Notes(crate::notes::NotesCmd),
+    /// `theme check|install`: temas, sem janela (`list` e `set` são
+    /// pedidos ao app).
+    Theme(ThemeCmd),
+    /// `skill`: a skill para agentes.
+    Skill(SkillCmd),
     /// Um pedido ao app aberto.
     App(AppCall),
 }
@@ -149,6 +157,8 @@ fn subcommand(sub: &str, args: Vec<String>) -> Result<Command, ArgsError> {
         "events" if n == 0 => Command::App(AppCall::Events),
         "focus" => app::focus(args)?,
         "notes" => Command::Notes(notes(args)?),
+        "theme" | "themes" => theme::theme(&args)?,
+        "skill" => theme::skill(&args)?,
         "api" | "call" | "jwt" | "peek" | "diff" | "status" | "open" | "notify" | "tabs"
         | "sessions" | "agents" | "events" => {
             return Err(ArgsError::Usage(usage(sub)));

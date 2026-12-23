@@ -36,6 +36,15 @@ pub(crate) fn opt_u32(p: &Params, key: &str) -> Result<Option<u32>, ApiError> {
     }
 }
 
+/// Um booleano opcional.
+pub(crate) fn opt_bool(p: &Params, key: &str) -> Result<Option<bool>, ApiError> {
+    match p.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::Bool(b)) => Ok(Some(*b)),
+        Some(_) => Err(ApiError::bad_params(format!("{key} must be a boolean"))),
+    }
+}
+
 /// Um caminho absoluto obrigatório.
 pub(crate) fn abs_path(p: &Params, key: &str) -> Result<PathBuf, ApiError> {
     let path = PathBuf::from(string(p, key)?);

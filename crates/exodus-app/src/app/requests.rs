@@ -54,6 +54,8 @@ impl Root {
             }
             AppCall::Tabs => return Ok(self.api_tabs()),
             AppCall::Agents => return Ok(self.api_agents()),
+            AppCall::Themes => return Ok(self.api_themes(cx)),
+            AppCall::SetTheme { name, show } => return self.api_set_theme(&name, show, cx),
             // O socket atende (a conexão vira a dos eventos).
             AppCall::Events => return Ok(Value::Null),
             AppCall::Focus { host, session, tab } => {

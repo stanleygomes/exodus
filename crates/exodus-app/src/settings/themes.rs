@@ -35,6 +35,7 @@ use crate::app::theme::chrome::Chrome;
 
 use crate::connection::parse_hex;
 
+pub mod check;
 mod noemi;
 pub use noemi::{NOEMI, NOEMI_LIGHT, noemi, noemi_light};
 

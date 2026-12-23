@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use serde_json::{Map, Value};
 
 pub use docs::{METHODS, Method, Param, Runs, describe, method};
-use fields::{Builder, abs_path, opt_string, opt_u32, string};
+use fields::{Builder, abs_path, opt_bool, opt_string, opt_u32, string};
 
 use crate::protocol::{ApiError, ErrorCode, Request};
 
@@ -57,6 +57,16 @@ pub enum AppCall {
     },
     /// Fica na conexão recebendo eventos (uma linha JSON cada).
     Events,
+    /// Os temas que o app carregou e os em uso.
+    Themes,
+    /// Põe um tema no lado dele (claro ou escuro) e, se pedido, troca o
+    /// modo para ele aparecer já.
+    SetTheme {
+        /// O nome do tema.
+        name: String,
+        /// Trocar o modo (claro/escuro) para o do tema.
+        show: bool,
+    },
     /// Uma notificação do sistema em nome do Exodus.
     Notify {
         /// Título (padrão: "Exodus").
@@ -80,6 +90,8 @@ impl AppCall {
             Self::Agents => "agents",
             Self::Focus { .. } => "focus",
             Self::Events => "events",
+            Self::Themes => "themes",
+            Self::SetTheme { .. } => "set_theme",
         }
     }
 
@@ -88,7 +100,8 @@ impl AppCall {
     pub fn params(&self) -> Map<String, Value> {
         let b = Builder::default();
         match self {
-            Self::Status | Self::Tabs | Self::Agents | Self::Events => b,
+            Self::Status | Self::Tabs | Self::Agents | Self::Events | Self::Themes => b,
+            Self::SetTheme { name, show } => b.put("name", name.as_str()).put("show", *show),
             Self::Focus { host, session, tab } => b
                 .opt("host", host.clone())
                 .opt("session", session.clone())
@@ -119,6 +132,11 @@ impl AppCall {
             "tabs" => Self::Tabs,
             "agents" => Self::Agents,
             "events" => Self::Events,
+            "themes" => Self::Themes,
+            "set_theme" => Self::SetTheme {
+                name: string(p, "name")?,
+                show: opt_bool(p, "show")?.unwrap_or(false),
+            },
             "focus" => Self::Focus {
                 host: opt_string(p, "host")?,
                 session: opt_string(p, "session")?,
@@ -179,6 +197,11 @@ mod tests {
             AppCall::Tabs,
             AppCall::Agents,
             AppCall::Events,
+            AppCall::Themes,
+            AppCall::SetTheme {
+                name: "Dracula".into(),
+                show: true,
+            },
             AppCall::Focus {
                 host: None,
                 session: Some("dev".into()),
