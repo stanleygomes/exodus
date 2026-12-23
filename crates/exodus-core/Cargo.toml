@@ -7,6 +7,7 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 publish.workspace = true
+autotests = false
 
 [dependencies]
 malva = "0.16"
@@ -23,6 +24,10 @@ toml_edit = "0.25"
 exodus-proto = { path = "../exodus-proto" }
 pollster = "0.4"
 tempfile = "3"
+
+[[test]]
+name = "integration"
+path = "tests/main.rs"
 
 [lints]
 workspace = true

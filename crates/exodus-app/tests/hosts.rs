@@ -8,7 +8,7 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, missing_docs)]
 
-mod support;
+use crate::support;
 #[allow(dead_code)]
 #[path = "../../exodus-proto/tests/support/tls_proxy.rs"]
 mod tls_proxy;

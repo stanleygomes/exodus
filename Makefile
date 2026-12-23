@@ -36,7 +36,7 @@ test: ## roda os testes
 	cargo test --workspace
 
 structure: ## só o teste de tamanho de arquivo e direção das dependências
-	cargo test -p exodus-app --test structure
+	cargo test -p exodus-app --test integration structure::
 
 bench: ## números × metas num server isolado (grava bench/RESULTS.md)
 	bench/run.sh

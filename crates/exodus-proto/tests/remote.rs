@@ -6,7 +6,7 @@
 // `allow-*-in-tests` doesn't cover helper functions.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-mod support;
+use crate::support;
 
 use std::path::PathBuf;
 use std::time::Duration;

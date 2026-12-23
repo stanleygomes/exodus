@@ -2,7 +2,7 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
 
-mod common;
+use crate::common;
 
 use exodus_core::git::{
     ChangeKind, ConflictKind, FileState, LineKind, SideBySide, SideRow, parse_diff,
