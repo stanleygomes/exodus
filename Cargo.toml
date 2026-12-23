@@ -37,6 +37,14 @@ undocumented_unsafe_blocks = "deny"
 too_many_lines = "deny"
 cognitive_complexity = "deny"
 
+# Debug enxuto: só linha e arquivo no backtrace, e nada de debug nas
+# dependências (o GPUI com debug completo inchava cada binário de teste).
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
 [profile.release]
 lto = "thin"
 codegen-units = 1
