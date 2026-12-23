@@ -1,6 +1,7 @@
 //! Monokai (dono, 2026-12-23): a paleta clássica de Wimer Hazenberg,
-//! fundo oliva escuro e o verde como destaque. Duas cores clareadas um
-//! tom para passar no `exodus theme check`: o rosa (vermelho ANSI,
+//! fundo oliva escuro e o rosa das palavras-chave como destaque (o verde
+//! #a6e22e, limão, gritava na casca). Duas cores clareadas um tom para
+//! passar no `exodus theme check`: o rosa (vermelho ANSI e destaque,
 //! #f92672 dava 3,9:1) e o texto secundário sobre a aba selecionada.
 
 use super::{TermTheme, builtin};
@@ -9,7 +10,7 @@ use crate::app::theme::chrome::Chrome;
 /// Nome do Monokai.
 pub const MONOKAI: &str = "Monokai"; // no-i18n: nome de tema
 
-/// Monokai: fundo #272822, texto #f8f8f2, destaque verde.
+/// Monokai: fundo #272822, texto #f8f8f2, destaque rosa.
 #[must_use]
 pub fn monokai() -> TermTheme {
     let mut t = builtin(
@@ -27,7 +28,7 @@ pub fn monokai() -> TermTheme {
         selected: Some(0x3e_3d32),
         text: Some(0xf8_f8f2),
         text_dim: Some(0xb3_ad93),
-        accent: Some(0xa6_e22e),
+        accent: Some(0xfc_4a88),
     };
     t
 }
