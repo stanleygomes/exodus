@@ -698,17 +698,21 @@ one = "{count} atalho importado para o [keybindings]"
 other = "{count} atalhos importados para o [keybindings]"
 
 [settings.keys]
+bad_key = "{key}: {error}"
 copy_toml = "Copiar TOML"
 edit = "Editar atalhos"
-how_to = "Para mudar, edite o [keybindings] do config.toml (\"none\" libera a tecla); salvar aplica na hora. Todos os padrões: keybindings.reference.toml"
+how_to = "Clique numa tecla e aperte a nova (Esc cancela, Backspace desliga). Também dá para editar o [keybindings] do config.toml; todos os padrões: keybindings.reference.toml"
 import_vscode = "Importar do VS Code"
 issue_conflict = "{key}: {actions} na mesma tecla; ficou o padrão"
 issue_invalid_key = "\"{key}\": tecla inválida ({error})"
 issue_unknown_action = "\"{key}\": ação desconhecida \"{action}\""
 no_key = "sem tecla"
 none_found = "nenhum atalho encontrado"
+press = "aperte a tecla…"
+reset = "Padrão"
 search = "Buscar atalhos (digite)"
 section_problems = "Problemas no [keybindings]"
+taken = "{key} era de \"{action}\" e passou para este atalho"
 
 [settings.keys.group]
 editor = "Editor (com o foco nele)"

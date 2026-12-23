@@ -15,6 +15,7 @@ mod defaults;
 mod editor;
 pub mod import;
 mod key;
+pub mod rebind;
 mod reference;
 
 use std::collections::BTreeMap;

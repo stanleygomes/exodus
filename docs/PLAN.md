@@ -154,7 +154,7 @@ está focada).
 | **Terminal** | fonte, tamanho (−/+ com prévia ao vivo), estilo do cursor, piscar sim/não | "Improve Text Contrast" fixo ligado; "Force Theme Palette" e "Force Style" cortados |
 | **Abas** | fechar a última aba: fecha a sessão / mantém a sessão vazia | — |
 | **Energia** | não deixar o computador dormir: **Nunca** / **Enquanto um agente estiver trabalhando** / **Sempre com o app aberto**; opção separada para ignorar fechar a tampa | — |
-| **Atalhos** | lista de todos os atalhos (agrupados, marca os personalizados, avisa conflito); **redefinir pelo `config.toml`** na v1 (§7.5) | editor de atalhos na interface (depois) |
+| **Atalhos** | lista de todos os atalhos (agrupados, marca os personalizados, avisa conflito); clicar na tecla e apertar a nova, ou editar o `config.toml` (§7.5) | |
 | **Sobre** | versão, commit, versão do Rex de cada host | What's New, Developer, Tailscale (página própria), App Icon |
 
 Temas: poucos embutidos, criados por nós (não copiar nomes/paletas do Rex), e
@@ -211,7 +211,9 @@ editor de tema.
 
 ### 7.5 Atalhos redefiníveis (decidido 2026-12-13)
 
-Na v1, sem editor na interface: seção `[keybindings]` no `config.toml`.
+Seção `[keybindings]` no `config.toml`. Na tela Atalhos, clicar na tecla e
+apertar a nova grava a linha (Esc cancela, Backspace desliga, "Padrão"
+desfaz; dono, 2026-12-23: editar o arquivo à mão era sofrível).
 
 ```toml
 [keybindings]

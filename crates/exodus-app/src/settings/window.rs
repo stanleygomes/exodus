@@ -121,8 +121,8 @@ impl Page {
 pub struct SettingsWindow {
     live: Entity<LiveConfig>,
     page: Page,
-    /// Busca da tela Atalhos.
-    query: String,
+    /// Tela Atalhos: busca e a tecla sendo gravada.
+    keys: keys_page::KeyEdit,
     /// "Importar do VS Code" aberto (a prévia).
     import: Option<super::import::ImportState>,
     /// Resultado da última importação.
@@ -190,7 +190,7 @@ impl SettingsWindow {
         Self {
             live,
             page: Page::Appearance,
-            query: String::new(),
+            keys: keys_page::KeyEdit::default(),
             import: None,
             import_done: None,
             seen_done: hosts.read(cx).done(),
@@ -239,33 +239,25 @@ impl SettingsWindow {
         if page == Page::About {
             self.check_update(cx);
         }
+        self.keys.stop();
         self.page = page;
         cx.notify();
     }
 
     fn on_key(&mut self, e: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
-        let k = &e.keystroke;
-        let plain = !(k.modifiers.control || k.modifiers.alt || k.modifiers.platform);
         if self.page == Page::Hosts && self.form.is_some() {
             return self.form_key(e, cx);
         }
+        if self.page == Page::Shortcuts {
+            return self.shortcuts_key(e, cx);
+        }
+        let k = &e.keystroke;
         match k.key.as_str() {
-            "escape" if self.query.is_empty() => cx.emit(CloseSettings),
-            "escape" => self.query.clear(),
+            "escape" => cx.emit(CloseSettings),
             "w" if k.modifiers.control => cx.emit(CloseSettings),
-            _ if self.page != Page::Shortcuts => return,
-            "backspace" => {
-                self.query.pop();
-            }
-            _ if plain => {
-                if let Some(text) = &k.key_char {
-                    self.query.push_str(text);
-                }
-            }
             _ => return,
         }
         cx.stop_propagation();
-        cx.notify();
     }
 
     fn nav(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {

@@ -1,6 +1,7 @@
 //! A tela Atalhos sem GPUI (PLAN §7.5): o mapa efetivo em linhas
 //! agrupadas, com busca, marca de personalizado, conflito e a linha TOML
-//! para copiar. Edição só pelo `[keybindings]` do `config.toml` na v1.
+//! para copiar. Trocar é clicando na tecla (`keys_page`) ou à mão no
+//! `[keybindings]` do `config.toml`.
 
 use crate::i18n::join_and;
 use exodus_core::config::{Warning, WarningKind};
@@ -59,6 +60,8 @@ pub struct Row {
     pub label: String,
     /// Tecla para mostrar (`Ctrl+Shift+T`); `None` = sem tecla.
     pub key: Option<String>,
+    /// A mesma tecla, para trocar ou desligar.
+    pub chord: Option<Key>,
     /// Linha para colar no `[keybindings]`.
     pub toml: String,
     /// Difere do padrão.
@@ -222,6 +225,7 @@ pub fn rows(keymap: &Keymap) -> Vec<Row> {
             action,
             label: label(action),
             key: None,
+            chord: None,
             toml: format!("# \"<tecla>\" = \"{action}\""),
             customized: false,
             disabled: false,
@@ -234,6 +238,7 @@ pub fn rows(keymap: &Keymap) -> Vec<Row> {
         for b in mine {
             out.push(Row {
                 key: Some(pretty(&b.key)),
+                chord: Some(b.key),
                 toml: b.to_toml(),
                 customized: b.customized,
                 disabled: b.action == Action::None,

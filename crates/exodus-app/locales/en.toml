@@ -698,17 +698,21 @@ one = "{count} shortcut imported into [keybindings]"
 other = "{count} shortcuts imported into [keybindings]"
 
 [settings.keys]
+bad_key = "{key}: {error}"
 copy_toml = "Copy TOML"
 edit = "Edit Shortcuts"
-how_to = "To change them, edit [keybindings] in config.toml (\"none\" frees the key); saving applies right away. All defaults: keybindings.reference.toml"
+how_to = "Click a key and press the new one (Esc cancels, Backspace turns it off). You can also edit [keybindings] in config.toml; all defaults: keybindings.reference.toml"
 import_vscode = "Import from VS Code"
 issue_conflict = "{key}: {actions} on the same key; kept the default"
 issue_invalid_key = "“{key}”: invalid key ({error})"
 issue_unknown_action = "“{key}”: unknown action “{action}”"
 no_key = "no key"
 none_found = "no shortcuts found"
+press = "press a key…"
+reset = "Default"
 search = "Search shortcuts (type)"
 section_problems = "Problems in [keybindings]"
+taken = "{key} was used by “{action}” and now belongs to this shortcut"
 
 [settings.keys.group]
 editor = "Editor (when focused)"
