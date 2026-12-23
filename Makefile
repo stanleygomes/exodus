@@ -10,7 +10,8 @@ ifeq ($(WAYLAND_DISPLAY)$(DISPLAY),)
 endif
 
 .DEFAULT_GOAL := help
-.PHONY: help check fmt run run-isolated test bench structure release-preview package
+.PHONY: help check fmt run run-isolated test bench structure release-preview package \
+	clean-stale
 
 help: ## lista os alvos
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -37,6 +38,9 @@ test: ## roda os testes
 
 structure: ## só o teste de tamanho de arquivo e direção das dependências
 	cargo test -p exodus-app --test integration structure::
+
+clean-stale: ## apaga do target/ as compilações que o cargo não usa mais
+	scripts/clean-stale.sh
 
 bench: ## números × metas num server isolado (grava bench/RESULTS.md)
 	bench/run.sh

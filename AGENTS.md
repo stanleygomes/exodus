@@ -28,6 +28,8 @@ Dependências só descem (`app → cli → core → proto`, `app → term`), che
 - `make check`: fmt, clippy `-D warnings`, testes, `cargo deny`, machete e
   typos. É o CI: vermelho não commita.
 - `make run-isolated` (Rex descartável), `make run` (Rex real), `make help`.
+- `make clean-stale`: o cargo não apaga compilação velha e o `target/`
+  enche o disco; isso tira só o que ele não usa mais.
 - Toolchain fixo em `rust-toolchain.toml`, Zig 0.17.1 em `~/.local/zig` (o
   `Makefile` já põe no `PATH`).
 
