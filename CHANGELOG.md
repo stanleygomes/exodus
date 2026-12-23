@@ -1,5 +1,33 @@
 # Changelog
 
+## v1.4.0 — 2026-12-23
+
+### Novidades
+- feat(janela): põe o maximizar ao lado do fechar e o minimizar no fim ([fa2d552](https://github.com/stanleygomes/exodus/commit/fa2d55254cce51c1de0c78a57bb47642594eb20e))
+- feat(janela): botões no jeito do GNOME, com o símbolo sempre à vista ([4f944e3](https://github.com/stanleygomes/exodus/commit/4f944e30f9455fc9521e626674383ead9f251896))
+- feat(app): avisa quando um painel fecha porque o programa saiu com erro ([e28ae96](https://github.com/stanleygomes/exodus/commit/e28ae9664919df5ac18d9c181a25f0da84947f2c))
+- feat(settings): troca o atalho clicando na tecla e apertando a nova ([f8c6d04](https://github.com/stanleygomes/exodus/commit/f8c6d04ef4e91bae3ee72ee655ee76100212a168))
+- feat(settings): adiciona a página Agentes para instalar a skill ([51b607b](https://github.com/stanleygomes/exodus/commit/51b607b369e95ef55646b5f6be341a2d1ae61b71))
+- feat(settings): separa notificações e atualizações com textos claros ([0d3ce73](https://github.com/stanleygomes/exodus/commit/0d3ce732721b9ea45734a07873cbc9baef779fd6))
+- feat(themes): adiciona Catppuccin Mocha e Latte como temas embutidos ([5bd3be3](https://github.com/stanleygomes/exodus/commit/5bd3be3931509fac0c1014244cf67ac33815daa2))
+- feat(assets): troca o ícone pela versão 3D azul ([2653231](https://github.com/stanleygomes/exodus/commit/265323195aa5ff457644cfac8f9fcca15e31e53a))
+- feat(themes): adiciona Monokai como tema embutido ([6191a8f](https://github.com/stanleygomes/exodus/commit/6191a8fbb930f74d134b86cf0979d8e2c15a650c))
+- feat(cli): instala a skill para Codex, Antigravity e Copilot ([ddba5fb](https://github.com/stanleygomes/exodus/commit/ddba5fbdb71d5bebc2e5ab4031a8917a9c61bb64))
+- feat(themes): adiciona Dracula como tema embutido ([5135f7c](https://github.com/stanleygomes/exodus/commit/5135f7ce3349e90532c2293d7737b193593eef00))
+- feat(cli): adiciona exodus theme e a skill do Exodus para agentes ([0748ed1](https://github.com/stanleygomes/exodus/commit/0748ed13834e9d7b83f5f07b52dcfbc5c318b482))
+- feat(themes): recarrega temas ao mudar a pasta, sem reiniciar ([27f5a6a](https://github.com/stanleygomes/exodus/commit/27f5a6ae66847f297935176c36c68112c6ffb5e6))
+
+### Correções
+- fix(scripts): run-isolated copia o dconf para o config temporário ([524a326](https://github.com/stanleygomes/exodus/commit/524a326bf9f407ddf54045de87b6b51c0a526c6d))
+- fix(cli): theme install espera o app carregar o tema ([cad2686](https://github.com/stanleygomes/exodus/commit/cad2686ae9e612d963692ed1612aeccea74daa2a))
+
+### Outros
+- build: adiciona make clean-stale para apagar compilações velhas ([cc494ee](https://github.com/stanleygomes/exodus/commit/cc494ee2c8df305af2e04060d5307aa2a7dba460))
+- refactor(appearance): remove o vidro, a janela fica sempre opaca ([db516aa](https://github.com/stanleygomes/exodus/commit/db516aa0dd29540f9adce10421881e966e39e2fd))
+- build: reduz o debug do perfil dev ([09d0163](https://github.com/stanleygomes/exodus/commit/09d01632075e14d50c7aa7ccb34ceb5d9ccdabc5))
+- test: junta os testes de integração num binário por crate ([3416379](https://github.com/stanleygomes/exodus/commit/34163792bddb24cc3c53b91db00c3aa4bd96baa6))
+- refactor(sidebar): remove a escolha de ordenação, fica só a manual ([838df7f](https://github.com/stanleygomes/exodus/commit/838df7fc2de4fc48f273c08a05f8ddcde4cfc675))
+
 ## v1.3.0 — 2026-12-22
 
 ### Novidades
