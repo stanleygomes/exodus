@@ -41,6 +41,13 @@ env -u REX_BLOCK -u REX_SESSION rex -S "unix://$sock" --autostart=false \
 # traz a lista de hosts (conectaria nos remotos e gravaria a lista do
 # server isolado por cima da sua).
 mkdir -p "$dir/config" "$dir/xdg-state" "$dir/cache"
+# Os ajustes do desktop (dconf) vão copiados: sem eles o gsettings responde
+# o padrão do GNOME (ex.: button-layout só com o fechar).
+dconf="${XDG_CONFIG_HOME:-$HOME/.config}/dconf/user"
+if [ -f "$dconf" ]; then
+  mkdir -p "$dir/config/dconf"
+  cp "$dconf" "$dir/config/dconf/user"
+fi
 export XDG_CONFIG_HOME="$dir/config" XDG_STATE_HOME="$dir/xdg-state" XDG_CACHE_HOME="$dir/cache"
 
 # shellcheck disable=SC2086
