@@ -1,12 +1,13 @@
 //! Botões da janela à esquerda, no jeito dos apps do GNOME (dono,
 //! 2026-12-23): círculos neutros com o símbolo sempre à vista (`×`, `−`,
-//! quadrado), sem precisar de hover para saber qual é qual. O fechar fica
-//! no canto e só ele ganha cor (vermelho) no hover. Quais aparecem vem do
-//! `button-layout` do GNOME (`exodus_core::window_buttons`); o lado é
-//! sempre o esquerdo (o direito é do cabeçalho do painel, com o próprio
-//! fechar). Pressionado, mais forte; janela sem foco, mais apagados. Só
-//! com decoração própria (com a do servidor, quem desenha é o sistema). As
-//! Configurações usam o mesmo fechar (`close_dot`).
+//! quadrado), sem precisar de hover para saber qual é qual. Ordem: fechar
+//! no canto, maximizar, minimizar (dono, 2026-12-23). Só o fechar ganha cor
+//! (vermelho) no hover. Quais aparecem vem do `button-layout` do GNOME
+//! (`exodus_core::window_buttons`); o lado é sempre o esquerdo (o direito é
+//! do cabeçalho do painel, com o próprio fechar). Pressionado, mais forte;
+//! janela sem foco, mais apagados. Só com decoração própria (com a do
+//! servidor, quem desenha é o sistema). As Configurações usam o mesmo
+//! fechar (`close_dot`).
 //!
 //! Hover e pressionado ficam num estado do elemento (`use_keyed_state`),
 //! não em `group_hover`/`active`: esses só pedem `window.refresh()`, que
@@ -51,8 +52,8 @@ const VEIL_INACTIVE: u32 = 0xffff_ff14;
 const VEIL_HOVER: u32 = 0xffff_ff38;
 const VEIL_PRESSED: u32 = 0xffff_ff57;
 
-/// Os botões da janela (fechar no canto, depois os que o `button-layout`
-/// tiver), ou nada com a decoração do servidor.
+/// Os botões da janela (fechar no canto, maximizar ao lado e minimizar
+/// por último, os que o `button-layout` tiver), ou nada com a decoração do servidor.
 pub(crate) fn traffic_lights(window: &mut Window, cx: &mut App) -> Option<gpui::Stateful<Div>> {
     if matches!(window.window_decorations(), gpui::Decorations::Server) {
         return None;
@@ -64,8 +65,8 @@ pub(crate) fn traffic_lights(window: &mut Window, cx: &mut App) -> Option<gpui::
     };
     let order = [
         (WindowButton::Close, true),
-        (WindowButton::Minimize, BUTTONS.minimize),
         (WindowButton::Maximize, BUTTONS.maximize),
+        (WindowButton::Minimize, BUTTONS.minimize),
     ];
     let dots = order.into_iter().filter(|(_, on)| *on).map(|(b, _)| {
         let s = state.clone();

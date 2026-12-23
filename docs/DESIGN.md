@@ -22,8 +22,9 @@ Seguir o **espírito** (layout, ritmo, sobriedade), desenhado por nós: nada de 
   recolher lateral e, à direita, o `+` de host. Os botões são círculos
   neutros de 22 px com o símbolo **sempre à vista** (`×`, traço,
   quadrado; dois quadrados com a janela maximizada), como nos apps do
-  GNOME: as bolinhas do Mac pediam hover para saber qual era qual. O
-  fechar fica no canto e só ele fica vermelho no hover; pressionado
+  GNOME: as bolinhas do Mac pediam hover para saber qual era qual. Ordem:
+  fechar no canto, maximizar ao lado, minimizar por último (dono,
+  2026-12-23). Só o fechar fica vermelho no hover; pressionado
   escurece; janela sem foco, mais apagados. **Quais** aparecem vem do
   `button-layout` do GNOME (só `close` = só o fechar, que aparece sempre);
   o **lado** é sempre o esquerdo: o canto direito é do cabeçalho do
