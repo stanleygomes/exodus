@@ -710,14 +710,15 @@ one = "{count} problem: {list}"
 other = "{count} problems: {list}"
 
 [settings.notifications]
-notify = "Notify"
-notify_hint = "agent waiting, done, error and bell"
-only_unfocused = "Only when the window is unfocused"
-only_unfocused_hint = "an agent waiting for you always notifies"
-section = "Desktop Notifications"
-sound = "Sound"
-updates = "New Exodus versions"
-updates_hint = "checks GitHub once a day"
+notify = "Show notifications"
+notify_hint = "when an agent waits for you, finishes or fails, on the terminal bell and when a program asks"
+only_unfocused = "Only when Exodus is in the background"
+only_unfocused_hint = "an agent waiting for you or with an error always notifies"
+section = "System Notifications"
+section_updates = "Updates"
+sound = "Play a sound"
+updates = "Check for new versions"
+updates_hint = "asks GitHub once a day; a new version shows a notification and a card in the sidebar"
 
 [settings.files]
 config = "Settings"

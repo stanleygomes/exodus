@@ -710,14 +710,15 @@ one = "{count} problema: {list}"
 other = "{count} problemas: {list}"
 
 [settings.notifications]
-notify = "Notificar"
-notify_hint = "agente esperando, terminou, erro e bell"
-only_unfocused = "Só com a janela sem foco"
-only_unfocused_hint = "o agente esperando resposta avisa sempre"
-section = "Notificações nativas"
-sound = "Som"
-updates = "Versões novas do Exodus"
-updates_hint = "pergunta ao GitHub uma vez por dia"
+notify = "Mostrar notificações"
+notify_hint = "quando um agente espera você, termina ou dá erro, no sino do terminal e quando um programa pede"
+only_unfocused = "Só com o Exodus em segundo plano"
+only_unfocused_hint = "agente esperando você ou com erro avisa sempre"
+section = "Notificações do sistema"
+section_updates = "Atualizações"
+sound = "Tocar som"
+updates = "Procurar versões novas"
+updates_hint = "pergunta ao GitHub uma vez por dia; versão nova aparece numa notificação e num cartão na lateral"
 
 [settings.files]
 config = "Configurações"

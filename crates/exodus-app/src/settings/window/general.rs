@@ -63,38 +63,43 @@ impl SettingsWindow {
             .into_any_element()
     }
 
+    /// Duas seções (dono, 2026-12-23: tudo junto parecia "tipos de
+    /// notificação"): o que avisa no sistema e a busca de versão nova. Som
+    /// e "só em segundo plano" só existem com as notificações ligadas.
     pub(super) fn notifications_page(&self, cx: &mut Context<Self>) -> AnyElement {
         let n = self.live.read(cx).config().notifications.clone();
+        let mut rows = vec![row(
+            t!("settings.notifications.notify"),
+            Some(t!("settings.notifications.notify_hint").into()),
+            toggle("notify", n.enabled, self.on(Edit::Notify(!n.enabled), cx)),
+        )];
+        if n.enabled {
+            rows.push(row(
+                t!("settings.notifications.sound"),
+                None,
+                toggle("sound", n.sound, self.on(Edit::Sound(!n.sound), cx)),
+            ));
+            rows.push(row(
+                t!("settings.notifications.only_unfocused"),
+                Some(t!("settings.notifications.only_unfocused_hint").into()),
+                toggle(
+                    "unfocused",
+                    n.only_unfocused,
+                    self.on(Edit::OnlyUnfocused(!n.only_unfocused), cx),
+                ),
+            ));
+        }
         div()
             .flex()
             .flex_col()
             .child(section(t!("settings.notifications.section")))
-            .child(card(vec![
-                row(
-                    t!("settings.notifications.notify"),
-                    Some(t!("settings.notifications.notify_hint").into()),
-                    toggle("notify", n.enabled, self.on(Edit::Notify(!n.enabled), cx)),
-                ),
-                row(
-                    t!("settings.notifications.sound"),
-                    None,
-                    toggle("sound", n.sound, self.on(Edit::Sound(!n.sound), cx)),
-                ),
-                row(
-                    t!("settings.notifications.only_unfocused"),
-                    Some(t!("settings.notifications.only_unfocused_hint").into()),
-                    toggle(
-                        "unfocused",
-                        n.only_unfocused,
-                        self.on(Edit::OnlyUnfocused(!n.only_unfocused), cx),
-                    ),
-                ),
-                row(
-                    t!("settings.notifications.updates"),
-                    Some(t!("settings.notifications.updates_hint").into()),
-                    toggle("updates", n.updates, self.on(Edit::Updates(!n.updates), cx)),
-                ),
-            ]))
+            .child(card(rows))
+            .child(section(t!("settings.notifications.section_updates")))
+            .child(card(vec![row(
+                t!("settings.notifications.updates"),
+                Some(t!("settings.notifications.updates_hint").into()),
+                toggle("updates", n.updates, self.on(Edit::Updates(!n.updates), cx)),
+            )]))
             .into_any_element()
     }
 }
