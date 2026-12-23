@@ -72,8 +72,13 @@ name=exodus-$tag-linux-x86_64
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 say "Downloading Exodus $tag…"
-curl -fsSL --proto '=https,file' -o "$tmp/$name.tar.gz" "$base/$name.tar.gz" ||
-  die "download failed: $base/$name.tar.gz"
+if ! curl -fsSL --proto '=https,file' -o "$tmp/$name.tar.gz" "$base/$name.tar.gz"; then
+  # A release sai antes dos pacotes: o workflow anexa uns minutos depois.
+  if [[ -z ${EXODUS_BASE_URL:-} ]] && curl -fsSLI -o /dev/null "$repo/releases/tag/$tag"; then
+    die "$tag exists but its packages are still being built: try again in a few minutes"
+  fi
+  die "download failed: $base/$name.tar.gz (is $tag a release? exodus update --list)"
+fi
 curl -fsSL --proto '=https,file' -o "$tmp/$name.tar.gz.sha256" "$base/$name.tar.gz.sha256" ||
   die "checksum download failed"
 (cd "$tmp" && sha256sum -c --quiet "$name.tar.gz.sha256") || die "checksum mismatch"
