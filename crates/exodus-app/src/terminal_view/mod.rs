@@ -33,6 +33,7 @@ mod retry;
 pub mod runs;
 pub mod selection;
 mod selection_menu;
+mod status;
 
 use exodus_proto::{Control, DataEvent, KeyInput};
 use exodus_term::Term;
@@ -85,6 +86,9 @@ pub struct TerminalView {
     endpoint: exodus_proto::Endpoint,
     pick: Pick,
     status: Status,
+    /// Código do último `child_exited`: fica mesmo quando o stream fecha
+    /// depois (o estado vira `Closed`).
+    exited: Option<i32>,
     title: SharedString,
     font: TermFont,
     cell: Option<CellSize>,
@@ -187,27 +191,14 @@ impl TerminalView {
         cx: &mut Context<Self>,
     ) -> Self {
         let focus = cx.focus_handle();
-        let activation = cx.observe_window_activation(window, |this, window, cx| {
-            this.active = window.is_window_active();
-            this.take_ownership(cx);
-            this.sync_blink(cx);
-        });
-        let focus_sub = cx.on_focus(&focus, window, |this, window, cx| {
-            this.focused = true;
-            this.active = window.is_window_active();
-            this.take_ownership(cx);
-            this.sync_blink(cx);
-        });
-        let blur_sub = cx.on_blur(&focus, window, |this, _, cx| {
-            this.focused = false;
-            this.sync_blink(cx);
-        });
+        Self::watch_focus(&focus, window, cx);
         let mut view = Self {
             term,
             link: None,
             endpoint,
             pick,
             status: Status::Connecting,
+            exited: None,
             title: SharedString::default(),
             font,
             cell: None,
@@ -242,10 +233,29 @@ impl TerminalView {
             paths: path_hover::PathHover::default(),
         };
         view.adopt_active_look(cx);
-        activation.detach();
-        focus_sub.detach();
-        blur_sub.detach();
         view
+    }
+
+    /// Janela ativa, foco e perda de foco: dono do tamanho e cursor.
+    fn watch_focus(focus: &FocusHandle, window: &mut Window, cx: &mut Context<Self>) {
+        cx.observe_window_activation(window, |this, window, cx| {
+            this.active = window.is_window_active();
+            this.take_ownership(cx);
+            this.sync_blink(cx);
+        })
+        .detach();
+        cx.on_focus(focus, window, |this, window, cx| {
+            this.focused = true;
+            this.active = window.is_window_active();
+            this.take_ownership(cx);
+            this.sync_blink(cx);
+        })
+        .detach();
+        cx.on_blur(focus, window, |this, _, cx| {
+            this.focused = false;
+            this.sync_blink(cx);
+        })
+        .detach();
     }
 
     /// Título do terminal (OSC 0/2 ou `title_changed`).
@@ -265,12 +275,6 @@ impl TerminalView {
     /// depois dela emite [`Busy`].
     pub fn take_busy(&mut self) -> std::time::Duration {
         std::mem::take(&mut self.busy)
-    }
-
-    /// Estado da conexão.
-    #[must_use]
-    pub const fn status(&self) -> &Status {
-        &self.status
     }
 
     /// Aplica um lote de eventos do stream, na ordem. `false` = reabrir.
@@ -346,14 +350,6 @@ impl TerminalView {
             && self.resize.on_server_size(size, self.fit)
         {
             self.request_resize(cx);
-        }
-    }
-
-    fn set_status(&mut self, status: Status, cx: &mut Context<Self>) {
-        if self.status != status {
-            self.status = status;
-            cx.emit(StatusChanged);
-            cx.notify();
         }
     }
 }

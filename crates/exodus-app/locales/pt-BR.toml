@@ -334,6 +334,13 @@ no_folder = "Foque um terminal para ver os arquivos da pasta dele."
 remote = "Arquivos de host remoto ainda não aparecem aqui."
 search = "Buscar arquivos"
 
+[exit_notice]
+code = "o programa saiu com código {code}"
+signal = "o programa foi encerrado por um sinal"
+title = "Painel fechado: {name}"
+title_many = "{count} painéis fechados, o último: {name}"
+unnamed = "terminal"
+
 [find]
 counter = "{current} de {total}"
 

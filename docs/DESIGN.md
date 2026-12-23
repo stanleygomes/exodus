@@ -289,6 +289,12 @@ de reabrir e a contagem dos ~60 s que o Rex guarda o que fechou (depois
 ele mata os processos), com "Reabrir" e `×`. Reabrir tira o aviso. A lupa saiu
 daqui (o campo do topo faz o papel). O "olho" do Rex fica fora da v1.
 
+**Aviso de painel fechado sozinho** (dono, 2026-12-23): quando o programa
+de um painel sai com erro (código ≠ 0 ou sinal), o Rex tira o bloco e o
+painel sumia sem explicação. Agora aparece no mesmo lugar "Painel
+fechado: <título>" e o código, por 20 s, com `×`. `exit` com 0 não
+avisa: foi a pessoa que pediu.
+
 ### Janela
 
 (dono, 2026-12-17) Reabre com o tamanho, a posição e o maximizado/tela

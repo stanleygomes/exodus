@@ -334,6 +334,13 @@ no_folder = "Focus a terminal to see the files in its folder."
 remote = "Files on a remote host don't show here yet."
 search = "Search files"
 
+[exit_notice]
+code = "the program exited with code {code}"
+signal = "the program was killed by a signal"
+title = "Pane closed: {name}"
+title_many = "{count} panes closed, the last: {name}"
+unnamed = "terminal"
+
 [find]
 counter = "{current} of {total}"
 

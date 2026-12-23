@@ -11,7 +11,7 @@ use super::Root;
 use super::live::{PaneKey, TabView};
 use crate::connection::Target;
 use crate::terminal_view::{Link, TerminalView};
-use crate::workspace::{TabKey, TabKind};
+use crate::workspace::{TabKey, TabKind, Workspace};
 
 impl Root {
     /// Mostra a aba `key` (cria as vistas dos painéis se preciso) e passa
@@ -221,16 +221,21 @@ impl Root {
         self.restore_editors();
         self.sync_agent_titles(cx);
         self.sync_agent_resume(cx);
+        let gone: Vec<PaneKey> = self
+            .views
+            .iter()
+            .map(|(k, _)| k)
+            .filter(|k| !pane_here(&self.ws, k))
+            .cloned()
+            .collect();
+        self.notice_exits(&gone, cx);
         let (ws, active) = (&self.ws, self.active.as_ref());
         // Host recolhido segue conectado, mas sem streams de terminal: só
         // a aba na tela fica viva.
         // Painel que saiu da aba (fechado, movido) solta a vista.
         self.views.retain(|k, _| {
-            let Some(tab) = ws.tab(&k.tab) else {
-                return false;
-            };
-            let here = k.block.as_ref().is_none_or(|b| tab.pane(b).is_some());
-            here && (active == Some(&k.tab) || !ws.host(&k.tab.host).is_some_and(|h| h.collapsed))
+            pane_here(ws, k)
+                && (active == Some(&k.tab) || !ws.host(&k.tab.host).is_some_and(|h| h.collapsed))
         });
         if let Some(active) = self.active.clone()
             && self.ws.tab(&active).is_none()
@@ -286,4 +291,10 @@ impl Root {
         };
         self.tab_ready(&key).then_some(key)
     }
+}
+
+/// O painel `k` ainda está no modelo (na aba dele)?
+fn pane_here(ws: &Workspace, k: &PaneKey) -> bool {
+    ws.tab(&k.tab)
+        .is_some_and(|tab| k.block.as_ref().is_none_or(|b| tab.pane(b).is_some()))
 }

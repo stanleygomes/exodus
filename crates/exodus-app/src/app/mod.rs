@@ -22,6 +22,7 @@ mod diff_card;
 mod dock;
 mod drag;
 mod editors;
+mod exit_notice;
 mod file_card;
 mod fleet;
 mod git_chip;
@@ -109,6 +110,8 @@ pub struct Root {
     created_default: bool,
     /// O aviso de desfazer o último fechamento.
     undo: Option<undo_toast::UndoToast>,
+    /// O aviso de painel que fechou porque o programa saiu com erro.
+    exit_notice: Option<exit_notice::ExitNotice>,
     /// A lateral em cache (só se refaz quando a raiz muda).
     side_pane: Option<gpui::Entity<pane::SidebarPane>>,
     _self_sub: Option<Subscription>,
@@ -194,6 +197,7 @@ impl Root {
             created_default: false,
             side_pane: None,
             undo: None,
+            exit_notice: None,
             _self_sub: None,
             window_active: true,
             activation_sub: None,
