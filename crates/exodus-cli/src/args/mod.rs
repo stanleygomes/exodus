@@ -10,8 +10,10 @@ use crate::api::AppCall;
 
 mod app;
 mod theme;
+mod update;
 
 pub use theme::{SkillCmd, ThemeCmd};
+pub use update::UpdateCmd;
 
 /// De onde vem o texto de uma ferramenta.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -72,6 +74,8 @@ pub enum Command {
     Theme(ThemeCmd),
     /// `skill`: a skill para agentes.
     Skill(SkillCmd),
+    /// `version` e `update`: versão instalada e releases.
+    Update(UpdateCmd),
     /// Um pedido ao app aberto.
     App(AppCall),
 }
@@ -162,8 +166,10 @@ fn subcommand(sub: &str, args: Vec<String>) -> Result<Command, ArgsError> {
         "notes" => Command::Notes(notes(args)?),
         "theme" | "themes" => theme::theme(&args)?,
         "skill" => theme::skill(&args)?,
+        "version" if n == 0 => Command::Update(UpdateCmd::Version),
+        "update" => update::update(&args)?,
         "api" | "call" | "jwt" | "peek" | "diff" | "status" | "open" | "notify" | "tabs"
-        | "sessions" | "agents" | "events" => {
+        | "sessions" | "agents" | "events" | "version" => {
             return Err(ArgsError::Usage(usage(sub)));
         }
         other => return Err(ArgsError::UnknownCommand(other.to_owned())),

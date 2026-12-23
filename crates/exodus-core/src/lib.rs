@@ -15,6 +15,7 @@ pub mod hosts;
 pub mod keymap;
 pub mod names;
 pub mod notes;
+pub mod releases;
 pub mod resume;
 pub mod search;
 pub mod sort;

@@ -7,6 +7,7 @@ mod notes;
 mod render;
 mod run;
 mod theme;
+mod update;
 
 pub use theme::SKILL;
 

@@ -238,6 +238,28 @@ pub const METHODS: &[Method] = &[
               Returns [{agent, path}].",
         params: &[],
     },
+    Method {
+        name: "version",
+        runs: Runs::Local,
+        usage: "exodus version",
+        doc: "The version that runs and how it was installed: {version, install, exe}. \
+              install is installer (the one-line installer, with prefix), deb, appimage \
+              or other.",
+        params: &[],
+    },
+    Method {
+        name: "update",
+        runs: Runs::Local,
+        usage: "exodus update [--check | --list | <version>]",
+        doc: "Releases on GitHub. --check says whether a newer one exists: {current, \
+              latest, newer}. --list returns the latest ones, newest first: [{version, \
+              prerelease, packaged, installed}]; packaged is false for a few minutes \
+              after a release is cut. Without arguments it installs the latest, with a \
+              version that one (older ones too): installed by the one-line installer, it \
+              runs it again in the same prefix; by the .deb or as an AppImage, it prints \
+              how to get it.",
+        params: &[],
+    },
 ];
 
 /// Um método pelo nome.

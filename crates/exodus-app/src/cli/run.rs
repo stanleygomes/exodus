@@ -63,6 +63,7 @@ pub fn run(cli: Cli) -> Flow {
         Command::Notes(cmd) => super::notes::run(&cmd, json),
         Command::Theme(cmd) => super::theme::run(&cmd, json),
         Command::Skill(cmd) => super::theme::skill(&cmd, json),
+        Command::Update(cmd) => super::update::run(&cmd, json),
         Command::Show {
             input,
             name,

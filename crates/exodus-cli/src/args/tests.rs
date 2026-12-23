@@ -260,3 +260,26 @@ fn skill_e_agentes() {
         Err(ArgsError::Usage(_))
     ));
 }
+
+#[test]
+fn version_e_update() {
+    let up = |c| Command::Update(c);
+    assert_eq!(cmd(&["version"]), up(UpdateCmd::Version));
+    assert_eq!(cmd(&["--version"]), Command::Version, "o de máquina fica");
+    assert_eq!(cmd(&["update"]), up(UpdateCmd::Install(None)));
+    assert_eq!(cmd(&["update", "--check"]), up(UpdateCmd::Check));
+    assert_eq!(cmd(&["update", "--list", "--json"]), up(UpdateCmd::List));
+    assert_eq!(
+        cmd(&["update", "v1.4.0"]),
+        up(UpdateCmd::Install(Some("1.4.0".into())))
+    );
+    assert!(matches!(
+        parse(&["update", "ontem"]),
+        Err(ArgsError::Usage(_))
+    ));
+    assert!(matches!(
+        parse(&["update", "--force"]),
+        Err(ArgsError::UnknownOption(_))
+    ));
+    assert!(matches!(parse(&["version", "x"]), Err(ArgsError::Usage(_))));
+}

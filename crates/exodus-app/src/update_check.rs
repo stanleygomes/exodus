@@ -43,7 +43,7 @@ pub(crate) fn check() -> Check {
 }
 
 /// Baixa o JSON (falha de rede = `None`).
-fn fetch(url: &str) -> Option<String> {
+pub(crate) fn fetch(url: &str) -> Option<String> {
     let out = std::process::Command::new("curl")
         .args(["-fsSL", "-m", "20", "--proto", "=https,file"])
         // no-i18n: cabeçalho HTTP

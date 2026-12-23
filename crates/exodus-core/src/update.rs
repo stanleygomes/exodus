@@ -79,6 +79,12 @@ pub fn parse_releases(json: &str, prerelease: bool) -> Option<Release> {
         .map(|(_, r)| r)
 }
 
+/// A versão no formato `X.Y.Z[-pre]`, sem o `v`; `None` se não for.
+#[must_use]
+pub fn normalize(version: &str) -> Option<String> {
+    Version::parse(version).map(|_| version.trim_start_matches('v').to_owned())
+}
+
 /// A versão é uma pré-release (`1.0.0-beta.4`)?
 #[must_use]
 pub fn is_prerelease(version: &str) -> bool {

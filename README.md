@@ -66,6 +66,11 @@ This installs the latest release into `~/.local` without sudo. Uninstall with
 
 Each release also ships a `.deb`, a `.tar.gz` and an AppImage.
 
+To update later: `exodus update` (the latest), `exodus update v1.4.0` (a
+given version, older ones too), `exodus update --check` and
+`exodus update --list`. Installed by the `.deb` or as an AppImage, it prints
+how to get the version instead.
+
 ## Build from source
 
 ```sh
@@ -101,6 +106,8 @@ exodus                          # open the window
 exodus --session work           # open a session by ID or label
 exodus --endpoint <address>     # use another Rex (unix:///path/rex.sock or https://...)
 exodus --version
+exodus version                  # the version and how it was installed
+exodus update [version]         # install the latest (or a given) release
 exodus help                     # every command and option
 ```
 
