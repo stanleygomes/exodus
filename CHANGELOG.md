@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.1 — 2026-12-23
+
+### Correções
+- fix(themes): hover do destaque e campo das notas seguem o tema ([adba533](https://github.com/stanleygomes/exodus/commit/adba533fbc1b48084ce6cff350e8929a39f9845c))
+- fix(themes): troca o destaque do Monokai do verde limão pelo rosa ([c895e60](https://github.com/stanleygomes/exodus/commit/c895e6058aa15e10f9e59cc595c1675d69e3366e))
+
 ## v1.4.0 — 2026-12-23
 
 ### Novidades
