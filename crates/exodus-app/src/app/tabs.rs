@@ -11,7 +11,6 @@ use super::Root;
 use super::live::{PaneKey, TabView};
 use crate::connection::Target;
 use crate::terminal_view::{Link, TerminalView};
-use crate::workspace::order::{session_order, tab_order};
 use crate::workspace::{TabKey, TabKind};
 
 impl Root {
@@ -172,12 +171,12 @@ impl Root {
         let Some(s) = self.ws.session(host, session) else {
             return Vec::new();
         };
-        tab_order(s, self.prefs.tabs)
-            .into_iter()
-            .map(|i| TabKey {
+        s.tabs
+            .iter()
+            .map(|t| TabKey {
                 host: host.to_owned(),
                 session: session.clone(),
-                window: s.tabs[i].window.clone(),
+                window: t.window.clone(),
             })
             .collect()
     }
@@ -269,10 +268,7 @@ impl Root {
                 .sessions
                 .iter()
                 .find(|s| s.id.as_str() == w || s.label == w)?,
-            None => session_order(host, &self.prefs)
-                .into_iter()
-                .map(|i| &host.sessions[i])
-                .find(|s| !s.tabs.is_empty())?,
+            None => host.sessions.iter().find(|s| !s.tabs.is_empty())?,
         };
         let window: WindowId = session
             .active_window

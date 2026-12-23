@@ -113,8 +113,6 @@ pub(crate) mod icon {
     pub(crate) const PULSE: &[u8] = ui!("pulse");
     /// Manter o computador acordado (xícara de café).
     pub(crate) const AWAKE: &[u8] = ui!("awake");
-    /// Ordenação.
-    pub(crate) const SORT: &[u8] = ui!("sort");
     /// Renomear (o lápis do cabeçalho da sessão).
     pub(crate) const PENCIL: &[u8] = ui!("pencil");
     /// Fechar.

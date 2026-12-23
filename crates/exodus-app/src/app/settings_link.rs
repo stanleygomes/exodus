@@ -23,7 +23,6 @@ use crate::settings::look::Look;
 use crate::settings::window::{CloseSettings, InstallUpdate, SettingsWindow, WARN};
 use crate::terminal_view::font::TermFont;
 use crate::workspace::AgentState;
-use crate::workspace::order::SortPrefs;
 
 /// Passo do Ctrl+Shift+= / Ctrl+Shift+- (não gravado no config).
 const ZOOM_STEP: f32 = 1.0;
@@ -95,7 +94,6 @@ impl Root {
             }
             Section::Terminal => self.apply_look(cx),
             Section::Keybindings => self.apply_keymap(cx),
-            Section::Sessions => self.prefs = SortPrefs::from_config(&self.config.sessions),
             Section::Power => self.sync_power(cx),
             // `[panel]` é lido na hora em que se usa (lado do cartão, app).
             Section::Panel => {}

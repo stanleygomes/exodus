@@ -61,7 +61,6 @@ impl Root {
         if self.search.is_some() {
             return self.close_search(window, cx);
         }
-        self.menu = false;
         let index = find::index(&self.ws);
         let dir = self.live.read(cx).store().paths().map(|p| p.notes_dir());
         let notes_task = dir.map(|dir| {

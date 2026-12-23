@@ -1,10 +1,9 @@
 //! Testes da ordem das sessões (a do server, `session.move`) e da
 //! releitura do host.
 
-use exodus_core::sort::SortMode;
 use exodus_proto::{Event, SessionId, SessionSummary};
 
-use super::order::{SortPrefs, plan_session_drop, session_order};
+use super::order::plan_session_drop;
 use super::*;
 
 const H: &str = "local";
@@ -42,15 +41,11 @@ fn sessoes_seguem_a_ordem_do_server_e_arrastar_vira_session_move() {
     );
     assert_eq!(ids(&ws), ["session:b", "session:c", "session:a"]);
     let host = ws.host(H).unwrap();
-    let mut prefs = SortPrefs::default();
-    assert_eq!(session_order(host, &prefs), vec![0, 1, 2]);
-    prefs.sessions = SortMode::Name;
-    // Nome: alpha (b), beta (c), zeta (a); arrastar zeta ao topo.
-    assert_eq!(session_order(host, &prefs), vec![0, 1, 2]);
-    let drop = plan_session_drop(host, &prefs, 2, 0).unwrap();
+    // Arrastar a última (a) ao topo: um session.move antes de b.
+    let drop = plan_session_drop(host, 2, 0).unwrap();
     let id = |s: &str| SessionId(s.into());
     assert_eq!(drop.moves, vec![(id("session:a"), Some(id("session:b")))]);
-    assert!(plan_session_drop(host, &prefs, 1, 1).is_none());
+    assert!(plan_session_drop(host, 1, 1).is_none());
 }
 
 #[test]

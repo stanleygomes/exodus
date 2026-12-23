@@ -94,8 +94,8 @@ impl Root {
     pub(super) fn all_display_tabs(&self) -> Vec<crate::workspace::TabKey> {
         let mut out = Vec::new();
         for host in &self.ws.hosts {
-            for i in crate::workspace::order::session_order(host, &self.prefs) {
-                out.extend(self.session_tabs(&host.id, &host.sessions[i].id));
+            for s in &host.sessions {
+                out.extend(self.session_tabs(&host.id, &s.id));
             }
         }
         out

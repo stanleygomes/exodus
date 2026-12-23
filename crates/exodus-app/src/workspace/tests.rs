@@ -1,8 +1,7 @@
-use exodus_core::sort::SortMode;
 use exodus_proto::{Event, SessionId, SessionSummary, SessionView, WindowId};
 use serde_json::json;
 
-use super::order::{moves_for, plan_tab_drop, tab_order};
+use super::order::{moves_for, plan_tab_drop};
 use super::*;
 
 const H: &str = "local";
@@ -176,32 +175,23 @@ fn icone_da_pasta_atualiza_e_falha_nao_fica_no_cache() {
 }
 
 #[test]
-fn ordena_abas_por_nome_natural_e_arrastar_adota_a_vista() {
-    let mut ws = ws_with(&[("window:1", "b1"), ("window:2", "b2"), ("window:3", "b3")]);
-    for (w, title) in [
-        ("window:1", "api-10"),
-        ("window:2", "Api-2"),
-        ("window:3", "web"),
-    ] {
-        let s = ws.session_mut(H, &SessionId("session:a".into())).unwrap();
-        s.tabs
-            .iter_mut()
-            .find(|t| t.window.as_str() == w)
-            .unwrap()
-            .label = title.into();
-    }
+fn arrastar_aba_planeja_o_minimo_de_move_window() {
+    let ws = ws_with(&[("window:1", "b1"), ("window:2", "b2"), ("window:3", "b3")]);
     let s = session(&ws);
-    assert_eq!(tab_order(s, SortMode::Name), vec![1, 0, 2]);
-    // Em Nome, arrastar "web" (posição 2) para o topo: a ordem da tela vira
-    // a manual, com "web" na frente.
-    let drop = plan_tab_drop(s, SortMode::Name, 2, 0).unwrap();
+    // Arrastar a terceira para o topo: um move_window só.
+    let drop = plan_tab_drop(s, 2, 0).unwrap();
     let names: Vec<&str> = drop.order.iter().map(WindowId::as_str).collect();
-    assert_eq!(names, ["window:3", "window:2", "window:1"]);
-    assert!(!drop.moves.is_empty());
-    // Manual, um item só: um move_window.
-    let drop = plan_tab_drop(s, SortMode::Manual, 0, 2).unwrap();
+    assert_eq!(names, ["window:3", "window:1", "window:2"]);
+    assert_eq!(
+        drop.moves,
+        vec![(
+            WindowId("window:3".into()),
+            Some(WindowId("window:1".into()))
+        )]
+    );
+    let drop = plan_tab_drop(s, 0, 2).unwrap();
     assert_eq!(drop.moves, vec![(WindowId("window:1".into()), None)]);
-    assert!(plan_tab_drop(s, SortMode::Manual, 1, 1).is_none());
+    assert!(plan_tab_drop(s, 1, 1).is_none());
 }
 
 #[test]
@@ -277,7 +267,7 @@ fn aba_local_de_editor_sobrevive_a_view_e_nao_vai_ao_server() {
     assert!(key("local:editor:1").is_local() && !key("window:1").is_local());
     // Arrastar o editor para o fim só reordena localmente: nenhum
     // move_window para ele.
-    let drop = plan_tab_drop(session(&ws), SortMode::Manual, 1, 2);
+    let drop = plan_tab_drop(session(&ws), 1, 2);
     assert!(drop.is_none_or(|d| {
         d.moves
             .iter()
@@ -290,7 +280,7 @@ fn arrastar_aba_aplica_a_ordem_antes_do_server() {
     let mut ws = ws_with(&[("window:1", "block:1"), ("window:2", "block:2")]);
     ws.apply_title(&key("window:1"), "zeta");
     ws.apply_title(&key("window:2"), "alpha");
-    let drop = plan_tab_drop(session(&ws), SortMode::Manual, 1, 0).unwrap();
+    let drop = plan_tab_drop(session(&ws), 1, 0).unwrap();
     let id = SessionId("session:a".into());
     ws.reorder_tabs(H, &id, &drop.order);
     let now: Vec<&str> = session(&ws)

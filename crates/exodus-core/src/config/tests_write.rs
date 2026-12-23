@@ -48,13 +48,9 @@ fn invalid_values_survive_saves_of_other_sections() {
     let config = Config::parse(INVALID).unwrap().config;
     let mut next = config.clone();
     next.panel.card = CardSide::Bottom;
-    next.sessions.sort_tabs = SortMode::Name;
     next.hosts.hash = Some("abc".into());
     let sections = config.changed_sections(&next);
-    assert_eq!(
-        sections,
-        [Section::Hosts, Section::Sessions, Section::Panel]
-    );
+    assert_eq!(sections, [Section::Hosts, Section::Panel]);
     let text = next.render_sections(INVALID, &sections).unwrap();
     assert!(text.starts_with(INVALID), "{text}");
     assert!(text.contains("card = \"bottom\"") && text.contains("hash = \"abc\""));

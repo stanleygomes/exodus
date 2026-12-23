@@ -28,7 +28,7 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
 | `src/fleet/` | várias máquinas **sem GPUI**: `book.rs` (lista do Rex principal, plano de conexões, edição com releitura no conflito), `endpoints.rs` (`endpoints` → `https://`, o primeiro que responder), `link.rs` (erro → texto humano, espera da próxima tentativa) |
 | `src/connection/` | cola proto ↔ term sem UI: escolher sessão/bloco, aplicar o stream no `Term`, tema (texto → `Rgb`) |
 | `src/terminal_view/` | a vista: `link.rs` (stream), `control.rs` (eventos, dono, reconexão), `retry.rs`/`resize.rs` (políticas sem UI, testadas), `element.rs` + `cache.rs` (pintura), `runs.rs`, `input.rs`/`keys.rs`/`ime.rs`/`paste.rs` (entrada; `ime.rs` também pinta o preedit), `blink.rs` (timer do pisca), `selection.rs`, `metrics.rs`, `font.rs`, `find/` (busca, Ctrl+Shift+F) |
-| `src/workspace/` | modelo da lateral **sem GPUI** (testado sem janela): `apply.rs` (eventos, views, dados da aba), `icons.rs` (`exodus-core::detect` + `list_dir`), `order.rs` (Manual/Nome/Atividade, arrastar), `view.rs` (view do Rex → abas), `panes.rs` (painéis de abas com splits), `editors.rs` (abas locais), `requests.rs` (fila por sessão), `find.rs` (busca global), `net.rs` (pedidos de cada efeito e ações com desfazer), `agents.rs` (eventos → `exodus-core::agents`, Ctrl+Shift+J), `elapsed.rs` (textos de tempo) |
+| `src/workspace/` | modelo da lateral **sem GPUI** (testado sem janela): `apply.rs` (eventos, views, dados da aba), `icons.rs` (`exodus-core::detect` + `list_dir`), `order.rs` (nome da linha, arrastar), `view.rs` (view do Rex → abas), `panes.rs` (painéis de abas com splits), `editors.rs` (abas locais), `requests.rs` (fila por sessão), `find.rs` (busca global), `net.rs` (pedidos de cada efeito e ações com desfazer), `agents.rs` (eventos → `exodus-core::agents`, Ctrl+Shift+J), `elapsed.rs` (textos de tempo) |
 | `src/app/` | a janela: `hub.rs` (um control por host), `fleet.rs` (lista de hosts, remotos, tela Hosts), `tabs.rs` (vistas vivas), `editors.rs` (abas de editor na casca), `path_open.rs` (caminho clicado no terminal), `actions.rs` (atalhos e cliques), `chrome.rs` (decoração própria), `sidebar.rs`/`rows.rs`/`pane.rs`, `tabstrip.rs` + `strip_tip.rs` (barra de abas), `badge.rs` (ícone da aba, empilhado com splits), `pane_menu.rs` (menu dos painéis), `drag.rs`, `card.rs`, `hidden.rs` (aba escondida que pesa), `confirm.rs`/`quit.rs`, `settings_link.rs`, `panel.rs` (vistas dos apps, alvo do Git e dos Arquivos), `dock/` (apps como painéis: abrir/fechar, Ctrl+Shift+E, `docks.json`, desenho, arrastar, menu), `search.rs`, `menu.rs`, `theme.rs` + `theme/light.rs` (tokens, regras do vidro, modo claro), `keys.rs`, `tour.rs`, `agents.rs` (notificações, dock, histórico, relógio), `attention.rs`, `history_tip.rs` |
 | `src/text_edit/` | editor de texto reutilizável (notas e o editor de arquivos). Sem GPUI: `buffer.rs` (rope, diário de trocas), `model.rs` + `history.rs` (várias seleções, transações, desfazer), `edit.rs`, `ops.rs` (comentar, mover/duplicar linha, recuo, Ctrl+D, ir para linha), `search.rs`, `measure.rs` (larguras: mono por caractere, proporcional pela linha moldada), `layout.rs` (quebra **incremental por linha**), `highlight.rs` (trait do realce), `keys.rs`. GPUI: `view.rs`, `commands.rs`, `input.rs`, `ime.rs`, `element.rs`, `gutter.rs` (números e marcas do git), `blink.rs` (pisca do cursor) |
 | `src/editor/` | abas de editor (M12). Sem GPUI: `lang.rs` (linguagem pelo nome/shebang), `syntax/` (tree-sitter: gramáticas sob demanda, captura → cor do tema, realce incremental), `file.rs` (ler/gravar, binário, grande, mudança de fora), `saved.rs` (lista salva), `path_link.rs` (caminhos na tela do terminal), `keys.rs` (mapa `editor.*` → comando), `changes.rs` (diff e marcas do git). GPUI: `tab.rs` (a aba), `actions.rs` (salvar, vigiar, avisos), `find_bar.rs` (Ctrl+F/H/G), `diff_pane.rs` + `diff_rows.rs` ("ver mudanças"), `style.rs` |
@@ -166,9 +166,8 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   leve: janela, lateral, conexão e a aba focada; nada pesado no caminho.
 - **Ordem:** abas e sessões na ordem do server (`move_window` e
   `session.move`, que sincronizam com Mac/iPhone; aplicadas já no modelo
-  e relidas se o pedido falhar). Só o modo (Manual/Nome/Atividade) fica
-  no `[sessions]` do `config.toml` (o `order` antigo é ignorado com
-  aviso). Nome/Atividade são vista; arrastar com eles ativos vira Manual.
+  e relidas se o pedido falhar). Não há outro modo de ordenação: o
+  `[sessions]` antigo do `config.toml` é ignorado com aviso.
 - **Ícones:** `exodus-core::detect` com `list_dir` (cache por host e
   pasta; `pwd`/`process_changed` relê a pasta, a velha vale até a nova
   chegar; listagem que falhou não fica). Desenho (`app::badge`): glifo SVG
@@ -473,8 +472,8 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
 
 - **Config ao vivo:** `LiveConfig` (entidade) lê o `config.toml` uma vez
   na abertura, regrava o `keybindings.reference.toml` (só se mudou) e
-  segue o `ConfigWatcher`. Toda gravação (janela, painel, ordenação da
-  lateral, lista de hosts) passa pelo `ConfigWatcher::save` só com as
+  segue o `ConfigWatcher`. Toda gravação (janela, painel, lista de
+  hosts) passa pelo `ConfigWatcher::save` só com as
   seções que mudaram, sobre o arquivo relido do disco: edição à mão em
   outra seção sobrevive (e ainda é avisada), só o que difere do padrão
   vai, comentários, campos desconhecidos e valores inválidos escritos à
@@ -648,8 +647,7 @@ nome de sessão criada) fica como saiu.
   edição pendente é regravado com o nome antigo.
 - Notas com conflito sem resolver: trocar de nota ou voltar à lista é
   recusado; ao fechar o app, a edição local vira a nota "<id> (conflito)".
-- Lateral: renomear aba/sessão, menu `•••` no hover, animação da
-  reordenação em Atividade; visão "Atividade" com todo o histórico. Busca
+- Lateral: renomear aba/sessão, menu `•••` no hover; visão "Atividade" com todo o histórico. Busca
   sem IME. Configurações: sem versão do Rex por host no Sobre, busca dos
   atalhos sem IME.
 - Formato de `block.event` `mouse`/`wheel` não está no `llms.txt`; achado

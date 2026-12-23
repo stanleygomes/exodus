@@ -27,7 +27,7 @@ use toml_edit::{DocumentMut, Item};
 pub use fields::Choice;
 pub use model::{
     Appearance, CardSide, CloseLastTab, Config, CursorStyle, GlassMode, InhibitSuspend,
-    Notifications, Panel, PanelTab, Power, Sessions, SortMode, Tabs, Terminal, ThemeMode,
+    Notifications, Panel, PanelTab, Power, Tabs, Terminal, ThemeMode,
 };
 pub use paths::Paths;
 pub use warning::{Invalid, Warning, WarningKind};
@@ -52,8 +52,6 @@ pub enum Section {
     Notifications,
     /// `[hosts]`.
     Hosts,
-    /// `[sessions]`.
-    Sessions,
     /// `[panel]`.
     Panel,
     /// `[keybindings]`.
@@ -62,14 +60,13 @@ pub enum Section {
 
 impl Section {
     /// Every section, in file order.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 8] = [
         Self::Appearance,
         Self::Terminal,
         Self::Tabs,
         Self::Power,
         Self::Notifications,
         Self::Hosts,
-        Self::Sessions,
         Self::Panel,
         Self::Keybindings,
     ];
@@ -106,14 +103,13 @@ pub struct Loaded {
     pub warnings: Vec<Warning>,
 }
 
-const KNOWN: [&str; 9] = [
+const KNOWN: [&str; 8] = [
     "appearance",
     "terminal",
     "tabs",
     "power",
     "notifications",
     "hosts",
-    "sessions",
     "panel",
     "keybindings",
 ];
@@ -132,7 +128,6 @@ impl Config {
             power: read_section(&doc, &mut warnings),
             notifications: read_section(&doc, &mut warnings),
             hosts: read_section(&doc, &mut warnings),
-            sessions: read_section(&doc, &mut warnings),
             panel: read_section(&doc, &mut warnings),
             keybindings: read_keybindings(&doc, &mut warnings),
         };
@@ -172,7 +167,6 @@ impl Config {
                 self.notifications == other.notifications,
             ),
             (Section::Hosts, self.hosts == other.hosts),
-            (Section::Sessions, self.sessions == other.sessions),
             (Section::Panel, self.panel == other.panel),
             (Section::Keybindings, self.keybindings == other.keybindings),
         ];

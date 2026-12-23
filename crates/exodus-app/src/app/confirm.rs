@@ -82,9 +82,8 @@ impl Root {
         self.open_confirm(Ask::Destroy(key), label, cx);
     }
 
-    /// Abre o diálogo (some com o menu aberto).
+    /// Abre o diálogo.
     pub(super) fn open_confirm(&mut self, ask: Ask, label: String, cx: &mut Context<Self>) {
-        self.menu = false;
         self.confirm = Some(Confirm {
             ask,
             label,

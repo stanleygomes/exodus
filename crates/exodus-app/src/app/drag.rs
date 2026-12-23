@@ -1,16 +1,14 @@
-//! Arrastar na lateral (sessões e abas) e o menu de ordenação. As
-//! ordens novas vão ao server (`session.move`, `session.move_window`;
-//! aba para outra sessão, `session.transfer_window`),
-//! aplicadas já no modelo para a lista não pular; se um pedido falha, o
-//! modelo relê o server. Só o modo de ordenação vai ao `config.toml`.
+//! Arrastar na lateral (sessões e abas). As ordens novas vão ao server
+//! (`session.move`, `session.move_window`; aba para outra sessão,
+//! `session.transfer_window`), aplicadas já no modelo para a lista não
+//! pular; se um pedido falha, o modelo relê o server.
 
-use exodus_core::sort::SortMode;
 use exodus_proto::SessionId;
 use gpui::Context;
 
 use super::Root;
 use crate::workspace::net::move_session;
-use crate::workspace::order::{plan_session_drop, plan_tab_drop, tab_order};
+use crate::workspace::order::{plan_session_drop, plan_tab_drop};
 use crate::workspace::{Effect, TabKey};
 
 /// Onde se pode soltar algo na lateral.
@@ -85,16 +83,12 @@ impl Root {
         let Some(h) = self.ws.host(&d.host) else {
             return;
         };
-        let Some(plan) = plan_session_drop(h, &self.prefs, d.from, to) else {
+        let Some(plan) = plan_session_drop(h, d.from, to) else {
             return;
         };
         let Some(control) = self.control(&d.host) else {
             return;
         };
-        if self.prefs.sessions != SortMode::Manual {
-            self.prefs.sessions = SortMode::Manual;
-            self.save_config(cx);
-        }
         let futs: Vec<_> = plan
             .moves
             .iter()
@@ -120,16 +114,12 @@ impl Root {
         let Some(session) = self.ws.session(&d.host, &d.session) else {
             return;
         };
-        let Some(plan) = plan_tab_drop(session, self.prefs.tabs, d.from, to) else {
+        let Some(plan) = plan_tab_drop(session, d.from, to) else {
             return;
         };
         let Some(control) = self.control(&d.host) else {
             return;
         };
-        if self.prefs.tabs != SortMode::Manual {
-            self.prefs.tabs = SortMode::Manual;
-            self.save_config(cx);
-        }
         let id = d.session.clone();
         // A ordem nova já na tela (sem pular de volta à do server até o
         // evento chegar); se um move falhar, relê a sessão.
@@ -189,10 +179,6 @@ impl Root {
         let Some(control) = self.control(&d.host) else {
             return;
         };
-        if target.tab && self.prefs.tabs != SortMode::Manual {
-            self.prefs.tabs = SortMode::Manual;
-            self.save_config(cx);
-        }
         let arrived = TabKey {
             session: target.session.clone(),
             ..from.clone()
@@ -231,27 +217,7 @@ impl Root {
         pos: usize,
     ) -> Option<exodus_proto::WindowId> {
         let s = self.ws.session(host, session)?;
-        let i = *tab_order(s, self.prefs.tabs).get(pos)?;
-        Some(s.tabs.get(i)?.window.clone())
-    }
-
-    /// Muda a ordenação de sessões (`sessions`) ou de abas.
-    pub(super) fn set_sort(&mut self, sessions: bool, mode: SortMode, cx: &mut Context<Self>) {
-        if sessions {
-            self.prefs.sessions = mode;
-        } else {
-            self.prefs.tabs = mode;
-        }
-        self.save_config(cx);
-        cx.notify();
-    }
-
-    /// Grava a ordenação no `config.toml` (só o `[sessions]`), pelo
-    /// config ao vivo (o vigia grava sem eco).
-    fn save_config(&mut self, cx: &mut Context<Self>) {
-        let prefs = self.prefs.clone();
-        self.live
-            .update(cx, |l, cx| l.edit(|c| prefs.write_to(&mut c.sessions), cx));
+        Some(s.tabs.get(pos)?.window.clone())
     }
 }
 

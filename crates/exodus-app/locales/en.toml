@@ -777,7 +777,6 @@ awake_on = "Keeping the computer awake while Exodus is open"
 close_session = "Close session"
 rename_session = "Rename session"
 search = "Search"
-sort_tip = "Sort"
 
 [sidebar.agents]
 done = "Done"
@@ -787,12 +786,6 @@ on = "Back to sessions"
 waiting = "Needs you"
 working = "Running"
 
-[sidebar.sort]
-activity = "Activity"
-manual = "Manual"
-name = "Name"
-sessions = "Sessions"
-tabs = "Tabs"
 
 [status]
 connected = "connected"

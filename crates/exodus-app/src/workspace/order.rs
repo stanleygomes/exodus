@@ -1,60 +1,14 @@
-//! Ordem da lateral (DESIGN.md "Ordenação"): Manual/Nome/Atividade,
-//! separada para sessões e abas, com `exodus_core::sort`.
+//! Ordem da lateral (DESIGN.md "Ordenação"): sempre a do server.
 //!
-//! - Abas, Manual = a ordem do server; arrastar vira `session.move_window`.
-//! - Sessões, Manual = a ordem do server (`session.list`); arrastar vira
+//! - Abas: a ordem do server; arrastar vira `session.move_window`.
+//! - Sessões: a ordem do server (`session.list`); arrastar vira
 //!   `session.move` e sincroniza com os outros clients.
-//! - Nome e Atividade são só vista; arrastar com eles ativos adota a ordem
-//!   da tela como a nova manual (`sort::adopt_view_order`) e volta a Manual.
 
-use exodus_core::config;
 use exodus_core::detect::Source;
-use exodus_core::sort::{self, ActivityLevel, SortItem, SortMode};
+use exodus_core::sort::{self, ActivityLevel};
 use exodus_proto::{SessionId, WindowId};
 
 use super::{AgentState, Host, Session, Tab};
-
-/// Escolhas de ordenação (espelho do `[sessions]` do `config.toml`).
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct SortPrefs {
-    /// Modo das sessões.
-    pub sessions: SortMode,
-    /// Modo das abas.
-    pub tabs: SortMode,
-}
-
-const fn from_config(mode: config::SortMode) -> SortMode {
-    match mode {
-        config::SortMode::Manual => SortMode::Manual,
-        config::SortMode::Name => SortMode::Name,
-        config::SortMode::Activity => SortMode::Activity,
-    }
-}
-
-const fn to_config(mode: SortMode) -> config::SortMode {
-    match mode {
-        SortMode::Manual => config::SortMode::Manual,
-        SortMode::Name => config::SortMode::Name,
-        SortMode::Activity => config::SortMode::Activity,
-    }
-}
-
-impl SortPrefs {
-    /// Do `[sessions]` do config.
-    #[must_use]
-    pub fn from_config(s: &config::Sessions) -> Self {
-        Self {
-            sessions: from_config(s.sort_sessions),
-            tabs: from_config(s.sort_tabs),
-        }
-    }
-
-    /// Escreve no `[sessions]` do config.
-    pub fn write_to(&self, s: &mut config::Sessions) {
-        s.sort_sessions = to_config(self.sessions);
-        s.sort_tabs = to_config(self.tabs);
-    }
-}
 
 /// Nome mostrado na linha, como no Rex: o rótulo dado à janela, se
 /// houver; senão o título da conversa que o agente guarda num arquivo
@@ -114,36 +68,6 @@ pub fn tab_level(tab: &Tab) -> ActivityLevel {
     }
 }
 
-fn tab_item(tab: &Tab) -> SortItem {
-    SortItem {
-        name: display_name(tab).to_owned(),
-        level: tab_level(tab),
-        last_activity_ms: tab.last_activity_ms,
-    }
-}
-
-fn session_item(session: &Session) -> SortItem {
-    SortItem {
-        name: session.label.clone(),
-        level: session.tabs.iter().map(tab_level).min().unwrap_or_default(),
-        last_activity_ms: session.tabs.iter().filter_map(|t| t.last_activity_ms).max(),
-    }
-}
-
-/// Índices de `session.tabs` na ordem da tela.
-#[must_use]
-pub fn tab_order(session: &Session, mode: SortMode) -> Vec<usize> {
-    let items: Vec<SortItem> = session.tabs.iter().map(tab_item).collect();
-    sort::order(mode, &items)
-}
-
-/// Índices de `host.sessions` na ordem da tela.
-#[must_use]
-pub fn session_order(host: &Host, prefs: &SortPrefs) -> Vec<usize> {
-    let items: Vec<SortItem> = host.sessions.iter().map(session_item).collect();
-    sort::order(prefs.sessions, &items)
-}
-
 /// Resultado de soltar uma aba arrastada.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TabDrop {
@@ -153,15 +77,10 @@ pub struct TabDrop {
     pub moves: Vec<(WindowId, Option<WindowId>)>,
 }
 
-/// Arrastar a aba da posição `from` para `to` (posições na tela, modo
-/// `mode`). `None` se nada muda.
+/// Arrastar a aba da posição `from` para `to`. `None` se nada muda.
 #[must_use]
-pub fn plan_tab_drop(session: &Session, mode: SortMode, from: usize, to: usize) -> Option<TabDrop> {
-    let display: Vec<WindowId> = tab_order(session, mode)
-        .into_iter()
-        .map(|i| session.tabs[i].window.clone())
-        .collect();
-    let mut order = sort::adopt_view_order(&display, &(0..display.len()).collect::<Vec<_>>());
+pub fn plan_tab_drop(session: &Session, from: usize, to: usize) -> Option<TabDrop> {
+    let mut order: Vec<WindowId> = session.tabs.iter().map(|t| t.window.clone()).collect();
     if !sort::move_item(&mut order, from, to) {
         return None;
     }
@@ -204,21 +123,11 @@ pub struct SessionDrop {
     pub moves: Vec<(SessionId, Option<SessionId>)>,
 }
 
-/// Arrastar a sessão da posição `from` para `to` (na tela): os
-/// `session.move` que levam a ordem do server à da tela com o arraste
-/// (com Nome/Atividade, a vista vira a nova ordem manual). `None` se nada
-/// muda.
+/// Arrastar a sessão da posição `from` para `to`: os `session.move` que
+/// levam a ordem do server à do arraste. `None` se nada muda.
 #[must_use]
-pub fn plan_session_drop(
-    host: &Host,
-    prefs: &SortPrefs,
-    from: usize,
-    to: usize,
-) -> Option<SessionDrop> {
-    let mut target: Vec<SessionId> = session_order(host, prefs)
-        .into_iter()
-        .map(|i| host.sessions[i].id.clone())
-        .collect();
+pub fn plan_session_drop(host: &Host, from: usize, to: usize) -> Option<SessionDrop> {
+    let mut target: Vec<SessionId> = host.sessions.iter().map(|s| s.id.clone()).collect();
     if from == to || !sort::move_item(&mut target, from, to) {
         return None;
     }

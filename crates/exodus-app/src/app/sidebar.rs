@@ -19,7 +19,7 @@ use super::theme::{
 };
 use super::{LOCAL_HOST, Root, SIDEBAR_W, TITLEBAR_H};
 use crate::workspace::agents::core_key;
-use crate::workspace::order::{display_name, session_order, tab_order};
+use crate::workspace::order::display_name;
 use crate::workspace::{Host, Session, Tab, TabKey};
 
 fn id(prefix: &str, rest: impl std::fmt::Display) -> ElementId {
@@ -145,10 +145,10 @@ impl Root {
         let sessions: Vec<AnyElement> = if host.collapsed {
             Vec::new()
         } else {
-            session_order(host, &self.prefs)
-                .into_iter()
+            host.sessions
+                .iter()
                 .enumerate()
-                .map(|(pos, i)| self.session_block(host, &host.sessions[i], pos, cx))
+                .map(|(pos, s)| self.session_block(host, s, pos, cx))
                 .collect()
         };
         div()
@@ -232,10 +232,11 @@ impl Root {
     /// O cartão com as abas da sessão (nada se recolhida ou vazia).
     fn tab_group(&self, host: &Host, s: &Session, cx: &mut Context<Self>) -> Option<AnyElement> {
         (!s.collapsed && !s.tabs.is_empty()).then(|| {
-            let rows: Vec<AnyElement> = tab_order(s, self.prefs.tabs)
-                .into_iter()
+            let rows: Vec<AnyElement> = s
+                .tabs
+                .iter()
                 .enumerate()
-                .map(|(row_pos, i)| self.tab_row(host, s, &s.tabs[i], row_pos, cx))
+                .map(|(row_pos, t)| self.tab_row(host, s, t, row_pos, cx))
                 .collect();
             // Lista plana como no Rex: só a aba ativa tem fundo. Abrir a
             // sessão desdobra as abas (DESIGN.md "Movimento").
@@ -325,16 +326,6 @@ impl Root {
             .gap(px(4.0))
             .child(self.settings_button(cx))
             .child(self.panel_footer_button(cx))
-            .child(
-                chrome::footer_button("sort", chrome::icon::SORT)
-                    .when(!self.menu, |d| {
-                        d.tooltip(super::history_tip::text(t!("sidebar.sort_tip")))
-                    })
-                    .on_press(cx.listener(|this, _, _, cx| {
-                        this.menu = !this.menu;
-                        cx.notify();
-                    })),
-            )
             .child(self.agents_button(cx))
             .child(self.awake_button(cx))
     }

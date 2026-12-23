@@ -76,7 +76,6 @@ use crate::connection::Pick;
 use crate::settings::live::LiveConfig;
 use crate::settings::window::SettingsWindow;
 use crate::terminal_view::font::TermFont;
-use crate::workspace::order::SortPrefs;
 use crate::workspace::{TabKey, Workspace};
 use theme::UI_FONT;
 
@@ -90,7 +89,6 @@ const SIDEBAR_W: f32 = 264.0;
 /// O que a janela mostra e o estado da casca.
 pub struct Root {
     ws: Workspace,
-    prefs: SortPrefs,
     config: Config,
     keymap: Keymap,
     hosts: Vec<hub::HostConn>,
@@ -124,7 +122,6 @@ pub struct Root {
     renaming: Option<session_rename::Renaming>,
     /// Confirmação de fechar a sessão aberta.
     confirm: Option<confirm::Confirm>,
-    menu: bool,
     /// A lateral mostra a lista de agentes em vez das sessões.
     agent_view: bool,
     /// Títulos de conversa do Antigravity (vigia e último conjunto).
@@ -185,7 +182,6 @@ impl Root {
         let mut root = Self {
             ws,
             fleet,
-            prefs: SortPrefs::from_config(&config.sessions),
             keymap: Keymap::from_overrides(&config.keybindings),
             panel: panel::PanelSlot::default(),
             glass: config.appearance.glass == GlassMode::On,
@@ -207,7 +203,6 @@ impl Root {
             search: None,
             renaming: None,
             confirm: None,
-            menu: false,
             agent_view: false,
             panes: panes::Panes::default(),
             agent_titles: agent_titles::AgentTitles::default(),
@@ -312,7 +307,6 @@ impl Render for Root {
                 d.child(pane::cached(p))
             })
             .child(main)
-            .when(self.menu, |d| d.child(self.sort_menu(cx)))
             .children(self.apps_menu(cx))
             .when(self.search.is_some(), |d| d.child(self.search_panel(cx)))
             .when(self.confirm.is_some(), |d| d.child(self.confirm_panel(cx)))

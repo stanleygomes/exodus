@@ -15,7 +15,6 @@ use exodus_app::connection;
 use exodus_app::notify::{self, BusError, BusNote, DesktopBus, NotifyCenter};
 use exodus_app::workspace::agents::{core_key, model_key};
 use exodus_app::workspace::net;
-use exodus_app::workspace::order::SortPrefs;
 use exodus_app::workspace::{AgentState, Effect, TabKey, Workspace};
 use exodus_core::agents::{BlockKind, HistoryStore, HistoryWriter, Phase};
 use exodus_core::config::Notifications;
@@ -103,7 +102,7 @@ impl Side {
     /// filtro do `[notifications]`), com o dublê no lugar do zbus.
     fn dispatch(&mut self) {
         let out = self.ws.take_agent_output();
-        let waiting = self.ws.waiting(&SortPrefs::default()).len();
+        let waiting = self.ws.waiting().len();
         let ws = &self.ws;
         let place = |k: &exodus_core::agents::TabKey| {
             let key = model_key(k);
@@ -254,13 +253,10 @@ fn ctrl_shift_j_percorre_as_bloqueadas_do_server() {
         let text = osc7501("state=blocked:kind=question:app=claude");
         block_on(side.control.write(&id, &tabs[i].1, &text)).unwrap();
     }
-    side.until("duas bloqueadas", |ws| {
-        ws.waiting(&SortPrefs::default()).len() == 2
-    });
-    let prefs = SortPrefs::default();
-    let first = side.ws.next_waiting(&prefs, None).unwrap();
-    let second = side.ws.next_waiting(&prefs, Some(&first)).unwrap();
-    let third = side.ws.next_waiting(&prefs, Some(&second)).unwrap();
+    side.until("duas bloqueadas", |ws| ws.waiting().len() == 2);
+    let first = side.ws.next_waiting(None).unwrap();
+    let second = side.ws.next_waiting(Some(&first)).unwrap();
+    let third = side.ws.next_waiting(Some(&second)).unwrap();
     assert_ne!(first, second);
     assert_eq!(third, first, "repetir volta à primeira");
     assert_eq!(side.agent(&tabs[1].0), None);
@@ -312,7 +308,7 @@ fn queda_no_meio_nao_deixa_o_agente_preso_em_blocked() {
     // Reconectou: a releitura do host corrige estado e notificações.
     side.resync();
     assert_eq!(side.agent(&key), Some(AgentState::Done));
-    assert!(side.ws.waiting(&SortPrefs::default()).is_empty());
+    assert!(side.ws.waiting().is_empty());
     let calls = side.calls();
     assert!(
         calls.contains(&Call::Close(1)),

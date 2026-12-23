@@ -13,7 +13,6 @@ use exodus_app::connection;
 use exodus_app::workspace::net::{self, close_window, undo_close};
 use exodus_app::workspace::order::plan_tab_drop;
 use exodus_app::workspace::{Effect, Session, Workspace};
-use exodus_core::sort::SortMode;
 use exodus_proto::{Control, ControlEvent, EventScope, SessionId, shell_layout};
 use serde_json::json;
 use support::{RexServer, TIMEOUT, block_on};
@@ -153,7 +152,7 @@ fn criar_fechar_reabrir_e_arrastar_pela_lateral() {
     // Arrastar a segunda aba para o topo: um move_window e a ordem nova
     // volta pelo evento.
     let session = side.session(&id).unwrap().clone();
-    let drop = plan_tab_drop(&session, SortMode::Manual, 1, 0).unwrap();
+    let drop = plan_tab_drop(&session, 1, 0).unwrap();
     for (window, before) in &drop.moves {
         block_on(control.move_window(&id, window, before.as_ref())).unwrap();
     }

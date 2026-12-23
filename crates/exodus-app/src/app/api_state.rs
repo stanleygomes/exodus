@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 use super::Root;
 use crate::ipc::{self, Outcome};
-use crate::workspace::order::{display_name, session_order, tab_order};
+use crate::workspace::order::display_name;
 use crate::workspace::{AgentState, Host, HostStatus, Session, Tab, TabKey, TabKind};
 
 /// O último estado visto, para os eventos saírem só da diferença.
@@ -83,16 +83,14 @@ impl Root {
             .hosts
             .iter()
             .map(|h| {
-                let sessions: Vec<Value> = session_order(h, &self.prefs)
-                    .into_iter()
-                    .map(|si| {
-                        let s = &h.sessions[si];
-                        let tabs: Vec<Value> = tab_order(s, self.prefs.tabs)
-                            .into_iter()
-                            .map(|ti| {
-                                let t = &s.tabs[ti];
-                                tab_json(t, active == Some(&key_of(h, s, t)))
-                            })
+                let sessions: Vec<Value> = h
+                    .sessions
+                    .iter()
+                    .map(|s| {
+                        let tabs: Vec<Value> = s
+                            .tabs
+                            .iter()
+                            .map(|t| tab_json(t, active == Some(&key_of(h, s, t))))
                             .collect();
                         json!({ "id": s.id.as_str(), "label": s.label, "tabs": tabs })
                     })

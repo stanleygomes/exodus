@@ -106,9 +106,7 @@ const INVALID: &str = "[terminal]\nfont_size = 80\ncursor_style = \"Bloc\"\n";
 
 #[test]
 fn gravacoes_do_app_nao_apagam_edicoes_a_mao() {
-    use exodus_app::workspace::order::SortPrefs;
     use exodus_core::hosts::{Host, HostCache};
-    use exodus_core::sort::SortMode;
 
     let dir = temp_dir("invalid");
     let paths = Paths::under(&dir);
@@ -122,15 +120,9 @@ fn gravacoes_do_app_nao_apagam_edicoes_a_mao() {
         assert!(text.starts_with(INVALID), "{what} apagou: {text}");
         text
     };
-    // Painel (lado do cartão), lateral (ordenação) e hosts_changed (lista).
+    // Painel (lado do cartão) e hosts_changed (lista).
     store.edit(|c| c.panel.card = CardSide::Bottom);
     survived("painel");
-    let prefs = SortPrefs {
-        tabs: SortMode::Name,
-        ..SortPrefs::default()
-    };
-    store.edit(|c| prefs.write_to(&mut c.sessions));
-    survived("lateral");
     let cache = HostCache {
         hosts: vec![Host {
             id: "host:1".into(),
@@ -143,7 +135,7 @@ fn gravacoes_do_app_nao_apagam_edicoes_a_mao() {
     };
     store.edit(|c| c.hosts = cache);
     let text = survived("hosts_changed");
-    assert!(text.contains("card = \"bottom\"") && text.contains("sort_tabs = \"name\""));
+    assert!(text.contains("card = \"bottom\""));
     assert!(text.contains("label = \"vps\""), "{text}");
     assert!(text.contains("this_machine_label = \"desktop\""), "{text}");
 

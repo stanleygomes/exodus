@@ -79,18 +79,6 @@ choice_enum! {
 }
 
 choice_enum! {
-    /// Sort order of sessions or tabs in the sidebar.
-    SortMode {
-        /// Manual order (drag to reorder).
-        Manual = "manual",
-        /// Alphabetical, natural numbers.
-        Name = "name",
-        /// Needs attention first.
-        Activity = "activity",
-    }
-}
-
-choice_enum! {
     /// An app that opens as a pane (Git, Files, Notes).
     PanelTab {
         /// Source control.
@@ -176,15 +164,6 @@ pub struct Notifications {
     pub updates: bool,
 }
 
-/// `[sessions]`.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Sessions {
-    /// Sort order of sessions.
-    pub sort_sessions: SortMode,
-    /// Sort order of tabs.
-    pub sort_tabs: SortMode,
-}
-
 /// `[panel]`: the apps that open as panes (Git, Files, Notes).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Panel {
@@ -209,8 +188,6 @@ pub struct Config {
     pub notifications: Notifications,
     /// `[hosts]`: home server, last known list and its hash.
     pub hosts: HostCache,
-    /// Session ordering.
-    pub sessions: Sessions,
     /// Apps as panes and the file/diff card.
     pub panel: Panel,
     /// Raw `[keybindings]` (`key -> action`); `keymap` interprets it.
@@ -265,15 +242,6 @@ impl Default for Notifications {
             sound: true,
             only_unfocused: true,
             updates: true,
-        }
-    }
-}
-
-impl Default for Sessions {
-    fn default() -> Self {
-        Self {
-            sort_sessions: SortMode::Manual,
-            sort_tabs: SortMode::Manual,
         }
     }
 }

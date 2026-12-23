@@ -14,7 +14,7 @@ use gpui::{Context, Task, Window};
 use super::Root;
 use crate::notify::{self, Notifier};
 use crate::workspace::agents::model_key;
-use crate::workspace::order::{display_name, session_order, tab_order};
+use crate::workspace::order::display_name;
 use crate::workspace::{AgentState, TabKey};
 
 /// Passo da animação do `•••` (e do relógio de quem trabalha).
@@ -66,7 +66,7 @@ impl Root {
         self.sync_power(cx);
         self.api_events();
         let out = self.ws.take_agent_output();
-        let waiting = self.ws.waiting(&self.prefs).len();
+        let waiting = self.ws.waiting().len();
         if out.is_empty() && self.agent.notifier.is_none() && waiting == 0 {
             return;
         }
@@ -138,7 +138,7 @@ impl Root {
 
     /// Ctrl+Shift+J: a próxima aba em `blocked` depois da atual.
     pub(super) fn next_waiting(&mut self) {
-        if let Some(key) = self.ws.next_waiting(&self.prefs, self.active.as_ref()) {
+        if let Some(key) = self.ws.next_waiting(self.active.as_ref()) {
             self.want = Some(key);
         }
     }
@@ -151,13 +151,12 @@ impl Root {
         }
         let mut need = None;
         for h in self.ws.hosts.iter().filter(|h| !h.collapsed) {
-            for si in session_order(h, &self.prefs) {
-                let s = &h.sessions[si];
+            for s in &h.sessions {
                 if s.collapsed {
                     continue;
                 }
-                for ti in tab_order(s, self.prefs.tabs) {
-                    match s.tabs[ti].agent {
+                for t in &s.tabs {
+                    match t.agent {
                         Some(AgentState::Working) => {
                             return Some(Duration::from_millis(DOTS_STEP_MS.unsigned_abs()));
                         }

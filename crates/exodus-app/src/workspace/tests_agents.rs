@@ -2,7 +2,6 @@ use exodus_core::agents::{BlockKind, HistoryEvent, ManualClock, NotifyKind, Phas
 use exodus_proto::{Event, SessionId, SessionView, WindowId};
 use serde_json::json;
 
-use super::order::SortPrefs;
 use super::*;
 
 const H: &str = "local";
@@ -151,14 +150,13 @@ fn ctrl_shift_j_percorre_as_bloqueadas_em_volta() {
     for b in ["b2", "b4"] {
         ws.apply_event(H, &status(b, "blocked", Some("question")));
     }
-    let prefs = SortPrefs::default();
-    assert_eq!(ws.waiting(&prefs), vec![key("w2"), key("w4")]);
-    let first = ws.next_waiting(&prefs, None);
+    assert_eq!(ws.waiting(), vec![key("w2"), key("w4")]);
+    let first = ws.next_waiting(None);
     assert_eq!(first, Some(key("w2")));
-    let second = ws.next_waiting(&prefs, first.as_ref());
+    let second = ws.next_waiting(first.as_ref());
     assert_eq!(second, Some(key("w4")));
-    assert_eq!(ws.next_waiting(&prefs, second.as_ref()), Some(key("w2")));
-    assert_eq!(ws.next_waiting(&prefs, Some(&key("w3"))), Some(key("w4")));
+    assert_eq!(ws.next_waiting(second.as_ref()), Some(key("w2")));
+    assert_eq!(ws.next_waiting(Some(&key("w3"))), Some(key("w4")));
 }
 
 #[test]

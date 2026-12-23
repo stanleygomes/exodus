@@ -187,17 +187,11 @@ intensidade da transparência.
 - **Ponto azul no ícone** = aba com atividade/notificação não vista (bell). Some ao
   focar. É a ponte com as notificações nativas. Fica **no canto de cima à
   direita** do ícone, com anel na cor da lateral (separa do ícone e da pilha).
-- **Ordenação** (decidido 2026-12-13), escolhida separado para **sessões** e
-  para **abas**, no botão de filtro do rodapé da lateral (`≡`):
-  - **Manual** (padrão): arrastar para reordenar. Abas: a ordem vai pro
-    servidor (`session.move_window`) e aparece igual no Mac/iPhone. Sessões: o Rex 1.0.1
-    tem `session.move`, então a ordem manual também fica no servidor e sincroniza.
-  - **Nome**: alfabética, sem diferenciar maiúsculas; números em ordem natural
-    (`api-2` antes de `api-10`).
-  - **Atividade**: primeiro o que precisa de você (bloqueado, erro, terminou e
-    não visto), depois trabalhando, depois o resto; empate segue a ordem manual.
-    Para a lista não "pular" o tempo todo, a posição só muda quando o estado
-    muda, com animação curta.
+- **Ordenação**: sempre a manual (dono, 2026-12-23: saiu o menu `≡` com
+  Nome e Atividade). Arrastar reordena. Abas: a ordem vai pro servidor
+  (`session.move_window`) e aparece igual no Mac/iPhone. Sessões: o Rex
+  1.0.1 tem `session.move`, então a ordem também fica no servidor e
+  sincroniza.
   - Nome e Atividade são só **vista**: não alteram a ordem manual guardada.
     Arrastar enquanto um deles está ativo troca para Manual a partir da ordem
     que está na tela.
@@ -212,7 +206,7 @@ intensidade da transparência.
   tentativa.
 - Dicas (hover) com ~500 ms de atraso, **logo abaixo do ponteiro** (não em
   cima do texto da linha); somem ao sair da linha. Sem conteúdo, sem dica.
-- Rodapé discreto: configurações, painel e ordenação.
+- Rodapé discreto: configurações, painel, agentes e café.
 
 ## Linha da aba: ícone + rótulo (ref: `ios/IMG_8022`, `mac/IMG_8018`)
 
@@ -303,9 +297,9 @@ texto, então é um botão: cursor de mãozinha, não o I (dono, 2026-12-14).
 Depois dele, o "N precisam de você".
 
 **Rodapé** (dono, 2026-12-14): tudo à esquerda, botões de 32 px com ícone
-de 18 px, cada um com tooltip: configurações, apps (grade), `≡`
-(ordenação de sessões e abas), o pulso (agentes) e o café (manter o
-computador ligado). O ↺ de reabrir aba fechada saiu (dono, 2026-12-18: ícone de refresh
+de 18 px, cada um com tooltip: configurações, apps (grade), o pulso
+(agentes) e o café (manter o computador ligado). O `≡` de ordenação saiu
+(dono, 2026-12-23): a ordem é sempre a manual. O ↺ de reabrir aba fechada saiu (dono, 2026-12-18: ícone de refresh
 não diz "reabrir"); reabrir é `Ctrl+Shift+T` e o aviso de desfazer.
 
 **Modo agentes** (dono, 2026-12-18, como a lista do app do Rex no

@@ -39,7 +39,6 @@ fn defaults_match_the_plan() {
     assert_eq!(c.appearance.glass_intensity, 12);
     assert_eq!(c.power.inhibit_suspend, InhibitSuspend::Never);
     assert!(!c.power.inhibit_lid);
-    assert_eq!(c.sessions.sort_sessions, SortMode::Manual);
 }
 
 #[test]
@@ -298,9 +297,9 @@ fn save_section_keeps_hand_edits_made_after_load() {
     std::fs::create_dir_all(p.config_dir()).unwrap();
     let hand = "[terminal]\nfont_size = 17.0 # bigger\n\n[keybindings]\n\"ctrl+shift+t\" = \"tab.close\"\n";
     std::fs::write(p.config_file(), hand).unwrap();
-    // ...and only the session sort changed in the app.
-    config.sessions.sort_sessions = SortMode::Name;
-    let text = config.save_sections(&p, &[Section::Sessions]).unwrap();
+    // ...and only the card side changed in the app.
+    config.panel.card = super::CardSide::Bottom;
+    let text = config.save_sections(&p, &[Section::Panel]).unwrap();
     let loaded = Config::load(&p).unwrap().config;
     assert!((loaded.terminal.font_size - 17.0).abs() < 1e-9, "{text}");
     assert!(text.contains("# bigger"), "{text}");
@@ -308,23 +307,23 @@ fn save_section_keeps_hand_edits_made_after_load() {
         loaded.keybindings.get("ctrl+shift+t").map(String::as_str),
         Some("tab.close")
     );
-    assert_eq!(loaded.sessions.sort_sessions, SortMode::Name);
+    assert_eq!(loaded.panel.card, super::CardSide::Bottom);
 }
 
 #[test]
-fn old_sessions_order_is_ignored_with_a_warning() {
-    // The manual session order moved to the server (`session.move`).
+fn old_sessions_section_is_ignored_with_a_warning() {
+    // The sidebar is always in the server's (manual) order: the old
+    // `[sessions]` sort modes and order are gone.
     let text = "[sessions]\nsort_tabs = \"name\"\norder = [\"b\", \"a\"]\n";
     let loaded = Config::parse(text).unwrap();
-    assert_eq!(loaded.config.sessions.sort_tabs, SortMode::Name);
     assert_eq!(loaded.warnings.len(), 1);
-    assert_eq!(loaded.warnings[0].path, "sessions.order");
-    // Saving keeps the line as the user left it.
+    assert_eq!(loaded.warnings[0].path, "sessions");
+    // Saving another section keeps the lines as the user left them.
     let saved = loaded
         .config
-        .render_sections(text, &[Section::Sessions])
+        .render_sections(text, &[Section::Panel])
         .unwrap();
-    assert!(saved.contains("order = [\"b\", \"a\"]"), "{saved}");
+    assert!(saved.contains("sort_tabs = \"name\""), "{saved}");
 }
 
 #[test]

@@ -52,7 +52,7 @@ impl Root {
 
     /// "N precisam de você" (clique: a primeira); `None` sem ninguém.
     pub(super) fn waiting_banner(&self, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
-        let waiting = self.ws.waiting(&self.prefs);
+        let waiting = self.ws.waiting();
         let first = waiting.first()?.clone();
         let hint = self
             .keymap

@@ -14,7 +14,6 @@ use exodus_proto::event::block::ProgramStatusRecord;
 use exodus_proto::{SessionId, WindowId};
 
 use super::apply::find_tab_mut;
-use super::order::{SortPrefs, session_order, tab_order};
 use super::{AgentState, Tab, TabKey};
 
 /// Relógio do rastreador: o do sistema, ou um manual nos testes.
@@ -344,22 +343,19 @@ impl super::Workspace {
 
     /// Abas em `blocked`, na ordem da tela: o "N precisam de você".
     #[must_use]
-    pub fn waiting(&self, prefs: &SortPrefs) -> Vec<TabKey> {
+    pub fn waiting(&self) -> Vec<TabKey> {
         let blocked = |k: &TabKey| {
             self.tab(k)
                 .is_some_and(|t| t.agent == Some(AgentState::Blocked))
         };
-        screen_order(self, prefs)
-            .into_iter()
-            .filter(blocked)
-            .collect()
+        screen_order(self).into_iter().filter(blocked).collect()
     }
 
     /// A próxima aba em `blocked` depois de `current` (em volta, em
     /// qualquer sessão/host): Ctrl+Shift+J.
     #[must_use]
-    pub fn next_waiting(&self, prefs: &SortPrefs, current: Option<&TabKey>) -> Option<TabKey> {
-        let all = screen_order(self, prefs);
+    pub fn next_waiting(&self, current: Option<&TabKey>) -> Option<TabKey> {
+        let all = screen_order(self);
         let start = current
             .and_then(|c| all.iter().position(|k| k == c))
             .map_or(0, |p| p + 1);
@@ -375,16 +371,15 @@ impl super::Workspace {
     }
 }
 
-/// Todas as abas na ordem da lateral (hosts, sessões e abas ordenadas).
-fn screen_order(ws: &super::Workspace, prefs: &SortPrefs) -> Vec<TabKey> {
+/// Todas as abas na ordem da lateral (hosts, sessões e abas).
+fn screen_order(ws: &super::Workspace) -> Vec<TabKey> {
     let mut out = Vec::new();
     for h in &ws.hosts {
-        for si in session_order(h, prefs) {
-            let s = &h.sessions[si];
-            out.extend(tab_order(s, prefs.tabs).into_iter().map(|ti| TabKey {
+        for s in &h.sessions {
+            out.extend(s.tabs.iter().map(|t| TabKey {
                 host: h.id.clone(),
                 session: s.id.clone(),
-                window: s.tabs[ti].window.clone(),
+                window: t.window.clone(),
             }));
         }
     }

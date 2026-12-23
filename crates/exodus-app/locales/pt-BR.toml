@@ -777,7 +777,6 @@ awake_on = "Mantendo o computador ligado enquanto o Exodus estiver aberto"
 close_session = "Fechar sessão"
 rename_session = "Renomear sessão"
 search = "Buscar"
-sort_tip = "Ordenar"
 
 [sidebar.agents]
 done = "Concluído"
@@ -787,12 +786,6 @@ on = "Voltar às sessões"
 waiting = "Precisa de você"
 working = "Trabalhando"
 
-[sidebar.sort]
-activity = "Atividade"
-manual = "Manual"
-name = "Nome"
-sessions = "Sessões"
-tabs = "Abas"
 
 [status]
 connected = "conectado"
