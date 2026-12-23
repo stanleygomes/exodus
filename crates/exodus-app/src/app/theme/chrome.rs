@@ -71,6 +71,9 @@ pub(super) fn swap(rgba_hex: u32) -> Option<u32> {
 /// [`swap`] com as cores dadas (`NONE` = sem troca), sem estado global.
 fn swap_in(slots: &[u32; 6], rgba_hex: u32) -> Option<u32> {
     let (rgb, alpha) = (rgba_hex >> 8, rgba_hex & 0xFF);
+    if let Some(v) = derived(slots, rgb) {
+        return Some((v << 8) | alpha);
+    }
     let index = match rgba_hex {
         super::ROW_SELECTED => 2,
         super::TEXT_DIM => 4,
@@ -87,6 +90,27 @@ fn swap_in(slots: &[u32; 6], rgba_hex: u32) -> Option<u32> {
         // Seleção e texto secundário são véus no padrão; no tema, opacos.
         let alpha = if matches!(index, 2 | 4) { 0xFF } else { alpha };
         (v << 8) | alpha
+    })
+}
+
+/// Tokens que saem de outro do tema: o hover do destaque (15% mais
+/// escuro) e o campo opaco (um tom fora do cartão: mais claro num cartão
+/// escuro, mais escuro num claro).
+fn derived(slots: &[u32; 6], rgb: u32) -> Option<u32> {
+    let (base, card) = match rgb {
+        _ if rgb == super::ACCENT_HOVER >> 8 => (slots[5], false),
+        _ if rgb == super::FIELD_BG >> 8 => (slots[1], true),
+        _ => return None,
+    };
+    if base == NONE {
+        return None;
+    }
+    Some(match card {
+        false => super::over(0x00_0000, 0.15, base),
+        true if crate::workspace::icons::luminance(base) < 0.5 => {
+            super::over(0xff_ffff, 0.05, base)
+        }
+        true => super::over(0x00_0000, 0.04, base),
     })
 }
 
@@ -120,6 +144,33 @@ mod tests {
         assert_eq!(swap_in(&slots, (CARD_BG << 8) | 0xFF), None);
         assert_eq!(swap_in(&slots, ACCENT), None);
         assert_eq!(swap_in(&slots, 0xffff_ff14), None, "véu fica");
+    }
+
+    #[test]
+    fn hover_e_campo_saem_do_destaque_e_do_cartao() {
+        use super::super::{ACCENT_HOVER, FIELD_BG};
+        let mut slots = [NONE; 6];
+        assert_eq!(swap_in(&slots, ACCENT_HOVER), None, "sem tema, o padrão");
+        assert_eq!(swap_in(&slots, FIELD_BG), None);
+        slots[5] = 0xfc_4a88;
+        slots[1] = 0x27_2822;
+        let hover = swap_in(&slots, ACCENT_HOVER).unwrap() >> 8;
+        assert!(luminance(hover) < luminance(0xfc_4a88), "hover mais escuro");
+        let field = swap_in(&slots, FIELD_BG).unwrap() >> 8;
+        assert!(
+            luminance(field) > luminance(0x27_2822),
+            "campo fora do cartão"
+        );
+        slots[1] = 0xef_f1f5;
+        let field = swap_in(&slots, FIELD_BG).unwrap() >> 8;
+        assert!(
+            luminance(field) < luminance(0xef_f1f5),
+            "no claro, mais escuro"
+        );
+    }
+
+    fn luminance(rgb: u32) -> f32 {
+        crate::workspace::icons::luminance(rgb)
     }
 
     #[test]

@@ -206,13 +206,13 @@ pub fn small_button(id: impl Into<ElementId>, label: &'static str, click: OnClic
         .into_any_element()
 }
 
-/// Botão principal (azul): a ação que conclui a tela, como "Aplicar".
+/// Botão principal (no destaque do tema): a ação que conclui a tela, como "Aplicar".
 pub fn primary_button(id: impl Into<ElementId>, label: &'static str, click: OnClick) -> AnyElement {
     button_base(id, label)
         .font_weight(gpui::FontWeight::MEDIUM)
         .text_color(gpui::white())
         .bg(theme::color(theme::ACCENT))
-        .hover(|s| s.bg(theme::color(0x2563_ebff)))
+        .hover(|s| s.bg(theme::color(theme::ACCENT_HOVER)))
         .on_press(click)
         .into_any_element()
 }

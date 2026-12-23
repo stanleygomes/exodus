@@ -17,7 +17,7 @@ use crate::settings::themes::{TermTheme, to_u32};
 use crate::settings::widgets::{card, radio, row, toggle};
 
 /// Fundo da lateral claro padrão (o token "fundo janela" no claro).
-const LIGHT_SIDEBAR: u32 = 0xec_ecee;
+const LIGHT_SIDEBAR: u32 = 0xec_ecee; // no-theme: prévia do modo claro
 
 impl SettingsWindow {
     /// O cartão: miniaturas + Automático. `showing_dark` = o lado em uso.

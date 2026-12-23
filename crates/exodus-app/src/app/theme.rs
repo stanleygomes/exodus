@@ -27,6 +27,12 @@ pub const TEXT: u32 = 0xe6e6_e8ff;
 pub const TEXT_DIM: u32 = 0xffff_ff99;
 /// Destaque.
 pub const ACCENT: u32 = 0x3b82_f6ff;
+/// Destaque com o mouse em cima (botão principal): um tom mais escuro;
+/// num tema, sai do destaque dele (`chrome`).
+pub const ACCENT_HOVER: u32 = 0x2563_ebff;
+/// Fundo opaco dos campos (busca e renomear das notas): um tom fora do
+/// cartão; num tema, sai do cartão dele (`chrome`).
+pub const FIELD_BG: u32 = 0x1c1d_22ff;
 /// Seleção na lateral (branco 8%).
 pub const SELECTED: u32 = 0xffff_ff14;
 /// Item selecionado na lateral e no menu das configurações (dono,

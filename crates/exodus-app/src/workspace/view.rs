@@ -38,7 +38,7 @@ fn new_tab(window: &WindowView, block: Option<BlockId>, icons: &mut IconState, h
 fn placeholder_detection() -> exodus_core::detect::Detection {
     exodus_core::detect::Detection {
         icon: "terminal",
-        color: exodus_core::detect::color_of("terminal").unwrap_or(0x2B2B2B),
+        color: exodus_core::detect::color_of("terminal").unwrap_or(0x2B2B2B), // no-theme: cor do ícone
         title: "terminal".into(),
         path: String::new(),
         source: exodus_core::detect::Source::Terminal,

@@ -6,6 +6,7 @@
 mod support;
 
 mod agents;
+mod colors;
 mod connection;
 mod edges;
 mod find;

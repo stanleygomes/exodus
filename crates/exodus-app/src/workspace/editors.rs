@@ -60,7 +60,7 @@ pub fn editor_tab(window: WindowId, path: &str, home: Option<&str>) -> Tab {
         agent_info: AgentInfo::default(),
         detection: Detection {
             icon,
-            color: color_of(icon).unwrap_or(0x6B7280),
+            color: color_of(icon).unwrap_or(0x6B7280), // no-theme: cor do ícone
             title: name,
             path: exodus_core::detect::short_path(&dir, home),
             source: Source::Terminal,

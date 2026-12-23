@@ -163,7 +163,7 @@ pub fn primary(
     if on {
         b.bg(c(ACCENT))
             .text_color(gpui::white())
-            .hover(|s| s.bg(c(0x2563_ebff)))
+            .hover(|s| s.bg(c(crate::app::theme::ACCENT_HOVER)))
     } else {
         b.bg(c(HOVER)).text_color(c(TEXT_DIM))
     }

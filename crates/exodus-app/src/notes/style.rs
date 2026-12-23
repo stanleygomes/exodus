@@ -9,8 +9,8 @@ use crate::app::theme::color as ui_color;
 use crate::app::theme::{ACCENT, CARD_BG, HOVER, TEXT, TEXT_DIM, UI_FONT};
 use crate::text_edit::EditorStyle;
 
-/// Fundo opaco dos campos (um tom acima do cartão).
-pub const FIELD_BG: u32 = 0x1c1d_22ff;
+/// Fundo opaco dos campos (um tom fora do cartão, segue o tema).
+use crate::app::theme::FIELD_BG;
 /// Seleção no editor (azul do destaque a 33%).
 const SELECTION: u32 = 0x3b82_f655;
 
