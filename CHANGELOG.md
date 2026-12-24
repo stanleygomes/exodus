@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.5.0 — 2026-12-24
+
+### Novidades
+- feat(cli): adiciona exodus version e exodus update ([57dd74d](https://github.com/stanleygomes/exodus/commit/57dd74d618395fef70ac93881f4d289ff7579198))
+
+### Correções
+- fix(update): instala numa aba da sessão em foco, não numa sessão nova ([90d8585](https://github.com/stanleygomes/exodus/commit/90d85852d8250a07e64598ef02b2dee3d38b2c57))
+- fix(update): não avisa de PATH quando o app atualiza ([59943f9](https://github.com/stanleygomes/exodus/commit/59943f9490e4680c6bfd75ec1b56af374d5ec583))
+- fix(get.sh): explica quando a release ainda não tem os pacotes ([f336f99](https://github.com/stanleygomes/exodus/commit/f336f99c926aff078352bc734455c31a08faebe5))
+
 ## v1.4.1 — 2026-12-23
 
 ### Correções
