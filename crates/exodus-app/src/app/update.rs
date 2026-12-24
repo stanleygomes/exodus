@@ -3,8 +3,9 @@
 //! que a que roda = uma notificação do sistema (uma vez por versão) e um
 //! cartão discreto no pé da lateral com Atualizar, Novidades e `×`.
 //!
-//! Atualizar roda o instalador de uma linha numa sessão nova do host
-//! local, como programa da aba (sem digitar no shell do usuário; dá para
+//! Atualizar roda o instalador de uma linha numa aba nova da sessão em
+//! foco (ou da primeira do host local, se o foco for remoto), como
+//! programa da aba (sem digitar no shell do usuário; dá para
 //! ver o progresso); instalado por `.deb`/AppImage, abre a
 //! página da release. Build de desenvolvimento não pergunta, a não ser
 //! com `EXODUS_UPDATE_URL` (testes: um JSON local, `file://`).
@@ -16,7 +17,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use exodus_core::update::{self, Install, Release, Seen};
-use exodus_proto::shell_layout;
+use exodus_proto::{SessionId, shell_layout};
 use gpui::{
     AppContext, Context, Div, FontWeight, InteractiveElement, ParentElement, Stateful,
     StatefulInteractiveElement, Styled, Task, div, px,
@@ -123,7 +124,7 @@ impl Root {
         self.run_update(cx);
     }
 
-    /// Atualizar: instalador numa sessão nova, ou a página da release.
+    /// Atualizar: instalador numa aba nova, ou a página da release.
     fn run_update(&mut self, cx: &mut Context<Self>) {
         let Some(release) = self.update.release.clone() else {
             return;
@@ -134,10 +135,28 @@ impl Root {
                     "command": ["bash", "-c", install_script(&release.version), "exodus", t!("update.restart")],
                     "exit": { "on_completion": false },
                 })));
-                self.create_session_with(LOCAL_HOST, t!("update.session"), layout, cx);
+                match self.local_session() {
+                    Some(at) => self.new_tab_with(at, Some(t!("update.session")), layout, cx),
+                    None => self.create_session_with(LOCAL_HOST, t!("update.session"), layout, cx),
+                }
             }
             Install::Other => cx.open_url(&release.notes_url),
         }
+    }
+
+    /// Onde abre a aba do instalador: a sessão em foco, se for do host
+    /// local; senão a primeira sessão local. Sessão nova só sem nenhuma
+    /// (dono, 2026-12-23: cada Atualizar criava uma sessão).
+    fn local_session(&self) -> Option<(String, SessionId)> {
+        if let Some(k) = self
+            .active
+            .as_ref()
+            .filter(|k| k.host == LOCAL_HOST && !k.is_local())
+        {
+            return Some((k.host.clone(), k.session.clone()));
+        }
+        let host = self.ws.host(LOCAL_HOST)?;
+        Some((host.id.clone(), host.sessions.first()?.id.clone()))
     }
 
     /// O cartão do pé da lateral: versão nova não dispensada ou, sem

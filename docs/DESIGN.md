@@ -324,8 +324,9 @@ desenvolvimento não pergunta). Mais nova que a que roda:
   estão ligadas). O que já foi avisado/dispensado mora em
   `~/.local/state/exodus/update.json`.
 - **Atualizar** (instalado pelo instalador de uma linha, em `~/.local`):
-  sessão nova "Atualização do Exodus" no host local rodando o one-liner
-  como programa da aba; a aba fica aberta no fim com "Reinicie o Exodus".
+  aba nova "Atualização do Exodus" na sessão em foco (se o foco é de um
+  host remoto, na primeira sessão local; sessão nova só sem nenhuma;
+  dono, 2026-12-23) rodando o one-liner como programa da aba; a aba fica aberta no fim com "Reinicie o Exodus".
   Não reinicia sozinho. Instalado por `.deb`/AppImage: abre a release.
 - **Depois de atualizar** (dono, 2026-12-17): na primeira abertura da
   versão nova, o mesmo cartão mostra "Atualizado", "Exodus X.Y.Z" e o link

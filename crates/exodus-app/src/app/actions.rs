@@ -105,12 +105,23 @@ impl Root {
         let Some((host, session)) = at.or_else(|| self.current_session()) else {
             return self.new_session(cx);
         };
+        // Na pasta do terminal focado (dono, 2026-12-16).
+        let options = self.focused_dir(&host).map(|d| json!({ "cwd": d }));
+        self.new_tab_with((host, session), None, shell_layout(options), cx);
+    }
+
+    /// Nova aba de `layout` (ex.: um comando) na sessão dada, com nome.
+    pub(super) fn new_tab_with(
+        &mut self,
+        (host, session): (String, SessionId),
+        label: Option<&str>,
+        layout: serde_json::Value,
+        cx: &mut Context<Self>,
+    ) {
         let Some(control) = self.control(&host) else {
             return;
         };
-        // Na pasta do terminal focado (dono, 2026-12-16).
-        let options = self.focused_dir(&host).map(|d| json!({ "cwd": d }));
-        let fut = control.new_window(&session, None, shell_layout(options));
+        let fut = control.new_window(&session, label, layout);
         cx.spawn(async move |this, cx| match fut.await {
             Ok(w) => {
                 let key = TabKey {
