@@ -53,7 +53,7 @@ export const Title = ({ children, className = "text-ink" }: { children: ReactNod
 /** Print real do app; o par claro/escuro segue o tema da página. No celular vira recorte (`focus`) para dar leitura. */
 export function Shot({ name, alt, eager = false, focus = "object-left" }: { name: string; alt: string; eager?: boolean; focus?: string }) {
   const [light, dark] = name === "scene" ? ["scene-exodus-light", "scene-exodus-dark"] : [`${name}-light`, `${name}-dark`];
-  const common = `aspect-[4/5] w-full rounded-lg border border-line object-cover shadow-window sm:aspect-auto sm:h-auto ${focus}`;
+  const common = `aspect-[4/5] w-full rounded-lg border border-line object-cover shadow-window sm:aspect-[8/5] ${focus}`;
   const props = { alt, width: 2000, height: 1250, loading: eager ? undefined : ("lazy" as const) };
   return (
     <>

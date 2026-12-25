@@ -17,4 +17,6 @@ npm run build    # confere os tipos e gera dist/
 - As paletas em `src/index.css` copiam as de
   `crates/exodus-app/src/settings/themes/`.
 
-Na Vercel: Root Directory `site`, preset Vite. Ainda não está publicado.
+No ar em https://exodus-client.vercel.app (projeto `exodus-client`). Não há Git
+conectado: push não publica, cada versão sobe à mão, com o `dist/` pronto. Para
+ligar o Git: Root Directory `site`; o `vercel.json` já traz o preset Vite.
