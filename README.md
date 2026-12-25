@@ -8,7 +8,9 @@ live sessions you see on the Mac and iPhone.
 
 ![Exodus: sidebar with sessions, a terminal and the Git panel](docs/screenshots/main.png)
 
-> Independent project, not affiliated with Superlogical. Requires a Rex server.
+> [!NOTE]
+> This is an unofficial project, not affiliated with or endorsed by
+> Superlogical. Requires a Rex server.
 
 **Why "Exodus"?** Rex keeps your terminals alive, but its apps live on the Mac
 and iPhone. Exodus is the way out: the same live sessions, leaving for Linux,
