@@ -10,10 +10,10 @@ function Tablet({ from, current, pick }: { from: number; current: number; pick: 
       start={from + 1}
       className="rounded-t-[9rem] rounded-b-md border border-line bg-card px-4 pt-20 pb-6 sm:rounded-t-[14rem] sm:px-8 sm:pt-28"
     >
-      {COMMANDS.slice(from, from + 5).map(({ does }, k) => {
+      {COMMANDS.slice(from, from + 5).map(({ name, does }, k) => {
         const i = from + k;
         return (
-          <li key={does} className="border-t border-line first:border-t-0">
+          <li key={name} className="border-t border-line first:border-t-0">
             <button
               type="button"
               aria-pressed={i === current}
@@ -21,7 +21,10 @@ function Tablet({ from, current, pick }: { from: number; current: number; pick: 
               className="group flex min-h-16 w-full items-center gap-4 text-left text-body transition-colors hover:text-ink aria-pressed:text-accent"
             >
               <span className="w-12 shrink-0 text-right font-display text-2xl">{ROMAN[i]}</span>
-              <span className="font-mono text-[15px] transition-transform duration-200 ease-rise group-hover:translate-x-1">{does}</span>
+              <span className="py-3 transition-transform duration-200 ease-rise group-hover:translate-x-1">
+                <span className="block font-mono font-medium text-ink group-aria-pressed:text-accent">{name}</span>
+                <span className="text-[15px] text-body">{does}</span>
+              </span>
             </button>
           </li>
         );
@@ -34,18 +37,20 @@ export function Commands() {
   const [current, setCurrent] = useState(4);
   const { cmd, out } = COMMANDS[current];
   return (
-    <section id="commands" className="border-t border-line py-24 lg:py-32">
+    <section id="cli" className="border-t border-line py-24 lg:py-32">
       <div className="mx-auto max-w-6xl px-5">
         <Reveal className="max-w-3xl">
           <Prompt cmd="exodus help" />
-          <Title>The ten commands</Title>
+          <Title>
+            The ten commands <span className="text-accent">of the CLI</span>
+          </Title>
           <p className="mt-6 max-w-xl text-lg leading-relaxed">
-            Scripts and agents can drive the window from any terminal. Every command takes <code className="font-mono text-base">--json</code> and fails
-            with a proper exit code. Pick one.
+            Exodus is a command-line tool too. Type <code className="font-mono text-base text-ink">exodus</code> in any terminal, or call it from a
+            script or an agent, and it controls the window you have open. Pick a command to see what it does.
           </p>
         </Reveal>
         <div className="sticky top-3 z-10 mt-12">
-          <Pane title="bash" className="shadow-pop">
+          <Pane title="your terminal" right={<span className="pr-3 text-xs">add --json for scripts</span>} className="shadow-pop">
             <div aria-live="polite" className="h-52 overflow-auto p-4 leading-6">
               <p className="break-words text-ink">
                 <span className="text-accent">❯</span> {cmd}

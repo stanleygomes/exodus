@@ -90,7 +90,7 @@ export function StatusBar() {
           </a>
         ))}
       </div>
-      <span className="hidden items-center px-4 opacity-75 lg:flex">press 0-6 to jump</span>
+      <span className="hidden items-center px-4 opacity-75 lg:flex">press 0-{WINDOWS.length - 1} to jump</span>
       <span ref={percent} aria-hidden="true" className="flex w-16 shrink-0 items-center justify-end pr-4 tabular-nums" />
     </nav>
   );

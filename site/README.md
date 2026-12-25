@@ -12,8 +12,8 @@ npm run build    # confere os tipos e gera dist/
 
 - `src/data.ts`: textos dos comandos, temas e links.
 - `public/shots/`: prints reais do app (v1.5.0) num Rex isolado, com dados de
-  demonstração. `scene-*` e `settings-*` têm um por tema; os outros, um claro
-  e um escuro.
+  demonstração. `settings-*` tem um por tema; os outros, um claro e um
+  escuro.
 - As paletas em `src/index.css` copiam as de
   `crates/exodus-app/src/settings/themes/`.
 

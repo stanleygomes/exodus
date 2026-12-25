@@ -50,16 +50,30 @@ export const Title = ({ children, className = "text-ink" }: { children: ReactNod
   <h2 className={`font-display text-4xl leading-[1.05] font-medium tracking-tight text-balance sm:text-6xl ${className}`}>{children}</h2>
 );
 
-/** Print real do app; o par claro/escuro segue o tema da página. No celular vira recorte (`focus`) para dar leitura. */
-export function Shot({ name, alt, eager = false, focus = "object-left" }: { name: string; alt: string; eager?: boolean; focus?: string }) {
+type ShotProps = { name: string; alt: string; focus?: string | null };
+
+/** Print real do app; o par claro/escuro segue o tema da página. No celular
+ *  vira recorte em `focus` para dar leitura (`null`: aparece inteiro). */
+export function Shot({ name, alt, eager = false, focus = "object-left" }: ShotProps & { eager?: boolean }) {
   const [light, dark] = name === "scene" ? ["scene-exodus-light", "scene-exodus-dark"] : [`${name}-light`, `${name}-dark`];
-  const common = `aspect-[4/5] w-full rounded-lg border border-line object-cover shadow-window sm:aspect-[8/5] ${focus}`;
+  const common = `w-full rounded-lg border border-line object-cover shadow-window ${focus ? `aspect-[4/5] sm:aspect-[8/5] ${focus}` : "aspect-[8/5]"}`;
   const props = { alt, width: 2000, height: 1250, loading: eager ? undefined : ("lazy" as const) };
   return (
     <>
       <img {...props} src={`/shots/${light}.webp`} className={`${common} dark:hidden`} />
       <img {...props} src={`/shots/${dark}.webp`} className={`${common} hidden dark:block`} />
     </>
+  );
+}
+
+/** Print que se revela da esquerda para a direita ao entrar na tela. */
+export function Wipe(props: ShotProps) {
+  const ref = useRef<HTMLDivElement>(null);
+  const seen = useInView(ref);
+  return (
+    <div ref={ref} className={seen ? "animate-wipe" : "opacity-0"}>
+      <Shot {...props} />
+    </div>
   );
 }
 

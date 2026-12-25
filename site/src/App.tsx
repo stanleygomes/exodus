@@ -5,6 +5,7 @@ import { Commands } from "./components/Commands";
 import { Git } from "./components/Git";
 import { Hero } from "./components/Hero";
 import { Install } from "./components/Install";
+import { Search } from "./components/Search";
 import { Themes } from "./components/Themes";
 
 export const App = () => (
@@ -16,6 +17,7 @@ export const App = () => (
       <Agents />
       <Themes />
       <Git />
+      <Search />
       <Commands />
       <Install />
     </main>

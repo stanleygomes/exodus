@@ -2,7 +2,7 @@ import { useState } from "react";
 import { slug, THEMES } from "../data";
 import { Prompt, Title } from "./ui";
 
-/** A seção inteira veste o tema escolhido, com os prints daquele tema. */
+/** A seção inteira veste o tema escolhido, com a tela de temas do app nele. */
 export function Themes() {
   const [[theme, before], setTheme] = useState<[string, string]>(["Monokai", "Monokai"]);
   const id = slug(theme);
@@ -11,52 +11,45 @@ export function Themes() {
   return (
     <section id="themes" data-paint={slug(before)} className="relative overflow-hidden bg-paint">
       <div key={id} data-paint={id} className={`bg-paint text-paint-dim ${theme === before ? "" : "animate-flood"}`}>
-        <div className="mx-auto max-w-6xl px-5 py-24 lg:py-32">
-          <Prompt key={id} cmd={`exodus theme set "${theme}" --show`} className="text-paint-accent" />
-          <div className="grid gap-8 lg:grid-cols-[1fr_1fr] lg:items-end">
+        <div className="mx-auto grid max-w-6xl gap-12 px-5 py-24 lg:grid-cols-[5fr_7fr] lg:items-center lg:gap-16 lg:py-32">
+          <div>
+            <Prompt cmd="exodus theme list" className="text-paint-accent" />
             <Title className="text-paint-fg">A coat of many colors</Title>
-            <p className="max-w-md text-lg leading-relaxed">
-              Nine themes come built in. The sidebar, the panels and the terminal all change together. Pick one and this page wears it.
+            <p className="mt-6 max-w-md text-lg leading-relaxed">Pick a theme and the whole window changes. So does this page.</p>
+            <div className="mt-8 grid max-w-md grid-cols-2 gap-x-6 font-mono text-sm">
+              {Object.entries(THEMES).map(([mode, names]) => (
+                <div key={mode} role="group" aria-label={`${mode} themes`}>
+                  <p className="mb-1 opacity-80">{mode}</p>
+                  {names.map((name) => (
+                    <button
+                      key={name}
+                      type="button"
+                      aria-pressed={name === theme}
+                      autoFocus={name === theme && theme !== before}
+                      onClick={() => pick(name)}
+                      className="group flex min-h-11 w-full items-center text-left whitespace-nowrap transition-colors hover:text-paint-fg focus-visible:outline-paint-accent aria-pressed:font-medium aria-pressed:text-paint-fg lg:min-h-9"
+                    >
+                      <span aria-hidden="true" className="w-[2ch] text-paint-accent opacity-0 group-aria-pressed:opacity-100">
+                        *
+                      </span>
+                      {name}
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </div>
+            <p className="mt-6 max-w-md text-[15px] leading-relaxed">
+              Ghostty themes work too. Drop yours in <code className="font-mono text-sm text-paint-fg">~/.config/exodus/themes</code>
             </p>
           </div>
-          <div role="group" aria-label="Theme" className="mt-10 flex flex-wrap gap-2">
-            {THEMES.map((name) => (
-              <button
-                key={name}
-                type="button"
-                data-paint={slug(name)}
-                aria-pressed={name === theme}
-                autoFocus={name === theme && theme !== before}
-                onClick={() => pick(name)}
-                className="flex min-h-11 items-center gap-2.5 rounded-md border border-paint-dim/50 bg-paint px-4 font-mono text-sm text-paint-fg transition-colors hover:border-paint-accent focus-visible:outline-paint-accent aria-pressed:border-paint-accent aria-pressed:ring-2 aria-pressed:ring-paint-accent"
-              >
-                <span className="size-2.5 rounded-full bg-paint-accent" />
-                {name}
-              </button>
-            ))}
-          </div>
-          <p className="mt-6 leading-relaxed">
-            <strong className="font-semibold text-paint-fg">Compatible with Ghostty themes.</strong> Bring your own: drop the file in{" "}
-            <code className="font-mono text-sm break-words text-paint-fg">~/.config/exodus/themes</code> and it shows up, no restart.
-          </p>
-          <div className="relative mt-12 pb-10 sm:pb-24 lg:pb-32">
-            <img
-              src={`/shots/scene-${id}.webp`}
-              width={2000}
-              height={1250}
-              loading="lazy"
-              alt={`Exodus using the ${theme} theme`}
-              className="w-full rounded-lg border border-paint-dim/30 shadow-window lg:w-[88%]"
-            />
-            <img
-              src={`/shots/settings-${id}.webp`}
-              width={1432}
-              height={1118}
-              loading="lazy"
-              alt={`The appearance settings with ${theme} selected`}
-              className="mt-4 w-full rounded-lg border border-paint-dim/40 shadow-window sm:absolute sm:right-0 sm:bottom-0 sm:mt-0 sm:w-[56%]"
-            />
-          </div>
+          <img
+            src={`/shots/settings-${id}.webp`}
+            width={1432}
+            height={1118}
+            loading="lazy"
+            alt={`The appearance settings of Exodus with ${theme} selected`}
+            className="aspect-[1432/1118] w-full rounded-lg border border-paint-dim/40 shadow-window"
+          />
         </div>
       </div>
     </section>
