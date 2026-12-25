@@ -16,8 +16,7 @@ export function Themes() {
           <div className="grid gap-8 lg:grid-cols-[1fr_1fr] lg:items-end">
             <Title className="text-paint-fg">A coat of many colors</Title>
             <p className="max-w-md text-lg leading-relaxed">
-              Nine themes come built in, and any Ghostty theme file works. The sidebar, the panels and the terminal all change together. Pick one and
-              this page wears it.
+              Nine themes come built in. The sidebar, the panels and the terminal all change together. Pick one and this page wears it.
             </p>
           </div>
           <div role="group" aria-label="Theme" className="mt-10 flex flex-wrap gap-2">
@@ -36,6 +35,10 @@ export function Themes() {
               </button>
             ))}
           </div>
+          <p className="mt-6 leading-relaxed">
+            <strong className="font-semibold text-paint-fg">Compatible with Ghostty themes.</strong> Bring your own: drop the file in{" "}
+            <code className="font-mono text-sm break-words text-paint-fg">~/.config/exodus/themes</code> and it shows up, no restart.
+          </p>
           <div className="relative mt-12 pb-10 sm:pb-24 lg:pb-32">
             <img
               src={`/shots/scene-${id}.webp`}
