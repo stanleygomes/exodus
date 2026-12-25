@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Exodus: your Rex terminals on Linux</title>
+    <meta
+      name="description"
+      content="An unofficial native Linux desktop client for Rex. The same live terminal sessions, agents and Git, out of the Mac and iPhone."
+    />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <script>
+      // Antes da pintura: evita piscar o tema errado.
+      (() => {
+        let t = null;
+        try { t = localStorage.getItem("theme"); } catch {}
+        t ??= matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.dataset.theme = t;
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
