@@ -71,12 +71,12 @@ export function Agents() {
     <section id="agents" className="border-y border-line bg-card py-24 lg:py-32">
       <div className="mx-auto max-w-6xl px-5">
         <Reveal className="max-w-3xl">
-          <Prompt cmd="claude" />
+          <Prompt cmd="exodus agents" />
           <Title>
-            Claude works. <span className="text-accent">You get called.</span>
+            Agents work. <span className="text-accent">You get called.</span>
           </Title>
           <p className="mt-6 max-w-xl text-lg leading-relaxed">
-            Exodus knows when Claude Code is running in a tab, and whether it is working, finished or stuck on a question only you can answer.
+            Claude Code, Codex, Gemini CLI, Copilot and others: Exodus spots the agent in each tab and shows whether it is working, finished or stuck on a question only you can answer.
           </p>
         </Reveal>
 
@@ -150,11 +150,11 @@ export function Agents() {
           <div className="mt-6 grid gap-6 sm:grid-cols-2">
             <p className="max-w-md">
               <strong className="font-semibold text-ink">One list for all of them.</strong> The activity panel groups every agent, in every session, by
-              who needs you first. Codex, Gemini CLI, Copilot, OpenCode and others show up too.
+              who needs you first.
             </p>
             <p className="max-w-md">
-              <strong className="font-semibold text-ink">Claude can drive the window.</strong> Run{" "}
-              <code className="rounded bg-muted px-1 font-mono text-sm">exodus skill install --agent claude</code> and it learns to open files, show
+              <strong className="font-semibold text-ink">Agents can drive the window.</strong> Run{" "}
+              <code className="rounded bg-muted px-1 font-mono text-sm">exodus skill install</code> and they learn to open files, show
               results and even write you a theme.
             </p>
           </div>
