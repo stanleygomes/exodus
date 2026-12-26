@@ -9,6 +9,7 @@ pub mod handshake;
 pub mod parser;
 #[cfg(test)]
 mod tests;
+pub mod tunnel;
 pub mod upload;
 
 use std::future::Future;

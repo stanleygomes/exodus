@@ -23,10 +23,14 @@ pub use control::session::{
     EventScope, LayoutNode, NewWindow, OwnMode, SessionView, WindowView, shell_layout,
 };
 pub use control::terminal::{KeyInput, ThemeColors};
+pub use control::tunnel::{BlockSummary, DIAL_FLAVOR, TUNNEL_CREATOR, TunnelInfo};
 pub use control::{ClientInfo, Control, ControlEvent, Response, SeqGap};
+pub use data::tunnel::Forward;
 pub use data::upload::{BatchSlot, UploadSource, UploadTicket};
 pub use data::{DataEvent, DataStream, StreamEnd, Theme};
 pub use endpoint::Endpoint;
 pub use error::{Error, ErrorKind, RejectReason, Result, ServerError};
-pub use event::{BlockEvent, Event, EventMsg, SessionEvent, SessionSummary};
+pub use event::{
+    BlockEvent, Event, EventMsg, ListeningPort, SessionEvent, SessionSummary, TerminalPorts,
+};
 pub use ids::{BlockId, ClientId, LayerId, SessionId, WindowId};

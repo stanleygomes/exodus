@@ -2,12 +2,14 @@
 //! `Unknown { name, raw }` (the API's forward-compat rule).
 
 pub mod block;
+pub mod ports;
 
 use serde::Deserialize;
 use serde_json::Value;
 
 use crate::ids::{BlockId, ClientId, SessionId, WindowId};
 pub use block::BlockEvent;
+pub use ports::{ListeningPort, TerminalPorts};
 
 /// One event message, with its per-connection sequence number.
 #[derive(Debug, Clone, PartialEq)]

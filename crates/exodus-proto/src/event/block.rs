@@ -31,6 +31,8 @@ pub enum BlockEvent {
     SizeChanged(SizeChanged),
     /// The terminal's program exited.
     ChildExited(ChildExited),
+    /// The listening TCP ports changed (the whole new list).
+    PortsChanged(Box<super::ports::TerminalPorts>),
     /// An event this client doesn't type (yet).
     #[serde(skip)]
     Unknown {

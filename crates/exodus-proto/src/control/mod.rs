@@ -7,6 +7,7 @@
 mod events;
 pub mod session;
 pub mod terminal;
+pub mod tunnel;
 pub mod view;
 pub mod wire;
 
@@ -240,6 +241,17 @@ impl Control {
     ) -> impl Future<Output = Result<T>> + Send + use<T> {
         let fut = self.request(method, payload);
         async move { Ok(serde_json::from_value(fut.await?.payload)?) }
+    }
+
+    /// [`Control::call`] for a plain thread: waits for the response.
+    pub(crate) fn call_blocking<T: DeserializeOwned>(
+        &self,
+        method: &str,
+        payload: Value,
+    ) -> Result<T> {
+        let rx = self.send_request(method, &payload)?;
+        let response = rx.recv_blocking().map_err(|_| Error::Disconnected)??;
+        Ok(serde_json::from_value(response.payload)?)
     }
 
     fn send_request(

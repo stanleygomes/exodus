@@ -179,8 +179,19 @@ would need to be on the tailnet (system tailscaled or embedded tsnet).
   and fidelity is lower (kitty graphics, exotic modes).
 - Exact payload shapes for `block.event` `mouse`/`wheel` (in `raw/llms.txt` method/event
   reference, not tested).
-- `rex.data.bytes.v1` downloads and `rex forward` tunnels: not exercised (they would create
-  fs/tunnel blocks). Docs are in llms.txt. **Uploads are exercised** (2026-12-26, captured from
+- `rex.data.bytes.v1` downloads: not exercised (they would create fs blocks). Docs are in
+  llms.txt. **Dial tunnels are exercised** (2026-12-26, captured from `rex forward new -L`):
+  `session.new_block {flavor:"com.superlogical.tunnel.dial", options:{host, port,
+  client_address}, label}` creates a detached block owned by the caller. The client listens on
+  its own machine and, per accepted connection, calls `data.connect` with a fresh
+  `data_ref_id` `conn:<26 base32 letters>` and `subprotocol:"rex.data.bytes.v1"`. Bytes go both
+  ways as binary messages; an empty binary message ends one direction (half close); once both
+  ended, the client closes with 1000. `block.close` on the tunnel ends the forward;
+  `com.superlogical.tunnel.info` reports target, client_address and live connections. See
+  `exodus-proto/src/data/tunnel.rs`.
+- Ports (`com.superlogical.terminal.ports`, event `ports_changed` with the whole list): the
+  event came about 1 s after `python3 -m http.server` started listening. Only processes still
+  in the terminal count (no daemons, no `docker compose up -d`). **Uploads are exercised** (2026-12-26, captured from
   `rex cp`, since llms.txt names the stream but not its framing): after the WELCOME the client
   sends the bytes as binary messages of up to 64 KiB, then one empty binary message to end its
   input. The server may send its own empty binary message (end of its output). It closes with 1000
