@@ -23,7 +23,9 @@ pub use control::session::{
     EventScope, LayoutNode, NewWindow, OwnMode, SessionView, WindowView, shell_layout,
 };
 pub use control::terminal::{KeyInput, ThemeColors};
-pub use control::tunnel::{BlockSummary, DIAL_FLAVOR, TUNNEL_CREATOR, TunnelInfo};
+pub use control::tunnel::{
+    BlockSummary, ClientSelf, ClientSummary, DIAL_FLAVOR, TUNNEL_CREATOR, TunnelInfo,
+};
 pub use control::{ClientInfo, Control, ControlEvent, Response, SeqGap};
 pub use data::tunnel::Forward;
 pub use data::upload::{BatchSlot, UploadSource, UploadTicket};

@@ -148,6 +148,15 @@ impl Control {
         async move { Ok(serde_json::from_value(fut.await?)?) }
     }
 
+    /// `session.list_clients`: the clients attached to the session.
+    pub fn list_clients(
+        &self,
+        session: &SessionId,
+    ) -> impl Future<Output = Result<Vec<ClientSummary>>> + Send + use<> {
+        let fut = self.call::<Clients>("session.list_clients", json!({ "session_id": session }));
+        async move { Ok(fut.await?.clients) }
+    }
+
     /// `block.close`: for a tunnel, whoever carries it stops.
     pub fn close_block(
         &self,
@@ -160,6 +169,36 @@ impl Control {
         );
         async move { fut.await.map(|_| ()) }
     }
+}
+
+/// A client attached to a session (`session.list_clients`).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct ClientSummary {
+    /// Client ID.
+    pub client_id: Option<ClientId>,
+    /// What the client says about itself.
+    #[serde(default)]
+    pub info: ClientSelf,
+    /// `connected`, or `lost` while it may still come back.
+    #[serde(default)]
+    pub connection_state: String,
+}
+
+/// The `info` of [`ClientSummary`].
+#[derive(Debug, Clone, PartialEq, Eq, Default, Deserialize)]
+pub struct ClientSelf {
+    /// Label, such as the machine's host name for the CLI.
+    #[serde(default)]
+    pub label: String,
+    /// `app`, `cli`, `agent` or `other`.
+    #[serde(default)]
+    pub kind: String,
+}
+
+#[derive(Deserialize)]
+struct Clients {
+    #[serde(default, deserialize_with = "super::session::null_vec")]
+    clients: Vec<ClientSummary>,
 }
 
 #[derive(Deserialize)]
@@ -182,6 +221,18 @@ mod tests {
         assert_eq!(info.local_port(), Some(18766));
         assert_eq!(port_of("[::1]:80"), Some(80));
         assert_eq!(port_of("/run/app.sock"), None);
+    }
+
+    #[test]
+    fn clients_carry_their_label() {
+        let c: Clients = serde_json::from_value(json!({ "clients": [{
+            "client_id": "client:1", "principal": {"kind": "peer"},
+            "info": {"kind": "cli", "label": "stanley-pc"},
+            "connected_at": "2026-12-26T00:00:00Z"
+        }]}))
+        .unwrap();
+        assert_eq!(c.clients[0].info.label, "stanley-pc");
+        assert_eq!(c.clients[0].connection_state, "");
     }
 
     #[test]

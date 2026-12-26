@@ -22,12 +22,15 @@ use super::handshake;
 use super::upload::BYTES_SUBPROTOCOL;
 use crate::control::session::DataTicket;
 use crate::control::{Control, spawn};
+use crate::endpoint::Closer;
 use crate::error::{Error, Result};
 use crate::ids::{BlockId, SessionId};
 use crate::ws::frame::{self, FrameReader, Message};
 
 /// Most bytes per data message (the server's limit is 64 KiB).
 const CHUNK: usize = 64 * 1024;
+/// Pause after a failed accept (such as out of file descriptors).
+const ACCEPT_BACKOFF: Duration = Duration::from_millis(100);
 
 /// A running forward. Dropping it stops listening and cuts its connections
 /// (the block stays on the server: close it with `Control::close_block`).
@@ -42,9 +45,25 @@ struct Shared {
     block: BlockId,
     stop: AtomicBool,
     live: AtomicUsize,
-    /// Open sockets by id, to cut them on stop.
-    socks: Mutex<HashMap<u64, TcpStream>>,
+    /// Open connections by id, to cut them on stop.
+    socks: Mutex<HashMap<u64, Open>>,
     next: AtomicU64,
+}
+
+/// One relayed connection: the local socket and, once it's up, the
+/// stream to the server.
+struct Open {
+    tcp: TcpStream,
+    ws: Option<Closer>,
+}
+
+impl Open {
+    fn cut(&self) {
+        let _ = self.tcp.shutdown(Shutdown::Both);
+        if let Some(ws) = &self.ws {
+            ws.close();
+        }
+    }
 }
 
 impl std::fmt::Debug for Forward {
@@ -130,8 +149,8 @@ impl Forward {
         }
         // Wakes the blocked accept so it sees the flag.
         let _ = TcpStream::connect(self.local);
-        for (_, s) in lock(&self.shared.socks).drain() {
-            let _ = s.shutdown(Shutdown::Both);
+        for (_, open) in lock(&self.shared.socks).drain() {
+            open.cut();
         }
     }
 }
@@ -151,16 +170,36 @@ fn accept_loop(listener: &TcpListener, shared: &Arc<Shared>) {
         if shared.stop.load(Ordering::SeqCst) {
             return;
         }
-        let Ok(tcp) = incoming else { continue };
+        let tcp = match incoming {
+            Ok(tcp) => tcp,
+            Err(e) => {
+                // Out of file descriptors and the like: don't spin.
+                tracing::debug!(error = %e, "tunnel accept failed");
+                std::thread::sleep(ACCEPT_BACKOFF);
+                continue;
+            }
+        };
         let _ = tcp.set_nodelay(true);
         let id = shared.next.fetch_add(1, Ordering::Relaxed);
-        if let Ok(copy) = tcp.try_clone() {
-            lock(&shared.socks).insert(id, copy);
+        let Ok(copy) = tcp.try_clone() else { continue };
+        lock(&shared.socks).insert(
+            id,
+            Open {
+                tcp: copy,
+                ws: None,
+            },
+        );
+        // A stop between the check above and the insert missed this one.
+        if shared.stop.load(Ordering::SeqCst) {
+            if let Some(open) = lock(&shared.socks).remove(&id) {
+                open.cut();
+            }
+            return;
         }
         let s = Arc::clone(shared);
         spawn("rex-tunnel-conn", move || {
             s.live.fetch_add(1, Ordering::Relaxed);
-            if let Err(e) = relay(&s, tcp) {
+            if let Err(e) = relay(&s, id, tcp) {
                 tracing::debug!(error = %e, block = %s.block, "tunnel connection ended");
             }
             lock(&s.socks).remove(&id);
@@ -172,7 +211,7 @@ fn accept_loop(listener: &TcpListener, shared: &Arc<Shared>) {
 type Writer = Arc<Mutex<Box<dyn Write + Send>>>;
 
 /// One TCP connection over its own bytes stream, until both sides end.
-fn relay(shared: &Shared, tcp: TcpStream) -> Result<()> {
+fn relay(shared: &Shared, id: u64, tcp: TcpStream) -> Result<()> {
     let control = lock(&shared.control).clone();
     let ticket: DataTicket = control.call_blocking(
         "data.connect",
@@ -186,6 +225,14 @@ fn relay(shared: &Shared, tcp: TcpStream) -> Result<()> {
     let hello = handshake::hello(&ticket.ticket)?;
     let connector = control.endpoint().connector();
     let (conn, _) = super::handshake_on(connector.as_ref(), BYTES_SUBPROTOCOL, &hello)?;
+    match lock(&shared.socks).get_mut(&id) {
+        Some(open) => open.ws = Some(conn.closer.clone()),
+        // Stopped while connecting.
+        None => {
+            conn.closer.close();
+            return Ok(());
+        }
+    }
     let writer: Writer = Arc::new(Mutex::new(conn.writer));
     let ends = Arc::new(Ends::default());
     let up = (tcp.try_clone()?, Arc::clone(&writer), Arc::clone(&ends));
@@ -227,6 +274,10 @@ fn upstream(mut tcp: TcpStream, writer: &Writer, ends: &Ends) {
             Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
             Err(_) => 0,
         };
+        // After the server's close nothing more may go out.
+        if ends.closed.load(Ordering::SeqCst) {
+            return;
+        }
         if write(writer, frame::OP_BINARY, &buf[..n]).is_err() || n == 0 {
             break;
         }
