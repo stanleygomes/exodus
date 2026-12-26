@@ -8,28 +8,56 @@
 //! - Envio ao host remoto que falhou (dono, 2026-12-26): imagem colada ou
 //!   arquivo solto que não chegou à máquina do terminal (ou pasta, que
 //!   não vai).
+//! - Porta aberta num terminal de host remoto (dono, 2026-12-26), com os
+//!   botões "Abrir no navegador", "Só encaminhar" e "Ignorar"
+//!   (`app/ports.rs`). Clicar num botão tira o aviso antes de agir: a
+//!   ação pode pôr outro no lugar.
 
+use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::{
     Context, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString, Styled,
-    Task, div, px,
+    Task, Window, div, px,
 };
 
 use super::Root;
 use super::chrome;
 use super::live::{PaneKey, TabView};
-use super::theme::{self, TEXT, TEXT_DIM};
+use super::theme::{self, ACCENT, TEXT, TEXT_DIM};
 use crate::press::Press;
 use crate::terminal_view::{UploadFailed, UploadFailure};
 
 /// Quanto o aviso fica na tela.
 const SHOWN: Duration = Duration::from_secs(20);
 
+/// O que um botão do aviso faz.
+type OnPress = Rc<dyn Fn(&mut Root, &mut Window, &mut Context<Root>)>;
+
+/// Um botão do aviso (texto no destaque, como o "Reabrir").
+#[derive(Clone)]
+pub(super) struct NoticeButton {
+    pub label: SharedString,
+    pub on: OnPress,
+}
+
+impl NoticeButton {
+    pub(super) fn new(
+        label: impl Into<SharedString>,
+        on: impl Fn(&mut Root, &mut Window, &mut Context<Root>) + 'static,
+    ) -> Self {
+        Self {
+            label: label.into(),
+            on: Rc::new(on),
+        }
+    }
+}
+
 /// O aviso na tela.
 pub(super) struct Notice {
     title: SharedString,
     hint: SharedString,
+    buttons: Vec<NoticeButton>,
     _hide: Task<()>,
 }
 
@@ -86,7 +114,18 @@ impl Root {
     }
 
     /// Põe o aviso na tela (no lugar do anterior) por [`SHOWN`].
-    fn show_notice(&mut self, title: String, hint: String, cx: &mut Context<Self>) {
+    pub(super) fn show_notice(&mut self, title: String, hint: String, cx: &mut Context<Self>) {
+        self.show_notice_with(title, hint, Vec::new(), cx);
+    }
+
+    /// [`Root::show_notice`] com botões.
+    pub(super) fn show_notice_with(
+        &mut self,
+        title: String,
+        hint: String,
+        buttons: Vec<NoticeButton>,
+        cx: &mut Context<Self>,
+    ) {
         let hide = cx.spawn(async move |this, cx| {
             cx.background_executor().timer(SHOWN).await;
             this.update(cx, |r, cx| r.hide_notice(cx)).ok();
@@ -94,6 +133,7 @@ impl Root {
         self.notice = Some(Notice {
             title: title.into(),
             hint: hint.into(),
+            buttons,
             _hide: hide,
         });
         cx.notify();
@@ -110,6 +150,12 @@ impl Root {
     pub(super) fn notice_toast(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
         let n = self.notice.as_ref()?;
         let (title, hint) = (n.title.clone(), n.hint.clone());
+        let buttons: Vec<_> = n
+            .buttons
+            .iter()
+            .enumerate()
+            .map(|(i, b)| notice_button(i, b.clone(), cx))
+            .collect();
         let close = chrome::small_svg_button("notice-close", chrome::icon::CLOSE)
             .on_press(cx.listener(|this, _, _, cx| this.hide_notice(cx)));
         let body = div()
@@ -134,6 +180,7 @@ impl Root {
             .rounded(px(12.0))
             .text_size(px(13.0))
             .child(body)
+            .children(buttons)
             .child(close);
         let bottom = if self.undo.is_some() { 96.0 } else { 28.0 };
         Some(
@@ -147,4 +194,23 @@ impl Root {
                 .child(bubble),
         )
     }
+}
+
+/// Um botão do aviso: tira o aviso e faz o que ele diz.
+fn notice_button(i: usize, b: NoticeButton, cx: &mut Context<Root>) -> impl IntoElement + use<> {
+    let on = Rc::clone(&b.on);
+    div()
+        .id(("notice-button", i))
+        .flex_none()
+        .px(px(10.0))
+        .py(px(4.0))
+        .rounded(px(6.0))
+        .text_color(theme::color(ACCENT))
+        .font_weight(FontWeight::MEDIUM)
+        .hover(|s| s.bg(theme::with_alpha(ACCENT >> 8, 0.14)))
+        .on_press(cx.listener(move |this, _, window, cx| {
+            this.hide_notice(cx);
+            on(this, window, cx);
+        }))
+        .child(b.label)
 }

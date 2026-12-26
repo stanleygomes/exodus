@@ -188,7 +188,7 @@ impl Root {
                             .child(secondary(pane)),
                     ),
             )
-            .children(self.git_chip(key, pane, block, cx))
+            .children(self.pane_chips(key, pane, block, cx))
             .child(buttons)
     }
 

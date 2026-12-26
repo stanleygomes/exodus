@@ -37,6 +37,7 @@ pub mod notes;
 pub mod notify;
 pub mod panel;
 pub mod path_text;
+pub mod ports_view;
 pub mod power;
 pub mod press;
 pub mod private;

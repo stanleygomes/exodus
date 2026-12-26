@@ -31,6 +31,7 @@ pub(in crate::app) fn app_name(app: App) -> &'static str {
         App::Git => t!("panel.tab_git"),
         App::Files => t!("panel.tab_files"),
         App::Notes => t!("panel.tab_notes"),
+        App::Ports => t!("panel.tab_ports"),
     }
 }
 
@@ -40,6 +41,7 @@ pub(in crate::app) const fn app_icon(app: App) -> &'static [u8] {
         App::Git => icon::GIT,
         App::Files => icon::FILES,
         App::Notes => icon::NOTE,
+        App::Ports => icon::PORTS,
     }
 }
 

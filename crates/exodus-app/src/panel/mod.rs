@@ -1,5 +1,5 @@
 //! As vistas dos apps que viram painéis (DESIGN.md § Apps como painéis):
-//! **Git · Arquivos · Notas**. Uma vista de cada para a janela toda; a
+//! **Git · Arquivos · Notas · Portas**. Uma vista de cada para a janela toda; a
 //! aba ativa decide onde elas aparecem (`workspace::dock`), e a casca
 //! (`app/dock*.rs`) desenha o cartão de cada uma na árvore dos painéis.
 //!
@@ -17,6 +17,7 @@ use gpui::{
 use crate::files::{FilesEvent, FilesView, Place};
 use crate::git_panel::{GitTarget, GitView};
 use crate::notes::{NotesEvent, NotesView};
+use crate::ports_view::{PortsEvent, PortsView};
 use crate::workspace::dock::App;
 
 /// O que o painel avisa à casca.
@@ -26,6 +27,8 @@ pub enum PanelEvent {
     Note(NotesEvent),
     /// A aba Arquivos pediu para abrir um arquivo no cartão.
     OpenFile(PathBuf),
+    /// O app Portas pediu para abrir ou fechar uma porta.
+    Ports(PortsEvent),
 }
 
 /// As vistas dos apps (o cartão de cada um é da casca).
@@ -35,6 +38,7 @@ pub struct PanelView {
     git: Option<Entity<GitView>>,
     git_target: GitTarget,
     files: Option<Entity<FilesView>>,
+    ports: Option<Entity<PortsView>>,
     /// A pasta dos arquivos (guardada até a aba nascer).
     files_place: Place,
     mono: SharedString,
@@ -42,6 +46,7 @@ pub struct PanelView {
     active_note: Option<PathBuf>,
     _notes_sub: Option<Subscription>,
     _files_sub: Option<Subscription>,
+    _ports_sub: Option<Subscription>,
 }
 
 impl EventEmitter<PanelEvent> for PanelView {}
@@ -56,11 +61,13 @@ impl PanelView {
             git: None,
             git_target: GitTarget::default(),
             files: None,
+            ports: None,
             files_place: Place::None,
             mono,
             active_note: None,
             _notes_sub: None,
             _files_sub: None,
+            _ports_sub: None,
         }
     }
 
@@ -81,6 +88,7 @@ impl PanelView {
             App::Git => Some(self.ensure_git(window, cx).into()),
             App::Files => Some(self.ensure_files(window, cx).into()),
             App::Notes => self.ensure_notes(window, cx).map(Into::into),
+            App::Ports => Some(self.ensure_ports(window, cx).into()),
         }
     }
 
@@ -91,6 +99,7 @@ impl PanelView {
             App::Git => self.git.clone().map(Into::into),
             App::Files => self.files.clone().map(Into::into),
             App::Notes => self.notes.clone().map(Into::into),
+            App::Ports => self.ports.clone().map(Into::into),
         }
     }
 
@@ -105,6 +114,7 @@ impl PanelView {
             App::Git => Some(self.ensure_git(window, cx).focus_handle(cx)),
             App::Files => Some(self.ensure_files(window, cx).focus_handle(cx)),
             App::Notes => self.ensure_notes(window, cx).map(|n| n.focus_handle(cx)),
+            App::Ports => Some(self.ensure_ports(window, cx).focus_handle(cx)),
         }
     }
 
@@ -178,6 +188,24 @@ impl PanelView {
         }));
         self.files = Some(files.clone());
         files
+    }
+
+    fn ensure_ports(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<PortsView> {
+        if let Some(ports) = &self.ports {
+            return ports.clone();
+        }
+        let ports = cx.new(|cx| PortsView::new(window, cx));
+        self._ports_sub = Some(cx.subscribe(&ports, |_, _, e: &PortsEvent, cx| {
+            cx.emit(PanelEvent::Ports(e.clone()));
+        }));
+        self.ports = Some(ports.clone());
+        ports
+    }
+
+    /// O app Portas, se já foi criado (a casca manda as linhas).
+    #[must_use]
+    pub const fn ports(&self) -> Option<&Entity<PortsView>> {
+        self.ports.as_ref()
     }
 
     /// A pasta do último terminal focado (a aba Arquivos segue).

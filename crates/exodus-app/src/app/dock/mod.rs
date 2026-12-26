@@ -38,6 +38,7 @@ const fn to_config(app: App) -> PanelTab {
         App::Git => PanelTab::Git,
         App::Files => PanelTab::Files,
         App::Notes => PanelTab::Notes,
+        App::Ports => PanelTab::Ports,
     }
 }
 
@@ -46,6 +47,7 @@ const fn from_config(tab: PanelTab) -> App {
         PanelTab::Git => App::Git,
         PanelTab::Files => App::Files,
         PanelTab::Notes => App::Notes,
+        PanelTab::Ports => App::Ports,
     }
 }
 

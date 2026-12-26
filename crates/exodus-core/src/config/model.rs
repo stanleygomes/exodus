@@ -67,7 +67,7 @@ choice_enum! {
 }
 
 choice_enum! {
-    /// An app that opens as a pane (Git, Files, Notes).
+    /// An app that opens as a pane (Git, Files, Notes, Ports).
     PanelTab {
         /// Source control.
         Git = "git",
@@ -75,6 +75,8 @@ choice_enum! {
         Notes = "notes",
         /// Files of the focused terminal's folder.
         Files = "files",
+        /// Ports of remote hosts opened on this machine.
+        Ports = "ports",
     }
 }
 

@@ -88,6 +88,7 @@ impl Root {
             cx.subscribe_in(&view, window, |r: &mut Self, _, e, window, cx| match e {
                 PanelEvent::Note(e) => r.on_note_event(e, window, cx),
                 PanelEvent::OpenFile(path) => r.open_file_card(path.clone(), None, window, cx),
+                PanelEvent::Ports(e) => r.on_ports_event(e, cx),
             }),
         );
         self.panel.view = Some(view.clone());
@@ -132,6 +133,7 @@ impl Root {
             view.update(cx, |p, cx| p.set_git_visible(visible, cx));
         }
         self.sync_files(&view, shown.contains(&App::Files), cx);
+        self.sync_ports_panel(shown.contains(&App::Ports), cx);
     }
 
     /// A aba Arquivos segue a pasta do último terminal focado (editor
@@ -212,12 +214,12 @@ impl Root {
     }
 
     /// A máquina `host` é esta (o git de hosts remotos ainda não é lido).
+    /// Túnel SSH também é socket Unix, mas a máquina é outra (como no
+    /// `TerminalView::is_local`).
     pub(super) fn host_is_local(&self, host: &str) -> bool {
         self.hosts.iter().find(|h| h.id == host).is_some_and(|h| {
-            matches!(
-                h.dial,
-                super::hub::Dial::Fixed(exodus_proto::Endpoint::Unix(_))
-            )
+            matches!(&h.dial, super::hub::Dial::Fixed(exodus_proto::Endpoint::Unix(sock))
+                if !crate::fleet::ssh::is_tunnel(sock))
         })
     }
 

@@ -42,6 +42,10 @@ mod pane_split;
 mod panel;
 mod panes;
 mod path_open;
+mod port_chip;
+mod port_open;
+mod ports;
+mod ports_panel;
 mod quit;
 mod requests;
 mod rows;
@@ -110,8 +114,13 @@ pub struct Root {
     created_default: bool,
     /// O aviso de desfazer o último fechamento.
     undo: Option<undo_toast::UndoToast>,
-    /// O aviso de painel que fechou porque o programa saiu com erro.
+    /// O aviso de baixo (painel que fechou, envio que falhou, porta
+    /// aberta).
     notice: Option<notice::Notice>,
+    /// Portas dos terminais remotos e os túneis deste app.
+    ports: ports::PortsState,
+    /// A lista do app Portas.
+    ports_panel: ports_panel::PanelPorts,
     /// A lateral em cache (só se refaz quando a raiz muda).
     side_pane: Option<gpui::Entity<pane::SidebarPane>>,
     _self_sub: Option<Subscription>,
@@ -198,6 +207,8 @@ impl Root {
             side_pane: None,
             undo: None,
             notice: None,
+            ports: ports::PortsState::default(),
+            ports_panel: ports_panel::PanelPorts::default(),
             _self_sub: None,
             window_active: true,
             activation_sub: None,

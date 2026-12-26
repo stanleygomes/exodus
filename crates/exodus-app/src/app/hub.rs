@@ -176,6 +176,7 @@ impl Root {
             event_loop(this, host, rx, cx).await;
         }));
         self.resync_host(id, cx);
+        self.ports_host_connected(id, cx);
         for (_, view) in self.terminals(id) {
             let control = control.clone();
             view.update(cx, |v, cx| v.hub_restored(control, cx));
@@ -229,6 +230,7 @@ impl Root {
         if host == LOCAL_HOST {
             self.maybe_hosts_changed(&msg.event, cx);
         }
+        self.ports_event(host, &msg.event, cx);
         let fx = self.ws.apply_event(host, &msg.event);
         self.run_effects(fx, cx);
         self.model_changed(cx);
@@ -255,6 +257,7 @@ impl Root {
         for (_, view) in self.terminals(id) {
             view.update(cx, |v, cx| v.hub_lost(cx));
         }
+        self.ports_host_lost(id);
         self.connect_host(id, token, cx);
         cx.notify();
     }

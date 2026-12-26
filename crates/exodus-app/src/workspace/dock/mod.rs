@@ -22,11 +22,13 @@ pub enum App {
     Files,
     /// Notas globais.
     Notes,
+    /// Portas dos hosts remotos abertas aqui.
+    Ports,
 }
 
 impl App {
     /// Todos, na ordem dos menus.
-    pub const ALL: [Self; 3] = [Self::Git, Self::Files, Self::Notes];
+    pub const ALL: [Self; 4] = [Self::Git, Self::Files, Self::Notes, Self::Ports];
 
     /// Nome no arquivo de estado.
     #[must_use]
@@ -35,6 +37,7 @@ impl App {
             Self::Git => "git",
             Self::Files => "files",
             Self::Notes => "notes",
+            Self::Ports => "ports",
         }
     }
 

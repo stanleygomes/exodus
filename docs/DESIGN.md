@@ -33,9 +33,9 @@ Seguir o **espírito** (layout, ritmo, sobriedade), desenhado por nós: nada de 
   e o cabeçalho de um painel sozinho (com vários, o cabeçalho arrasta o
   painel). Sem tecla Command: atalhos em Ctrl+Shift (PLAN.md §9).
 - **Botão dos apps** (dono, 2026-12-13; menu desde 2026-12-16): ícone
-  "sidebar right" (SVG nosso, mesmo traço), dica "Git, Arquivos e Notas",
+  "sidebar right" (SVG nosso, mesmo traço), dica "Git, Arquivos, Notas e Portas",
   aceso com algum app aberto na aba; no rodapé da lateral (recolhida, na
-  barra). Abre um menu com os três apps (✓ nos abertos): clicar abre o app
+  barra). Abre um menu com os quatro apps (✓ nos abertos): clicar abre o app
   na borda direita da aba ou fecha. Ver § Apps como painéis.
 - **Lateral recolhida = barra de abas** (dono, 2026-12-13; ref:
   `mac/IMG_8012`, `IMG_8014`). Com a lateral aberta não há barra (acima).
@@ -432,7 +432,7 @@ volta, Esc pula; o foco fica nela (nada vaza para o shell). Ao fim ou ao
 pular, o terminal volta e `~/.local/state/exodus/welcome` impede que ela
 apareça de novo. Medição (`--bench`) não mostra.
 
-## Apps como painéis (Git, Arquivos, Notas)
+## Apps como painéis (Git, Arquivos, Notas, Portas)
 
 Desde 2026-12-16 (dono) não há mais painel direito com abas: **Git ·
 Arquivos · Notas** são painéis como os terminais, cada um no seu cartão
@@ -557,6 +557,39 @@ v1 sai com Git só em host local e o remoto vira item seguinte). Nada de libgit2
 o comportamento fica idêntico ao `git` que o dono já usa (hooks, config,
 credenciais, gitleaks).
 
+
+### Portas
+
+No jeito do painel "Ports" do VS Code Remote (dono, 2026-12-26): os
+projetos rodam num host remoto e o dev server precisa abrir no notebook.
+Vale só para host remoto (no local a porta já está aqui).
+
+- **Aviso** (ligado por padrão, `[notifications] ports`): quando um
+  programa de terminal remoto começa a ouvir uma porta, o aviso de baixo
+  diz "Porta 8010 aberta em spylost", com o programa e o host, e os botões
+  "Abrir no navegador", "Só encaminhar" e "Ignorar" (a porta naquela
+  sessão, até reabrir o app). Várias de uma vez: a lista e "Ver portas".
+  O que já estava aberto quando o terminal apareceu não avisa.
+- **Mesma porta** dos dois lados, porque os apps gravam
+  `localhost:<porta>` em `APP_URL`, cookies e redirects OAuth. Ocupada
+  aqui (em `127.0.0.1` ou `::1`): a próxima livre, e o aviso diz "A porta
+  8010 está ocupada aqui · abri em localhost:8011".
+- **Chip** `⇄ 8010` no cabeçalho do painel, à direita do chip do git, um
+  por porta até dois e depois `+N` (abre o app Portas). Apagado sem
+  túnel, no destaque com túnel nesta máquina. Clicar abre no navegador.
+- **App Portas:** em cima, "Abrir porta de host › sessão" (a sessão do
+  terminal focado) com porta e subdomínio opcional: é o caminho do que
+  não é de um terminal (`docker compose up -d`) e de apps multi-tenant
+  (`acme.localhost:8010`; o navegador manda todo `*.localhost` para esta
+  máquina). Embaixo, as portas por "host › sessão": com túnel,
+  `localhost:8011 → 8010`, programa, conexões, ↗ e ×; sem túnel, a porta,
+  o programa e "Abrir". Relê os túneis a cada 3 s com o app na tela.
+- **Túneis de outros clients** (o `rex forward` de um script) aparecem e o
+  × fecha qualquer um. Se um deles leva à mesma porta e a porta local dele
+  está ocupada aqui, é desta máquina: o app reusa em vez de abrir outro.
+- **Ao fechar o app**, os túneis dele fecham no host (sem órfãos no `rex
+  forward ls`). O túnel é nativo (`rex.data.bytes.v1`, PROTOCOL.md §9),
+  não depende do CLI e serve a qualquer host (HTTPS, SSH).
 ## Configurações (ref: `mac/IMG_8019`, `ios/*`)
 
 Layout macOS: **painel por cima da janela principal** (dono, 2026-12-14: a

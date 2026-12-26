@@ -1,5 +1,5 @@
 //! O menu dos apps: o botão do painel (rodapé da lateral ou barra de
-//! título) lista Git, Arquivos e Notas; clicar abre o app na borda da
+//! título) lista Git, Arquivos, Notas e Portas; clicar abre o app na borda da
 //! direita da aba ou fecha, se já está nela.
 
 use crate::motion::MotionExt as _;

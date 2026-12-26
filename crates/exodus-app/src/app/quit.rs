@@ -76,6 +76,7 @@ impl Root {
         let dirty = self.editors.modified(cx);
         if dirty.is_empty() {
             self.persist_editors(cx);
+            self.close_our_tunnels();
             self.save_window(window, cx);
             return true;
         }
@@ -105,6 +106,7 @@ impl Root {
             Answer::No => false,
             Answer::Discard => {
                 self.persist_editors(cx);
+                self.close_our_tunnels();
                 self.save_window(window, cx);
                 window.remove_window();
                 true
@@ -112,6 +114,7 @@ impl Root {
             Answer::Yes => match self.editors.save_all(keys, cx) {
                 None => {
                     self.persist_editors(cx);
+                    self.close_our_tunnels();
                     self.save_window(window, cx);
                     window.remove_window();
                     true
