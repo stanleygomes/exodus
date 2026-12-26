@@ -118,7 +118,7 @@ impl Root {
                     .child(self.card(cx)),
             )
             .children(self.undo_toast(cx))
-            .children(self.exit_toast(cx))
+            .children(self.notice_toast(cx))
     }
 
     /// `+`: nova aba na sessão atual.

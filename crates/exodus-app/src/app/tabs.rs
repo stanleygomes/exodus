@@ -134,6 +134,10 @@ impl Root {
             cx.notify();
         })
         .detach();
+        cx.subscribe(view, |r, _, e: &crate::terminal_view::UploadFailed, cx| {
+            r.notice_upload(e, cx);
+        })
+        .detach();
     }
 
     /// Motor de terminal novo; erro vira texto no cartão.

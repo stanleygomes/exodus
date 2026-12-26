@@ -922,6 +922,13 @@ other = "{count} s"
 one = "{count} ano"
 other = "{count} anos"
 
+[upload_notice]
+folder = "pasta não é enviada, só arquivo"
+send = "não chegou ao host: {reason}"
+title = "Não enviado: {name}"
+title_many = "{count} arquivos não enviados, o primeiro: {name}"
+unreadable = "não deu para ler o arquivo nesta máquina"
+
 [welcome]
 continue = "Continuar"
 skip = "Pular"

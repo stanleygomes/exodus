@@ -25,10 +25,8 @@ impl TerminalView {
         };
         if !self.is_local() {
             let name = file_name(&image);
-            self.upload(
-                move || vec![UploadSource::from_bytes(name, image.bytes)],
-                cx,
-            );
+            let file = UploadSource::from_bytes(name, image.bytes);
+            self.upload(move || super::upload::Prepared::one(file), cx);
             return true;
         }
         match save(&image) {

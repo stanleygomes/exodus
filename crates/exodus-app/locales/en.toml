@@ -922,6 +922,13 @@ other = "{count} s"
 one = "{count} year"
 other = "{count} years"
 
+[upload_notice]
+folder = "folders aren't sent, only files"
+send = "it didn't reach the host: {reason}"
+title = "Not sent: {name}"
+title_many = "{count} files not sent, the first: {name}"
+unreadable = "the file couldn't be read on this machine"
+
 [welcome]
 continue = "Continue"
 skip = "Skip"
