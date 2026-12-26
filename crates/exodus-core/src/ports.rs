@@ -120,6 +120,12 @@ pub fn bind_near(wanted: u16) -> io::Result<Bound> {
     })
 }
 
+/// Nothing listens on `port` here (`127.0.0.1` and `::1`).
+#[must_use]
+pub fn port_free(port: u16) -> bool {
+    bind_v4(port).is_ok() && v6_free(port)
+}
+
 fn bind_v4(port: u16) -> io::Result<TcpListener> {
     TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, port)))
 }
@@ -223,6 +229,12 @@ mod tests {
         assert!(b.moved);
         assert_ne!(b.port, port);
         assert_eq!(b.listener.local_addr().unwrap().port(), b.port);
+    }
+
+    #[test]
+    fn free_and_taken() {
+        let taken = bind_v4(0).unwrap();
+        assert!(!port_free(taken.local_addr().unwrap().port()));
     }
 
     #[test]
