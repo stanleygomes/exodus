@@ -43,6 +43,8 @@ mod panel;
 mod panes;
 mod path_open;
 mod port_chip;
+mod port_fetch;
+mod port_hosts;
 mod port_open;
 mod ports;
 mod ports_panel;

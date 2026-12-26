@@ -14,7 +14,7 @@ use std::collections::{HashMap, HashSet};
 
 use exodus_core::ports::Watch;
 use exodus_proto::{BlockEvent, BlockId, Event, Forward, SessionEvent, SessionId, TerminalPorts};
-use gpui::{AppContext as _, Context};
+use gpui::Context;
 
 use super::Root;
 use super::notice::NoticeButton;
@@ -43,7 +43,9 @@ pub(super) struct PortsState {
     /// O programa que ouve cada porta (`node`, o script...).
     pub holders: HashMap<(String, BlockId, u16), String>,
     /// Terminais já lidos (ou com leitura a caminho).
-    seeded: HashSet<(String, BlockId)>,
+    pub seeded: HashSet<(String, BlockId)>,
+    /// Terminais com a leitura a caminho: o que chega antes dela não avisa.
+    pending: HashSet<(String, BlockId)>,
     /// Os túneis deste app.
     pub ours: Vec<OurTunnel>,
     /// Túneis sendo criados (host, sessão, porta): sem pedir duas vezes.
@@ -97,26 +99,49 @@ impl Root {
             self.ports.seeded.remove(&(host, key.1));
             return;
         };
+        self.ports.pending.insert((host.clone(), key.1.clone()));
         let fut = control.terminal_ports(&key.0, &key.1);
         cx.spawn(async move |this, cx| {
             let ports = fut.await;
-            let _ = this.update(cx, |r, cx| match ports {
-                Ok(p) => {
-                    r.store_holders(&host, &key.1, &p);
-                    r.ports
-                        .watch
-                        .entry(host)
-                        .or_default()
-                        .seed(key, p.tcp_ports());
-                    cx.notify();
-                }
-                Err(e) => tracing::debug!(error = %e, %host, "portas do terminal não vieram"),
+            let _ = this.update(cx, |r, cx| {
+                let done = (host.clone(), key.1.clone());
+                r.ports.pending.remove(&done);
+                r.seeded(host, key, ports, cx);
             });
         })
         .detach();
     }
 
+    /// A leitura inicial do terminal chegou.
+    fn seeded(
+        &mut self,
+        host: String,
+        key: TermKey,
+        ports: exodus_proto::Result<TerminalPorts>,
+        cx: &mut Context<Self>,
+    ) {
+        match ports {
+            Ok(p) => {
+                self.store_holders(&host, &key.1, &p);
+                self.ports
+                    .watch
+                    .entry(host)
+                    .or_default()
+                    .seed(key, p.tcp_ports());
+                cx.notify();
+            }
+            Err(e) => {
+                tracing::debug!(error = %e, %host, "portas do terminal não vieram");
+                // Lê de novo na próxima mudança do modelo.
+                self.ports.seeded.remove(&(host, key.1));
+            }
+        }
+    }
+
     fn store_holders(&mut self, host: &str, block: &BlockId, p: &TerminalPorts) {
+        self.ports
+            .holders
+            .retain(|(h, b, _), _| h != host || b != block);
         for port in p.tcp_ports() {
             if let Some(h) = p.holder(port) {
                 let key = (host.to_owned(), block.clone(), port);
@@ -127,8 +152,12 @@ impl Root {
 
     /// Um evento do host que mexe com portas ou túneis.
     pub(super) fn ports_event(&mut self, host: &str, event: &Event, cx: &mut Context<Self>) {
-        let Event::Session { session_id, event } = event else {
-            return;
+        let (session_id, event) = match event {
+            Event::Session { session_id, event } => (session_id, event),
+            Event::SessionDestroyed { session_id } => {
+                return self.ports_session_gone(host, session_id, cx);
+            }
+            _ => return,
         };
         match event {
             SessionEvent::Block {
@@ -142,9 +171,14 @@ impl Root {
                 if let Some(w) = self.ports.watch.get_mut(host) {
                     w.forget(&(session_id.clone(), block_id.clone()));
                 }
+                self.ports
+                    .holders
+                    .retain(|(h, b, _), _| h != host || b != block_id);
                 self.tunnel_block_closed(host, block_id, cx);
             }
-            SessionEvent::BlockCreated { .. } => self.refresh_port_rows(cx),
+            SessionEvent::BlockCreated { .. } if !self.host_is_local(host) => {
+                self.refresh_port_rows(cx);
+            }
             _ => {}
         }
     }
@@ -159,6 +193,15 @@ impl Root {
     ) {
         self.store_holders(host, block, p);
         let key = (session.clone(), block.clone());
+        // Antes da leitura inicial (terminal novo, host que voltou): só
+        // guarda, porque o que já estava aberto não avisa.
+        let seen = (host.to_owned(), block.clone());
+        if self.ports.pending.contains(&seen) || self.ports.seeded.insert(seen) {
+            let w = self.ports.watch.entry(host.to_owned()).or_default();
+            w.seed(key, p.tcp_ports());
+            cx.notify();
+            return;
+        }
         let new = self.ports.watch.entry(host.to_owned()).or_default().update(
             key,
             session.as_str(),
@@ -225,38 +268,6 @@ impl Root {
             }),
         ];
         self.show_notice_with(title, hint, buttons, cx);
-    }
-
-    /// O host caiu: as portas de lá não valem mais (os túneis ficam e
-    /// voltam a funcionar quando ele voltar).
-    pub(super) fn ports_host_lost(&mut self, host: &str) {
-        if let Some(w) = self.ports.watch.get_mut(host) {
-            w.clear();
-        }
-        self.ports.seeded.retain(|(h, _)| h != host);
-    }
-
-    /// O host voltou: os túneis seguem pela conexão nova. Sem retomar o
-    /// client antigo, os blocos ficaram sem dono: este app os toma de
-    /// volta.
-    pub(super) fn ports_host_connected(&mut self, host: &str, cx: &mut Context<Self>) {
-        self.refresh_port_rows(cx);
-        let Some(control) = self.control(host) else {
-            return;
-        };
-        for t in self.ports.ours.iter().filter(|t| t.host == host) {
-            t.forward.set_control(control.clone());
-            if !control.resumed() {
-                let blocks = [t.forward.block().clone()];
-                let fut = control.own_block(&t.session, &blocks, exodus_proto::OwnMode::Take);
-                cx.background_spawn(async move {
-                    if let Err(e) = fut.await {
-                        tracing::warn!(error = %e, "não deu para retomar o túnel");
-                    }
-                })
-                .detach();
-            }
-        }
     }
 
     pub(super) fn port_session_name(&self, host: &str, session: &SessionId) -> String {

@@ -196,10 +196,20 @@ impl Root {
     }
 
     /// Ao sair: fecha os túneis deste app no host (sem isso ficam órfãos
-    /// na lista do `rex forward ls`). Espera a resposta, mas pouco.
+    /// na lista do `rex forward ls`). Todos de uma vez, com um prazo só.
     pub(super) fn close_our_tunnels(&mut self) {
-        for t in std::mem::take(&mut self.ports.ours) {
-            if let Err(e) = t.forward.close(CLOSE_WAIT) {
+        let closing: Vec<_> = std::mem::take(&mut self.ports.ours)
+            .into_iter()
+            .filter_map(|t| {
+                std::thread::Builder::new()
+                    .name("exodus-tunnel-close".into())
+                    .spawn(move || t.forward.close(CLOSE_WAIT))
+                    .map_err(|e| tracing::warn!(error = %e, "túnel não fechou ao sair"))
+                    .ok()
+            })
+            .collect();
+        for job in closing {
+            if let Ok(Err(e)) = job.join() {
                 tracing::warn!(error = %e, "túnel não fechou ao sair");
             }
         }

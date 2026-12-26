@@ -5,10 +5,8 @@
 //!
 //! Os túneis vêm do host (`session.list_blocks` + `tunnel.info`): a lista
 //! mostra também os do `rex forward` e de outros clients, e o × fecha
-//! qualquer um. Eles são relidos também com o app fechado quando um bloco
-//! nasce ou fecha: o túnel de outro client **nesta máquina** (o `rex
-//! forward` de um script, com a porta local ocupada aqui) é reusado em vez
-//! de abrir outro, e a porta dele não gera aviso.
+//! qualquer um. A leitura e os túneis de outros clients desta máquina:
+//! `port_fetch.rs`.
 
 use std::collections::HashMap;
 use std::time::Duration;
@@ -24,22 +22,25 @@ const TICK: Duration = Duration::from_secs(3);
 
 /// Um túnel lido do host.
 pub(super) struct Listed {
-    host: String,
-    session: SessionId,
-    block: BlockId,
-    info: TunnelInfo,
+    pub host: String,
+    pub session: SessionId,
+    pub block: BlockId,
+    pub info: TunnelInfo,
+    /// O rótulo do client que carrega o túnel (o `rex` põe o nome da
+    /// máquina).
+    pub owner: Option<String>,
 }
 
 /// O estado da leitura dos túneis.
 #[derive(Default)]
 pub(super) struct PanelPorts {
-    listed: Vec<Listed>,
+    pub listed: Vec<Listed>,
     /// Túneis de outros clients que escutam nesta máquina: (host, sessão,
     /// porta no host) → porta aqui.
-    foreign: HashMap<(String, SessionId, u16), u16>,
+    pub foreign: HashMap<(String, SessionId, u16), u16>,
     /// Lendo agora; `again` = pediram de novo no meio.
-    fetching: bool,
-    again: bool,
+    pub fetching: bool,
+    pub again: bool,
     /// O relógio enquanto o app está na tela.
     ticker: Option<Task<()>>,
 }
@@ -68,71 +69,6 @@ impl Root {
         }));
     }
 
-    /// Relê os túneis das sessões remotas.
-    pub(super) fn refresh_port_rows(&mut self, cx: &mut Context<Self>) {
-        self.push_port_rows(cx);
-        if self.ports_panel.fetching {
-            self.ports_panel.again = true;
-            return;
-        }
-        self.ports_panel.fetching = true;
-        let jobs: Vec<_> = self
-            .ws
-            .hosts
-            .iter()
-            .filter(|h| !self.host_is_local(&h.id))
-            .filter_map(|h| Some((h, self.control(&h.id)?)))
-            .flat_map(|(h, c)| {
-                h.sessions
-                    .iter()
-                    .map(move |s| (h.id.clone(), s.id.clone(), c.clone()))
-            })
-            .collect();
-        cx.spawn(async move |this, cx| {
-            let mut out = Vec::new();
-            for (host, session, control) in jobs {
-                let Ok(blocks) = control.list_blocks(&session).await else {
-                    continue;
-                };
-                for b in blocks.into_iter().filter(|b| b.is_dial_tunnel()) {
-                    if let Ok(info) = control.tunnel_info(&session, &b.block_id).await {
-                        out.push(Listed {
-                            host: host.clone(),
-                            session: session.clone(),
-                            block: b.block_id,
-                            info,
-                        });
-                    }
-                }
-            }
-            let _ = this.update(cx, |r, cx| {
-                r.ports_panel.listed = out;
-                r.ports_panel.foreign = r.foreign_tunnels();
-                r.ports_panel.fetching = false;
-                r.push_port_rows(cx);
-                if std::mem::take(&mut r.ports_panel.again) {
-                    r.refresh_port_rows(cx);
-                }
-            });
-        })
-        .detach();
-    }
-
-    /// Os túneis de outros clients cuja porta local está ocupada aqui.
-    fn foreign_tunnels(&self) -> HashMap<(String, SessionId, u16), u16> {
-        let ours = |b: &BlockId| self.ports.ours.iter().any(|t| t.forward.block() == b);
-        self.ports_panel
-            .listed
-            .iter()
-            .filter(|l| !ours(&l.block))
-            .filter_map(|l| {
-                let (remote, local) = (l.info.target_port()?, l.info.local_port()?);
-                let here = !exodus_core::ports::port_free(local);
-                here.then(|| ((l.host.clone(), l.session.clone(), remote), local))
-            })
-            .collect()
-    }
-
     /// A porta aqui de um túnel que já leva à porta `remote` da sessão
     /// (deste app ou de outro client nesta máquina).
     pub(super) fn tunnel_here(&self, host: &str, session: &SessionId, remote: u16) -> Option<u16> {
@@ -144,7 +80,7 @@ impl Root {
     }
 
     /// Manda as linhas e a sessão do formulário à vista.
-    fn push_port_rows(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn push_port_rows(&mut self, cx: &mut Context<Self>) {
         let Some(view) = self
             .panel
             .view
