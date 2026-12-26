@@ -105,7 +105,8 @@ impl Root {
     /// Fonte e tema em todos os terminais abertos (e nos que abrirem).
     pub(super) fn apply_look(&mut self, cx: &mut Context<Self>) {
         let look = self.live.read(cx).look();
-        super::theme::follow_mode(&self.config, self.live.read(cx).system_dark(), cx);
+        let shown = self.live.read(cx).shown().clone();
+        super::theme::follow_mode(&shown, self.live.read(cx).system_dark(), cx);
         // Cores da casca do tema em uso (chaves `exodus-*`).
         if super::theme::chrome::set(&look.theme.chrome) {
             cx.refresh_windows();

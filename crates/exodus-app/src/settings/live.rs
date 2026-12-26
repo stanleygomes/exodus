@@ -68,6 +68,9 @@ pub struct LiveConfig {
     store: Store,
     catalog: Catalog,
     system_dark: bool,
+    /// O config com uma mudança só para ver (o tema sob a seleção da
+    /// busca), sem gravar.
+    preview: Option<Config>,
     _tasks: Vec<Task<()>>,
 }
 
@@ -92,6 +95,7 @@ impl LiveConfig {
             store,
             catalog,
             system_dark,
+            preview: None,
             _tasks: tasks,
         }
     }
@@ -103,6 +107,7 @@ impl LiveConfig {
             store: Store::in_memory(config, None),
             catalog: Catalog::default(),
             system_dark: true,
+            preview: None,
             _tasks: Vec::new(),
         }
     }
@@ -125,10 +130,31 @@ impl LiveConfig {
         &self.catalog
     }
 
-    /// O visual dos terminais agora.
+    /// O visual dos terminais agora (com a prévia, se houver).
     #[must_use]
     pub fn look(&self) -> Look {
-        Look::resolve(self.store.config(), self.system_dark, &self.catalog)
+        Look::resolve(self.shown(), self.system_dark, &self.catalog)
+    }
+
+    /// O config que a tela mostra: o da prévia ou o em uso.
+    #[must_use]
+    pub fn shown(&self) -> &Config {
+        self.preview.as_ref().unwrap_or_else(|| self.store.config())
+    }
+
+    /// Mostra `change` sem gravar (`None` = volta ao config em uso).
+    pub fn preview(&mut self, change: Option<impl FnOnce(&mut Config)>, cx: &mut Context<Self>) {
+        let next = change.map(|f| {
+            let mut c = self.store.config().clone();
+            f(&mut c);
+            c
+        });
+        if next.is_none() && self.preview.is_none() {
+            return;
+        }
+        self.preview = next;
+        cx.emit(ConfigEvent::Scheme);
+        cx.notify();
     }
 
     /// O sistema está no modo escuro?
@@ -139,6 +165,7 @@ impl LiveConfig {
 
     /// Edição da janela de Configurações (grava pelo vigia).
     pub fn edit(&mut self, change: impl FnOnce(&mut Config), cx: &mut Context<Self>) {
+        self.preview = None;
         let sections = self.store.edit(change);
         self.sync_language(cx);
         if !sections.is_empty() || self.store.save_error().is_some() {

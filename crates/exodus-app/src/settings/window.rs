@@ -30,7 +30,7 @@ mod import_page;
 pub(crate) mod info;
 mod keys_page;
 mod mode;
-mod pages;
+pub mod pages;
 mod terminal;
 
 /// Categorias (PLAN §7.1), na ordem da lista.
@@ -230,6 +230,11 @@ impl SettingsWindow {
             let edit = edit(i);
             live.update(cx, |l, cx| l.edit(|c| apply(&edit, c), cx));
         })
+    }
+
+    /// Mostra a página (a busca global leva direto a ela).
+    pub fn show(&mut self, page: Page, cx: &mut Context<Self>) {
+        self.go(page, cx);
     }
 
     fn go(&mut self, page: Page, cx: &mut Context<Self>) {

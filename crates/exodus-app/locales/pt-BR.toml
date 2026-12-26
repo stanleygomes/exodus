@@ -644,11 +644,77 @@ reason_agent = "Exodus: agente trabalhando"
 reason_open = "Exodus aberto"
 
 [search]
+filter = "Filtrar"
+group_commands = "Comandos"
 group_notes = "Notas"
-group_tabs = "Abas"
+group_settings = "Configurações"
+group_tabs = "Abas e sessões"
+here = "em uso"
+in_settings = "Configurações"
 nothing = "Nada encontrado"
-placeholder = "Buscar abas, sessões e notas"
+placeholder = "Buscar comandos, sessões, configurações…"
 session = "sessão {label}"
+
+[search.cmd]
+add_host = "Adicionar host remoto…"
+apps = "Mostrar ou esconder os apps"
+close_pane = "Fechar painel"
+close_tab = "Fechar aba"
+files = "Abrir Arquivos"
+font_bigger = "Aumentar a fonte"
+font_reset = "Fonte no tamanho padrão"
+font_smaller = "Diminuir a fonte"
+git = "Abrir Git"
+go_session = "Ir para sessão…"
+new_session = "Nova sessão"
+new_tab = "Nova aba"
+notes = "Abrir Notas"
+open_port = "Abrir porta…"
+reopen = "Reabrir aba fechada"
+settings = "Configurações…"
+sidebar = "Mostrar ou esconder a lateral"
+split_down = "Dividir para baixo"
+split_right = "Dividir à direita"
+switch_host = "Trocar host"
+waiting = "Ir para o agente que espera você"
+zoom = "Maximizar ou restaurar painel"
+
+[search.cursor]
+bar = "Barra"
+block = "Bloco"
+underline = "Sublinhado"
+
+[search.sessions]
+one = "{count} sessão"
+other = "{count} sessões"
+
+[search.set]
+blink = "Cursor piscante"
+cursor = "Formato do cursor"
+font = "Fonte do terminal"
+font_size = "Tamanho da fonte"
+language = "Idioma"
+mode = "Modo claro ou escuro"
+theme = "Tema"
+
+[search.sub]
+hosts = "Hosts"
+sessions = "Sessões"
+
+[search.words]
+add_host = "máquina servidor vps ssh tailscale conectar"
+font = "letra texto zoom"
+go_session = "trocar mudar abrir projeto"
+inhibit = "dormir suspender energia café"
+language = "língua tradução"
+mode = "dark light noturno tema aparência"
+open_port = "encaminhar túnel localhost navegador forward"
+page = "preferências opções"
+reopen = "desfazer recuperar"
+settings = "preferências opções ajustes"
+switch_host = "máquina servidor remoto vps"
+theme = "cores aparência visual"
+waiting = "atenção bloqueado pergunta"
 
 [settings]
 not_saved = "não gravado: {error}"

@@ -644,11 +644,77 @@ reason_agent = "Exodus: agent working"
 reason_open = "Exodus is open"
 
 [search]
+filter = "Filter"
+group_commands = "Commands"
 group_notes = "Notes"
-group_tabs = "Tabs"
-nothing = "No Results"
-placeholder = "Search tabs, sessions and notes"
+group_settings = "Settings"
+group_tabs = "Tabs and sessions"
+here = "in use"
+in_settings = "Settings"
+nothing = "Nothing found"
+placeholder = "Search commands, sessions, settings…"
 session = "session {label}"
+
+[search.cmd]
+add_host = "Add remote host…"
+apps = "Show or hide the apps"
+close_pane = "Close pane"
+close_tab = "Close tab"
+files = "Open Files"
+font_bigger = "Bigger font"
+font_reset = "Default font size"
+font_smaller = "Smaller font"
+git = "Open Git"
+go_session = "Go to session…"
+new_session = "New session"
+new_tab = "New tab"
+notes = "Open Notes"
+open_port = "Open port…"
+reopen = "Reopen closed tab"
+settings = "Settings…"
+sidebar = "Show or hide the sidebar"
+split_down = "Split down"
+split_right = "Split right"
+switch_host = "Switch host"
+waiting = "Go to the agent waiting for you"
+zoom = "Maximize or restore pane"
+
+[search.cursor]
+bar = "Bar"
+block = "Block"
+underline = "Underline"
+
+[search.sessions]
+one = "{count} session"
+other = "{count} sessions"
+
+[search.set]
+blink = "Blinking cursor"
+cursor = "Cursor shape"
+font = "Terminal font"
+font_size = "Font size"
+language = "Language"
+mode = "Light or dark mode"
+theme = "Theme"
+
+[search.sub]
+hosts = "Hosts"
+sessions = "Sessions"
+
+[search.words]
+add_host = "machine server vps ssh tailscale connect"
+font = "text zoom typeface"
+go_session = "switch change open project"
+inhibit = "sleep suspend power caffeine"
+language = "translation locale"
+mode = "dark light night theme appearance"
+open_port = "forward tunnel localhost browser"
+page = "preferences options"
+reopen = "undo restore"
+settings = "preferences options"
+switch_host = "machine server remote vps"
+theme = "colors appearance look"
+waiting = "attention blocked question"
 
 [settings]
 not_saved = "not saved: {error}"

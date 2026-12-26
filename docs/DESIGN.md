@@ -272,6 +272,30 @@ lateral do tema (dono, 2026-12-16). Clicar abre a busca global (o modal); o camp
 texto, então é um botão: cursor de mãozinha, não o I (dono, 2026-12-14).
 Depois dele, o "N precisam de você".
 
+**Busca global** (dono, 2026-12-26: no formato da paleta do Rex no
+celular, substituindo a lista de abas e notas): campo em pílula com a lupa
+e um `×` redondo ao lado, linhas de 40 px arredondadas, a escolhida no tom
+do destaque do tema (coral no Noemi, rosa no Monokai), o atalho e o `›` à
+direita.
+
+- **Campo vazio:** os comandos principais, nesta ordem: Ir para sessão… ›,
+  Trocar host ›, Nova sessão, Nova aba, Adicionar host remoto…, Abrir
+  porta…, Reabrir aba fechada, Configurações….
+- **Digitando:** grupos "Abas e sessões", "Comandos", "Configurações" e
+  "Notas", o grupo com o melhor resultado primeiro. Acha pelo nome em
+  português ou inglês, por sinônimos e sem acento ("sessao").
+- **`›` abre um subnível** no mesmo modal, com o nome dele no campo:
+  sessões, hosts (e as sessões do host), tema, modo, idioma, fonte,
+  tamanho, cursor, fechar a última aba, impedir suspensão. A opção em uso
+  tem ✓ e já vem escolhida. Esc ou Backspace com o campo vazio volta à
+  raiz como estava.
+- **Liga/desliga** (notificações, som, avisar porta, cursor piscante,
+  tampa): a chave na linha, Enter troca sem fechar a busca.
+- **Tema:** subir e descer já mostra o tema (prévia sem gravar); Enter
+  grava, sair desfaz.
+- O que precisa de formulário (hosts, atalhos, agentes) abre as
+  Configurações na página.
+
 **Rodapé** (dono, 2026-12-14): tudo à esquerda, botões de 32 px com ícone
 de 18 px, cada um com tooltip: configurações, apps (grade), o pulso
 (agentes) e o café (manter o computador ligado). O `≡` de ordenação saiu
