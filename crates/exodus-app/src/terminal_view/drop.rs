@@ -2,7 +2,8 @@
 //! por cima, o terminal ganha um véu e borda no destaque; ao soltar, o
 //! caminho completo entra como texto colado (escapado para o shell, um
 //! espaço no fim, como nos outros terminais). Vários arquivos vão juntos,
-//! separados por espaço. O caminho é desta máquina, mesmo num host remoto.
+//! separados por espaço. Num host remoto o caminho daqui não existe lá: os
+//! arquivos vão pelo Rex e ele digita os caminhos de lá (ver `upload`).
 
 use std::path::PathBuf;
 
@@ -41,6 +42,11 @@ impl TerminalView {
     }
 
     fn on_file_drop(&mut self, paths: &ExternalPaths, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.is_local() {
+            window.focus(&self.focus, cx);
+            self.upload_paths(paths.paths().to_vec(), cx);
+            return;
+        }
         let text = drop_text(paths.paths());
         if text.is_empty() {
             return;

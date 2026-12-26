@@ -34,6 +34,7 @@ pub mod runs;
 pub mod selection;
 mod selection_menu;
 mod status;
+mod upload;
 
 use exodus_proto::{Control, DataEvent, KeyInput};
 use exodus_term::Term;

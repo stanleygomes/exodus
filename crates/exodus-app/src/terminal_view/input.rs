@@ -69,25 +69,6 @@ impl TerminalView {
         self.paste_text(&text, cx);
     }
 
-    /// Imagem na área de transferência (host local): grava e cola o
-    /// caminho. `false` = não havia imagem (ou o host é remoto).
-    fn paste_image(&mut self, cx: &mut Context<Self>) -> bool {
-        // Túnel SSH também é socket Unix, mas a máquina é outra.
-        let local = matches!(&self.endpoint, exodus_proto::Endpoint::Unix(sock)
-            if !crate::fleet::ssh::is_tunnel(sock));
-        if !local {
-            return false;
-        }
-        let Some(image) = super::paste_image::clipboard_image(cx) else {
-            return false;
-        };
-        match super::paste_image::save(&image) {
-            Ok(path) => self.paste_text(&path.to_string_lossy(), cx),
-            Err(e) => tracing::warn!(error = %e, "imagem colada não gravou"),
-        }
-        true
-    }
-
     pub(super) fn paste_text(&mut self, text: &str, cx: &mut Context<Self>) {
         // Pedaços em ordem: os pedidos vão na ordem das chamadas.
         for part in paste::chunks(text, paste::CHUNK_JSON_BYTES) {

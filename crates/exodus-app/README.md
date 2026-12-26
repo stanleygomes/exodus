@@ -330,7 +330,7 @@ de login. Abas e sessões novas usam o shell de login do server. Log: `EXODUS_LO
   (Shift+roda ou roda horizontal).
 - **Host remoto:** "Edição remota: em breve". O Rex não tem método de
   ler/gravar arquivo: `terminal.download_begin` lê um arquivo (stream
-  `rex.data.bytes.v1`, que o `exodus-proto` ainda não fala) e
+  `rex.data.bytes.v1`, que o `exodus-proto` só fala para enviar) e
   `fs.upload_begin` grava por tar num bloco `fs`; um bloco oculto com
   `cat`/escrita segura ainda não existe. O `$EDITOR` numa aba nova
   funciona no remoto.

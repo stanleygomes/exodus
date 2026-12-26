@@ -5,15 +5,43 @@
 //! imagem, grava num arquivo e cola o caminho, que o Claude Code (e os
 //! outros agentes) anexam como imagem. Sem nada para configurar.
 //!
-//! Só em host local: o caminho é desta máquina.
+//! Em host remoto o caminho daqui não existe lá: a imagem vai pelo Rex para
+//! a máquina do terminal (ver `upload`).
 
 use std::path::{Path, PathBuf};
 
-use gpui::{App, ClipboardEntry, Image};
+use exodus_proto::UploadSource;
+use gpui::{App, ClipboardEntry, Context, Image};
+
+use super::TerminalView;
+
+impl TerminalView {
+    /// Imagem na área de transferência: grava e cola o caminho (host
+    /// local) ou manda para a máquina do terminal (remoto). `false` = não
+    /// havia imagem.
+    pub(super) fn paste_image(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some(image) = clipboard_image(cx) else {
+            return false;
+        };
+        if !self.is_local() {
+            let name = file_name(&image);
+            self.upload(
+                move || vec![UploadSource::from_bytes(name, image.bytes)],
+                cx,
+            );
+            return true;
+        }
+        match save(&image) {
+            Ok(path) => self.paste_text(&path.to_string_lossy(), cx),
+            Err(e) => tracing::warn!(error = %e, "imagem colada não gravou"),
+        }
+        true
+    }
+}
 
 /// A imagem da área de transferência, se ela não tem texto (com texto,
 /// colar é colar o texto).
-pub(super) fn clipboard_image(cx: &App) -> Option<Image> {
+fn clipboard_image(cx: &App) -> Option<Image> {
     let item = cx.read_from_clipboard()?;
     let entries = item.entries();
     if entries
@@ -36,8 +64,16 @@ fn paste_dir() -> PathBuf {
         .join("exodus-paste")
 }
 
+/// Nome do arquivo da imagem: `image-<ms>.<extensão>`.
+fn file_name(image: &Image) -> String {
+    let ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis());
+    format!("image-{ms}.{}", image.format.extension()) // no-i18n: nome de arquivo
+}
+
 /// Grava a imagem e devolve o caminho a colar.
-pub(super) fn save(image: &Image) -> std::io::Result<PathBuf> {
+fn save(image: &Image) -> std::io::Result<PathBuf> {
     save_in(&paste_dir(), image)
 }
 
@@ -45,10 +81,7 @@ fn save_in(dir: &Path, image: &Image) -> std::io::Result<PathBuf> {
     // Um print pode ter senha na tela: pasta e arquivo só do dono (sem
     // `XDG_RUNTIME_DIR` a pasta fica em `/tmp`, que é de todos).
     crate::private::dir(dir)?;
-    let ms = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_millis());
-    let path = dir.join(format!("image-{ms}.{}", image.format.extension())); // no-i18n: nome de arquivo
+    let path = dir.join(file_name(image));
     crate::private::write_new(&path, &image.bytes)?;
     Ok(path)
 }
