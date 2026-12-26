@@ -102,3 +102,19 @@ fn a_dial_tunnel_relays_both_ways_and_closes() {
     assert!(!blocks.iter().any(|b| b.block_id == block));
     drop(fwd);
 }
+
+#[test]
+fn closing_a_forward_removes_its_block() {
+    let server = RexServer::start();
+    let c = server.control();
+    let (session, _) = sh_session(&c);
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let local = listener.local_addr().unwrap().to_string();
+    let block = block_on(c.new_dial_tunnel(&session, "127.0.0.1", 1, &local)).unwrap();
+    let fwd = Forward::start(listener, c.clone(), session.clone(), block.clone()).unwrap();
+    let addr = fwd.local_addr();
+    fwd.close(Duration::from_secs(5)).unwrap();
+    let blocks = block_on(c.list_blocks(&session)).unwrap();
+    assert!(!blocks.iter().any(|b| b.block_id == block));
+    assert!(TcpStream::connect(addr).is_err(), "still listening");
+}

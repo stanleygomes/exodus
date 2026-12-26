@@ -13,7 +13,8 @@ use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError, mpsc};
+use std::time::Duration;
 
 use serde_json::json;
 
@@ -101,6 +102,25 @@ impl Forward {
     /// The control reconnected: new connections go through `control`.
     pub fn set_control(&self, control: Control) {
         *lock(&self.shared.control) = control;
+    }
+
+    /// Stops and closes the tunnel block on the server, waiting up to
+    /// `timeout` for the answer (for an app that is quitting: a request
+    /// only queued would die with the process and leave the block orphaned).
+    pub fn close(self, timeout: Duration) -> Result<()> {
+        self.stop();
+        let control = lock(&self.shared.control).clone();
+        let payload = json!({ "session_id": self.shared.session, "block_id": self.shared.block });
+        let (tx, rx) = mpsc::channel();
+        let spawned = spawn("rex-tunnel-close", move || {
+            let _ = tx.send(control.call_blocking::<serde_json::Value>("block.close", payload));
+        });
+        if !spawned {
+            return Err(Error::Protocol("could not start the close thread".into()));
+        }
+        rx.recv_timeout(timeout)
+            .map_err(|_| Error::TimedOut("tunnel close"))?
+            .map(|_| ())
     }
 
     /// Stops listening and cuts every connection.
