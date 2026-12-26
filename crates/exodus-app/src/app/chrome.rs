@@ -125,7 +125,6 @@ pub(crate) mod icon {
     pub(crate) const GEAR: &[u8] = ui!("gear");
     /// Nota.
     pub(crate) const NOTE: &[u8] = ui!("note");
-    pub(crate) const PORTS: &[u8] = ui!("ports");
     /// Dividir o painel à direita.
     pub(crate) const SPLIT_RIGHT: &[u8] = ui!("split-right");
     /// Dividir o painel embaixo.

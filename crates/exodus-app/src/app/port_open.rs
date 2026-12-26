@@ -1,16 +1,13 @@
-//! Abrir uma porta do host remoto nesta máquina e fechar o túnel (dono,
+//! Abrir uma porta do host remoto no navegador desta máquina (dono,
 //! 2026-12-26).
 //!
-//! Abrir: escuta aqui na mesma porta do host ([`bind_near`]; ocupada, a
-//! próxima livre, e o aviso diz), cria o bloco de túnel na sessão
-//! (`session.new_block`, como o `rex forward new -L`) e passa as conexões
-//! por ele ([`Forward`]). Com `browse`, abre o navegador em
-//! `localhost:<porta>` (ou `<sub>.localhost`).
+//! Escuta aqui na mesma porta do host ([`bind_near`]; ocupada, a próxima
+//! livre), cria o bloco de túnel na sessão (`session.new_block`, como o
+//! `rex forward new -L`), passa as conexões por ele ([`Forward`]) e abre
+//! o navegador em `localhost:<porta>`. Só avisa se não deu.
 //!
-//! Fechar é `block.close`: vale para túnel de qualquer client (o `rex
-//! forward new` do outro lado para sozinho). Quem fechou o nosso por fora
-//! (outro client, o CLI) também para o [`Forward`] daqui
-//! ([`Root::tunnel_block_closed`]).
+//! Quem fechou o nosso túnel por fora (outro client, o CLI) também para o
+//! [`Forward`] daqui ([`Root::tunnel_block_closed`]).
 
 use exodus_core::ports::{Bound, bind_near, browser_url};
 use exodus_proto::{BlockId, Control, Forward, SessionId};
@@ -27,29 +24,20 @@ struct Want {
     host: String,
     session: SessionId,
     remote: u16,
-    sub: Option<String>,
-    browse: bool,
 }
 
 impl Root {
-    /// Abre a porta `remote` da sessão aqui (ou reusa o túnel que já
-    /// existe) e, com `browse`, o navegador nela.
+    /// Abre a porta `remote` da sessão no navegador (com o túnel que já
+    /// existe, ou um novo).
     pub(super) fn open_port(
         &mut self,
         host: &str,
         session: &SessionId,
         remote: u16,
-        sub: Option<String>,
-        browse: bool,
         cx: &mut Context<Self>,
     ) {
         if let Some(local) = self.tunnel_here(host, session, remote) {
-            if browse {
-                cx.open_url(&browser_url(local, sub.as_deref()));
-            } else {
-                self.notice_forwarded(host, session, remote, local, cx);
-            }
-            return;
+            return cx.open_url(&browser_url(local, None));
         }
         let key = (host.to_owned(), session.clone(), remote);
         if !self.ports.opening.insert(key.clone()) {
@@ -59,8 +47,6 @@ impl Root {
             host: host.to_owned(),
             session: session.clone(),
             remote,
-            sub,
-            browse,
         };
         let Some(control) = self.control(host) else {
             self.ports.opening.remove(&key);
@@ -94,9 +80,8 @@ impl Root {
     ) {
         let key = (want.host.clone(), want.session.clone(), want.remote);
         self.ports.opening.remove(&key);
-        let (port, moved) = (bound.port, bound.moved);
         match start_forward(&want.session, bound.listener, &control, block, cx) {
-            Ok(forward) => self.tunnel_ready(want, port, moved, forward, cx),
+            Ok(forward) => self.tunnel_ready(want, bound.port, forward, cx),
             Err(e) => {
                 tracing::warn!(error = %e, port = want.remote, "túnel não abriu");
                 self.notice_port_failed(want.remote, reason(&e), cx);
@@ -104,16 +89,8 @@ impl Root {
         }
     }
 
-    /// O túnel passou a escutar em `local`: guarda, abre o navegador e
-    /// avisa o que precisa (porta trocada, só encaminhada).
-    fn tunnel_ready(
-        &mut self,
-        want: Want,
-        local: u16,
-        moved: bool,
-        forward: Forward,
-        cx: &mut Context<Self>,
-    ) {
+    /// O túnel passou a escutar em `local`: guarda e abre o navegador.
+    fn tunnel_ready(&mut self, want: Want, local: u16, forward: Forward, cx: &mut Context<Self>) {
         tracing::info!(remote = want.remote, local, "porta aberta aqui");
         self.ports.ours.push(OurTunnel {
             host: want.host.clone(),
@@ -122,59 +99,14 @@ impl Root {
             local,
             forward,
         });
-        if want.browse {
-            cx.open_url(&browser_url(local, want.sub.as_deref()));
-        }
-        if moved {
-            let title = t!("ports.moved", port = want.remote);
-            let hint = t!("ports.moved_hint", local = local);
-            self.show_notice(title, hint, cx);
-        } else if !want.browse {
-            self.notice_forwarded(&want.host, &want.session, want.remote, local, cx);
-        }
-        self.refresh_port_rows(cx);
+        cx.open_url(&browser_url(local, None));
+        self.refresh_tunnels(cx);
         cx.notify();
-    }
-
-    fn notice_forwarded(
-        &mut self,
-        host: &str,
-        session: &SessionId,
-        remote: u16,
-        local: u16,
-        cx: &mut Context<Self>,
-    ) {
-        let title = t!("ports.forwarded", local = local);
-        let session = self.port_session_name(host, session);
-        let hint = t!("ports.forwarded_hint", port = remote, session = session);
-        self.show_notice(title, hint, cx);
     }
 
     fn notice_port_failed(&mut self, port: u16, why: String, cx: &mut Context<Self>) {
         let title = t!("ports.failed", port = port);
         self.show_notice(title, why, cx);
-    }
-
-    /// Fecha o túnel `block` (deste app ou de outro client).
-    pub(super) fn close_tunnel(
-        &mut self,
-        host: &str,
-        session: &SessionId,
-        block: &BlockId,
-        cx: &mut Context<Self>,
-    ) {
-        self.ports.ours.retain(|t| t.forward.block() != block);
-        if let Some(control) = self.control(host) {
-            let fut = control.close_block(session, block);
-            cx.spawn(async move |this, cx| {
-                if let Err(e) = fut.await {
-                    tracing::warn!(error = %e, "não deu para fechar o túnel");
-                }
-                let _ = this.update(cx, |r, cx| r.refresh_port_rows(cx));
-            })
-            .detach();
-        }
-        cx.notify();
     }
 
     /// Um bloco fechou no host: se era túnel nosso, para de escutar aqui.
@@ -192,7 +124,7 @@ impl Root {
             tracing::info!(%block, "túnel fechado no host");
             cx.notify();
         }
-        self.refresh_port_rows(cx);
+        self.refresh_tunnels(cx);
     }
 
     /// Ao sair: fecha os túneis deste app no host (sem isso ficam órfãos

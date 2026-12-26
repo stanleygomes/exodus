@@ -36,7 +36,7 @@ impl Root {
                 w.forget(key);
             }
         }
-        self.refresh_port_rows(cx);
+        self.refresh_tunnels(cx);
         cx.notify();
     }
 
@@ -45,7 +45,7 @@ impl Root {
     /// volta. Túnel fechado enquanto o host estava fora (o evento se
     /// perdeu) sai da lista e para de escutar aqui.
     pub(super) fn ports_host_connected(&mut self, host: &str, cx: &mut Context<Self>) {
-        self.refresh_port_rows(cx);
+        self.refresh_tunnels(cx);
         let Some(control) = self.control(host) else {
             return;
         };

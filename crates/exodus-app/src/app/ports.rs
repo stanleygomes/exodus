@@ -2,13 +2,12 @@
 //! "Ports" do VS Code Remote). O Rex conta as portas que os programas de
 //! cada terminal ouvem (`terminal.ports` e o evento `ports_changed`); a
 //! casca guarda a lista por terminal ([`Watch`]) para o chip do
-//! cabeçalho e o app Portas, e avisa quando uma porta nova abre.
+//! cabeçalho e a lista de portas da busca. Sem aviso (dono, 2026-12-26:
+//! avisar cada porta era informação demais).
 //!
-//! - Ao aparecer, cada terminal de host remoto é lido uma vez: o que já
-//!   estava aberto vai só para o chip, sem aviso.
+//! - Ao aparecer, cada terminal de host remoto é lido uma vez.
 //! - Host local não conta: a porta já está nesta máquina.
-//! - Abrir e fechar túneis: `port_open.rs`. Chip: `port_chip.rs`. App
-//!   Portas: `ports_panel.rs`.
+//! - Abrir túneis: `port_open.rs`. Chip: `port_chip.rs`.
 
 use std::collections::{HashMap, HashSet};
 
@@ -17,9 +16,7 @@ use exodus_proto::{BlockEvent, BlockId, Event, Forward, SessionEvent, SessionId,
 use gpui::Context;
 
 use super::Root;
-use super::notice::NoticeButton;
 use crate::workspace::TabKind;
-use crate::workspace::dock::App;
 
 /// Um terminal: sessão e bloco.
 pub(super) type TermKey = (SessionId, BlockId);
@@ -177,7 +174,7 @@ impl Root {
                 self.tunnel_block_closed(host, block_id, cx);
             }
             SessionEvent::BlockCreated { .. } if !self.host_is_local(host) => {
-                self.refresh_port_rows(cx);
+                self.refresh_tunnels(cx);
             }
             _ => {}
         }
@@ -207,86 +204,17 @@ impl Root {
             session.as_str(),
             p.tcp_ports(),
         );
-        let new: Vec<u16> = new
-            .into_iter()
-            .filter(|port| self.tunnel_here(host, session, *port).is_none())
-            .collect();
-        if !new.is_empty() && self.config.notifications.ports {
-            self.announce_ports(host, session, block, &new, cx);
+        if !new.is_empty() {
+            tracing::debug!(%host, ports = ?new, "porta nova no terminal");
         }
-        self.refresh_port_rows(cx);
+        self.refresh_tunnels(cx);
         cx.notify();
-    }
-
-    /// O aviso de porta nova: com uma, os botões dela; com várias, a
-    /// lista e o app Portas.
-    fn announce_ports(
-        &mut self,
-        host: &str,
-        session: &SessionId,
-        block: &BlockId,
-        new: &[u16],
-        cx: &mut Context<Self>,
-    ) {
-        let where_ = self.port_session_name(host, session);
-        let host_label = self.port_host_name(host);
-        let [port] = new else {
-            let list: Vec<String> = new.iter().map(u16::to_string).collect();
-            let title = t!("ports.opened_many", count = new.len(), session = where_);
-            let hint = t!(
-                "ports.opened_many_hint",
-                ports = list.join(", "),
-                host = host_label
-            );
-            let see = NoticeButton::new(t!("ports.see"), |r, w, cx| r.show_ports_app(w, cx));
-            return self.show_notice_with(title, hint, vec![see], cx);
-        };
-        let port = *port;
-        let title = t!("ports.opened", port = port, session = where_);
-        let hint = match self
-            .ports
-            .holders
-            .get(&(host.to_owned(), block.clone(), port))
-        {
-            Some(program) => t!("ports.opened_hint", program = program, host = host_label),
-            None => host_label,
-        };
-        let (h1, s1) = (host.to_owned(), session.clone());
-        let (h2, s2) = (host.to_owned(), session.clone());
-        let (h3, s3) = (host.to_owned(), session.clone());
-        let buttons = vec![
-            NoticeButton::new(t!("ports.open"), move |r, _, cx| {
-                r.open_port(&h1, &s1, port, None, true, cx);
-            }),
-            NoticeButton::new(t!("ports.forward_only"), move |r, _, cx| {
-                r.open_port(&h2, &s2, port, None, false, cx);
-            }),
-            NoticeButton::new(t!("ports.ignore"), move |r, _, _| {
-                if let Some(w) = r.ports.watch.get_mut(&h3) {
-                    w.ignore(s3.as_str(), port);
-                }
-            }),
-        ];
-        self.show_notice_with(title, hint, buttons, cx);
     }
 
     pub(super) fn port_session_name(&self, host: &str, session: &SessionId) -> String {
         self.ws
             .session(host, session)
             .map_or_else(|| session.as_str().to_owned(), |s| s.label.clone())
-    }
-
-    pub(super) fn port_host_name(&self, host: &str) -> String {
-        self.ws
-            .host(host)
-            .map_or_else(|| host.to_owned(), |h| h.label.clone())
-    }
-
-    /// Abre o app Portas (do aviso de várias portas e do chip `+N`).
-    pub(super) fn show_ports_app(&mut self, window: &mut gpui::Window, cx: &mut Context<Self>) {
-        if !self.shown_apps().contains(&App::Ports) {
-            self.toggle_app(App::Ports, window, cx);
-        }
     }
 }
 

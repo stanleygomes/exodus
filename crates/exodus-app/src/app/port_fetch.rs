@@ -1,9 +1,9 @@
 //! A leitura dos túneis dos hosts remotos (`session.list_blocks`,
-//! `tunnel.info` e `session.list_clients`), para o app Portas e para
-//! reconhecer os túneis de outros clients **nesta máquina**.
+//! `tunnel.info` e `session.list_clients`), para reconhecer os túneis de
+//! outros clients **nesta máquina**.
 //!
 //! Relê quando um bloco nasce ou fecha num host remoto e quando uma porta
-//! muda, mesmo com o app fechado: o túnel do `rex forward` de um script
+//! muda: o túnel do `rex forward` de um script
 //! (dono do bloco com o rótulo desta máquina e porta local ocupada aqui) é
 //! reusado em vez de abrir outro, e a porta dele não gera aviso.
 //!
@@ -16,26 +16,57 @@ use std::collections::HashMap;
 use std::future::Future;
 use std::time::Duration;
 
-use exodus_proto::{BlockId, Control, SessionId};
+use exodus_proto::{BlockId, Control, SessionId, TunnelInfo};
 use gpui::{AppContext as _, AsyncApp, Context};
 
 use super::Root;
-use super::ports_panel::Listed;
 
 /// Espera antes de ler, para juntar os pedidos de uma rajada.
 const SETTLE: Duration = Duration::from_millis(300);
 /// Prazo de cada chamada ao host.
 const CALL_WAIT: Duration = Duration::from_secs(3);
 
+/// Um túnel lido do host.
+struct Listed {
+    host: String,
+    session: SessionId,
+    block: BlockId,
+    info: TunnelInfo,
+    /// O rótulo do client que carrega o túnel (o `rex` põe o nome da
+    /// máquina).
+    owner: Option<String>,
+}
+
+/// Os túneis lidos dos hosts.
+#[derive(Default)]
+pub(super) struct Tunnels {
+    listed: Vec<Listed>,
+    /// Túneis de outros clients que escutam nesta máquina: (host, sessão,
+    /// porta no host) → porta aqui.
+    foreign: HashMap<(String, SessionId, u16), u16>,
+    /// Lendo agora; `again` = pediram de novo no meio.
+    fetching: bool,
+    again: bool,
+}
+
 impl Root {
+    /// A porta aqui de um túnel que já leva à porta `remote` da sessão
+    /// (deste app ou de outro client nesta máquina).
+    pub(super) fn tunnel_here(&self, host: &str, session: &SessionId, remote: u16) -> Option<u16> {
+        if let Some(t) = self.ports.ours_for(host, session, remote) {
+            return Some(t.local);
+        }
+        let key = (host.to_owned(), session.clone(), remote);
+        self.tunnels.foreign.get(&key).copied()
+    }
+
     /// Relê os túneis das sessões remotas.
-    pub(super) fn refresh_port_rows(&mut self, cx: &mut Context<Self>) {
-        self.push_port_rows(cx);
-        if self.ports_panel.fetching {
-            self.ports_panel.again = true;
+    pub(super) fn refresh_tunnels(&mut self, cx: &mut Context<Self>) {
+        if self.tunnels.fetching {
+            self.tunnels.again = true;
             return;
         }
-        self.ports_panel.fetching = true;
+        self.tunnels.fetching = true;
         let jobs = self.tunnel_jobs();
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(SETTLE).await;
@@ -49,13 +80,12 @@ impl Root {
                 }
             }
             let _ = this.update(cx, |r, cx| {
-                r.ports_panel.listed = out;
-                r.ports_panel.foreign = r.foreign_tunnels();
-                r.ports_panel.fetching = false;
-                r.push_port_rows(cx);
+                r.tunnels.listed = out;
+                r.tunnels.foreign = r.foreign_tunnels();
+                r.tunnels.fetching = false;
                 cx.notify();
-                if std::mem::take(&mut r.ports_panel.again) {
-                    r.refresh_port_rows(cx);
+                if std::mem::take(&mut r.tunnels.again) {
+                    r.refresh_tunnels(cx);
                 }
             });
         })
@@ -82,7 +112,7 @@ impl Root {
             return HashMap::new();
         };
         let ours = |b: &BlockId| self.ports.ours.iter().any(|t| t.forward.block() == b);
-        self.ports_panel
+        self.tunnels
             .listed
             .iter()
             .filter(|l| !ours(&l.block) && l.owner.as_deref() == Some(me.as_str()))

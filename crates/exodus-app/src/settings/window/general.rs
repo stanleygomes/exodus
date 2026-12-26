@@ -63,9 +63,8 @@ impl SettingsWindow {
             .into_any_element()
     }
 
-    /// Seções separadas (dono, 2026-12-23: tudo junto parecia "tipos de
-    /// notificação"): o que avisa no sistema, a busca de versão nova e o
-    /// aviso de porta aberta em host remoto (dentro da janela). Som
+    /// Duas seções (dono, 2026-12-23: tudo junto parecia "tipos de
+    /// notificação"): o que avisa no sistema e a busca de versão nova. Som
     /// e "só em segundo plano" só existem com as notificações ligadas.
     pub(super) fn notifications_page(&self, cx: &mut Context<Self>) -> AnyElement {
         let n = self.live.read(cx).config().notifications.clone();
@@ -100,12 +99,6 @@ impl SettingsWindow {
                 t!("settings.notifications.updates"),
                 Some(t!("settings.notifications.updates_hint").into()),
                 toggle("updates", n.updates, self.on(Edit::Updates(!n.updates), cx)),
-            )]))
-            .child(section(t!("settings.notifications.section_ports")))
-            .child(card(vec![row(
-                t!("settings.notifications.ports"),
-                Some(t!("settings.notifications.ports_hint").into()),
-                toggle("ports", n.ports, self.on(Edit::Ports(!n.ports), cx)),
             )]))
             .into_any_element()
     }

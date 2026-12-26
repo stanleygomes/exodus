@@ -96,12 +96,14 @@ impl FileSection for Notifications {
 
     fn read(r: &mut Reader<'_>) -> Self {
         let d = Self::default();
+        // `ports` (aviso de porta aberta) existiu só na v1.6.0: lida e
+        // ignorada, para não virar aviso de chave desconhecida.
+        let _ = r.boolean("ports", true);
         Self {
             enabled: r.boolean("enabled", d.enabled),
             sound: r.boolean("sound", d.sound),
             only_unfocused: r.boolean("only_unfocused", d.only_unfocused),
             updates: r.boolean("updates", d.updates),
-            ports: r.boolean("ports", d.ports),
         }
     }
 
@@ -111,7 +113,6 @@ impl FileSection for Notifications {
         w.boolean("sound", self.sound, d.sound);
         w.boolean("only_unfocused", self.only_unfocused, d.only_unfocused);
         w.boolean("updates", self.updates, d.updates);
-        w.boolean("ports", self.ports, d.ports);
     }
 }
 

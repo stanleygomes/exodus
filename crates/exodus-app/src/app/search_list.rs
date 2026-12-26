@@ -47,6 +47,8 @@ pub(super) enum Pick {
     Edit(Edit),
     /// Vai para a sessão.
     Session(String, SessionId),
+    /// Abre a porta da sessão no navegador (host, sessão, porta).
+    Port(String, SessionId, u16),
 }
 
 /// Um subnível.
@@ -55,6 +57,8 @@ pub(super) enum Sub {
     /// As sessões (de um host só, ou de todos).
     Sessions(Option<String>),
     Hosts,
+    /// As portas dos terminais remotos (e uma digitada).
+    Ports,
     Themes,
     Mode,
     Language,
@@ -74,7 +78,6 @@ pub(super) enum Flag {
     Sound,
     OnlyUnfocused,
     Updates,
-    Ports,
 }
 
 /// O que vai à direita da linha.
@@ -141,10 +144,11 @@ impl Root {
     pub(super) fn search_lines(&self, search: &Search, cx: &Gpui) -> Vec<Line> {
         if let Some(level) = &search.level {
             let rows = self.sub_rows(&level.sub, search, cx);
-            return filter(rows, &search.query)
-                .into_iter()
-                .map(Line::Row)
-                .collect();
+            let mut rows = filter(rows, &search.query);
+            if level.sub == Sub::Ports {
+                self.typed_port(&search.query, &mut rows);
+            }
+            return rows.into_iter().map(Line::Row).collect();
         }
         if search.query.trim().is_empty() {
             return search_catalog::COMMANDS
@@ -239,7 +243,6 @@ impl Root {
             Flag::Sound => c.notifications.sound,
             Flag::OnlyUnfocused => c.notifications.only_unfocused,
             Flag::Updates => c.notifications.updates,
-            Flag::Ports => c.notifications.ports,
         }
     }
 
@@ -255,7 +258,7 @@ impl Root {
             Sub::Cursor => cursor_label(c.terminal.cursor_style).to_owned(),
             Sub::CloseLast => close_label(c.tabs.close_last).to_owned(),
             Sub::Inhibit => inhibit_label(c.power.inhibit_suspend).to_owned(),
-            Sub::Sessions(_) | Sub::Hosts => return None,
+            Sub::Sessions(_) | Sub::Hosts | Sub::Ports => return None,
         };
         Some(text)
     }

@@ -47,7 +47,6 @@ mod port_fetch;
 mod port_hosts;
 mod port_open;
 mod ports;
-mod ports_panel;
 mod quit;
 mod requests;
 mod rows;
@@ -55,6 +54,7 @@ mod scratch;
 mod search;
 mod search_catalog;
 mod search_list;
+mod search_ports;
 mod search_run;
 mod search_subs;
 mod search_view;
@@ -126,7 +126,7 @@ pub struct Root {
     /// Portas dos terminais remotos e os túneis deste app.
     ports: ports::PortsState,
     /// A lista do app Portas.
-    ports_panel: ports_panel::PanelPorts,
+    tunnels: port_fetch::Tunnels,
     /// A lateral em cache (só se refaz quando a raiz muda).
     side_pane: Option<gpui::Entity<pane::SidebarPane>>,
     _self_sub: Option<Subscription>,
@@ -214,7 +214,7 @@ impl Root {
             undo: None,
             notice: None,
             ports: ports::PortsState::default(),
-            ports_panel: ports_panel::PanelPorts::default(),
+            tunnels: port_fetch::Tunnels::default(),
             _self_sub: None,
             window_active: true,
             activation_sub: None,

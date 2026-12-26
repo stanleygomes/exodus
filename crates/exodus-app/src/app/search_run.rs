@@ -40,6 +40,7 @@ impl Root {
             Pick::Edit(edit) => self
                 .live
                 .update(cx, |live, cx| live.edit(|c| apply(&edit, c), cx)),
+            Pick::Port(host, session, port) => self.open_port(&host, &session, port, cx),
             Pick::Session(host, session) => {
                 if let Some(key) = self.session_entry(&host, &session) {
                     self.activate(&key, window, cx);
@@ -97,6 +98,5 @@ fn flag_edit(flag: Flag, on: bool) -> Edit {
         Flag::Sound => Edit::Sound(on),
         Flag::OnlyUnfocused => Edit::OnlyUnfocused(on),
         Flag::Updates => Edit::Updates(on),
-        Flag::Ports => Edit::Ports(on),
     }
 }

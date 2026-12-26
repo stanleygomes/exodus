@@ -78,7 +78,7 @@ pub(super) static COMMANDS: [Entry; 22] = [
         "cmd:open_port",
         key("search.cmd.open_port"),
         Some(key("search.words.open_port")),
-        Pick::App(App::Ports),
+        Pick::Open(Sub::Ports),
         true
     ),
     entry!(
@@ -196,7 +196,7 @@ pub(super) static COMMANDS: [Entry; 22] = [
 ];
 
 /// As configurações: as que mudam daqui e as páginas das Configurações.
-pub(super) static SETTINGS: [Entry; 21] = [
+pub(super) static SETTINGS: [Entry; 20] = [
     entry!(
         "set:theme",
         key("search.set.theme"),
@@ -293,13 +293,6 @@ pub(super) static SETTINGS: [Entry; 21] = [
         key("settings.notifications.updates"),
         None,
         Pick::Toggle(Flag::Updates),
-        false
-    ),
-    entry!(
-        "set:ports",
-        key("settings.notifications.ports"),
-        None,
-        Pick::Toggle(Flag::Ports),
         false
     ),
     entry!(

@@ -88,7 +88,6 @@ impl Root {
             cx.subscribe_in(&view, window, |r: &mut Self, _, e, window, cx| match e {
                 PanelEvent::Note(e) => r.on_note_event(e, window, cx),
                 PanelEvent::OpenFile(path) => r.open_file_card(path.clone(), None, window, cx),
-                PanelEvent::Ports(e) => r.on_ports_event(e, cx),
             }),
         );
         self.panel.view = Some(view.clone());
@@ -133,7 +132,6 @@ impl Root {
             view.update(cx, |p, cx| p.set_git_visible(visible, cx));
         }
         self.sync_files(&view, shown.contains(&App::Files), cx);
-        self.sync_ports_panel(shown.contains(&App::Ports), cx);
     }
 
     /// A aba Arquivos segue a pasta do último terminal focado (editor

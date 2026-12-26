@@ -56,6 +56,12 @@ fn unknown_fields_warn_and_values_load() {
 }
 
 #[test]
+fn the_retired_ports_notice_key_loads_quietly() {
+    let loaded = Config::parse("[notifications]\nports = false\n").unwrap();
+    assert!(loaded.warnings.is_empty());
+}
+
+#[test]
 fn invalid_values_become_defaults_with_warnings() {
     let text = "[appearance]\nmode = \"purple\"\nlanguage = 3\n\
                 [terminal]\nfont_size = \"big\"\ncursor_blink = 3\n";

@@ -67,7 +67,7 @@ choice_enum! {
 }
 
 choice_enum! {
-    /// An app that opens as a pane (Git, Files, Notes, Ports).
+    /// An app that opens as a pane (Git, Files, Notes).
     PanelTab {
         /// Source control.
         Git = "git",
@@ -75,8 +75,6 @@ choice_enum! {
         Notes = "notes",
         /// Files of the focused terminal's folder.
         Files = "files",
-        /// Ports of remote hosts opened on this machine.
-        Ports = "ports",
     }
 }
 
@@ -148,9 +146,6 @@ pub struct Notifications {
     pub only_unfocused: bool,
     /// Check GitHub for a new Exodus release and announce it.
     pub updates: bool,
-    /// Offer to open a port that a program on a remote host starts
-    /// listening on (the notice at the bottom of the window).
-    pub ports: bool,
 }
 
 /// `[panel]`: the apps that open as panes (Git, Files, Notes).
@@ -229,7 +224,6 @@ impl Default for Notifications {
             sound: true,
             only_unfocused: true,
             updates: true,
-            ports: true,
         }
     }
 }

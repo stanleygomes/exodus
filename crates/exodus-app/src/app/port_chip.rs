@@ -1,6 +1,6 @@
 //! O chip `⇄ porta` no cabeçalho dos painéis de host remoto (dono,
 //! 2026-12-26): um por porta que um programa do terminal ouve, até
-//! [`MAX_CHIPS`]; o resto vira `+N`, que abre o app Portas. Apagado sem
+//! [`MAX_CHIPS`]; o resto vira `+N`, que abre as portas na busca. Apagado sem
 //! túnel, no destaque com túnel nesta máquina (deste app ou de outro
 //! client). Clicar abre a porta no navegador (cria o túnel se faltar).
 
@@ -56,7 +56,7 @@ impl Root {
             out.push(
                 chip(format!("port-more:{block}"), false)
                     .tooltip(super::history_tip::text(t!("ports.chip_more_tip")))
-                    .on_press(cx.listener(|this, _, window, cx| this.show_ports_app(window, cx)))
+                    .on_press(cx.listener(|this, _, window, cx| this.search_ports(window, cx)))
                     .child(format!("+{more}")) // no-i18n: contador
                     .into_any_element(),
             );
@@ -80,7 +80,7 @@ impl Root {
         chip(format!("port-chip:{block}:{port}"), local.is_some())
             .tooltip(super::history_tip::text(tip))
             .on_press(cx.listener(move |this, _, _, cx| {
-                this.open_port(&host, &session, port, None, true, cx);
+                this.open_port(&host, &session, port, cx);
             }))
             .child(format!("⇄ {port}")) // no-i18n: símbolo + porta
     }
