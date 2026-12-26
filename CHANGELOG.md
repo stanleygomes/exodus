@@ -1,5 +1,33 @@
 # Changelog
 
+## v1.6.0 — 2026-12-26
+
+### Novidades
+- feat(search): troca a busca global por paleta de comandos ([057635a](https://github.com/stanleygomes/exodus/commit/057635a06d820aba3849b2cd506a2087066d7ea0))
+- feat(search): indexa comandos e configurações ([32868d8](https://github.com/stanleygomes/exodus/commit/32868d89d4dc7fa937a6dd6587bb96b115aa10c7))
+- feat(ports): abre no notebook as portas dos terminais remotos ([ec85bcb](https://github.com/stanleygomes/exodus/commit/ec85bcb7d5cc9c050f07e0b13fab13dbc08711eb))
+- feat(core): diz se uma porta local está livre ([89569fd](https://github.com/stanleygomes/exodus/commit/89569fd7024464925e9ad47ad9f5507331c83c50))
+- feat(proto): fecha o túnel esperando a resposta do host ([85ee65b](https://github.com/stanleygomes/exodus/commit/85ee65ba68ee698291622f968f700c02e576055d))
+- feat(config): adiciona opção de avisar porta aberta em host remoto ([15285d1](https://github.com/stanleygomes/exodus/commit/15285d11683a30c34f01deecb0be287b324438a9))
+- feat(core): decide porta nova, porta local e URL do encaminhamento ([7f51b48](https://github.com/stanleygomes/exodus/commit/7f51b48c4ea94c690bc105244aecafdcd2e8e491))
+- feat(proto): lê portas do terminal e encaminha por túnel dial ([bd8c381](https://github.com/stanleygomes/exodus/commit/bd8c3814fa02f4975bf6f8e372207f2e78594f2a))
+- feat(terminal): avisa na tela quando o envio ao host falha ([adaf830](https://github.com/stanleygomes/exodus/commit/adaf8308200169f28ab7e7a9e40bba6989eaa70e))
+- feat(terminal): cola imagem e solta arquivo em host remoto ([507447c](https://github.com/stanleygomes/exodus/commit/507447ce99366939880bc2ac598534e369d1f3ba))
+- feat(proto): envia arquivo ao terminal por rex.data.bytes.v1 ([8b207ab](https://github.com/stanleygomes/exodus/commit/8b207ab44b9e2b86eb30cd03ece22078799ae491))
+- feat(site): publica na Vercel e reserva a altura dos prints ([0aee91a](https://github.com/stanleygomes/exodus/commit/0aee91a4b5ee61613fb54a2865d7c097beb216e6))
+- feat(site): adiciona página de apresentação do Exodus ([85d1047](https://github.com/stanleygomes/exodus/commit/85d104774351bc29bc502ae3e4d686e14ba8d20a))
+
+### Correções
+- fix(ports): limpa túneis e portas na reconexão e no fim da sessão ([513dd03](https://github.com/stanleygomes/exodus/commit/513dd03456aeefba701b4d644adc9e3777a6a27b))
+- fix(proto): corta os streams do túnel ao parar e lista clients ([60d29fa](https://github.com/stanleygomes/exodus/commit/60d29fa499ed3357a4fd1730ab88341bb235b390))
+
+### Outros
+- refactor(site): simplifica temas e separa busca e CLI ([e69fddf](https://github.com/stanleygomes/exodus/commit/e69fddfb8c7a7d7b4228df01fca45fd82acba9c8))
+- docs(site): generaliza a seção de agentes ([b17fff0](https://github.com/stanleygomes/exodus/commit/b17fff0715fe42345108ea87381b7d1298ebfb43))
+- docs(site): destaca a compatibilidade com temas do Ghostty ([f1d1020](https://github.com/stanleygomes/exodus/commit/f1d1020feefff226e26389a97dee1d468eb32640))
+- docs(readme): troca o print por um em inglês ([def897b](https://github.com/stanleygomes/exodus/commit/def897b0137dcaafcfc1a0995d70cc48f2369ce1))
+- docs(readme): deixa claro que o projeto não é oficial ([3af5ed0](https://github.com/stanleygomes/exodus/commit/3af5ed0fc3776959ab09fe19ec7c56f188f988c6))
+
 ## v1.5.0 — 2026-12-24
 
 ### Novidades
