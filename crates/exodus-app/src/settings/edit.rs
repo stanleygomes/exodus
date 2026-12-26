@@ -45,6 +45,8 @@ pub enum Edit {
     OnlyUnfocused(bool),
     /// Avisar de versão nova do Exodus.
     Updates(bool),
+    /// Avisar de porta aberta em host remoto.
+    Ports(bool),
 }
 
 /// Aplica a mudança (valores fora da faixa ficam no limite).
@@ -78,6 +80,7 @@ pub fn apply(edit: &Edit, c: &mut Config) {
         Edit::Sound(v) => c.notifications.sound = *v,
         Edit::OnlyUnfocused(v) => c.notifications.only_unfocused = *v,
         Edit::Updates(v) => c.notifications.updates = *v,
+        Edit::Ports(v) => c.notifications.ports = *v,
     }
 }
 

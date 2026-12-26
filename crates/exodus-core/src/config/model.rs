@@ -146,6 +146,9 @@ pub struct Notifications {
     pub only_unfocused: bool,
     /// Check GitHub for a new Exodus release and announce it.
     pub updates: bool,
+    /// Offer to open a port that a program on a remote host starts
+    /// listening on (the notice at the bottom of the window).
+    pub ports: bool,
 }
 
 /// `[panel]`: the apps that open as panes (Git, Files, Notes).
@@ -224,6 +227,7 @@ impl Default for Notifications {
             sound: true,
             only_unfocused: true,
             updates: true,
+            ports: true,
         }
     }
 }
