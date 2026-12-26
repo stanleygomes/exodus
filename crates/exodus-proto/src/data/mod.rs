@@ -1,4 +1,5 @@
-//! Terminal data connection (`/api/data`, `rex.data.terminal.v1`).
+//! Data connections (`/api/data`): the terminal stream
+//! (`rex.data.terminal.v1`) and file uploads ([`upload`]).
 //!
 //! One reader thread per stream. It strips Rex's in-band messages into typed
 //! [`DataEvent`]s, counts consumed bytes, and resumes from the exact byte
@@ -8,6 +9,7 @@ pub mod handshake;
 pub mod parser;
 #[cfg(test)]
 mod tests;
+pub mod upload;
 
 use std::future::Future;
 use std::io::Write;
@@ -129,7 +131,7 @@ impl DataStream {
     pub fn open(endpoint: &Endpoint, ticket: &DataTicket) -> Result<Self> {
         let connector = endpoint.connector();
         let hello = handshake::hello(&ticket.ticket)?;
-        let (conn, welcome) = handshake_on(connector.as_ref(), &hello)?;
+        let (conn, welcome) = handshake_on(connector.as_ref(), TERMINAL_SUBPROTOCOL, &hello)?;
         let (tx, rx) = async_channel::bounded(CHANNEL_CAPACITY);
         let ctl = Arc::new(Ctl {
             events_tx: tx.clone(),
@@ -225,13 +227,13 @@ impl Drop for DataStream {
 
 type Reader = FrameReader<std::io::BufReader<Box<dyn std::io::Read + Send>>>;
 
-fn handshake_on(connector: &dyn Connector, first: &[u8]) -> Result<(WsConn, DataWelcome)> {
-    let mut conn = ws::connect(
-        connector,
-        "/api/data",
-        TERMINAL_SUBPROTOCOL,
-        MAX_DATA_MESSAGE,
-    )?;
+/// Opens `/api/data` with `subprotocol` and sends HELLO or RESUME.
+pub(crate) fn handshake_on(
+    connector: &dyn Connector,
+    subprotocol: &str,
+    first: &[u8],
+) -> Result<(WsConn, DataWelcome)> {
+    let mut conn = ws::connect(connector, "/api/data", subprotocol, MAX_DATA_MESSAGE)?;
     frame::write_frame(&mut conn.writer, frame::OP_BINARY, first)?;
     match conn.reader.read_message()? {
         Message::Binary(b) => {
@@ -372,7 +374,7 @@ fn resume(
     loop {
         let consumed = ctl.consumed.load(Ordering::Relaxed);
         let msg = handshake::resume(&last.token, consumed);
-        match handshake_on(connector, &msg) {
+        match handshake_on(connector, TERMINAL_SUBPROTOCOL, &msg) {
             Ok((conn, welcome)) if welcome.nonce == last.nonce => {
                 tracing::info!(consumed, "data stream resumed");
                 return Ok((conn, welcome));

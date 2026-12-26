@@ -79,6 +79,11 @@ impl RexServer {
         panic!("isolated rex server did not come up:\n{}", self.log());
     }
 
+    /// The server's private directory (socket, state, config).
+    pub fn dir(&self) -> &std::path::Path {
+        &self.dir
+    }
+
     pub fn log(&self) -> String {
         std::fs::read_to_string(self.dir.join("server.log")).unwrap_or_default()
     }

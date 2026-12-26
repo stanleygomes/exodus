@@ -179,8 +179,15 @@ would need to be on the tailnet (system tailscaled or embedded tsnet).
   and fidelity is lower (kitty graphics, exotic modes).
 - Exact payload shapes for `block.event` `mouse`/`wheel` (in `raw/llms.txt` method/event
   reference, not tested).
-- `rex.data.bytes.v1` framing (upload/download) and `rex forward` tunnels: not exercised (they
-  would create fs/tunnel blocks). Docs are in llms.txt.
+- `rex.data.bytes.v1` downloads and `rex forward` tunnels: not exercised (they would create
+  fs/tunnel blocks). Docs are in llms.txt. **Uploads are exercised** (2026-12-26, captured from
+  `rex cp`, since llms.txt names the stream but not its framing): after the WELCOME the client
+  sends the bytes as binary messages of up to 64 KiB, then one empty binary message to end its
+  input. The server may send its own empty binary message (end of its output). It closes with 1000
+  once the file is in place. Any other close is a failure, such as 4006 for a size mismatch.
+  `terminal.upload_begin` stores the file under the server's `state/uploads/` and, once the whole
+  batch arrives, types the paths shell-escaped with a trailing space. See
+  `exodus-proto/src/data/upload.rs`.
 - Kitty graphics placement in the stream (`kittyapc` rewrite packages exist).
 - How Rex.app handles size mismatch between clients (letterbox?). The client decides.
 - Behaviour of `client.set_script`/Lua keymaps for a third-party client (keymap via `client.keymap`).

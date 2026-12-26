@@ -9,3 +9,4 @@ mod fixtures;
 mod integration;
 mod lifecycle;
 mod remote;
+mod upload;

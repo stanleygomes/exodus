@@ -24,6 +24,7 @@ pub use control::session::{
 };
 pub use control::terminal::{KeyInput, ThemeColors};
 pub use control::{ClientInfo, Control, ControlEvent, Response, SeqGap};
+pub use data::upload::{BatchSlot, UploadSource, UploadTicket};
 pub use data::{DataEvent, DataStream, StreamEnd, Theme};
 pub use endpoint::Endpoint;
 pub use error::{Error, ErrorKind, RejectReason, Result, ServerError};
