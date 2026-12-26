@@ -9,6 +9,10 @@ pub enum ItemKind {
     Session,
     /// A note.
     Note,
+    /// Something the app does (new session, reopen a tab...).
+    Command,
+    /// A setting that can be changed from the search.
+    Setting,
 }
 
 /// Which field of an item matched.
@@ -28,6 +32,9 @@ pub enum FieldKind {
     Host,
     /// Note body.
     Content,
+    /// Other words that find a command or setting (synonyms, the name in
+    /// another language, the name without accents).
+    Keywords,
 }
 
 /// Note bodies are indexed up to this many bytes.
@@ -44,6 +51,8 @@ pub struct Field {
     pub(super) mask: u64,
     /// Weight in tenths (30 = x3).
     pub(super) weight: u32,
+    /// Subsequence ("fuzzy") matching allowed.
+    loose: bool,
 }
 
 impl Field {
@@ -56,12 +65,25 @@ impl Field {
             lower,
             mask,
             weight,
+            loose: !matches!(kind, FieldKind::Content | FieldKind::Keywords),
         }
     }
 
-    /// Fuzzy (subsequence) matching is off for long free text.
+    /// A field matched only by prefix or inside a word: command names
+    /// are short phrases, and a subsequence across their words matches
+    /// almost any short query.
+    fn exact(kind: FieldKind, text: &str, weight: u32) -> Self {
+        Self {
+            loose: false,
+            ..Self::new(kind, text, weight)
+        }
+    }
+
+    /// Fuzzy (subsequence) matching is off for long free text, keyword
+    /// lists and command names (any of them has almost every short query
+    /// as a subsequence).
     pub(super) fn fuzzy(&self) -> bool {
-        self.kind != FieldKind::Content
+        self.loose
     }
 }
 
@@ -146,6 +168,16 @@ impl Item {
         Self::build(id, ItemKind::Note, 0, fields)
     }
 
+    /// A command: its name and other words that find it.
+    pub fn command(id: &str, name: &str, keywords: &str) -> Self {
+        Self::build(id, ItemKind::Command, 0, action_fields(name, keywords))
+    }
+
+    /// A setting: its name and other words that find it.
+    pub fn setting(id: &str, name: &str, keywords: &str) -> Self {
+        Self::build(id, ItemKind::Setting, 0, action_fields(name, keywords))
+    }
+
     /// ID given at creation.
     pub fn id(&self) -> &str {
         &self.id
@@ -167,6 +199,39 @@ impl Item {
 
 /// Lowercases char by char, keeping the byte layout (a char whose lowercase
 /// has a different length stays as it is) so byte ranges map back.
+/// Name and keywords of a command or setting; the keywords also carry
+/// both without accents, so `sessao` finds `Sessão`.
+fn action_fields(name: &str, keywords: &str) -> Vec<Field> {
+    let words = format!("{keywords} {}", fold(&format!("{name} {keywords}")));
+    vec![
+        Field::exact(FieldKind::Name, name, 30),
+        Field::exact(FieldKind::Keywords, words.trim(), 15),
+    ]
+}
+
+/// The text without the accents of Latin letters (`ação` → `acao`).
+fn fold(text: &str) -> String {
+    text.chars()
+        .map(|c| match c {
+            'á' | 'à' | 'â' | 'ã' | 'ä' => 'a',
+            'Á' | 'À' | 'Â' | 'Ã' | 'Ä' => 'A',
+            'é' | 'è' | 'ê' | 'ë' => 'e',
+            'É' | 'È' | 'Ê' | 'Ë' => 'E',
+            'í' | 'ì' | 'î' | 'ï' => 'i',
+            'Í' | 'Ì' | 'Î' | 'Ï' => 'I',
+            'ó' | 'ò' | 'ô' | 'õ' | 'ö' => 'o',
+            'Ó' | 'Ò' | 'Ô' | 'Õ' | 'Ö' => 'O',
+            'ú' | 'ù' | 'û' | 'ü' => 'u',
+            'Ú' | 'Ù' | 'Û' | 'Ü' => 'U',
+            'ç' => 'c',
+            'Ç' => 'C',
+            'ñ' => 'n',
+            'Ñ' => 'N',
+            other => other,
+        })
+        .collect()
+}
+
 pub(super) fn lowercase(text: &str) -> String {
     text.chars()
         .map(|c| {

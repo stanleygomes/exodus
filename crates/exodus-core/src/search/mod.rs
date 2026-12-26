@@ -1,4 +1,5 @@
-//! Global search (Ctrl+K): tabs, sessions and notes in one index.
+//! Global search (Ctrl+K): tabs, sessions, notes, commands and settings in
+//! one index.
 //!
 //! In-memory and rebuilt by the app whenever the data changes. A query is
 //! split into words; every word must match some field of an item. Per word
@@ -47,6 +48,10 @@ pub struct Results {
     pub tabs_and_sessions: Vec<Hit>,
     /// "Notas" group, best first.
     pub notes: Vec<Hit>,
+    /// "Comandos" group, best first.
+    pub commands: Vec<Hit>,
+    /// "Configurações" group, best first.
+    pub settings: Vec<Hit>,
 }
 
 /// The searchable items.
@@ -94,7 +99,9 @@ impl Index {
             let item = &self.items[pos];
             let group = match item.kind() {
                 ItemKind::Note => &mut out.notes,
-                _ => &mut out.tabs_and_sessions,
+                ItemKind::Command => &mut out.commands,
+                ItemKind::Setting => &mut out.settings,
+                ItemKind::Tab | ItemKind::Session => &mut out.tabs_and_sessions,
             };
             if group.len() < limit {
                 group.push(Hit {

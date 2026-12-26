@@ -169,3 +169,44 @@ fn ten_thousand_items_stay_fast() {
     let limit = if cfg!(debug_assertions) { 40 } else { 5 };
     assert!(per_key.as_millis() < limit, "{per_key:?} per query");
 }
+
+#[test]
+fn commands_and_settings_have_their_own_groups() {
+    let index = Index::new(vec![
+        Item::command("cmd:new", "Nova sessão", "New session"),
+        Item::setting("set:theme", "Tema", "Theme color"),
+        Item::session("s1", "nova-api", "home"),
+    ]);
+    let r = index.search("nova", 10);
+    assert_eq!(ids(&r.commands), ["cmd:new"]);
+    assert_eq!(ids(&r.tabs_and_sessions), ["s1"]);
+    assert_eq!(ids(&index.search("theme", 10).settings), ["set:theme"]);
+}
+
+#[test]
+fn a_command_is_found_without_accents_and_in_english() {
+    let index = Index::new(vec![Item::command(
+        "cmd:s",
+        "Ir para sessão",
+        "Go to session",
+    )]);
+    assert_eq!(ids(&index.search("sessao", 10).commands), ["cmd:s"]);
+    assert_eq!(ids(&index.search("go to", 10).commands), ["cmd:s"]);
+    let hit = &index.search("sessão", 10).commands[0];
+    assert_eq!(spans(hit, FieldKind::Name), [(8, 15)]);
+}
+
+#[test]
+fn keywords_do_not_match_by_subsequence() {
+    let index = Index::new(vec![
+        Item::command(
+            "cmd:font",
+            "Fonte no tamanho padrão",
+            "Default font size text zoom",
+        ),
+        Item::setting("set:theme", "Tema", "Theme colors"),
+    ]);
+    let r = index.search("tema", 10);
+    assert!(r.commands.is_empty());
+    assert_eq!(ids(&r.settings), ["set:theme"]);
+}
