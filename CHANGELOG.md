@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.7.0 — 2026-12-26
+
+### Novidades
+- feat(ports): tira o aviso e o app Portas, abre pela busca ([d04f979](https://github.com/stanleygomes/exodus/commit/d04f97972bcc619088c0fec9043f26a248f5c51f))
+
 ## v1.6.0 — 2026-12-26
 
 ### Novidades
