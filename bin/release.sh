@@ -47,6 +47,7 @@ while IFS=$'\x1f' read -r -d $'\x1e' hash subject body; do
   [[ -z $hash ]] && continue
   # o próprio commit do changelog não entra no changelog seguinte
   [[ $subject == "docs: atualiza changelog para "* ]] && continue
+  [[ $subject == "chore(release): "* ]] && continue
   if [[ -n $repo_url ]]; then
     line="- ${subject} ([${hash:0:7}](${repo_url}/commit/${hash}))"
   else
@@ -126,7 +127,8 @@ echo
 cat "$notes"
 
 ((publish)) || exit 0
-# CHANGELOG.md: a release nova entra no topo, commit no master antes da tag
+# CHANGELOG.md e versão das crates (Cargo.toml/lock): commit no master
+# antes da tag, pra que a tag aponte pro código com a versão certa
 branch=$(git rev-parse --abbrev-ref HEAD)
 if [[ -n $prepared ]]; then
   # a entrada preparada só ganha a data
@@ -143,8 +145,9 @@ else
   } >CHANGELOG.md.new
 fi
 mv CHANGELOG.md.new CHANGELOG.md
-git add CHANGELOG.md
-git commit -q -m "docs: atualiza changelog para $version"
+bin/set-version.sh "$version"
+git add CHANGELOG.md Cargo.toml Cargo.lock
+git commit -q -m "chore(release): $version"
 git push origin "HEAD:$branch"
 git tag -a "$version" -m "release $version"
 git push origin "$version"

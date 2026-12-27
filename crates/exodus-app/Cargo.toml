@@ -19,10 +19,10 @@ path = "src/main.rs"
 [dependencies]
 anyhow = "1"
 async-channel = "2.5"
-exodus-cli = { path = "../exodus-cli" }
-exodus-core = { path = "../exodus-core" }
-exodus-proto = { path = "../exodus-proto" }
-exodus-term = { path = "../exodus-term" }
+exodus-cli.workspace = true
+exodus-core.workspace = true
+exodus-proto.workspace = true
+exodus-term.workspace = true
 gpui.workspace = true
 gpui_platform.workspace = true
 # Fuso local nas datas das notas; já vem pelo gpui (nada novo na árvore).

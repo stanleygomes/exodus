@@ -3,8 +3,8 @@
 #   exodus-<tag>-linux-x86_64.tar.gz   binário + install.sh + assets/linux/ + licenses/
 #   exodus-<tag>-linux-amd64.deb       cargo-deb ([package.metadata.deb])
 #   exodus-<tag>-linux-x86_64.AppImage appimagetool, sem libs do sistema
-# A versão do binário vem da tag, sem commit: o Cargo.toml só é ajustado na
-# cópia de trabalho do CI.
+# A versão do binário vem da tag: o release já commitou ela no Cargo.toml;
+# no ensaio sem tag (v0.0.0-teste) só a cópia de trabalho do CI muda.
 #
 # Uso: bin/package.sh v1.2.3
 # Env: SKIP_BUILD=1 (usa o binário que já existe), GLIBC_MAX (padrão 2.35),
@@ -23,9 +23,7 @@ app=dev.exodus.Exodus
 target=${CARGO_TARGET_DIR:-target}
 
 if [[ -z ${SKIP_BUILD:-} ]]; then
-  sed -i -E "/^\[workspace\.package\]/,/^\[/ s/^version = \".*\"/version = \"$version\"/" Cargo.toml
-  # só as crates do workspace mudam de versão no lock (sem isso, --locked falha)
-  cargo update --workspace
+  bin/set-version.sh "$version"
   # o Sobre mostra o commit (sem ele, "desenvolvimento")
   EXODUS_COMMIT=$(git rev-parse --short HEAD) cargo build --release --locked -p exodus-app
 fi
