@@ -38,6 +38,8 @@ pub struct Snapshot {
     pub routines: Vec<RoutineLine>,
     /// Quantos arquivos de rotina não leram.
     pub broken: usize,
+    /// Quantos assuntos em aberto o `MEMORY.md` tem (o follow-up).
+    pub open: usize,
 }
 
 impl Snapshot {
@@ -77,6 +79,7 @@ impl Snapshot {
         Self {
             routines,
             broken: listing.broken.len(),
+            open: home.open_items().len(),
         }
     }
 }

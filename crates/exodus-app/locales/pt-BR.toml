@@ -1180,3 +1180,7 @@ recap_tail = "Veja em runs/ e me conte nas boas-vindas."
 [moses.broken]
 one = "{count} arquivo de rotina não lê."
 other = "{count} arquivos de rotina não leem."
+
+[moses.memory_open]
+one = "O que ele lembra · {count} em aberto"
+other = "O que ele lembra · {count} em aberto"

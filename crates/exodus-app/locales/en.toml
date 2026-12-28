@@ -1180,3 +1180,7 @@ recap_tail = "Check runs/ and tell me about it in the welcome."
 [moses.broken]
 one = "{count} routine file can't be read."
 other = "{count} routine files can't be read."
+
+[moses.memory_open]
+one = "What he remembers · {count} open"
+other = "What he remembers · {count} open"

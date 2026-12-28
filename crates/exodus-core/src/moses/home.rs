@@ -51,6 +51,14 @@ impl Home {
         self.dir.join("MEMORY.md")
     }
 
+    /// Os assuntos em aberto: as linhas `- ` da seção `## Open` do
+    /// `MEMORY.md` (o follow-up que o agente cuida).
+    #[must_use]
+    pub fn open_items(&self) -> Vec<String> {
+        let text = std::fs::read_to_string(self.memory()).unwrap_or_default();
+        open_items(&text)
+    }
+
     /// As rotinas (um `.toml` por rotina).
     #[must_use]
     pub fn routines_dir(&self) -> PathBuf {
@@ -98,9 +106,38 @@ fn write(path: &Path, text: &str) -> Result<(), MosesError> {
         .map_err(|e| MosesError::io(path, std::io::Error::other(e)))
 }
 
+/// As linhas `- ` da seção `## Open` (até o próximo título).
+fn open_items(text: &str) -> Vec<String> {
+    let mut inside = false;
+    let mut out = Vec::new();
+    for line in text.lines() {
+        if let Some(title) = line.strip_prefix("## ") {
+            inside = title.trim().eq_ignore_ascii_case("open");
+        } else if line.starts_with("# ") {
+            inside = false;
+        } else if inside && let Some(item) = line.trim().strip_prefix("- ") {
+            out.push(item.trim().to_owned());
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn le_os_assuntos_em_aberto() {
+        let text = "# Memory\n\n- 2026-12-01 fato\n\n## Open\n\n- 2026-12-28 terminar o backup\n- 2026-12-28 responder o João\n\n## Outra\n- não conta\n";
+        assert_eq!(
+            open_items(text),
+            [
+                "2026-12-28 terminar o backup",
+                "2026-12-28 responder o João"
+            ]
+        );
+        assert!(open_items("# Memory\n- x\n").is_empty());
+    }
 
     #[test]
     fn prepara_sem_apagar_o_que_e_dele() {

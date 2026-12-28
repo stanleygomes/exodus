@@ -193,9 +193,13 @@ impl MosesView {
         let Some(home) = &self.home else {
             return Vec::new();
         };
+        let memory = match self.snapshot.open {
+            0 => t!("moses.memory_hint").to_owned(),
+            n => tp!("moses.memory_open", n),
+        };
         let items = [
-            ("moses-soul", home.soul(), t!("moses.soul_hint")),
-            ("moses-memory", home.memory(), t!("moses.memory_hint")),
+            ("moses-soul", home.soul(), t!("moses.soul_hint").to_owned()),
+            ("moses-memory", home.memory(), memory),
         ];
         items
             .into_iter()
@@ -205,7 +209,7 @@ impl MosesView {
                     .map(|n| n.to_string_lossy().into_owned())
                     .unwrap_or_default();
                 let open = path.clone();
-                line(id, icon::NOTE, name, hint.to_owned())
+                line(id, icon::NOTE, name, hint)
                     .on_press(cx.listener(move |_, _, _, cx| {
                         cx.emit(MosesEvent::Open(open.clone()));
                     }))
