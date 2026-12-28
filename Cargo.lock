@@ -1456,7 +1456,7 @@ dependencies = [
 
 [[package]]
 name = "exodus-app"
-version = "1.7.0"
+version = "1.8.0"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -1509,7 +1509,7 @@ dependencies = [
 
 [[package]]
 name = "exodus-cli"
-version = "1.7.0"
+version = "1.8.0"
 dependencies = [
  "exodus-core",
  "serde_json",
@@ -1519,7 +1519,7 @@ dependencies = [
 
 [[package]]
 name = "exodus-core"
-version = "1.7.0"
+version = "1.8.0"
 dependencies = [
  "exodus-proto",
  "malva",
@@ -1537,7 +1537,7 @@ dependencies = [
 
 [[package]]
 name = "exodus-proto"
-version = "1.7.0"
+version = "1.8.0"
 dependencies = [
  "async-channel",
  "base64",
@@ -1556,7 +1556,7 @@ dependencies = [
 
 [[package]]
 name = "exodus-term"
-version = "1.7.0"
+version = "1.8.0"
 dependencies = [
  "ghostty-vt",
  "thiserror 2.0.21",

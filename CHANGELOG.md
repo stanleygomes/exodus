@@ -1,5 +1,56 @@
 # Changelog
 
+## v1.8.0 — 2026-12-28
+
+### Novidades
+- feat(git): avatar no histórico e ícones no detalhe do commit ([580a275](https://github.com/stanleygomes/exodus/commit/580a27584c89c0d84b7a272cd2ad21fd64d48672))
+- feat(git): lista de mudanças em árvore ou lista ([c4fab77](https://github.com/stanleygomes/exodus/commit/c4fab77297e2f271644b6d74af35bdca78122aca))
+- feat(git): busca na lista de mudanças ([bc404aa](https://github.com/stanleygomes/exodus/commit/bc404aa9c4a7a7bed8b27c9dc2d97d7eee7f9fa1))
+- feat(git): relê sozinho quando um arquivo muda por fora ([85ab440](https://github.com/stanleygomes/exodus/commit/85ab440d6078db08ff3ee1ba4d7b90f3733efc5a))
+- feat(core): lista as pastas do repositório que o git não ignora ([5148971](https://github.com/stanleygomes/exodus/commit/5148971c514d0ee788091deeaa48b858a7af2b27))
+- feat(git): abas com selo de contagem ([b01be13](https://github.com/stanleygomes/exodus/commit/b01be13b3335638330ee09e36147e5bb01e289bc))
+- feat(git): contador da mensagem só perto do limite ([efc9787](https://github.com/stanleygomes/exodus/commit/efc978751b97ee8c810837939559a9d3f4dc7964))
+- feat(git): cabeçalho com botões de fetch, pull e push ([49cb8ff](https://github.com/stanleygomes/exodus/commit/49cb8ffc4ed4e3d7ce7687e1b72494d10a3bd840))
+- feat(git): menu de clique direito na lista de mudanças ([3039ed4](https://github.com/stanleygomes/exodus/commit/3039ed48f4859e294964b6fcfefe191526042e18))
+- feat(git): teclado na lista, com Espaço fazendo stage ([fa278b3](https://github.com/stanleygomes/exodus/commit/fa278b3f58d922cde18e3776123643deee0f4101))
+- feat(git): linhas no jeito do Files, com ícone e arrastar ([7bb8cac](https://github.com/stanleygomes/exodus/commit/7bb8cacc015c9362a5224c8def33d3707b8ed089))
+- feat(editor): limpeza opcional ao salvar ([0b0252e](https://github.com/stanleygomes/exodus/commit/0b0252e76ea070ac2f18189f4c79915382194ca2))
+- feat(search): abre arquivo do projeto com Ctrl+Shift+O ([40bd033](https://github.com/stanleygomes/exodus/commit/40bd033617ec9dbd231035abe6a92ff987d74695))
+- feat(editor): prévia de Markdown com botão e Ctrl+Shift+M ([d375da3](https://github.com/stanleygomes/exodus/commit/d375da3587f7a6311622f9663566adcc37e153b4))
+- feat(editor): mostra imagens no cartão ([f7db6a1](https://github.com/stanleygomes/exodus/commit/f7db6a1dad153b05e719a90748e80e29e06a040e))
+- feat(editor): realce de INI/desktop, Lua, Ruby, Makefile e .env ([16a607c](https://github.com/stanleygomes/exodus/commit/16a607c6189faed065813b59416f5cc7599bef91))
+- feat(editor): guias de recuo e moldura no par de parênteses ([c017513](https://github.com/stanleygomes/exodus/commit/c017513c23682b66260b71b0633e5bdf44a8703e))
+- feat(editor): cabeçalho com caminho e ícones e barra de status ([fa7c954](https://github.com/stanleygomes/exodus/commit/fa7c954c2841634157e14573878e60d2112653c7))
+- feat(files): pré-visualiza a linha do cursor com Espaço ([6c951d4](https://github.com/stanleygomes/exodus/commit/6c951d43cc19b883cce5740433b98462f89dafe8))
+- feat(files): mostra colunas de data, tamanho e tipo no painel largo ([b170fcc](https://github.com/stanleygomes/exodus/commit/b170fccdd624351466030b9545df840282b72447))
+- feat(files): mostra a barra de caminho no rodapé ([d06775d](https://github.com/stanleygomes/exodus/commit/d06775de8412948e35c9849040b5609be3f98de5))
+- feat(files): arrasta arquivo da árvore para o terminal ([722990c](https://github.com/stanleygomes/exodus/commit/722990cf7f4ae2acdf2a135d5ec5620d90ffd9d8))
+- feat(files): adiciona menu de clique direito na árvore ([50c7ca6](https://github.com/stanleygomes/exodus/commit/50c7ca67edacd4a10fc0935f11b422b874cf0c71))
+- feat(files): revela na árvore o arquivo aberto no cartão ([570b764](https://github.com/stanleygomes/exodus/commit/570b76488dda48fd5b78dbea7fd62082eabf5f8c))
+- feat(files): navega pela árvore com o teclado ([b29b601](https://github.com/stanleygomes/exodus/commit/b29b601212e0ed91d9cec4631d7ee69a96c34a06))
+- feat(files): atualiza a árvore sozinha quando o disco muda ([3891a3e](https://github.com/stanleygomes/exodus/commit/3891a3e229e421e31be68f0901f75b01f928a0f4))
+- feat(files): mostra o estado do git em cada arquivo e pasta ([680832a](https://github.com/stanleygomes/exodus/commit/680832a25eb0a5ed59b95ab0cc9924fbfb2b6471))
+- feat(files): apaga arquivos ocultos e ignorados pelo git ([31823be](https://github.com/stanleygomes/exodus/commit/31823be3e37fcac0f074d628b13873ad311d5a37))
+- feat(files): mostra ícone por tipo e pasta na cor de destaque ([628bdda](https://github.com/stanleygomes/exodus/commit/628bddac9649289e0a8ace2d59021cf6fdc44316))
+
+### Correções
+- fix(resume): retoma agente aberto por um wrapper ([12c678c](https://github.com/stanleygomes/exodus/commit/12c678c5bd10dff61819a4f0b24205b065bd2b42))
+- fix(search): faz o cursor da busca global piscar ([c47c6e8](https://github.com/stanleygomes/exodus/commit/c47c6e879f09cfeebe66b96c349781d5a067f8b0))
+- fix(files): corta o nome antes da letra do git no painel estreito ([b8a5624](https://github.com/stanleygomes/exodus/commit/b8a5624478f0f29cafd9080334f2c0e2bdfc91f4))
+- fix(path): abre a pasta ao clicar em arquivo binário ([9b1755d](https://github.com/stanleygomes/exodus/commit/9b1755d689c175bdad50eec6c53a9e43fc82fb90))
+
+### Outros
+- docs: retomada de agente atrás de wrapper ([a239624](https://github.com/stanleygomes/exodus/commit/a23962446afca6f408a61c74a8e8e0dd63cd2b49))
+- docs: descreve o painel Git no jeito do Files ([78b40df](https://github.com/stanleygomes/exodus/commit/78b40df36353b10e7f7cc3989459f179462eccdb))
+- docs(chrome): devolve o comentário do show_on_hover ao lugar dele ([ee82fcf](https://github.com/stanleygomes/exodus/commit/ee82fcfec5e49ffbc12d8cc7cb43df5079bcd735))
+- docs: descreve o editor novo e seus atalhos ([39c1f77](https://github.com/stanleygomes/exodus/commit/39c1f77091cbe67fdf50ff6cd32b69c8b9c46215))
+- docs(design): descreve o novo visual e os atalhos do Files ([8f7fbf6](https://github.com/stanleygomes/exodus/commit/8f7fbf67e29b75a5d19e9523e82f63e42db248ba))
+- style(sidebar): campo de busca em pílula como o da busca global ([42eb5af](https://github.com/stanleygomes/exodus/commit/42eb5af1ea10466311007ea58b1f6b7d80f0271f))
+- style(files): campo de busca em pílula como o da busca global ([9791670](https://github.com/stanleygomes/exodus/commit/9791670334b6a2d5ac10e6d71bf16e55206def46))
+- style(files): seleção em pílula de destaque e linhas zebradas ([5c8e99d](https://github.com/stanleygomes/exodus/commit/5c8e99de689fff4b9024b74503a45a82b783481f))
+- chore(deny): ignora RUSTSEC-2026-0724 do zbus até o GPUI subir ([9e2640e](https://github.com/stanleygomes/exodus/commit/9e2640ee50abee2c0bd91e5e3339aecf2f7d0e3c))
+- build: alinha a versão das crates com a release ([a2a8824](https://github.com/stanleygomes/exodus/commit/a2a88247520bd108d1a358851f861ce7c76cd7e9))
+
 ## v1.7.0 — 2026-12-26
 
 ### Novidades
