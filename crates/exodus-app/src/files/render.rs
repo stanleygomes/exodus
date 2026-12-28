@@ -5,8 +5,9 @@ use std::ops::Range;
 use std::path::PathBuf;
 
 use gpui::{
-    AnyElement, Context, Div, InteractiveElement, IntoElement, ParentElement, Render, SharedString,
-    Styled, Window, div, prelude::FluentBuilder, px, radians, uniform_list,
+    AnyElement, AppContext, Context, Div, InteractiveElement, IntoElement, ParentElement, Render,
+    SharedString, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
+    radians, uniform_list,
 };
 
 use super::glyph::glyph;
@@ -165,6 +166,11 @@ impl FilesView {
                 cx.stop_propagation();
                 v.open_menu(e.position, Some((target.clone(), dir)), cx);
             })
+        })
+        .on_drag(super::drag::payload(target.clone()), |p, _, _, cx| {
+            let name = p.paths().first().and_then(|p| p.file_name());
+            let name = name.map(|n| n.to_string_lossy().into_owned());
+            cx.new(|_| super::drag::FileGhost(name.unwrap_or_default().into()))
         })
         .on_press(cx.listener(move |v, _, window, cx| {
             v.cursor = Some(target.clone());

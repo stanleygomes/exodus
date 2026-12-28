@@ -9,6 +9,7 @@
 //! uma vez por pasta e filtra a cada tecla. Só host local: num terminal
 //! remoto a aba avisa.
 
+mod drag;
 mod glyph;
 mod keys;
 pub mod kind;
