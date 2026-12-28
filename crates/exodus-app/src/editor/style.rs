@@ -49,6 +49,8 @@ pub fn code_style(mono: &SharedString, theme: &TermTheme, lang: Option<Lang>) ->
             added: ansi(2, 0xff),
             modified: ansi(4, 0xff),
             removed: ansi(1, 0xff),
+            guide: rgba(fg, 0x1c),
+            bracket: rgba(fg, 0x70),
             found: ansi(3, 0x40),
             found_current: ansi(3, 0x90),
             comment: lang.and_then(Lang::comment),

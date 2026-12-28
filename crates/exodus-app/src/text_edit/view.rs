@@ -75,6 +75,10 @@ pub struct CodeOptions {
     pub modified: u32,
     /// Marca do git: linhas apagadas aqui.
     pub removed: u32,
+    /// Guias de recuo.
+    pub guide: u32,
+    /// Moldura do par do parêntese do cursor.
+    pub bracket: u32,
     /// Fundo das ocorrências da busca.
     pub found: u32,
     /// Fundo da ocorrência atual.
@@ -152,6 +156,8 @@ pub struct TextEditor {
     pub(super) read_only: bool,
     /// Cursor piscante (timer só com foco).
     pub(super) blink: super::blink::CaretBlink,
+    /// Versão, degrau e caractere do recuo (guias).
+    pub(super) guide_cache: Option<(u64, usize, char)>,
 }
 
 impl EventEmitter<EditorEvent> for TextEditor {}
@@ -186,6 +192,7 @@ impl TextEditor {
             found_current: None,
             read_only: false,
             blink: super::blink::CaretBlink::default(),
+            guide_cache: None,
         }
     }
 

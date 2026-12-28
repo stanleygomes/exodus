@@ -172,7 +172,13 @@ impl Layout {
         self.first_row.push(acc);
     }
 
-    /// Quantas linhas na tela.
+    /// Largura de `c` na fonte (a medida guardada).
+    #[must_use]
+    pub fn char_width(&self, c: char) -> f32 {
+        self.widths.known(c)
+    }
+
+    /// Quantas linhas da tela.
     #[must_use]
     pub fn row_count(&self) -> usize {
         self.first_row.last().copied().unwrap_or(self.lines).max(1)

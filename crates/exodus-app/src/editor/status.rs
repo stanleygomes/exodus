@@ -8,59 +8,7 @@ use super::lang::Lang;
 use super::tab::EditorTab;
 use crate::app::theme::color as ui_color;
 use crate::app::theme::{BORDER, TEXT_DIM};
-use crate::text_edit::buffer::Buffer;
-
-/// Quantas linhas olhar para adivinhar o recuo.
-const SAMPLE: usize = 400;
-
-/// Como o arquivo recua.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Indent {
-    /// Tab.
-    Tabs,
-    /// N espaços.
-    Spaces(usize),
-}
-
-/// O recuo mais comum das primeiras linhas recuadas: tab, ou o menor
-/// degrau de espaços entre uma linha e a seguinte (2, 4, 8). Sem nenhuma
-/// linha recuada, `None`.
-#[must_use]
-pub fn detect_indent<'a>(lines: impl IntoIterator<Item = &'a str>) -> Option<Indent> {
-    let (mut tabs, mut spaced) = (0usize, 0usize);
-    let mut steps = [0usize; 9];
-    let mut prev = 0usize;
-    for line in lines {
-        if line.trim().is_empty() {
-            continue;
-        }
-        if line.starts_with('\t') {
-            tabs += 1;
-            continue;
-        }
-        let n = line.len() - line.trim_start_matches(' ').len();
-        if n > 0 {
-            spaced += 1;
-        }
-        let step = n.abs_diff(prev);
-        if (1..steps.len()).contains(&step) {
-            steps[step] += 1;
-        }
-        prev = n;
-    }
-    if tabs == 0 && spaced == 0 {
-        return None;
-    }
-    if tabs > spaced {
-        return Some(Indent::Tabs);
-    }
-    let best = [2, 4, 8, 3]
-        .into_iter()
-        .max_by_key(|s| steps[*s])
-        .filter(|s| steps[*s] > 0)
-        .unwrap_or(4);
-    Some(Indent::Spaces(best))
-}
+use crate::text_edit::indent::{Indent, of_buffer as indent_of};
 
 impl EditorTab {
     /// As partes da barra, da esquerda para a direita.
@@ -117,26 +65,5 @@ impl EditorTab {
             .children(left.into_iter().map(part))
             .child(div().flex_1())
             .children(right.into_iter().map(part))
-    }
-}
-
-fn indent_of(b: &Buffer) -> Option<Indent> {
-    let lines: Vec<String> = (0..b.line_count().min(SAMPLE)).map(|i| b.line(i)).collect();
-    detect_indent(lines.iter().map(String::as_str))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn adivinha_o_recuo() {
-        let rust = "fn a() {\n    if x {\n        y();\n    }\n}\n";
-        assert_eq!(detect_indent(rust.lines()), Some(Indent::Spaces(4)));
-        let yaml = "a:\n  b:\n    c: 1\n  d: 2\n";
-        assert_eq!(detect_indent(yaml.lines()), Some(Indent::Spaces(2)));
-        let go = "func a() {\n\tif x {\n\t\ty()\n\t}\n}\n";
-        assert_eq!(detect_indent(go.lines()), Some(Indent::Tabs));
-        assert_eq!(detect_indent("a\nb\n".lines()), None);
     }
 }

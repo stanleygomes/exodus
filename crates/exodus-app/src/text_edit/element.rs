@@ -202,6 +202,8 @@ impl TextEditor {
         let top = text_bounds.origin.y - px(self.scroll_y);
         let left = text_bounds.origin.x - px(self.scroll_x);
         self.current_line(&mut out, &rows, top, bounds);
+        self.indent_guides(&mut out, &rows, top, left);
+        self.bracket_frames(&mut out, &rows, top, left);
         for row in rows.clone() {
             let origin = point(left, top + px(row as f32 * lh));
             out.lines.push((self.shape_row(row, window), origin));

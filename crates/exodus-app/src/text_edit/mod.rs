@@ -24,14 +24,17 @@
 //! assine [`EditorEvent`] para saber quando o texto muda.
 
 mod blink;
+pub mod brackets;
 pub mod buffer;
 mod commands;
 mod edit;
 mod element;
+mod guides;
 mod gutter;
 pub mod highlight;
 pub mod history;
 mod ime;
+pub mod indent;
 mod input;
 pub mod keys;
 pub mod layout;
