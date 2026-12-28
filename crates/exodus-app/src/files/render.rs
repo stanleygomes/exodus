@@ -9,6 +9,8 @@ use gpui::{
     Styled, Window, div, prelude::FluentBuilder, px, radians, uniform_list,
 };
 
+use super::glyph::glyph;
+use super::kind;
 use super::tree::Row;
 use super::{FilesView, Place};
 use crate::app::chrome::icon;
@@ -125,6 +127,7 @@ impl FilesView {
                 }
             }))
             .child(chevron(dir, open))
+            .child(glyph(kind::of(&path, dir), on))
             .child(
                 div()
                     .flex_none()

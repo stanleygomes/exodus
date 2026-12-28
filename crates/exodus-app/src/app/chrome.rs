@@ -129,6 +129,14 @@ pub(crate) mod icon {
     pub(crate) const SPLIT_RIGHT: &[u8] = ui!("split-right");
     /// Dividir o painel embaixo.
     pub(crate) const SPLIT_DOWN: &[u8] = ui!("split-down");
+    /// Pasta cheia: as pastas da aba Arquivos.
+    pub(crate) const FOLDER: &[u8] = ui!("folder");
+    /// Arquivo sem marca conhecida.
+    pub(crate) const FILE: &[u8] = ui!("file");
+    /// Imagem.
+    pub(crate) const FILE_IMAGE: &[u8] = ui!("file-image");
+    /// Arquivo compactado.
+    pub(crate) const FILE_ARCHIVE: &[u8] = ui!("file-archive");
     /// Pasta: a aba Arquivos do painel direito.
     pub(crate) const FILES: &[u8] = ui!("settings-files");
     /// Git (o app nos painéis).
