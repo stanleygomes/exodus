@@ -34,6 +34,7 @@ tab_prev = "Aba anterior"
 tab_reopen = "Reabrir a última aba fechada"
 terminal_find = "Buscar no terminal"
 file_quick_open = "Abrir arquivo"
+pane_moses = "Mostrar ou esconder o perfil do Moses"
 
 [action.editor]
 copy_line_down = "Duplicar linhas abaixo"
@@ -1170,6 +1171,7 @@ empty_title = "Conheça o Moses"
 empty_text = "O agente deste computador, para o que não é de um projeto: cuida da máquina, lembra do que importa e roda rotinas sozinho. Escolha qual agente de IA ele usa para começar."
 row_setup = "Configurar o agente"
 with = "com {agent}"
+settings = "Configurações"
 
 [moses.broken]
 one = "{count} arquivo de rotina não lê."

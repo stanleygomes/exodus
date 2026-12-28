@@ -158,6 +158,34 @@ impl MosesView {
                     .on_press(cx.listener(|_, _, _, cx| cx.emit(MosesEvent::Configure)))
                     .child(subtitle),
             )
+            .child(self.settings_button(cx))
+            .into_any_element()
+    }
+
+    /// "Configurações": leva a Configurações › Moses.
+    fn settings_button(&self, cx: &mut Context<Self>) -> AnyElement {
+        div()
+            .id("moses-settings")
+            .mt(px(8.0))
+            .h(px(26.0))
+            .px(px(12.0))
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(px(6.0))
+            .rounded(px(ROW_RADIUS))
+            .border_1()
+            .border_color(theme::color(BORDER))
+            .text_size(px(12.0))
+            .hover(|s| s.bg(theme::color(HOVER)))
+            .on_press(cx.listener(|_, _, _, cx| cx.emit(MosesEvent::Configure)))
+            .child(
+                gpui::svg()
+                    .data(icon::GEAR)
+                    .size(px(13.0))
+                    .text_color(theme::color(TEXT_DIM)),
+            )
+            .child(t!("moses.settings"))
             .into_any_element()
     }
 

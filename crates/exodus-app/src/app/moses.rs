@@ -26,6 +26,12 @@ use crate::workspace::dock::{Anchor, App, Side};
 /// O rótulo da sessão do Moses no Rex (não aparece na árvore da lateral).
 pub(super) const SESSION: &str = "Moses"; // no-i18n: nome fixo da sessão
 
+/// A sessão é a do Moses? Sem caixa: a lateral mostra o nome em minúsculas
+/// e um rótulo `moses` não pode virar uma sessão solta na árvore.
+pub(super) fn is_moses(label: &str) -> bool {
+    label.trim().eq_ignore_ascii_case(SESSION)
+}
+
 /// O tamanho do rosto na linha da lateral.
 const ROW_FACE: f32 = 28.0;
 
@@ -44,7 +50,7 @@ impl Root {
     /// A aba do Moses, se a sessão dele existe (a ativa, se é dela).
     pub(super) fn moses_tab(&self) -> Option<TabKey> {
         let host = self.ws.host(LOCAL_HOST)?;
-        let session = host.sessions.iter().find(|s| s.label == SESSION)?;
+        let session = host.sessions.iter().find(|s| is_moses(&s.label))?;
         if let Some(active) = self.active.as_ref().filter(|k| k.session == session.id) {
             return Some(active.clone());
         }
@@ -71,7 +77,7 @@ impl Root {
         self.ws
             .host(LOCAL_HOST)
             .and_then(|h| h.sessions.iter().find(|s| s.id == active.session))
-            .is_some_and(|s| s.label == SESSION && active.host == LOCAL_HOST)
+            .is_some_and(|s| is_moses(&s.label) && active.host == LOCAL_HOST)
     }
 
     /// O clique na linha do Moses.
@@ -221,9 +227,10 @@ impl Root {
         let Ok(cmd) = MosesCommand::parse(command) else {
             return t!("moses.row_setup").to_owned();
         };
+        let with = t!("moses.with", agent = cmd.launcher());
         match Tune::read(command).and_then(|t| t.model) {
-            Some(model) => format!("{} · {}", cmd.name(), pretty(&model)),
-            None => cmd.name(),
+            Some(model) => format!("{with} · {}", pretty(&model)),
+            None => with,
         }
     }
 

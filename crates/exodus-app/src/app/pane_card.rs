@@ -212,6 +212,7 @@ impl Root {
         };
         let (a1, a2, a3, a4) = (at.clone(), at.clone(), at.clone(), at);
         let (fk, fb) = (key.clone(), block.clone());
+        let moses = self.moses_button(key, block, cx);
         div()
             .id(SharedString::from(format!("pane-buttons:{block}")))
             // Sem espaço nem para os botões, cortam pela esquerda: o ×
@@ -224,6 +225,7 @@ impl Root {
             .flex_row()
             .items_center()
             .gap(px(4.0))
+            .children(moses)
             .child(
                 button("files", icon::FILES, t!("action.pane_files").to_owned()).on_press(
                     cx.listener(move |this, _, window, cx| {
@@ -257,5 +259,24 @@ impl Root {
                 button("close", icon::CLOSE, t!("action.pane_close").to_owned())
                     .on_press(cx.listener(move |this, _, _, cx| this.close_pane(a4.clone(), cx))),
             )
+    }
+
+    /// Na aba do Moses: o perfil à direita volta por aqui depois de fechado.
+    fn moses_button(
+        &self,
+        key: &TabKey,
+        block: &BlockId,
+        cx: &mut Context<Self>,
+    ) -> Option<gpui::Stateful<Div>> {
+        let mine = self
+            .moses_tab()
+            .is_some_and(|k| k.host == key.host && k.session == key.session);
+        mine.then(|| {
+            chrome::svg_icon_button(format!("pane-moses:{block}"), icon::MOSES, 26.0, 15.0)
+                .tooltip(super::history_tip::text(t!("action.pane_moses").to_owned()))
+                .on_press(cx.listener(|this, _, window, cx| {
+                    this.toggle_app(crate::workspace::dock::App::Moses, window, cx);
+                }))
+        })
     }
 }

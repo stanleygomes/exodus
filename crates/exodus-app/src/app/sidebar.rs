@@ -144,7 +144,7 @@ impl Root {
             host.sessions
                 .iter()
                 .enumerate()
-                .filter(|(_, s)| !(local && s.label == super::moses::SESSION))
+                .filter(|(_, s)| !(local && super::moses::is_moses(&s.label)))
                 .map(|(pos, s)| self.session_block(host, s, pos, cx))
                 .collect()
         };

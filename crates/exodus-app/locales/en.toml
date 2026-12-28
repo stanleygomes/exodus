@@ -34,6 +34,7 @@ tab_prev = "Previous tab"
 tab_reopen = "Reopen last closed tab"
 terminal_find = "Find in terminal"
 file_quick_open = "Open file"
+pane_moses = "Show or hide Moses' profile"
 
 [action.editor]
 copy_line_down = "Duplicate lines below"
@@ -1170,6 +1171,7 @@ empty_title = "Meet Moses"
 empty_text = "The agent of this computer, for what doesn't belong to a project: it takes care of the machine, remembers what matters and runs routines on its own. Choose which AI agent it uses to get started."
 row_setup = "Set up the agent"
 with = "with {agent}"
+settings = "Settings"
 
 [moses.broken]
 one = "{count} routine file can't be read."
