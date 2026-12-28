@@ -2,8 +2,9 @@
 //! conversa de antes. A regra e os comandos ficam em
 //! `exodus_core::resume`; aqui só o ciclo:
 //!
-//! - agente rodando num bloco do host local: anota o comando que retoma a
-//!   conversa dele (relê de tempos em tempos: `/clear` troca a conversa);
+//! - agente rodando num bloco do host local, direto ou atrás de um wrapper:
+//!   anota o comando que retoma a conversa dele (relê de tempos em tempos:
+//!   `/clear` troca a conversa);
 //! - o agente saiu com o Exodus olhando (volta o shell): esquece;
 //! - depois de reiniciar (outro boot), o Rex devolve o bloco com o shell
 //!   na mesma pasta: digita o comando anotado.
@@ -14,7 +15,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use exodus_core::detect::{ForegroundProcess, agent_icon, is_shell};
+use exodus_core::detect::{ForegroundProcess, is_shell};
 use exodus_core::resume::{Entry, ResumeStore, boot_id, command_for, shell_line};
 use exodus_proto::{BlockId, SessionId};
 use gpui::{AppContext as _, Context};
@@ -32,8 +33,11 @@ pub(super) struct AgentResume {
     file: Option<PathBuf>,
     boot: String,
     store: ResumeStore,
-    /// Blocos com agente visto rodando nesta abertura: pid e a última leitura.
-    seen: HashMap<BlockId, (u32, Instant)>,
+    /// Blocos com agente achado nesta abertura (o shell depois = saiu).
+    seen: HashSet<BlockId>,
+    /// Última leitura de cada bloco com processo: pid e quando (relê a
+    /// cada [`REFRESH`]; não quer dizer que é agente).
+    checked: HashMap<BlockId, (u32, Instant)>,
     /// Blocos em que já digitou a retomada (uma vez só).
     typed: HashSet<BlockId>,
 }
@@ -50,10 +54,13 @@ impl Root {
         }
         for (session, block, process) in self.ws.block_processes(LOCAL_HOST) {
             let Some(p) = process else { continue };
-            if agent_icon(&p).is_some() {
-                self.note_agent(block, p, cx);
-            } else if is_shell(&p) {
+            // Não é shell: pode ser o agente ou um wrapper que o rodou
+            // (`mia launch claude`); o core procura o agente entre os
+            // filhos e diz se há o que retomar.
+            if is_shell(&p) {
                 self.on_shell(&session, &block, cx);
+            } else {
+                self.note_agent(block, p, cx);
             }
         }
     }
@@ -79,14 +86,14 @@ impl Root {
         let Some(pid) = p.pid else { return };
         let fresh = self
             .resume
-            .seen
+            .checked
             .get(&block)
             .is_some_and(|(seen, at)| *seen == pid && at.elapsed() < REFRESH);
         if fresh {
             return;
         }
         self.resume
-            .seen
+            .checked
             .insert(block.clone(), (pid, Instant::now()));
         let Some(home) = std::env::var_os("HOME").map(PathBuf::from) else {
             return;
@@ -95,6 +102,7 @@ impl Root {
         cx.spawn(async move |this, cx| {
             let Some(argv) = read.await else { return };
             let _ = this.update(cx, |r, _| {
+                r.resume.seen.insert(block.clone());
                 let entry = Entry {
                     argv,
                     boot: r.resume.boot.clone(),
@@ -110,7 +118,8 @@ impl Root {
     /// Shell no bloco: o agente que rodava saiu (esquece) ou o PC
     /// reiniciou com ele aberto (retoma).
     fn on_shell(&mut self, session: &SessionId, block: &BlockId, cx: &mut Context<Self>) {
-        if self.resume.seen.remove(block).is_some() {
+        self.resume.checked.remove(block);
+        if self.resume.seen.remove(block) {
             if self.resume.store.remove(block.as_str()) {
                 self.save_resume();
             }

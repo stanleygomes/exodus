@@ -14,14 +14,22 @@
 //! - Codex: a conversa roda num serviço à parte, sem rastro no processo do
 //!   painel; retoma a mais recente da pasta (`codex resume --last`).
 //!
+//! Atrás de um wrapper (`mia launch claude …`, [`procs`]): acha o agente
+//! entre os filhos ou o wrapper entre os pais, e a retomada passa pelo
+//! wrapper. A pasta da conversa do Claude segue o `CLAUDE_CONFIG_DIR` do
+//! processo.
+//!
 //! Se um formato mudar, o agente só deixa de ser retomado.
+
+mod launcher;
+pub mod procs;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::detect::{ForegroundProcess, agent_icon};
+use crate::detect::{ForegroundProcess, agent_icon, agent_icon_for_name, is_shell};
 
 /// Como achar a conversa de um agente e o comando que a retoma.
 struct Recipe {
@@ -145,39 +153,77 @@ const RECIPES: &[Recipe] = &[
 /// O comando que retoma a conversa do agente `p` (só host local; `home`
 /// = pasta do usuário). `None` = não é agente retomável, ou a conversa
 /// ainda não existe (agente aberto sem mensagem).
+///
+/// `p` pode ser o agente ou um wrapper que o rodou (o agente é filho).
 #[must_use]
 pub fn command_for(home: &Path, p: &ForegroundProcess) -> Option<Vec<String>> {
-    let icon = agent_icon(p)?;
+    let agent = if agent_icon(p).is_some() {
+        p.clone()
+    } else {
+        procs::agent_below(p.pid?, &|c| agent_icon(c).is_some())?
+    };
+    let icon = agent_icon(&agent)?;
     let recipe = RECIPES.iter().find(|r| r.icon == icon)?;
-    let mut argv = vec![recipe.program.to_owned()];
     let tail = match recipe.find {
-        Find::ClaudePidFile => vec!["--resume".to_owned(), claude_session(home, p.pid?)?],
+        Find::ClaudePidFile => {
+            let pid = agent.pid?;
+            vec![
+                "--resume".to_owned(),
+                claude_session(&claude_dir(home, pid), pid)?,
+            ]
+        }
         Find::AgyPresence => {
-            let id = crate::agent_title::conversation_of_pid(p.pid?)?;
+            let id = crate::agent_title::conversation_of_pid(agent.pid?)?;
             vec!["--conversation".to_owned(), id]
         }
-        Find::Last => {
-            argv.push("resume".to_owned());
-            vec!["--last".to_owned()]
-        }
+        Find::Last => vec!["--last".to_owned()],
     };
-    // O Rex manda só o nome no `argv`; a linha inteira está no /proc
-    // (host local).
-    let full = p.pid.and_then(cmdline).unwrap_or_else(|| p.argv.clone());
-    argv.extend(kept_flags(args_of(&full, p.script.as_deref()), recipe));
+    let (mut argv, flags) = start_and_flags(&agent, icon, recipe);
+    if matches!(recipe.find, Find::Last) {
+        argv.push("resume".to_owned());
+    }
+    argv.extend(kept_flags(&flags, recipe));
     argv.extend(tail);
     Some(argv)
 }
 
-/// A linha de comando do processo `pid` (`/proc/<pid>/cmdline`).
-fn cmdline(pid: u32) -> Option<Vec<String>> {
-    let raw = std::fs::read(format!("/proc/{pid}/cmdline")).ok()?;
-    let args: Vec<String> = raw
-        .split(|b| *b == 0)
-        .filter(|a| !a.is_empty())
-        .map(|a| String::from_utf8_lossy(a).into_owned())
-        .collect();
-    (!args.is_empty()).then_some(args)
+/// O começo do comando e as flags de quando abriu. Com wrapper (um pai
+/// até o shell com o agente nos argumentos), o começo é o dele e as
+/// flags são as que ele recebeu; sem, o programa e as flags do agente.
+fn start_and_flags(
+    agent: &ForegroundProcess,
+    icon: &str,
+    recipe: &Recipe,
+) -> (Vec<String>, Vec<String>) {
+    let is_agent = |name: &str| agent_icon_for_name(name) == Some(icon);
+    let wrapper = agent
+        .pid
+        .into_iter()
+        .flat_map(|pid| procs::ancestors(pid, &is_shell));
+    // O mais longe do agente (perto do shell) é o que foi digitado.
+    let found = wrapper
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .find_map(|w| launcher::split(&w.argv, &is_agent));
+    if let Some((head, flags)) = found {
+        let path = std::env::var("PATH").ok();
+        return (launcher::typed(&head, path.as_deref()), flags);
+    }
+    // O Rex manda só o nome no `argv`; a linha inteira está no /proc
+    // (host local).
+    let full = agent
+        .pid
+        .and_then(procs::cmdline)
+        .unwrap_or_else(|| agent.argv.clone());
+    let flags = args_of(&full, agent.script.as_deref()).to_vec();
+    (vec![recipe.program.to_owned()], flags)
+}
+
+/// A pasta do Claude Code do processo: `CLAUDE_CONFIG_DIR` (wrappers de
+/// empresa costumam trocar) ou `~/.claude`.
+fn claude_dir(home: &Path, pid: u32) -> PathBuf {
+    procs::env_var(pid, "CLAUDE_CONFIG_DIR").map_or_else(|| home.join(".claude"), PathBuf::from)
 }
 
 /// Os argumentos depois do programa (ou do script, se roda por node/python).
@@ -219,12 +265,9 @@ fn kept_flags(args: &[String], r: &Recipe) -> Vec<String> {
     out
 }
 
-/// O `sessionId` do Claude Code de pid `pid`.
-fn claude_session(home: &Path, pid: u32) -> Option<String> {
-    let path = home
-        .join(".claude")
-        .join("sessions")
-        .join(format!("{pid}.json"));
+/// O `sessionId` do Claude Code de pid `pid` (`dir` = a pasta dele).
+fn claude_session(dir: &Path, pid: u32) -> Option<String> {
+    let path = dir.join("sessions").join(format!("{pid}.json"));
     let text = std::fs::read_to_string(path).ok()?;
     let value: serde_json::Value = serde_json::from_str(&text).ok()?;
     let found = value.get("pid")?.as_u64()? == u64::from(pid);

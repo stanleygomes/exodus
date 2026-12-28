@@ -19,6 +19,12 @@ pub use folder::DirItem;
 pub use icons::{all_ids, color_of};
 pub use process::is_shell;
 
+/// O ícone do agente chamado `name` (`claude`, `/usr/bin/codex`...).
+#[must_use]
+pub fn agent_icon_for_name(name: &str) -> Option<&'static str> {
+    process::agent_for_app(name).map(|d| d.icon)
+}
+
 /// O ícone do agente que roda em `p` (`agent.claude`...), se for um.
 #[must_use]
 pub fn agent_icon(p: &ForegroundProcess) -> Option<&'static str> {

@@ -173,3 +173,67 @@ fn grava_e_le_o_arquivo() {
     std::fs::write(&path, "{").unwrap();
     assert_eq!(ResumeStore::load(&path), ResumeStore::default());
 }
+
+/// `mia launch claude --model opus`: o wrapper fica em primeiro plano, o
+/// Claude é filho dele e grava a conversa noutra `CLAUDE_CONFIG_DIR`. A
+/// retomada passa pelo wrapper, com a conversa do filho.
+#[cfg(target_os = "linux")]
+#[test]
+fn claude_atras_de_wrapper_volta_pelo_wrapper() {
+    use std::os::unix::fs::PermissionsExt;
+    use std::time::{Duration, Instant};
+
+    let dir = tempfile::tempdir().unwrap();
+    let bin = dir.path();
+    let script = |name: &str, body: &str| {
+        let path = bin.join(name);
+        std::fs::write(&path, body).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        path
+    };
+    script("claude", "#!/bin/sh\nsleep 30\n");
+    let mia = script(
+        "mia",
+        "#!/bin/sh\nd=$(dirname \"$0\")\nshift\nagent=$1\nshift\n\
+         CLAUDE_CONFIG_DIR=\"$d/cfg\" \"$d/$agent\" \"$@\"\n",
+    );
+    let mut child = std::process::Command::new(&mia)
+        .args(["launch", "claude", "--model", "opus", "conserta"])
+        .spawn()
+        .unwrap();
+    let wrapper = child.id();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let claude = loop {
+        let found = procs::agent_below(wrapper, &|p| agent_icon(p).is_some());
+        if let Some(pid) = found.and_then(|p| p.pid) {
+            break pid;
+        }
+        assert!(Instant::now() < deadline, "o claude de mentira não subiu");
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    let sessions = bin.join("cfg").join("sessions");
+    std::fs::create_dir_all(&sessions).unwrap();
+    let body = format!(r#"{{"pid":{claude},"sessionId":"da-empresa"}}"#);
+    std::fs::write(sessions.join(format!("{claude}.json")), body).unwrap();
+    let front = procs::read(wrapper).unwrap();
+    let home = tempfile::tempdir().unwrap();
+    let got = command_for(home.path(), &front);
+    let _ = std::process::Command::new("kill")
+        .arg(claude.to_string())
+        .status();
+    let _ = child.kill();
+    let _ = child.wait();
+    let mia = mia.to_string_lossy().into_owned();
+    assert_eq!(
+        got.unwrap(),
+        strings(&[
+            &mia,
+            "launch",
+            "claude",
+            "--model",
+            "opus",
+            "--resume",
+            "da-empresa"
+        ])
+    );
+}
