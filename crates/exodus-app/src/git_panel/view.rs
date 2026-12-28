@@ -20,7 +20,7 @@ use super::history::History;
 use super::human::Problem;
 use super::message::LimitMarks;
 use super::ops::Op;
-use super::target::{GitTarget, Place, TargetChange, git_dir};
+use super::target::{GitTarget, Place, TargetChange};
 use crate::text_edit::highlight::Plain;
 use crate::text_edit::{EditorStyle, TextEditor};
 
@@ -136,8 +136,8 @@ pub struct GitView {
     pub(super) mono: SharedString,
     pub(super) focus: FocusHandle,
     pub(super) refresh_task: Option<Task<()>>,
-    watch_task: Option<Task<()>>,
-    watcher: Option<RecommendedWatcher>,
+    pub(super) watch_task: Option<Task<()>>,
+    pub(super) watcher: Option<RecommendedWatcher>,
     _subs: Vec<Subscription>,
 }
 
@@ -303,7 +303,7 @@ impl GitView {
                     Ok(repo) => {
                         tracing::debug!(root = %repo.root().display(), "git: repositório");
                         v.repo = Some(repo);
-                        v.start_watch(&root, window, cx);
+                        v.start_watch(window, cx);
                         v.stale = true;
                         if v.visible {
                             v.stale = false;
@@ -331,30 +331,6 @@ impl GitView {
         self.notice = None;
         self.confirm = None;
         self.amend = false;
-    }
-
-    fn start_watch(&mut self, root: &std::path::Path, window: &Window, cx: &mut Context<Self>) {
-        let Some(dir) = git_dir(root) else {
-            return;
-        };
-        let (watcher, rx) = match super::watch::watch(&dir) {
-            Ok(pair) => pair,
-            Err(e) => {
-                tracing::debug!(error = %e, "git: sem vigia do .git");
-                return;
-            }
-        };
-        self.watcher = Some(watcher);
-        self.watch_task = Some(cx.spawn_in(window, async move |this, cx| {
-            while rx.recv().await.is_ok() {
-                if this
-                    .update(cx, |v, cx| v.schedule_refresh(DEBOUNCE, cx))
-                    .is_err()
-                {
-                    break;
-                }
-            }
-        }));
     }
 
     /// Recalcula os grupos a partir do status novo.
