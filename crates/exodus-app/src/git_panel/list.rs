@@ -1,13 +1,14 @@
 //! O estado da lista de mudanças (dono, 2026-12-28, no jeito da aba
-//! Arquivos): o cursor do teclado, o foco e a rolagem da lista.
+//! Arquivos): o cursor do teclado, o foco, a rolagem e a busca.
 
 use std::path::PathBuf;
 
-use gpui::{Context, FocusHandle, UniformListScrollHandle};
+use gpui::{AppContext, Context, Entity, FocusHandle, UniformListScrollHandle};
 
 use super::groups::GroupKind;
-use super::target::Place;
 use super::view::GitView;
+use crate::text_edit::TextEditor;
+use crate::text_edit::highlight::Plain;
 
 /// A lista de mudanças.
 pub(super) struct ChangesList {
@@ -19,6 +20,10 @@ pub(super) struct ChangesList {
     pub scroll: UniformListScrollHandle,
     /// O menu de clique direito aberto.
     pub menu: Option<super::list_menu::RowMenu>,
+    /// O campo da busca.
+    pub filter: Entity<TextEditor>,
+    /// O texto da busca.
+    pub query: String,
 }
 
 impl ChangesList {
@@ -28,16 +33,19 @@ impl ChangesList {
             focus: cx.focus_handle(),
             scroll: UniformListScrollHandle::new(),
             menu: None,
+            filter: cx.new(|cx| {
+                let style = crate::notes::style::search_field(t!("git.filter"));
+                TextEditor::new("", style, Box::new(Plain), cx)
+            }),
+            query: String::new(),
         }
     }
 }
 
 impl GitView {
-    /// O caminho completo de um arquivo do repositório.
+    /// O caminho completo de um arquivo do repositório (o status vem
+    /// relativo à raiz, não à pasta do terminal).
     pub(super) fn full_path(&self, rel: &str) -> Option<PathBuf> {
-        match &self.place {
-            Place::Repo(root) => Some(root.join(rel)),
-            _ => None,
-        }
+        self.repo.as_ref().map(|r| r.root().join(rel))
     }
 }

@@ -57,9 +57,16 @@ impl GitView {
 
     fn list_rows(&self) -> Vec<ListRow> {
         let mut rows = Vec::new();
+        let q = self.list.query.as_str();
         for (g, group) in self.groups.iter().enumerate() {
-            rows.push(ListRow::Group(g));
-            rows.extend((0..group.entries.len()).map(|e| ListRow::Entry(g, e)));
+            let hits: Vec<_> = (0..group.entries.len())
+                .filter(|&e| super::list_filter::matches(&group.entries[e].path, q))
+                .map(|e| ListRow::Entry(g, e))
+                .collect();
+            if !hits.is_empty() {
+                rows.push(ListRow::Group(g));
+                rows.extend(hits);
+            }
         }
         rows
     }
@@ -68,10 +75,15 @@ impl GitView {
     pub(super) fn changes_body(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let rows = self.list_rows();
         let count = rows.len();
+        let filtering = !self.list.query.trim().is_empty();
         let list = if count == 0 {
             div()
                 .p(px(16.0))
-                .child(dim(t!("git.clean")))
+                .child(dim(if filtering {
+                    t!("git.filter_none")
+                } else {
+                    t!("git.clean")
+                }))
                 .into_any_element()
         } else {
             uniform_list(
@@ -95,6 +107,7 @@ impl GitView {
             .flex()
             .flex_col()
             .child(self.commit_box(cx))
+            .when(count > 0 || filtering, |d| d.child(self.filter_view(cx)))
             .child(
                 div()
                     .id("git-list")
@@ -154,7 +167,14 @@ impl GitView {
             return div().into_any_element();
         };
         let kind = group.kind;
-        let paths: Vec<String> = group.entries.iter().map(|e| e.path.clone()).collect();
+        // Com busca, "tudo" é o que está na tela.
+        let paths: Vec<String> = group
+            .entries
+            .iter()
+            .filter(|e| super::list_filter::matches(&e.path, &self.list.query))
+            .map(|e| e.path.clone())
+            .collect();
+        let shown = paths.len();
         let action = match kind {
             GroupKind::Staged => Some((t!("git.unstage_all"), Op::Unstage(paths))),
             GroupKind::Changes | GroupKind::Untracked => {
@@ -172,7 +192,7 @@ impl GitView {
             .items_end()
             .pb(px(4.0))
             .px(px(14.0))
-            .child(ui::section(kind.title(), group.entries.len()))
+            .child(ui::section(kind.title(), shown))
             .child(div().flex_1())
             .when_some(action, |d, (label, op)| {
                 d.child(

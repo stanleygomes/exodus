@@ -18,6 +18,8 @@ pub enum Step {
     Stage(usize),
     /// Descarta (pergunta).
     Discard(usize),
+    /// ↑ no primeiro: volta para a busca.
+    Filter,
     /// Nada.
     None,
 }
@@ -38,6 +40,7 @@ pub fn step(len: usize, at: Option<usize>, key: &str) -> Step {
     match key {
         "down" if i + 1 < len => Step::Move(i + 1),
         "up" if i > 0 => Step::Move(i - 1),
+        "up" => Step::Filter,
         "home" => Step::Move(0),
         "end" => Step::Move(len - 1),
         "enter" => Step::Open(i),
@@ -49,7 +52,12 @@ pub fn step(len: usize, at: Option<usize>, key: &str) -> Step {
 
 impl GitView {
     /// Tecla com a lista focada.
-    pub(super) fn on_list_key(&mut self, e: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn on_list_key(
+        &mut self,
+        e: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let k = &e.keystroke;
         if k.modifiers.control || k.modifiers.alt || k.modifiers.platform {
             return;
@@ -88,6 +96,7 @@ impl GitView {
                 self.toggle_stage(kind, &entry, cx);
             }
             Step::Discard(j) => self.ask_discard(&spots[j].entry.clone(), cx),
+            Step::Filter => self.focus_filter(window, cx),
             Step::None => {}
         }
         cx.notify();
@@ -121,6 +130,7 @@ mod tests {
         assert_eq!(step(3, Some(1), "space"), Step::Stage(1));
         assert_eq!(step(3, Some(1), "enter"), Step::Open(1));
         assert_eq!(step(3, Some(1), "backspace"), Step::Discard(1));
+        assert_eq!(step(3, Some(0), "up"), Step::Filter);
         assert_eq!(step(0, None, "down"), Step::None);
         assert_eq!(step(3, None, "x"), Step::None);
     }

@@ -219,6 +219,8 @@ impl GitView {
             watcher: None,
             _subs: subs,
         };
+        let filter = view.list.filter.clone();
+        view._subs.push(cx.subscribe(&filter, Self::on_filter));
         view.set_target(target, window, cx);
         view
     }

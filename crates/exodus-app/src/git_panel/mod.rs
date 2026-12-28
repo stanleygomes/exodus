@@ -34,6 +34,7 @@ pub mod history;
 mod history_view;
 pub mod human;
 mod list;
+mod list_filter;
 mod list_keys;
 pub mod list_menu;
 pub mod message;
