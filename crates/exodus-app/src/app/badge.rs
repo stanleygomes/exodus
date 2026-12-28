@@ -134,9 +134,12 @@ pub(super) fn sized_badge(d: &Detection, dot: bool, side: f32) -> AnyElement {
 /// Um ícone só: lado `side`, ponto de aviso (`dot`) e, `mono`, cinza.
 fn badge(d: &Detection, dot: bool, side: f32, mono: bool) -> AnyElement {
     let g = look(d, mono);
-    tile(g.bg, side)
+    // A bolinha vai por fora do quadrado: filha dele, a borda arredondada
+    // era pintada por cima dela (dono, 2026-12-28).
+    div()
         .relative()
-        .child(mark(d.icon, &g, side, mono))
+        .flex_none()
+        .child(tile(g.bg, side).child(mark(d.icon, &g, side, mono)))
         .when(dot, |d| {
             d.child(
                 // No canto de cima à direita, com um anel na cor da lateral
