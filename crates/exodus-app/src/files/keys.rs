@@ -101,9 +101,25 @@ impl FilesView {
         let Some(root) = self.tree.as_ref().map(|t| t.root().to_path_buf()) else {
             return;
         };
+        let key = e.keystroke.key.as_str();
+        if key == "space" || (key == "escape" && self.preview.is_some()) {
+            if key == "escape" {
+                self.preview = None;
+            } else if !self.toggle_preview(cx) {
+                return;
+            }
+            cx.stop_propagation();
+            return cx.notify();
+        }
         let spots = self.spots();
-        match step(&spots, self.cursor.as_deref(), &e.keystroke.key, &root) {
-            Step::Move(p) => self.move_cursor(p, &spots, cx),
+        match step(&spots, self.cursor.as_deref(), key, &root) {
+            Step::Move(p) => {
+                self.move_cursor(p.clone(), &spots, cx);
+                // A prévia aberta acompanha o cursor, como no Quick Look.
+                if self.preview.is_some() {
+                    self.show_preview(p, cx);
+                }
+            }
             Step::Toggle(p) => self.toggle(&p, cx),
             Step::Open(p) => self.open(p, cx),
             Step::Search => {

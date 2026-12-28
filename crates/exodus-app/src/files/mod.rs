@@ -18,6 +18,7 @@ pub mod marks;
 mod menu;
 pub mod ops;
 mod pathbar;
+mod preview;
 mod render;
 pub mod tree;
 mod watch;
@@ -79,6 +80,8 @@ pub struct FilesView {
     naming: Option<menu::NameField>,
     /// A lista está larga o bastante para as colunas ([`columns`]).
     wide: bool,
+    /// O arquivo na prévia do Espaço ([`preview`]).
+    preview: Option<PathBuf>,
     task: Option<Task<()>>,
     /// O que o git diz da pasta (ignorados).
     marks: Marks,
@@ -110,6 +113,7 @@ impl FilesView {
             menu: None,
             naming: None,
             wide: false,
+            preview: None,
             task: None,
             marks: Marks::default(),
             marks_task: None,

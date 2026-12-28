@@ -358,7 +358,8 @@ impl Render for FilesView {
                             v.open_menu(e.position, None, cx);
                         }),
                     )
-                    .child(body),
+                    .child(body)
+                    .children(self.preview_view(cx)),
             )
             .children(self.path_bar(cx))
             .children(self.menu_view(cx))
