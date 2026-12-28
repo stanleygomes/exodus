@@ -1169,6 +1169,7 @@ setup = "Configurar o Moses"
 empty_title = "Conheça o Moses"
 empty_text = "O agente deste computador, para o que não é de um projeto: cuida da máquina, lembra do que importa e roda rotinas sozinho. Escolha qual agente de IA ele usa para começar."
 row_setup = "Configurar o agente"
+with = "com {agent}"
 
 [moses.broken]
 one = "{count} arquivo de rotina não lê."

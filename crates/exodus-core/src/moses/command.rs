@@ -90,6 +90,15 @@ impl MosesCommand {
         base_name(Path::new(&self.program))
     }
 
+    /// Quem abre o Moses, para mostrar: o wrapper, se tem (`mia`), senão o
+    /// agente (`claude`).
+    #[must_use]
+    pub fn launcher(&self) -> String {
+        self.wrapper
+            .first()
+            .map_or_else(|| self.name(), |w| base_name(Path::new(w)))
+    }
+
     pub(super) fn tool(&self) -> Option<&'static Tool> {
         let name = self.name();
         TOOLS.iter().find(|t| t.program == name)
@@ -229,6 +238,9 @@ mod tests {
         let c = MosesCommand::parse("mia launch claude --model opus").unwrap();
         assert_eq!(c.name(), "claude");
         assert_eq!(c.wrapper, ["mia", "launch"]);
+        assert_eq!(c.launcher(), "mia");
+        let plain = MosesCommand::parse("/usr/bin/codex").unwrap();
+        assert_eq!(plain.launcher(), "codex");
         assert_eq!(
             c.interactive(false, "oi"),
             "mia launch claude --model opus oi"

@@ -1169,6 +1169,7 @@ setup = "Set up Moses"
 empty_title = "Meet Moses"
 empty_text = "The agent of this computer, for what doesn't belong to a project: it takes care of the machine, remembers what matters and runs routines on its own. Choose which AI agent it uses to get started."
 row_setup = "Set up the agent"
+with = "with {agent}"
 
 [moses.broken]
 one = "{count} routine file can't be read."

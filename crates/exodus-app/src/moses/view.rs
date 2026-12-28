@@ -6,7 +6,7 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use exodus_core::moses::Home;
+use exodus_core::moses::{Home, MosesCommand};
 use gpui::{
     AnyElement, AppContext as _, Context, EventEmitter, FocusHandle, Focusable, FontWeight,
     InteractiveElement, IntoElement, ParentElement, Render, SharedString,
@@ -127,11 +127,9 @@ impl MosesView {
     }
 
     fn profile(&self, cx: &mut Context<Self>) -> AnyElement {
-        let configured = !self.command.trim().is_empty();
-        let subtitle = if configured {
-            self.command.clone()
-        } else {
-            t!("moses.not_configured").to_owned()
+        let subtitle = match MosesCommand::parse(&self.command) {
+            Ok(cmd) => t!("moses.with", agent = cmd.launcher()),
+            Err(_) => t!("moses.not_configured").to_owned(),
         };
         div()
             .flex()
