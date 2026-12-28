@@ -14,6 +14,7 @@ pub mod kind;
 pub mod marks;
 mod render;
 pub mod tree;
+mod watch;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -63,6 +64,8 @@ pub struct FilesView {
     /// O que o git diz da pasta (ignorados).
     marks: Marks,
     marks_task: Option<Task<()>>,
+    /// O vigia das pastas mostradas ([`watch`]).
+    watch: Option<(notify::RecommendedWatcher, Task<()>)>,
     _subs: Vec<Subscription>,
 }
 
@@ -85,6 +88,7 @@ impl FilesView {
             task: None,
             marks: Marks::default(),
             marks_task: None,
+            watch: None,
             _subs: subs,
         };
         view.set_place(place, cx);
@@ -106,6 +110,7 @@ impl FilesView {
         self.hits.clear();
         self.marks = Marks::default();
         self.load_marks(cx);
+        self.rewatch(cx);
         if !self.query.trim().is_empty() {
             self.run_search(cx);
         }
@@ -203,7 +208,11 @@ impl FilesView {
             let marks = cx.background_spawn(async move { Marks::load(&root) }).await;
             let _ = this.update(cx, |v, cx| {
                 if v.marks != marks {
+                    let new_repo = v.marks.git_dir() != marks.git_dir();
                     v.marks = marks;
+                    if new_repo {
+                        v.rewatch(cx);
+                    }
                     cx.notify();
                 }
             });
@@ -226,6 +235,7 @@ impl FilesView {
     fn toggle(&mut self, dir: &std::path::Path, cx: &mut Context<Self>) {
         if let Some(tree) = &mut self.tree {
             tree.toggle(dir);
+            self.rewatch(cx);
             cx.notify();
         }
     }

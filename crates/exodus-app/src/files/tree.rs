@@ -126,6 +126,11 @@ impl Tree {
         }
     }
 
+    /// A raiz e as pastas abertas (o que a aba vigia).
+    pub fn shown_dirs(&self) -> impl Iterator<Item = &Path> {
+        std::iter::once(self.root.as_path()).chain(self.open.iter().map(PathBuf::as_path))
+    }
+
     /// As linhas visíveis, em ordem.
     #[must_use]
     pub fn rows(&self) -> Vec<Row> {

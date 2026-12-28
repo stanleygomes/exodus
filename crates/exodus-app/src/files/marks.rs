@@ -117,6 +117,14 @@ impl Marks {
             .find_map(|p| self.files.get(p).copied())
     }
 
+    /// A pasta `.git` do repositório (o índice e o HEAD mudam ali), se
+    /// for uma pasta comum.
+    #[must_use]
+    pub fn git_dir(&self) -> Option<PathBuf> {
+        let dir = self.root.join(".git");
+        (!self.root.as_os_str().is_empty() && dir.is_dir()).then_some(dir)
+    }
+
     /// `path` (ou uma pasta acima dele, dentro do repositório) é ignorado?
     #[must_use]
     pub fn is_ignored(&self, path: &Path) -> bool {
