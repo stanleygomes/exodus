@@ -5,6 +5,7 @@
 use gpui::{AnyElement, IntoElement, Styled, px, svg};
 
 use super::kind::Kind;
+use super::render::on_pill;
 use crate::app::chrome::icon;
 use crate::app::theme::{self, ACCENT, CARD_BG, TEXT_DIM};
 use crate::workspace::icons::badge_color;
@@ -20,12 +21,15 @@ pub fn glyph(kind: Kind, on: bool) -> AnyElement {
         Kind::Folder => (icon::FOLDER, theme::color(ACCENT)),
         Kind::Brand(id) => match (crate::icons::svg(id), brand_color(id)) {
             (Some(bytes), Some(c)) => (bytes, theme::solid(c)),
-            _ => (icon::FILE, dim(on)),
+            _ => (icon::FILE, dim()),
         },
-        Kind::Image => (icon::FILE_IMAGE, dim(on)),
-        Kind::Archive => (icon::FILE_ARCHIVE, dim(on)),
-        Kind::File => (icon::FILE, dim(on)),
+        Kind::Image => (icon::FILE_IMAGE, dim()),
+        Kind::Archive => (icon::FILE_ARCHIVE, dim()),
+        Kind::File => (icon::FILE, dim()),
     };
+    // Na pílula de seleção (destaque) tudo fica branco: a pasta, que é da
+    // cor de destaque, sumiria nela.
+    let color = if on { on_pill() } else { color };
     svg()
         .data(bytes)
         .flex_none()
@@ -34,12 +38,8 @@ pub fn glyph(kind: Kind, on: bool) -> AnyElement {
         .into_any_element()
 }
 
-fn dim(on: bool) -> gpui::Hsla {
-    if on {
-        theme::on_selected(TEXT_DIM)
-    } else {
-        theme::color(TEXT_DIM)
-    }
+fn dim() -> gpui::Hsla {
+    theme::color(TEXT_DIM)
 }
 
 /// A cor da marca `id` legível no cartão: quase preta ou branca vira o

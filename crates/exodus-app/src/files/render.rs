@@ -15,7 +15,7 @@ use super::marks::is_hidden;
 use super::tree::Row;
 use super::{FilesView, Place};
 use crate::app::chrome::icon;
-use crate::app::theme::{self, HOVER, ROW_SELECTED, TEXT, TEXT_DIM};
+use crate::app::theme::{self, ACCENT, GROUP_BG, HOVER, TEXT, TEXT_DIM};
 use crate::press::Press;
 
 /// Altura de uma linha (a da lista do Git).
@@ -117,8 +117,7 @@ impl FilesView {
             .cursor_pointer()
             .map(|d| {
                 if on {
-                    d.bg(theme::color(ROW_SELECTED))
-                        .text_color(theme::on_selected(TEXT))
+                    d.bg(theme::color(ACCENT)).text_color(on_pill())
                 } else {
                     d.text_color(theme::color(TEXT))
                         .hover(|s| s.bg(theme::color(HOVER)))
@@ -138,6 +137,8 @@ impl FilesView {
             .w_full()
             .h(px(LIST_ROW_H))
             .px(px(6.0))
+            // Zebra do Finder: uma linha sim, uma não, bem de leve.
+            .when(i % 2 == 1, |d| d.bg(theme::color(GROUP_BG)))
             .child(row)
             .into_any_element()
     }
@@ -155,6 +156,12 @@ impl FilesView {
             )
             .into_any_element()
     }
+}
+
+/// Texto e ícone na pílula de seleção (cor de destaque): branco, como
+/// no Finder.
+pub(super) fn on_pill() -> gpui::Hsla {
+    theme::solid(0xFF_FFFF)
 }
 
 /// Ícone e nome; `faded`: oculto ou ignorado.
@@ -183,7 +190,7 @@ fn folder_label(folder: String, on: bool) -> impl IntoElement {
         .truncate()
         .text_size(px(12.0))
         .text_color(if on {
-            theme::on_selected(TEXT_DIM)
+            on_pill()
         } else {
             theme::color(TEXT_DIM)
         })
