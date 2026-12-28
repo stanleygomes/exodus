@@ -11,11 +11,21 @@ use gpui::{
 };
 
 use super::entry_row::Look;
-use super::groups::GroupKind;
+use super::groups::{Entry, GroupKind};
 use super::ops::Op;
 use super::ui::{self, button, c, dim};
 use super::view::GitView;
 use crate::app::theme::ACCENT;
+
+/// Um arquivo da lista, para andar com o teclado.
+pub(super) struct Spot {
+    /// A linha na lista (para rolar até ela).
+    pub row: usize,
+    /// O grupo.
+    pub kind: GroupKind,
+    /// O arquivo.
+    pub entry: Entry,
+}
 
 /// Uma linha da lista: cabeçalho do grupo ou arquivo.
 #[derive(Debug, Clone, Copy)]
@@ -25,6 +35,26 @@ enum ListRow {
 }
 
 impl GitView {
+    /// Os arquivos na ordem da lista.
+    pub(super) fn spots(&self) -> Vec<Spot> {
+        self.list_rows()
+            .into_iter()
+            .enumerate()
+            .filter_map(|(row, r)| match r {
+                ListRow::Entry(g, e) => {
+                    let group = self.groups.get(g)?;
+                    let entry = group.entries.get(e)?.clone();
+                    Some(Spot {
+                        row,
+                        kind: group.kind,
+                        entry,
+                    })
+                }
+                ListRow::Group(_) => None,
+            })
+            .collect()
+    }
+
     fn list_rows(&self) -> Vec<ListRow> {
         let mut rows = Vec::new();
         for (g, group) in self.groups.iter().enumerate() {
@@ -65,7 +95,15 @@ impl GitView {
             .flex()
             .flex_col()
             .child(self.commit_box(cx))
-            .child(div().flex_1().min_h_0().child(list))
+            .child(
+                div()
+                    .id("git-list")
+                    .track_focus(&self.list.focus)
+                    .on_key_down(cx.listener(Self::on_list_key))
+                    .flex_1()
+                    .min_h_0()
+                    .child(list),
+            )
             .when(hidden, |d| {
                 d.child(
                     div()
