@@ -48,13 +48,17 @@ impl Highlighter for LimitMarks {
 /// O contador embaixo da caixa: texto e se é aviso.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Counter {
-    /// "34/72", "80/72 · linha 3 longa"...
+    /// "54/72", "80/72 · linha 3 longa"... (vazio: não mostra).
     pub text: String,
     /// Algo fora da regra (vermelho).
     pub warn: bool,
 }
 
-/// O contador da mensagem.
+/// O contador só aparece a partir daqui (antes, é ruído na caixa).
+pub const SHOW_FROM: usize = 50;
+
+/// O contador da mensagem (texto vazio enquanto o assunto é curto e não
+/// há aviso).
 #[must_use]
 pub fn counter(message: &str) -> Counter {
     let report = check_message(message, MESSAGE_LIMIT);
@@ -78,10 +82,11 @@ pub fn counter(message: &str) -> Counter {
         text.push_str(" · ");
         text.push_str(t!("git.message.line2_empty"));
     }
-    Counter {
-        text,
-        warn: !report.too_long.is_empty() || second_filled,
+    let warn = !report.too_long.is_empty() || second_filled;
+    if !warn && report.subject_len < SHOW_FROM {
+        text.clear();
     }
+    Counter { text, warn }
 }
 
 #[cfg(test)]
@@ -93,10 +98,11 @@ mod tests {
         assert_eq!(
             counter("feat: x"),
             Counter {
-                text: "7/72".into(),
+                text: String::new(),
                 warn: false
             }
         );
+        assert_eq!(counter(&"b".repeat(55)).text, "55/72");
         let long = "a".repeat(80);
         let c = counter(&format!("ok\n\n{long}"));
         assert!(c.warn);
