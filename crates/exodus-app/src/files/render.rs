@@ -37,6 +37,7 @@ pub(super) struct Parts {
     pub(super) dir: bool,
     pub(super) open: bool,
     pub(super) folder: String,
+    pub(super) meta: super::columns::Meta,
 }
 
 /// Uma linha da lista: da árvore ou da busca (caminho relativo).
@@ -79,10 +80,15 @@ impl FilesView {
                 dir: r.node.dir,
                 open: r.open,
                 folder: String::new(),
+                meta: r.node.meta,
             },
             Line::Hit(rel) => {
                 let (folder, name) = rel.rsplit_once('/').unwrap_or(("", rel));
                 let root = self.tree.as_ref().map(|t| t.root().join(rel));
+                let meta = root
+                    .as_deref()
+                    .map(super::columns::Meta::of)
+                    .unwrap_or_default();
                 Parts {
                     path: root.unwrap_or_else(|| PathBuf::from(rel)),
                     name: name.to_owned(),
@@ -90,6 +96,7 @@ impl FilesView {
                     dir: false,
                     open: false,
                     folder: folder.to_owned(),
+                    meta,
                 }
             }
         }
@@ -103,6 +110,7 @@ impl FilesView {
             dir,
             open,
             folder,
+            meta,
         } = self.parts(line);
         // A pílula de destaque é do cursor com a lista focada; fora dela, do
         // arquivo aberto no cartão. O aberto que não é o cursor fica cinza
@@ -139,7 +147,11 @@ impl FilesView {
             .child(chevron(dir, open))
             .child(label(&path, name, dir, on, faded))
             .when(!folder.is_empty(), |d| d.child(folder_label(folder, on)))
-            .children(self.marks.letter(&path, dir).map(|l| status(l, dir, on)));
+            .when(self.wide, |d| d.child(div().flex_1()))
+            .children(self.marks.letter(&path, dir).map(|l| status(l, dir, on)))
+            .when(self.wide, |d| {
+                d.child(super::columns::cells(&path, dir, meta))
+            });
         let row = Self::row_events(row, target, dir, cx);
         div()
             .w_full()
@@ -327,12 +339,17 @@ impl Render for FilesView {
             .flex()
             .flex_col()
             .child(self.search_bar(cx))
+            .when(self.wide && self.message().is_none(), |d| {
+                d.child(super::columns::header())
+            })
             .children(self.name_bar())
             .child(
                 div()
                     .flex_1()
                     .min_h_0()
                     .track_focus(&self.list_focus)
+                    .relative()
+                    .child(self.width_probe(cx))
                     .on_key_down(cx.listener(Self::on_list_key))
                     // no-pointer: clique direito no vazio abre o menu da pasta.
                     .on_mouse_down(

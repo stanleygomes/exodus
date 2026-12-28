@@ -353,6 +353,15 @@ no_folder = "Focus a terminal to see the files in its folder."
 remote = "Files on a remote host don't show here yet."
 search = "Search files"
 
+[files.col]
+document = "Document"
+folder = "Folder"
+image = "Image"
+kind = "Kind"
+modified = "Date Modified"
+name = "Name"
+size = "Size"
+
 [files.menu]
 copy_path = "Copy Path"
 copy_relative = "Copy Relative Path"

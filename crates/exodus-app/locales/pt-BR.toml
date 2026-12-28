@@ -353,6 +353,15 @@ no_folder = "Foque um terminal para ver os arquivos da pasta dele."
 remote = "Arquivos de host remoto ainda não aparecem aqui."
 search = "Buscar arquivos"
 
+[files.col]
+document = "Documento"
+folder = "Pasta"
+image = "Imagem"
+kind = "Tipo"
+modified = "Modificado"
+name = "Nome"
+size = "Tamanho"
+
 [files.menu]
 copy_path = "Copiar caminho"
 copy_relative = "Copiar caminho relativo"

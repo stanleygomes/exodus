@@ -9,6 +9,7 @@
 //! uma vez por pasta e filtra a cada tecla. Só host local: num terminal
 //! remoto a aba avisa.
 
+mod columns;
 mod drag;
 mod glyph;
 mod keys;
@@ -76,6 +77,8 @@ pub struct FilesView {
     menu: Option<menu::Menu>,
     /// O campo de nome (criar, renomear) aberto.
     naming: Option<menu::NameField>,
+    /// A lista está larga o bastante para as colunas ([`columns`]).
+    wide: bool,
     task: Option<Task<()>>,
     /// O que o git diz da pasta (ignorados).
     marks: Marks,
@@ -106,6 +109,7 @@ impl FilesView {
             scroll: UniformListScrollHandle::new(),
             menu: None,
             naming: None,
+            wide: false,
             task: None,
             marks: Marks::default(),
             marks_task: None,

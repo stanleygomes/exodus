@@ -25,6 +25,8 @@ pub struct Node {
     pub path: PathBuf,
     /// É pasta?
     pub dir: bool,
+    /// Tamanho e data (colunas da lista larga).
+    pub meta: super::columns::Meta,
 }
 
 /// Uma linha visível da árvore.
@@ -49,11 +51,15 @@ pub fn read_dir(dir: &Path) -> std::io::Result<Vec<Node>> {
                 return None;
             }
             // Link para pasta conta como pasta (segue o link, como o VS Code).
-            let dir = std::fs::metadata(e.path()).is_ok_and(|m| m.is_dir());
+            let meta = std::fs::metadata(e.path()).ok();
+            let dir = meta.as_ref().is_some_and(std::fs::Metadata::is_dir);
             Some(Node {
                 name,
                 path: e.path(),
                 dir,
+                meta: meta
+                    .map(|m| super::columns::Meta::from_fs(&m))
+                    .unwrap_or_default(),
             })
         })
         .collect();
