@@ -10,7 +10,7 @@ use super::Effect;
 use super::agents::report;
 use super::icons::{foreground, tab_pwd};
 use super::net::BlockInfo;
-use super::{Tab, Workspace};
+use super::{AgentState, Tab, Workspace};
 
 impl Workspace {
     /// O painel (não focado) do bloco `block`, se houver.
@@ -40,9 +40,11 @@ impl Workspace {
             BlockEvent::TitleChanged(t) => t.title.clone_into(&mut pane.title),
             BlockEvent::ProgramStatusChanged(s) if s.id.is_empty() => {
                 pane.app = report(&s.id, &s.record).app;
+                pane.agent = pane_state(&s.record.state);
             }
             BlockEvent::ProgramStatusRemoved(r) if r.ids.iter().any(String::is_empty) => {
                 pane.app = None;
+                pane.agent = None;
             }
             _ => return Vec::new(),
         }
@@ -72,6 +74,7 @@ impl Workspace {
         }
         if let Ok(s) = &info.status {
             pane.app = root_app(s);
+            pane.agent = root(s).and_then(|r| pane_state(&r.state));
         }
         self.redetect_pane(&info.host, &info.session, &info.block, false)
     }
@@ -128,11 +131,21 @@ impl Workspace {
 }
 
 /// O `app` do registro raiz (sem id) do `program_status`.
-fn root_app(records: &[ProgramStatusRecord]) -> Option<String> {
+fn root(records: &[ProgramStatusRecord]) -> Option<&ProgramStatusRecord> {
     records
         .iter()
         .find(|r| r.id.as_deref().is_none_or(str::is_empty))
-        .and_then(|r| report("", r).app)
+}
+
+fn root_app(records: &[ProgramStatusRecord]) -> Option<String> {
+    root(records).and_then(|r| report("", r).app)
+}
+
+/// O estado de um painel que não é o focado, direto do Rex (sem o
+/// rastreador): trabalhando, esperando ou com erro. "Terminou" não fica,
+/// porque ninguém marca o painel como visto.
+fn pane_state(state: &str) -> Option<AgentState> {
+    AgentState::parse(state).filter(|s| *s != AgentState::Done)
 }
 
 fn pane_cwd(tab: &Tab) -> Option<&str> {

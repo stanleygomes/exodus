@@ -62,8 +62,9 @@ fn dots(now_ms: i64) -> Div {
 
 /// O que vai à direita da linha conforme o estado do agente.
 pub(super) fn state_marks(tab: &Tab, now_ms: i64) -> Vec<Div> {
-    let info = &tab.agent_info;
-    match tab.agent {
+    let src = marked(tab);
+    let info = &src.agent_info;
+    match src.agent {
         // Só os pontos, como no Rex: o tempo fica na dica.
         Some(AgentState::Working) => vec![dots(now_ms)],
         Some(AgentState::Blocked) => {
@@ -89,6 +90,25 @@ pub(super) fn state_marks(tab: &Tab, now_ms: i64) -> Vec<Div> {
         ],
         None => Vec::new(),
     }
+}
+
+/// De quem é o estado da linha: o painel focado ou, parado ele, o painel
+/// da janela que mais pede (esperando, erro, trabalhando).
+fn marked(tab: &Tab) -> &Tab {
+    let rank = |t: &&Tab| match t.agent {
+        Some(AgentState::Blocked) => 3,
+        Some(AgentState::Error) => 2,
+        Some(AgentState::Working) => 1,
+        _ => 0,
+    };
+    if tab.agent.is_some() {
+        return tab;
+    }
+    tab.panes
+        .iter()
+        .filter(|p| rank(p) > 0)
+        .max_by_key(rank)
+        .unwrap_or(tab)
 }
 
 /// Texto apagado depois do nome: o caminho, encurtado no meio; nada
