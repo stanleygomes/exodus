@@ -26,6 +26,8 @@ pub enum PanelEvent {
     Note(NotesEvent),
     /// A aba Arquivos pediu para abrir um arquivo no cartão.
     OpenFile(PathBuf),
+    /// A aba Arquivos pediu uma aba de terminal nesta pasta.
+    Terminal(PathBuf),
 }
 
 /// As vistas dos apps (o cartão de cada um é da casca).
@@ -175,6 +177,7 @@ impl PanelView {
         let files = cx.new(|cx| FilesView::new(place, window, cx));
         self._files_sub = Some(cx.subscribe(&files, |_, _, e: &FilesEvent, cx| match e {
             FilesEvent::Open(path) => cx.emit(PanelEvent::OpenFile(path.clone())),
+            FilesEvent::Terminal(dir) => cx.emit(PanelEvent::Terminal(dir.clone())),
         }));
         self.files = Some(files.clone());
         files

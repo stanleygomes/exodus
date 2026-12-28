@@ -135,19 +135,11 @@ impl FilesView {
                         .hover(|s| s.bg(theme::color(HOVER)))
                 }
             })
-            .on_press(cx.listener(move |v, _, window, cx| {
-                v.cursor = Some(target.clone());
-                window.focus(&v.list_focus, cx);
-                if dir {
-                    v.toggle(&target, cx);
-                } else {
-                    v.open(target.clone(), cx);
-                }
-            }))
             .child(chevron(dir, open))
             .child(label(&path, name, dir, on, faded))
             .when(!folder.is_empty(), |d| d.child(folder_label(folder, on)))
             .children(self.marks.letter(&path, dir).map(|l| status(l, dir, on)));
+        let row = Self::row_events(row, target, dir, cx);
         div()
             .w_full()
             .h(px(LIST_ROW_H))
@@ -156,6 +148,33 @@ impl FilesView {
             .when(i % 2 == 1, |d| d.bg(theme::color(GROUP_BG)))
             .child(row)
             .into_any_element()
+    }
+
+    /// Clique direito (menu) e clique (cursor, foco, abrir ou abrir a
+    /// pasta) de uma linha.
+    fn row_events(
+        row: gpui::Stateful<Div>,
+        target: PathBuf,
+        dir: bool,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<Div> {
+        // no-pointer: o clique direito abre o menu; a linha já tem a mãozinha.
+        row.on_mouse_down(gpui::MouseButton::Right, {
+            let target = target.clone();
+            cx.listener(move |v, e: &gpui::MouseDownEvent, _, cx| {
+                cx.stop_propagation();
+                v.open_menu(e.position, Some((target.clone(), dir)), cx);
+            })
+        })
+        .on_press(cx.listener(move |v, _, window, cx| {
+            v.cursor = Some(target.clone());
+            window.focus(&v.list_focus, cx);
+            if dir {
+                v.toggle(&target, cx);
+            } else {
+                v.open(target.clone(), cx);
+            }
+        }))
     }
 
     fn search_bar(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -302,13 +321,22 @@ impl Render for FilesView {
             .flex()
             .flex_col()
             .child(self.search_bar(cx))
+            .children(self.name_bar())
             .child(
                 div()
                     .flex_1()
                     .min_h_0()
                     .track_focus(&self.list_focus)
                     .on_key_down(cx.listener(Self::on_list_key))
+                    // no-pointer: clique direito no vazio abre o menu da pasta.
+                    .on_mouse_down(
+                        gpui::MouseButton::Right,
+                        cx.listener(|v, e: &gpui::MouseDownEvent, _, cx| {
+                            v.open_menu(e.position, None, cx);
+                        }),
+                    )
                     .child(body),
             )
+            .children(self.menu_view(cx))
     }
 }

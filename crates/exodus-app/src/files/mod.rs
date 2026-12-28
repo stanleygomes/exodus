@@ -13,6 +13,8 @@ mod glyph;
 mod keys;
 pub mod kind;
 pub mod marks;
+mod menu;
+pub mod ops;
 mod render;
 pub mod tree;
 mod watch;
@@ -36,6 +38,8 @@ use tree::Tree;
 pub enum FilesEvent {
     /// Abrir o arquivo no cartão ao lado dos terminais.
     Open(PathBuf),
+    /// Aba nova de terminal nesta pasta (menu de clique direito).
+    Terminal(PathBuf),
 }
 
 /// A pasta que a aba mostra.
@@ -66,6 +70,10 @@ pub struct FilesView {
     cursor: Option<PathBuf>,
     list_focus: FocusHandle,
     scroll: UniformListScrollHandle,
+    /// O menu de clique direito aberto ([`menu`]).
+    menu: Option<menu::Menu>,
+    /// O campo de nome (criar, renomear) aberto.
+    naming: Option<menu::NameField>,
     task: Option<Task<()>>,
     /// O que o git diz da pasta (ignorados).
     marks: Marks,
@@ -94,6 +102,8 @@ impl FilesView {
             cursor: None,
             list_focus: cx.focus_handle(),
             scroll: UniformListScrollHandle::new(),
+            menu: None,
+            naming: None,
             task: None,
             marks: Marks::default(),
             marks_task: None,

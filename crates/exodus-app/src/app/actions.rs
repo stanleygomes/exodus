@@ -110,6 +110,23 @@ impl Root {
         self.new_tab_with((host, session), None, shell_layout(options), cx);
     }
 
+    /// Nova aba de terminal em `dir` (do disco local: a aba Arquivos), na
+    /// sessão local focada ou na primeira do host local.
+    pub(super) fn new_tab_in(&mut self, dir: &std::path::Path, cx: &mut Context<Self>) {
+        let at = self
+            .current_session()
+            .filter(|(h, _)| h == super::LOCAL_HOST)
+            .or_else(|| {
+                let host = self.ws.hosts.iter().find(|h| h.id == super::LOCAL_HOST)?;
+                Some((host.id.clone(), host.sessions.first()?.id.clone()))
+            });
+        let Some(at) = at else {
+            return tracing::info!("sem sessão local para a aba nova");
+        };
+        let options = json!({ "cwd": dir.to_string_lossy() });
+        self.new_tab_with(at, None, shell_layout(Some(options)), cx);
+    }
+
     /// Nova aba de `layout` (ex.: um comando) na sessão dada, com nome.
     pub(super) fn new_tab_with(
         &mut self,

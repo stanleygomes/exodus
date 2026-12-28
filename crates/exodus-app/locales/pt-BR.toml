@@ -353,6 +353,26 @@ no_folder = "Foque um terminal para ver os arquivos da pasta dele."
 remote = "Arquivos de host remoto ainda não aparecem aqui."
 search = "Buscar arquivos"
 
+[files.menu]
+copy_path = "Copiar caminho"
+copy_relative = "Copiar caminho relativo"
+new_file = "Novo arquivo…"
+new_folder = "Nova pasta…"
+open = "Abrir"
+rename = "Renomear…"
+reveal = "Mostrar no gerenciador de arquivos"
+system = "Abrir com o app padrão"
+terminal = "Novo terminal aqui"
+trash = "Mover para a lixeira"
+
+[files.name]
+bad = "Use um nome sem “/”."
+exists = "Já existe um com esse nome."
+failed = "Não deu: confira as permissões."
+new_file = "Nome do novo arquivo"
+new_folder = "Nome da nova pasta"
+rename = "Novo nome"
+
 [exit_notice]
 code = "o programa saiu com código {code}"
 signal = "o programa foi encerrado por um sinal"

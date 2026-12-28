@@ -353,6 +353,26 @@ no_folder = "Focus a terminal to see the files in its folder."
 remote = "Files on a remote host don't show here yet."
 search = "Search files"
 
+[files.menu]
+copy_path = "Copy Path"
+copy_relative = "Copy Relative Path"
+new_file = "New File…"
+new_folder = "New Folder…"
+open = "Open"
+rename = "Rename…"
+reveal = "Show in File Manager"
+system = "Open with Default App"
+terminal = "New Terminal Here"
+trash = "Move to Trash"
+
+[files.name]
+bad = "Use a name without “/”."
+exists = "There is already one with this name."
+failed = "Couldn’t do it: check the permissions."
+new_file = "Name of the new file"
+new_folder = "Name of the new folder"
+rename = "New name"
+
 [exit_notice]
 code = "the program exited with code {code}"
 signal = "the program was killed by a signal"
