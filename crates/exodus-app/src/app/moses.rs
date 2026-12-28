@@ -7,6 +7,7 @@
 //! retomada depois de reiniciar), com a primeira mensagem pedindo as
 //! boas-vindas; voltar à aba não repete.
 
+use exodus_core::moses::tune::{Tune, pretty};
 use exodus_core::moses::{Home, MosesCommand};
 use exodus_proto::shell_layout;
 use gpui::{
@@ -15,7 +16,7 @@ use gpui::{
 };
 use serde_json::json;
 
-use super::theme::{self, ACCENT, HOVER, ROW_RADIUS, ROW_SELECTED, TEXT_DIM};
+use super::theme::{self, ACCENT, BORDER, GROUP_BG, HOVER, ROW_SELECTED, TEXT_DIM};
 use super::{LOCAL_HOST, Root, TabKey};
 use crate::moses::face;
 use crate::press::Press as _;
@@ -24,6 +25,9 @@ use crate::workspace::dock::{Anchor, App, Side};
 
 /// O rótulo da sessão do Moses no Rex (não aparece na árvore da lateral).
 pub(super) const SESSION: &str = "Moses"; // no-i18n: nome fixo da sessão
+
+/// O tamanho do rosto na linha da lateral.
+const ROW_FACE: f32 = 28.0;
 
 /// O estado do Moses na casca.
 #[derive(Default)]
@@ -159,34 +163,68 @@ impl Root {
             .as_ref()
             .map(|t| super::rows::state_marks(t, self.ws.agent_now_ms()))
             .unwrap_or_default();
+        let chevron = gpui::svg()
+            .data(super::chrome::icon::CHEVRON_RIGHT)
+            .flex_none()
+            .size(px(14.0))
+            .text_color(theme::color(TEXT_DIM));
+        let text = div()
+            .flex_1()
+            .min_w_0()
+            .flex()
+            .flex_col()
+            .child(
+                div()
+                    .font_weight(FontWeight::MEDIUM)
+                    .truncate()
+                    .child(t!("moses.name")),
+            )
+            .child(
+                div()
+                    .text_size(px(11.5))
+                    .text_color(theme::color(TEXT_DIM))
+                    .truncate()
+                    .child(self.moses_subtitle()),
+            );
         div()
             .id("moses-row")
             .mx(px(8.0))
             .mt(px(6.0))
-            .min_h(px(38.0))
+            .mb(px(4.0))
+            .min_h(px(46.0))
             .px(px(8.0))
             .flex()
             .flex_row()
             .items_center()
-            .gap(px(8.0))
-            .rounded(px(ROW_RADIUS))
+            .gap(px(10.0))
+            .rounded(px(theme::CARD_RADIUS))
+            .border_1()
+            .border_color(theme::color(BORDER))
+            .bg(theme::color(GROUP_BG))
             .when(selected, |d| {
                 d.bg(theme::color(ROW_SELECTED))
                     .text_color(theme::on_selected(theme::TEXT))
             })
             .when(!selected, |d| d.hover(|st| st.bg(theme::color(HOVER))))
             .on_press(cx.listener(|this, _, window, cx| this.open_moses(window, cx)))
-            .child(face::avatar(face::SMALL))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .font_weight(FontWeight::MEDIUM)
-                    .truncate()
-                    .child(t!("moses.name")),
-            )
+            .child(face::avatar(ROW_FACE))
+            .child(text)
+            .when(marks.is_empty(), |d| d.child(chevron))
             .children(marks)
             .into_any_element()
+    }
+
+    /// A linha apagada da linha do Moses: o agente e o modelo, ou o
+    /// convite para configurar.
+    fn moses_subtitle(&self) -> String {
+        let command = &self.config.moses.command;
+        let Ok(cmd) = MosesCommand::parse(command) else {
+            return t!("moses.row_setup").to_owned();
+        };
+        match Tune::read(command).and_then(|t| t.model) {
+            Some(model) => format!("{} · {}", cmd.name(), pretty(&model)),
+            None => cmd.name(),
+        }
     }
 
     /// O estado vazio: o Moses ainda sem agente.

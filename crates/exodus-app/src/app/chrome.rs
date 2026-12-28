@@ -121,6 +121,8 @@ pub(crate) mod icon {
     pub(crate) const CHECK: &[u8] = ui!("check");
     /// Aberto.
     pub(crate) const CHEVRON_DOWN: &[u8] = ui!("chevron-down");
+    /// Seguir para outra tela (o cartão do Moses).
+    pub(crate) const CHEVRON_RIGHT: &[u8] = ui!("chevron-right");
     /// Configurações.
     pub(crate) const GEAR: &[u8] = ui!("gear");
     /// Nota.

@@ -1122,7 +1122,7 @@ agent = "Agent"
 found = "Installed"
 not_found = "Not found on PATH"
 command = "Command line"
-placeholder = "claude --model opus"
+placeholder = "Empty: pick an agent above"
 command_hint = "Built from the choices above, and it's what the chat and the routines run. Click to add flags: Enter saves, Esc gives up."
 test = "Test"
 testing = "Testing…"
@@ -1168,6 +1168,7 @@ hello = "Moses just opened. Read SOUL.md and MEMORY.md, then welcome me in a few
 setup = "Set up Moses"
 empty_title = "Meet Moses"
 empty_text = "The agent of this computer, for what doesn't belong to a project: it takes care of the machine, remembers what matters and runs routines on its own. Choose which AI agent it uses to get started."
+row_setup = "Set up the agent"
 
 [moses.broken]
 one = "{count} routine file can't be read."
