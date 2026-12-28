@@ -76,6 +76,7 @@ impl Root {
             Action::TabGoto(n) => self.goto(n),
             Action::SessionNew => self.new_session(cx),
             Action::SessionSwitch => self.toggle_search(window, cx),
+            Action::FileQuickOpen => self.quick_open(window, cx),
             Action::SidebarToggle => self.sidebar = !self.sidebar,
             Action::PanelToggle => self.toggle_panel(window, cx),
             Action::AgentNextWaiting => self.next_waiting(),

@@ -22,6 +22,7 @@ impl Root {
             Sub::Sessions(host) => self.session_rows(host.as_deref()),
             Sub::Hosts => self.host_rows(),
             Sub::Ports => self.port_rows(),
+            Sub::Files => Vec::new(),
             Sub::Themes => self.theme_rows(cx),
             Sub::Mode => choice_rows(c.appearance.mode, mode_label, Edit::Mode),
             Sub::Language => language_rows(&c.appearance.language),

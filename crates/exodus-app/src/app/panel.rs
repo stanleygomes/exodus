@@ -153,7 +153,7 @@ impl Root {
     }
 
     /// A pasta do terminal na tela; `None` = a aba ativa não é terminal.
-    fn terminal_place(&self) -> Option<FilesPlace> {
+    pub(super) fn terminal_place(&self) -> Option<FilesPlace> {
         let key = self.active.as_ref().filter(|k| !k.is_local())?;
         if !self.host_is_local(&key.host) {
             return Some(FilesPlace::Remote);

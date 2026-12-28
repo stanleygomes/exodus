@@ -114,6 +114,7 @@ const fn is_shell(action: Action) -> bool {
             | Action::TabGoto(_)
             | Action::SessionNew
             | Action::SessionSwitch
+            | Action::FileQuickOpen
             | Action::SidebarToggle
             | Action::PanelToggle
             | Action::AgentNextWaiting

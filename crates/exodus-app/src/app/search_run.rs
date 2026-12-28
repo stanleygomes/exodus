@@ -41,6 +41,7 @@ impl Root {
                 .live
                 .update(cx, |live, cx| live.edit(|c| apply(&edit, c), cx)),
             Pick::Port(host, session, port) => self.open_port(&host, &session, port, cx),
+            Pick::File(path) => self.open_file_card(path, None, window, cx),
             Pick::Session(host, session) => {
                 if let Some(key) = self.session_entry(&host, &session) {
                     self.activate(&key, window, cx);

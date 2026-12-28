@@ -323,6 +323,7 @@ fn sub_title(sub: &Sub) -> &'static str {
         Sub::Sessions(_) => t!("search.sub.sessions"),
         Sub::Hosts => t!("search.sub.hosts"),
         Sub::Ports => t!("search.sub.ports"),
+        Sub::Files => t!("search.sub.files"),
         Sub::Themes => t!("search.set.theme"),
         Sub::Mode => t!("search.set.mode"),
         Sub::Language => t!("search.set.language"),

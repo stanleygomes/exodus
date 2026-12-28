@@ -49,6 +49,8 @@ pub(super) enum Pick {
     Session(String, SessionId),
     /// Abre a porta da sessão no navegador (host, sessão, porta).
     Port(String, SessionId, u16),
+    /// Abre o arquivo no cartão.
+    File(std::path::PathBuf),
 }
 
 /// Um subnível.
@@ -59,6 +61,8 @@ pub(super) enum Sub {
     Hosts,
     /// As portas dos terminais remotos (e uma digitada).
     Ports,
+    /// Os arquivos do projeto do terminal focado.
+    Files,
     Themes,
     Mode,
     Language,
@@ -143,6 +147,10 @@ impl Root {
     /// As linhas para o estado da busca.
     pub(super) fn search_lines(&self, search: &Search, cx: &Gpui) -> Vec<Line> {
         if let Some(level) = &search.level {
+            if level.sub == Sub::Files {
+                let rows = self.file_rows(search.quick.as_ref(), &search.query);
+                return rows.into_iter().map(Line::Row).collect();
+            }
             let rows = self.sub_rows(&level.sub, search, cx);
             let mut rows = filter(rows, &search.query);
             if level.sub == Sub::Ports {
@@ -258,7 +266,7 @@ impl Root {
             Sub::Cursor => cursor_label(c.terminal.cursor_style).to_owned(),
             Sub::CloseLast => close_label(c.tabs.close_last).to_owned(),
             Sub::Inhibit => inhibit_label(c.power.inhibit_suspend).to_owned(),
-            Sub::Sessions(_) | Sub::Hosts | Sub::Ports => return None,
+            Sub::Sessions(_) | Sub::Hosts | Sub::Ports | Sub::Files => return None,
         };
         Some(text)
     }

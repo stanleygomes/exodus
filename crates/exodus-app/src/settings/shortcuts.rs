@@ -94,7 +94,10 @@ pub const fn group(action: Action) -> Group {
         | Action::PaneResizeRight
         | Action::PaneResizeUp
         | Action::PaneResizeDown => Group::Panes,
-        Action::SessionNew | Action::SessionSwitch | Action::AgentNextWaiting => Group::Sessions,
+        Action::SessionNew
+        | Action::SessionSwitch
+        | Action::FileQuickOpen
+        | Action::AgentNextWaiting => Group::Sessions,
         Action::TerminalFind
         | Action::Copy
         | Action::Paste
@@ -133,6 +136,7 @@ pub fn label(action: Action) -> String {
         Action::TabPrev => t!("action.tab_prev"),
         Action::SessionNew => t!("action.session_new"),
         Action::SessionSwitch => t!("action.session_switch"),
+        Action::FileQuickOpen => t!("action.file_quick_open"),
         Action::AgentNextWaiting => t!("action.agent_next_waiting"),
         Action::TerminalFind => t!("action.terminal_find"),
         Action::Copy => t!("action.copy"),

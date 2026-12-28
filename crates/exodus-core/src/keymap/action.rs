@@ -48,6 +48,8 @@ pub enum Action {
     SessionNew,
     /// `session.switch`
     SessionSwitch,
+    /// `file.quick_open`: open a file of the focused terminal's folder.
+    FileQuickOpen,
     /// `terminal.find`
     TerminalFind,
     /// `sidebar.toggle`
@@ -74,7 +76,7 @@ pub enum Action {
     None,
 }
 
-const SIMPLE: [(Action, &str, &str); 29] = [
+const SIMPLE: [(Action, &str, &str); 30] = [
     (Action::TabNew, "tab.new", "Open a new tab"),
     (Action::TabClose, "tab.close", "Close the current tab"),
     (
@@ -145,6 +147,11 @@ const SIMPLE: [(Action, &str, &str); 29] = [
         Action::SessionSwitch,
         "session.switch",
         "Global search and quick switch",
+    ),
+    (
+        Action::FileQuickOpen,
+        "file.quick_open",
+        "Open a file of the current folder",
     ),
     (
         Action::TerminalFind,
@@ -266,7 +273,7 @@ mod tests {
         for action in Action::all() {
             assert_eq!(Action::parse(&action.name()), Some(action), "{action}");
         }
-        assert_eq!(Action::all().len(), 39 + EditorAction::ALL.len());
+        assert_eq!(Action::all().len(), 40 + EditorAction::ALL.len());
     }
 
     #[test]

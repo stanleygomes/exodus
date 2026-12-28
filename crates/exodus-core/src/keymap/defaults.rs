@@ -4,7 +4,7 @@ use super::action::Action;
 use super::key::Key;
 
 /// Defaults as `(key text, action)`, in display order.
-const TABLE: [(&str, Action); 29] = [
+const TABLE: [(&str, Action); 30] = [
     ("ctrl+t", Action::TabNew),
     ("ctrl+shift+t", Action::TabReopen),
     ("ctrl+shift+w", Action::PaneClose),
@@ -26,6 +26,8 @@ const TABLE: [(&str, Action); 29] = [
     // "apagar até o fim" do readline (dono, 2026-12-16).
     ("ctrl+k", Action::SessionSwitch),
     ("ctrl+shift+k", Action::SessionSwitch),
+    // O "Open Quickly" do Xcode; o Ctrl+P fica com o shell (histórico).
+    ("ctrl+shift+o", Action::FileQuickOpen),
     ("ctrl+shift+f", Action::TerminalFind),
     ("ctrl+shift+b", Action::SidebarToggle),
     ("ctrl+shift+j", Action::AgentNextWaiting),

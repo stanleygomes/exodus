@@ -52,6 +52,9 @@ pub(super) struct Search {
     _blink_task: Task<()>,
     _notes_task: Option<Task<()>>,
     _fonts_task: Option<Task<()>>,
+    /// Os arquivos do projeto ("Abrir arquivo"), lidos no fundo.
+    pub quick: Option<super::search_files::QuickFiles>,
+    pub quick_task: Option<Task<()>>,
 }
 
 /// As linhas que se escolhem, na ordem.
@@ -98,6 +101,8 @@ impl Root {
             _blink_task: Self::start_search_blink(cx),
             _notes_task: notes_task,
             _fonts_task: None,
+            quick: None,
+            quick_task: None,
         };
         window.focus(&search.focus, cx);
         self.search = Some(search);
@@ -214,6 +219,9 @@ impl Root {
 
     /// Abre o subnível.
     pub(super) fn enter_sub(&mut self, sub: Sub, cx: &mut Context<Self>) {
+        if sub == Sub::Files {
+            self.load_quick_files(cx);
+        }
         let Some(search) = self.search.as_mut() else {
             return;
         };

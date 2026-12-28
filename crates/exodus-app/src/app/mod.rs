@@ -54,6 +54,7 @@ mod scratch;
 mod search;
 mod search_caret;
 mod search_catalog;
+mod search_files;
 mod search_list;
 mod search_ports;
 mod search_run;

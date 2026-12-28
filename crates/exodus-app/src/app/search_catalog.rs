@@ -38,7 +38,7 @@ macro_rules! entry {
 }
 
 /// Os comandos, na ordem da lista vazia (os de `home` primeiro).
-pub(super) static COMMANDS: [Entry; 22] = [
+pub(super) static COMMANDS: [Entry; 23] = [
     entry!(
         "cmd:go_session",
         key("search.cmd.go_session"),
@@ -72,6 +72,13 @@ pub(super) static COMMANDS: [Entry; 22] = [
         key("search.cmd.add_host"),
         Some(key("search.words.add_host")),
         Pick::AddHost,
+        true
+    ),
+    entry!(
+        "cmd:open_file",
+        key("search.cmd.open_file"),
+        Some(key("search.words.open_file")),
+        Pick::Open(Sub::Files),
         true
     ),
     entry!(
