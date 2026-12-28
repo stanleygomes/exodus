@@ -38,6 +38,8 @@ pub enum EditorAction {
     ToggleWrap,
     /// `editor.format`: format the document by its extension.
     Format,
+    /// `editor.markdown_preview`: show the Markdown file formatted.
+    MarkdownPreview,
     /// `editor.doc_start`
     DocStart,
     /// `editor.doc_end`
@@ -58,7 +60,7 @@ pub enum EditorAction {
 
 use EditorAction as E;
 
-const TABLE: [(EditorAction, &str, &str); 23] = [
+const TABLE: [(EditorAction, &str, &str); 24] = [
     (E::Save, "editor.save", "Save the file"),
     (E::Undo, "editor.undo", "Undo"),
     (E::Redo, "editor.redo", "Redo"),
@@ -95,6 +97,11 @@ const TABLE: [(EditorAction, &str, &str); 23] = [
     ),
     (E::Format, "editor.format", "Format the document"),
     (
+        E::MarkdownPreview,
+        "editor.markdown_preview",
+        "Show or hide the Markdown preview",
+    ),
+    (
         E::DocStart,
         "editor.doc_start",
         "Go to the start of the file",
@@ -113,7 +120,7 @@ const TABLE: [(EditorAction, &str, &str); 23] = [
 ];
 
 /// Default keys, VS Code style.
-pub(super) const DEFAULTS: [(&str, EditorAction); 24] = [
+pub(super) const DEFAULTS: [(&str, EditorAction); 25] = [
     ("ctrl+s", E::Save),
     ("ctrl+z", E::Undo),
     ("ctrl+y", E::Redo),
@@ -130,6 +137,7 @@ pub(super) const DEFAULTS: [(&str, EditorAction); 24] = [
     ("shift+tab", E::Outdent),
     ("alt+z", E::ToggleWrap),
     ("ctrl+shift+i", E::Format),
+    ("ctrl+shift+m", E::MarkdownPreview),
     ("ctrl+home", E::DocStart),
     ("ctrl+end", E::DocEnd),
     ("ctrl+left", E::WordLeft),
@@ -142,7 +150,7 @@ pub(super) const DEFAULTS: [(&str, EditorAction); 24] = [
 
 impl EditorAction {
     /// Every editor action, in display order.
-    pub const ALL: [EditorAction; 23] = [
+    pub const ALL: [EditorAction; 24] = [
         E::Save,
         E::Undo,
         E::Redo,
@@ -158,6 +166,7 @@ impl EditorAction {
         E::Outdent,
         E::ToggleWrap,
         E::Format,
+        E::MarkdownPreview,
         E::DocStart,
         E::DocEnd,
         E::WordLeft,

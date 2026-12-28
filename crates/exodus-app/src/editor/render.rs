@@ -17,6 +17,11 @@ impl Render for EditorTab {
         let bg = rgba_color((crate::settings::themes::to_u32(theme.background) << 8) | 0xff);
         let body = match (&self.diff, &self.body) {
             (Some(_), _) => self.diff_body(window, cx),
+            (None, Body::Ready(ed)) if self.md.on => {
+                let m = ed.read(cx).model();
+                let version = m.version();
+                self.md.render(version, || m.buffer().text(), &self.mono)
+            }
             (None, Body::Ready(ed)) => div()
                 .flex_1()
                 .min_h_0()

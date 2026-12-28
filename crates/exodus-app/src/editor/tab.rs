@@ -63,6 +63,8 @@ pub struct EditorTab {
     pub(super) path: PathBuf,
     pub(super) lang: Option<Lang>,
     pub(super) mono: SharedString,
+    /// Prévia do Markdown.
+    pub(super) md: super::markdown::Preview,
     pub(super) body: Body,
     pub(super) stamp: Option<Stamp>,
     pub(super) read_only: Option<SharedString>,
@@ -98,6 +100,7 @@ impl EditorTab {
             path,
             lang,
             mono,
+            md: super::markdown::Preview::default(),
             body: Body::Loading,
             stamp: None,
             read_only: None,
@@ -327,7 +330,7 @@ impl EditorTab {
 impl Focusable for EditorTab {
     fn focus_handle(&self, cx: &App) -> FocusHandle {
         match (&self.diff, &self.body) {
-            (None, Body::Ready(ed)) => ed.focus_handle(cx),
+            (None, Body::Ready(ed)) if !self.md.on => ed.focus_handle(cx),
             _ => self.focus.clone(),
         }
     }

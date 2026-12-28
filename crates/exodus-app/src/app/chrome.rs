@@ -137,6 +137,8 @@ pub(crate) mod icon {
     pub(crate) const COMPARE: &[u8] = ui!("compare");
     /// Formatar o documento (editor).
     pub(crate) const FORMAT: &[u8] = ui!("format");
+    /// Prévia do Markdown (editor).
+    pub(crate) const PREVIEW: &[u8] = ui!("eye");
     /// Salvar (editor).
     pub(crate) const SAVE: &[u8] = ui!("save");
     /// Pasta cheia: as pastas da aba Arquivos.

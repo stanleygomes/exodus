@@ -15,6 +15,7 @@ use gpui::{
 };
 
 use super::compare::CompareWith;
+use super::lang::Lang;
 use super::tab::{Body, EditorTab, Notice, TabEvent};
 use crate::app::chrome::{self, icon};
 use crate::app::theme::color as ui_color;
@@ -107,20 +108,23 @@ impl EditorTab {
             .border_color(ui_color(BORDER))
             .child(self.crumbs(cx))
             .when(ready, |d| {
-                d.child(self.wrap_button(cx))
-                    .child(
-                        icon_button("ed-diff", icon::DIFF, t!("editor.view_changes"))
-                            .on_press(cx.listener(|t, _, w, cx| t.toggle_diff(w, cx))),
-                    )
-                    .child(
-                        icon_button("ed-compare", icon::COMPARE, t!("editor.compare_clipboard"))
-                            .on_press(cx.listener(|t, _, w, cx| t.compare_clipboard(w, cx))),
-                    )
-                    .when(self.can_format(), |d| d.child(self.format_button(cx)))
-                    .child(
-                        icon_button("ed-save", icon::SAVE, t!("editor.save"))
-                            .on_press(cx.listener(|t, _, w, cx| t.save(false, w, cx))),
-                    )
+                d.when(self.lang == Some(Lang::Markdown), |d| {
+                    d.child(self.markdown_button(cx))
+                })
+                .child(self.wrap_button(cx))
+                .child(
+                    icon_button("ed-diff", icon::DIFF, t!("editor.view_changes"))
+                        .on_press(cx.listener(|t, _, w, cx| t.toggle_diff(w, cx))),
+                )
+                .child(
+                    icon_button("ed-compare", icon::COMPARE, t!("editor.compare_clipboard"))
+                        .on_press(cx.listener(|t, _, w, cx| t.compare_clipboard(w, cx))),
+                )
+                .when(self.can_format(), |d| d.child(self.format_button(cx)))
+                .child(
+                    icon_button("ed-save", icon::SAVE, t!("editor.save"))
+                        .on_press(cx.listener(|t, _, w, cx| t.save(false, w, cx))),
+                )
             })
             .into_any_element()
     }
@@ -169,6 +173,13 @@ impl EditorTab {
             .text_size(px(12.0))
             .text_color(ui_color(TEXT_DIM))
             .children(items)
+    }
+
+    /// Mostra e esconde a prévia do Markdown.
+    fn markdown_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        chrome::toggle_icon_button("ed-md", icon::PREVIEW, self.md.on)
+            .tooltip(tip(t!("action.editor.markdown_preview")))
+            .on_press(cx.listener(|t, _, w, cx| t.toggle_markdown(w, cx)))
     }
 
     /// Liga e desliga a quebra de linha.

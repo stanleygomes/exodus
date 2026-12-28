@@ -4,7 +4,7 @@
 use super::when::Context;
 use crate::keymap::{Action, EditorAction as E};
 
-const EDITOR: [(&str, E); 30] = [
+const EDITOR: [(&str, E); 31] = [
     ("workbench.action.files.save", E::Save),
     ("undo", E::Undo),
     ("redo", E::Redo),
@@ -22,6 +22,7 @@ const EDITOR: [(&str, E); 30] = [
     ("editor.action.outdentLines", E::Outdent),
     ("editor.action.toggleWordWrap", E::ToggleWrap),
     ("editor.action.formatDocument", E::Format),
+    ("markdown.showPreview", E::MarkdownPreview),
     ("cursorTop", E::DocStart),
     ("cursorBottom", E::DocEnd),
     ("cursorWordLeft", E::WordLeft),
