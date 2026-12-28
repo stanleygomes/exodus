@@ -500,6 +500,38 @@ repositório, só o que o `.gitignore` não esconde). O arquivo abre no
 último aberto aparece. É o editor de sempre (Ctrl+S, aviso de mudança no
 disco). Host remoto ainda não.
 
+Visual no jeito da lista do Finder (dono, 2026-12-28):
+
+- **Ícones** do mesmo pack da lateral e das abas do editor (Simple Icons
+  e Devicon, logo na cor da marca, sem fundo). O que não é marca (pasta,
+  imagem, compactado, texto) é desenho nosso em `assets/ui/`. A **pasta é
+  da cor de destaque do tema**, não um azul fixo.
+- Oculto (`.algo`) e ignorado pelo git a 50 %; linhas zebradas bem de
+  leve; seleção em pílula na cor de destaque com texto branco. Com a
+  lista focada a pílula é do cursor do teclado, e o arquivo aberto no
+  cartão fica cinza (a seleção inativa).
+- **Estado do git** no fim da linha: a letra do painel Git no arquivo, um
+  ponto na pasta com mudança dentro (cor da mais forte).
+- Busca em pílula com lupa, igual à busca global e à da lateral.
+- Rodapé com o caminho (pasta da árvore › … › linha), cada parte
+  clicável. Com o painel largo (≥ 560 px: maximizado ou esticado), as
+  colunas Modificado, Tamanho e Tipo.
+
+Uso:
+
+- Teclado: ↑/↓ andam, → abre a pasta, ← fecha ou sobe, Enter abre, Esc
+  volta para a busca (↓ na busca entra na lista). **Espaço pré-visualiza**
+  como o Quick Look: imagem por cima da lista, texto no cartão, o resto
+  com tipo e tamanho.
+- Clique direito: abrir, abrir com o app do sistema, mostrar no
+  gerenciador, terminal aqui, copiar caminho (completo e relativo), novo
+  arquivo, nova pasta, renomear (campo de nome embaixo da busca) e lixeira
+  (`gio trash`, a do Nautilus).
+- Arrastar a linha para o terminal cola o caminho, igual a um arquivo
+  vindo do gerenciador.
+- Atualiza sozinha (vigia a raiz, as pastas abertas e o `.git`); abrir
+  um arquivo no cartão por outro caminho revela ele na árvore.
+
 O cartão (diff ou arquivo) muda de lado arrastando pelo cabeçalho: soltar
 perto da borda esquerda, direita, de cima ou de baixo da área da aba põe ele
 ali, salvo em `[panel] card`. Ele fica em volta da árvore inteira (terminais
