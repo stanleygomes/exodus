@@ -262,7 +262,7 @@ impl Control {
     ) -> impl Future<Output = Result<CreatedSession>> + Send + use<> {
         let initial: Vec<Value> = windows
             .into_iter()
-            .map(|l| json!({ "layout": l }))
+            .map(|l| json!({ "layout": self.dress(l) }))
             .collect();
         self.call(
             "session.create",
@@ -285,7 +285,7 @@ impl Control {
         label: Option<&str>,
         layout: Value,
     ) -> impl Future<Output = Result<NewWindow>> + Send + use<> {
-        let mut payload = json!({ "session_id": session, "layout": layout });
+        let mut payload = json!({ "session_id": session, "layout": self.dress(layout) });
         if let Some(label) = label {
             payload["window_label"] = json!(label);
         }

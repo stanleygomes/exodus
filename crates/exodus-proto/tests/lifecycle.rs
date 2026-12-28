@@ -9,7 +9,9 @@ use crate::support;
 
 use std::time::{Duration, Instant};
 
-use exodus_proto::{ControlEvent, DataEvent, DataStream, StreamEnd};
+use exodus_proto::{
+    BlockId, Control, ControlEvent, DataEvent, DataStream, SessionId, StreamEnd, shell_layout,
+};
 use support::fake::{FakeData, send_binary, snapshot_chunk};
 use support::*;
 
@@ -128,4 +130,29 @@ fn transfer_window_moves_the_tab_to_another_session() {
     for s in [&from, &to] {
         block_on(c.destroy_session(s)).unwrap();
     }
+}
+
+/// Asks the shell for the variable and waits for `wanted`.
+fn reads(c: &Control, session: &SessionId, block: &BlockId, wanted: &[u8]) {
+    let stream = open_stream(c, session, block);
+    block_on(c.write(session, block, "echo \"tela=$EXODUS_TELA.\"\n")).unwrap();
+    read_until(&stream, wanted);
+}
+
+/// A real server hands the environment to the shell of a new session, a new
+/// window, and nothing changes for a control without one.
+#[test]
+fn terminals_get_the_environment_of_the_control() {
+    let server = RexServer::start();
+    let env = vec![("EXODUS_TELA".to_owned(), "wayland-7".to_owned())];
+    let c = server.control().with_terminal_env(env);
+    let (session, first) = sh_session(&c);
+    let opts = serde_json::json!({ "shell": "/bin/sh", "login": false });
+    let win = block_on(c.new_window(&session, None, shell_layout(Some(opts)))).unwrap();
+    for block in [&first, &win.block_ids[0]] {
+        reads(&c, &session, block, b"tela=wayland-7.");
+    }
+    let bare = server.control();
+    let (session, block) = sh_session(&bare);
+    reads(&bare, &session, &block, b"tela=.");
 }

@@ -4,20 +4,20 @@
 //! no async runtime is needed and a keystroke never waits behind a read.
 //! Results come back through runtime-agnostic futures and channels.
 
+mod env;
 mod events;
 pub mod session;
 pub mod terminal;
+mod threads;
 pub mod tunnel;
 pub mod view;
 pub mod wire;
-
-mod threads;
-pub(crate) use threads::{run_off_thread, spawn};
 
 use std::collections::HashMap;
 use std::future::Future;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
+pub(crate) use threads::{run_off_thread, spawn};
 
 use async_channel::{Receiver, Sender};
 use serde::de::DeserializeOwned;
@@ -92,6 +92,7 @@ pub struct Control {
     reconnect_token: Option<String>,
     resumed: bool,
     api_revision: u32,
+    terminal_env: Arc<[(String, String)]>,
 }
 
 impl std::fmt::Debug for Control {
@@ -182,6 +183,7 @@ impl Control {
             reconnect_token,
             resumed,
             api_revision: welcome.api_revision,
+            terminal_env: Arc::default(),
         }
     }
 

@@ -195,7 +195,7 @@ pub fn new_split(
         "direction": if vertical { "vertical" } else { "horizontal" },
         "side": "after",
         "focus": true,
-        "layout": layout,
+        "layout": control.dress(layout),
     });
     let fut = control.request("session.new_split", payload);
     async move { fut.await.map(|_| ()) }
