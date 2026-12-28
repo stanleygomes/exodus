@@ -56,6 +56,18 @@ pub fn field(hint: &'static str) -> EditorStyle {
     }
 }
 
+/// O campo dentro de [`crate::app::chrome::search_pill`]: sem fundo (a
+/// pílula pinta) e sem margem do lado (a pílula já tem).
+#[must_use]
+pub fn search_field(hint: &'static str) -> EditorStyle {
+    EditorStyle {
+        font_size: 13.0,
+        padding: 0.0,
+        background: 0,
+        ..field(hint)
+    }
+}
+
 /// Botão de texto pequeno.
 pub fn button(id: impl Into<gpui::ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     div()

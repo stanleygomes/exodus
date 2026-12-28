@@ -165,6 +165,31 @@ const UNBOUNDED: f32 = 10_000.0;
 /// que não passou pelo prepaint: o app cai ("must call prepaint before
 /// paint"). Aqui só a largura máxima muda; os filhos sempre passam pelos
 /// dois. `tests/hover_display.rs` reprova o padrão antigo.
+/// O campo de busca em pílula, no visual da busca global (lupa à
+/// esquerda, fundo do selecionado, cantos inteiros), em tamanho pequeno
+/// para a lateral e os painéis. Quem chama põe o texto ou o editor.
+pub(crate) fn search_pill(height: f32) -> Div {
+    div()
+        .flex_none()
+        .h(px(height))
+        .px(px(10.0))
+        .flex()
+        .flex_row()
+        .items_center()
+        .gap(px(7.0))
+        .rounded_full()
+        .bg(theme::color(super::theme::SELECTED))
+        .text_size(px(13.0))
+        .text_color(theme::color(super::theme::TEXT_DIM))
+        .child(
+            gpui::svg()
+                .data(icon::SEARCH)
+                .flex_none()
+                .size(px(14.0))
+                .text_color(theme::color(super::theme::TEXT_DIM)),
+        )
+}
+
 pub(crate) fn show_on_hover<E>(el: E, group: impl Into<SharedString>) -> E
 where
     E: InteractiveElement + Styled,

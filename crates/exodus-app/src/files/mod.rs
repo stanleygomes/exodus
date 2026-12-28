@@ -71,7 +71,7 @@ impl EventEmitter<FilesEvent> for FilesView {}
 impl FilesView {
     /// A aba vazia; a casca manda a pasta com [`FilesView::set_place`].
     pub fn new(place: Place, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let field = style::field(t!("files.search"));
+        let field = style::search_field(t!("files.search"));
         let search = cx.new(|cx| TextEditor::new("", field, Box::new(Plain), cx));
         let subs = vec![cx.subscribe_in(&search, window, Self::on_search)];
         let mut view = Self {
@@ -146,17 +146,21 @@ impl FilesView {
                 self.query = search.read(cx).text();
                 self.run_search(cx);
             }
-            EditorEvent::Escape => {
-                search.update(cx, |s, cx| s.reset("", cx));
-                self.query.clear();
-                self.hits.clear();
-            }
+            EditorEvent::Escape => self.clear_search(cx),
             EditorEvent::Submit => {
                 if let Some(first) = self.hits.first().cloned() {
                     self.open_rel(&first, cx);
                 }
             }
         }
+        cx.notify();
+    }
+
+    /// Limpa a busca (Esc ou o `×` do campo): volta à árvore.
+    fn clear_search(&mut self, cx: &mut Context<Self>) {
+        self.search.update(cx, |s, cx| s.reset("", cx));
+        self.query.clear();
+        self.hits.clear();
         cx.notify();
     }
 

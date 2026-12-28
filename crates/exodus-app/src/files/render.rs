@@ -14,12 +14,14 @@ use super::kind;
 use super::marks::is_hidden;
 use super::tree::Row;
 use super::{FilesView, Place};
-use crate::app::chrome::icon;
+use crate::app::chrome::{icon, search_pill};
 use crate::app::theme::{self, ACCENT, GROUP_BG, HOVER, TEXT, TEXT_DIM};
 use crate::press::Press;
 
 /// Altura de uma linha (a da lista do Git).
 const LIST_ROW_H: f32 = 28.0;
+/// Altura do campo de busca.
+const SEARCH_H: f32 = 28.0;
 /// Opacidade da linha oculta ou ignorada.
 const FADED: f32 = 0.5;
 /// Recuo por nível da árvore.
@@ -143,16 +145,38 @@ impl FilesView {
             .into_any_element()
     }
 
-    fn search_bar(&self) -> AnyElement {
+    fn search_bar(&self, cx: &mut Context<Self>) -> AnyElement {
+        let clear = (!self.query.is_empty()).then(|| {
+            div()
+                .id("files-search-clear")
+                .flex_none()
+                .size(px(16.0))
+                .rounded_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .hover(|s| s.bg(theme::color(HOVER)))
+                .on_press(cx.listener(|v, _, _, cx| v.clear_search(cx)))
+                .child(
+                    gpui::svg()
+                        .data(icon::CLOSE)
+                        .size(px(10.0))
+                        .text_color(theme::color(TEXT_DIM)),
+                )
+        });
         div()
             .flex_none()
             .p(px(8.0))
             .child(
-                div()
-                    .h(px(28.0))
-                    .rounded(px(6.0))
-                    .overflow_hidden()
-                    .child(self.search.clone()),
+                search_pill(SEARCH_H)
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .h(px(18.0))
+                            .child(self.search.clone()),
+                    )
+                    .children(clear),
             )
             .into_any_element()
     }
@@ -238,7 +262,7 @@ impl Render for FilesView {
             .size_full()
             .flex()
             .flex_col()
-            .child(self.search_bar())
+            .child(self.search_bar(cx))
             .child(div().flex_1().min_h_0().child(body))
     }
 }
