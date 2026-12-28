@@ -32,6 +32,7 @@ mod hub;
 pub mod keys;
 pub mod live;
 mod menu;
+mod moses;
 mod notes;
 mod notice;
 mod pane;
@@ -183,6 +184,8 @@ pub struct Root {
     /// Versão nova do Exodus (aviso da lateral).
     update: update::UpdateSlot,
     welcome: welcome::Welcome,
+    /// O Moses (linha da lateral, aba e estado vazio).
+    moses: moses::MosesSlot,
 }
 
 impl Root {
@@ -197,10 +200,9 @@ impl Root {
         let config = live.read(cx).config().clone();
         let mut ws = Workspace::new();
         ws.add_host(LOCAL_HOST, &local_label(&config));
-        let fleet = fleet::Fleet::new(config.hosts.clone(), cx);
         let mut root = Self {
             ws,
-            fleet,
+            fleet: fleet::Fleet::new(config.hosts.clone(), cx),
             keymap: Keymap::from_overrides(&config.keybindings),
             panel: panel::PanelSlot::default(),
             config,
@@ -248,6 +250,7 @@ impl Root {
             editors: editors::EditorSlot::load(),
             strip: tabstrip::Strip::default(),
             update: update::UpdateSlot::default(),
+            moses: moses::MosesSlot::default(),
         };
         root.connect_host(LOCAL_HOST, None, cx);
         root.fleet_init(cx);
@@ -306,6 +309,7 @@ impl Render for Root {
         self.sync_window_title(window);
         self.focus_modals(window, cx);
         self.agents_frame(window, cx);
+        self.moses_frame(window, cx);
         self.sync_git(window, cx);
         self.maybe_tour(window, cx);
         self.fleet_frame(window, cx);

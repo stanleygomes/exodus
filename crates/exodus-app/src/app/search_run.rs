@@ -82,7 +82,12 @@ impl Root {
     }
 
     /// As Configurações já na página.
-    fn open_settings_at(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn open_settings_at(
+        &mut self,
+        page: Page,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.open_settings(window, cx);
         if let Some((view, _)) = &self.settings {
             view.update(cx, |v: &mut SettingsWindow, cx| v.show(page, cx));

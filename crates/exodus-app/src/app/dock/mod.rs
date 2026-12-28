@@ -33,11 +33,13 @@ pub(super) fn dock_key(key: &TabKey) -> String {
     format!("{}{SEP}{}{SEP}{}", key.host, key.session, key.window)
 }
 
-const fn to_config(app: App) -> PanelTab {
+/// O app que o `panel.toggle` lembra (o Moses não entra: é da aba dele).
+const fn to_config(app: App) -> Option<PanelTab> {
     match app {
-        App::Git => PanelTab::Git,
-        App::Files => PanelTab::Files,
-        App::Notes => PanelTab::Notes,
+        App::Git => Some(PanelTab::Git),
+        App::Files => Some(PanelTab::Files),
+        App::Notes => Some(PanelTab::Notes),
+        App::Moses => None,
     }
 }
 
@@ -99,8 +101,9 @@ impl Root {
         }
         self.panel.stash.remove(&dock_key(&key));
         self.edit_dock(&key, |d| d.place(app, anchor, side), cx);
-        if self.config.panel.tab != to_config(app) {
-            let tab = to_config(app);
+        if let Some(tab) = to_config(app)
+            && self.config.panel.tab != tab
+        {
             self.live
                 .update(cx, |l, cx| l.edit(|c| c.panel.tab = tab, cx));
         }

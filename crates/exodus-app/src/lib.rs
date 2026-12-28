@@ -32,6 +32,7 @@ pub mod fonts;
 pub mod git_panel;
 pub mod icons;
 pub mod ipc;
+pub mod moses;
 pub mod motion;
 pub mod notes;
 pub mod notify;

@@ -22,11 +22,15 @@ pub enum App {
     Files,
     /// Notas globais.
     Notes,
+    /// O perfil do Moses (só na aba dele; fora do menu).
+    Moses,
 }
 
 impl App {
-    /// Todos, na ordem dos menus.
+    /// Os do menu, na ordem.
     pub const ALL: [Self; 3] = [Self::Git, Self::Files, Self::Notes];
+    /// Todos que o arquivo de estado guarda.
+    const SAVED: [Self; 4] = [Self::Git, Self::Files, Self::Notes, Self::Moses];
 
     /// Nome no arquivo de estado.
     #[must_use]
@@ -35,13 +39,14 @@ impl App {
             Self::Git => "git",
             Self::Files => "files",
             Self::Notes => "notes",
+            Self::Moses => "moses",
         }
     }
 
     /// Do nome no arquivo de estado.
     #[must_use]
     pub fn parse(s: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|a| a.key() == s)
+        Self::SAVED.into_iter().find(|a| a.key() == s)
     }
 }
 

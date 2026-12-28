@@ -650,6 +650,7 @@ open = "Open"
 tab_files = "Files"
 tab_git = "Git"
 tab_notes = "Notes"
+tab_moses = "Moses"
 
 [ports]
 chip_more_tip = "See all ports"
@@ -1145,3 +1146,26 @@ skip_hint = "The agent acts without asking first, in the chat and in the routine
 folder = "Folder"
 folder_label = "Home of Moses"
 open_folder = "Open"
+
+[moses]
+name = "Moses"
+not_configured = "Not configured"
+files = "Files"
+routines = "Routines"
+soul_hint = "Who he is and how he works"
+memory_hint = "What he remembers"
+no_routines = "No routines yet."
+routines_hint = "To create or change one, ask Moses in the chat: “every weekday at 9, summarize…”."
+off = "off"
+next = "next {when}"
+running = "running since {when}"
+last_ok = "ran {when}"
+last_failed = "failed {when}"
+hello = "Moses just opened. Read SOUL.md and MEMORY.md, then welcome me in a few lines."
+setup = "Set up Moses"
+empty_title = "Meet Moses"
+empty_text = "The agent of this computer, for what doesn't belong to a project: it takes care of the machine, remembers what matters and runs routines on its own. Choose which AI agent it uses to get started."
+
+[moses.broken]
+one = "{count} routine file can't be read."
+other = "{count} routine files can't be read."

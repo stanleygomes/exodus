@@ -84,6 +84,7 @@ impl Root {
             .text_size(px(14.0))
             .child(top)
             .child(self.sidebar_search(cx))
+            .child(self.moses_row(cx))
             .children(self.update_card(cx))
             // No modo agentes o grupo "precisa de você" já diz isso.
             .children(self.waiting_banner(cx).filter(|_| !self.agent_view))
@@ -138,9 +139,12 @@ impl Root {
         let sessions: Vec<AnyElement> = if host.collapsed {
             Vec::new()
         } else {
+            // A sessão do Moses tem a linha dela no topo.
+            let local = host.id == LOCAL_HOST;
             host.sessions
                 .iter()
                 .enumerate()
+                .filter(|(_, s)| !(local && s.label == super::moses::SESSION))
                 .map(|(pos, s)| self.session_block(host, s, pos, cx))
                 .collect()
         };
@@ -251,7 +255,8 @@ impl Root {
             session: s.id.clone(),
             window: tab.window.clone(),
         };
-        let selected = self.active.as_ref() == Some(&key);
+        // Com o estado vazio do Moses na tela, nenhuma aba fica marcada.
+        let selected = self.active.as_ref() == Some(&key) && !self.moses.empty;
         let now = self.ws.agent_now_ms();
         let tip_on = tab.app.is_some() || tab.agent.is_some();
         let tip = tip_on.then(|| {

@@ -90,8 +90,13 @@ impl Root {
                 PanelEvent::OpenFile(path) => r.open_file_card(path.clone(), None, window, cx),
                 PanelEvent::Terminal(dir) => r.new_tab_in(dir, cx),
                 PanelEvent::Reveal(path) => r.reveal_in_files(path.clone(), window, cx),
+                PanelEvent::MosesSettings => {
+                    r.open_settings_at(crate::settings::window::Page::Moses, window, cx);
+                }
             }),
         );
+        let command = self.config.moses.command.clone();
+        view.update(cx, |p, cx| p.set_moses_command(command, cx));
         self.panel.view = Some(view.clone());
         view
     }

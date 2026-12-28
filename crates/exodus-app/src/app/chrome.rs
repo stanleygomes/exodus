@@ -125,6 +125,12 @@ pub(crate) mod icon {
     pub(crate) const GEAR: &[u8] = ui!("gear");
     /// Nota.
     pub(crate) const NOTE: &[u8] = ui!("note");
+    /// Seta para a direita (o botão do estado vazio do Moses).
+    pub(crate) const ARROW_RIGHT: &[u8] = ui!("arrow-right");
+    /// Relógio (as rotinas do Moses).
+    pub(crate) const CLOCK: &[u8] = ui!("clock");
+    /// O Moses (o app do perfil dele).
+    pub(crate) const MOSES: &[u8] = ui!("settings-moses");
     /// Dividir o painel à direita.
     pub(crate) const SPLIT_RIGHT: &[u8] = ui!("split-right");
     /// Dividir o painel embaixo.

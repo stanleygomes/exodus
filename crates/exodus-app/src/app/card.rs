@@ -138,6 +138,9 @@ impl Root {
         if let Some(welcome) = self.welcome_body(cx) {
             return self.card_frame(div().size_full().child(welcome), true);
         }
+        if let Some(empty) = self.moses_empty(cx) {
+            return self.card_frame(div().size_full().child(empty), true);
+        }
         let tab = self
             .active
             .as_ref()

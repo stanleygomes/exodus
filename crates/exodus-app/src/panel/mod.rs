@@ -17,6 +17,7 @@ use gpui::{
 use crate::files::{FilesEvent, FilesView, Place};
 use crate::git_panel::list_menu::GitEvent;
 use crate::git_panel::{GitTarget, GitView};
+use crate::moses::{MosesEvent, MosesView};
 use crate::notes::{NotesEvent, NotesView};
 use crate::workspace::dock::App;
 
@@ -31,6 +32,8 @@ pub enum PanelEvent {
     Terminal(PathBuf),
     /// O Git pediu para mostrar o arquivo na aba Arquivos.
     Reveal(PathBuf),
+    /// O Moses pediu Configurações › Moses.
+    MosesSettings,
 }
 
 /// As vistas dos apps (o cartão de cada um é da casca).
@@ -40,6 +43,9 @@ pub struct PanelView {
     git: Option<Entity<GitView>>,
     git_target: GitTarget,
     files: Option<Entity<FilesView>>,
+    moses: Option<Entity<MosesView>>,
+    /// O comando do Moses (guardado até o app nascer).
+    moses_command: String,
     /// A pasta dos arquivos (guardada até a aba nascer).
     files_place: Place,
     mono: SharedString,
@@ -48,6 +54,7 @@ pub struct PanelView {
     _notes_sub: Option<Subscription>,
     _files_sub: Option<Subscription>,
     _git_sub: Option<Subscription>,
+    _moses_sub: Option<Subscription>,
 }
 
 impl EventEmitter<PanelEvent> for PanelView {}
@@ -62,12 +69,15 @@ impl PanelView {
             git: None,
             git_target: GitTarget::default(),
             files: None,
+            moses: None,
+            moses_command: String::new(),
             files_place: Place::None,
             mono,
             active_note: None,
             _notes_sub: None,
             _files_sub: None,
             _git_sub: None,
+            _moses_sub: None,
         }
     }
 
@@ -88,6 +98,7 @@ impl PanelView {
             App::Git => Some(self.ensure_git(window, cx).into()),
             App::Files => Some(self.ensure_files(window, cx).into()),
             App::Notes => self.ensure_notes(window, cx).map(Into::into),
+            App::Moses => Some(self.ensure_moses(cx).into()),
         }
     }
 
@@ -98,6 +109,7 @@ impl PanelView {
             App::Git => self.git.clone().map(Into::into),
             App::Files => self.files.clone().map(Into::into),
             App::Notes => self.notes.clone().map(Into::into),
+            App::Moses => self.moses.clone().map(Into::into),
         }
     }
 
@@ -112,6 +124,7 @@ impl PanelView {
             App::Git => Some(self.ensure_git(window, cx).focus_handle(cx)),
             App::Files => Some(self.ensure_files(window, cx).focus_handle(cx)),
             App::Notes => self.ensure_notes(window, cx).map(|n| n.focus_handle(cx)),
+            App::Moses => Some(self.ensure_moses(cx).focus_handle(cx)),
         }
     }
 
@@ -232,5 +245,31 @@ impl PanelView {
             self.notes = Some(notes);
         }
         self.notes.clone()
+    }
+
+    fn ensure_moses(&mut self, cx: &mut Context<Self>) -> Entity<MosesView> {
+        if let Some(moses) = &self.moses {
+            return moses.clone();
+        }
+        let home = exodus_core::config::Paths::from_env()
+            .ok()
+            .map(|p| exodus_core::moses::Home::new(&p));
+        let command = self.moses_command.clone();
+        let moses = cx.new(|cx| MosesView::new(home, command, cx));
+        self._moses_sub = Some(cx.subscribe(&moses, |_, _, e: &MosesEvent, cx| match e {
+            MosesEvent::Open(path) => cx.emit(PanelEvent::OpenFile(path.clone())),
+            MosesEvent::Configure => cx.emit(PanelEvent::MosesSettings),
+        }));
+        self.moses = Some(moses.clone());
+        moses
+    }
+
+    /// O comando do Moses mudou (o perfil mostra).
+    pub fn set_moses_command(&mut self, command: String, cx: &mut Context<Self>) {
+        if let Some(moses) = &self.moses {
+            let c = command.clone();
+            moses.update(cx, |m, cx| m.set_command(c, cx));
+        }
+        self.moses_command = command;
     }
 }
