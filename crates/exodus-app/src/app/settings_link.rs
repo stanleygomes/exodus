@@ -94,7 +94,7 @@ impl Root {
             Section::Panel => {}
             Section::Editor => self.apply_editor(cx),
             Section::Hosts => self.rename_local(cx),
-            Section::Tabs | Section::Notifications => {}
+            Section::Tabs | Section::Notifications | Section::Moses => {}
         }
     }
 

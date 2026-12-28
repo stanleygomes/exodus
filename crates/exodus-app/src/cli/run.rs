@@ -61,6 +61,7 @@ pub fn run(cli: Cli) -> Flow {
         Command::Jwt(input) => jwt(&input, json),
         Command::Peek(input) => peek(&input, json),
         Command::Notes(cmd) => super::notes::run(&cmd, json),
+        Command::Moses(cmd) => super::moses::run(&cmd, json),
         Command::Theme(cmd) => super::theme::run(&cmd, json),
         Command::Skill(cmd) => super::theme::skill(&cmd, json),
         Command::Update(cmd) => super::update::run(&cmd, json),

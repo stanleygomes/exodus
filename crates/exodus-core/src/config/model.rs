@@ -166,6 +166,15 @@ pub struct Editor {
     pub insert_final_newline: bool,
 }
 
+/// `[moses]`: the agent of the machine (PLAN § 7.9).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Moses {
+    /// The agent command (`claude --model opus`); empty = not configured.
+    pub command: String,
+    /// Start the agent skipping its permission prompts.
+    pub skip_permissions: bool,
+}
+
 /// The whole `config.toml`.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Config {
@@ -185,6 +194,8 @@ pub struct Config {
     pub panel: Panel,
     /// Cleanup on save.
     pub editor: Editor,
+    /// The agent of the machine.
+    pub moses: Moses,
     /// Raw `[keybindings]` (`key -> action`); `keymap` interprets it.
     pub keybindings: BTreeMap<String, String>,
 }

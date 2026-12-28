@@ -13,6 +13,7 @@ pub mod format;
 pub mod git;
 pub mod hosts;
 pub mod keymap;
+pub mod moses;
 pub mod names;
 pub mod notes;
 pub mod ports;

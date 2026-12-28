@@ -215,6 +215,20 @@ pub const METHODS: &[Method] = &[
         params: &[],
     },
     Method {
+        name: "moses",
+        runs: Runs::Local,
+        usage: "exodus moses routine [list | show <id> | add --name <n> (--cron <c> | --at \
+                <YYYY-MM-DD HH:MM>) --prompt <p> | edit <id> [--name …] [--cron …|--at …] \
+                [--prompt …] [--enable|--disable] | rm <id> | run <id> | runs <id> | sync]",
+        doc: "The routines of Moses, the agent of the machine: each one runs the configured \
+              agent without a screen in ~/.config/exodus/moses with its prompt, on a 5-field \
+              cron (local time) or once at a date, from a systemd --user timer that runs \
+              with Exodus closed. list returns [{id, name, when, enabled, next, last}], add \
+              and edit return the routine, run waits and returns {started, finished, code, \
+              log}, runs returns the last ones, newest first.",
+        params: &[],
+    },
+    Method {
         name: "theme",
         runs: Runs::Local,
         usage: "exodus theme [check <file> | install <file> [--name <name>]]",

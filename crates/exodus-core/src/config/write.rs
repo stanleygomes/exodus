@@ -57,6 +57,7 @@ impl Config {
             Section::Hosts => write_section(doc, &self.hosts),
             Section::Panel => write_section(doc, &self.panel),
             Section::Editor => write_section(doc, &self.editor),
+            Section::Moses => write_section(doc, &self.moses),
             Section::Keybindings => write_keybindings(doc, self),
         }
     }

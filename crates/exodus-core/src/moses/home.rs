@@ -1,0 +1,123 @@
+//! A pasta do Moses (`~/.config/exodus/moses/`): a casa dele e o cwd fixo
+//! do agente. `SOUL.md` e `MEMORY.md` são dele (só nascem aqui); o
+//! `AGENTS.md` (e os `CLAUDE.md`/`GEMINI.md` que apontam para ele) o Exodus
+//! reescreve a cada abertura, com os comandos das rotinas.
+
+use std::path::{Path, PathBuf};
+
+use super::MosesError;
+use crate::config::Paths;
+
+const AGENTS: &str = include_str!("agents.md");
+const SOUL: &str = include_str!("soul.md");
+const MEMORY: &str = include_str!("memory.md");
+/// Os arquivos que só apontam para o `AGENTS.md` (cada agente lê o seu).
+const POINTERS: [&str; 2] = ["CLAUDE.md", "GEMINI.md"];
+
+/// A pasta do Moses.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Home {
+    dir: PathBuf,
+}
+
+impl Home {
+    /// A pasta padrão: `~/.config/exodus/moses/`.
+    #[must_use]
+    pub fn new(paths: &Paths) -> Self {
+        Self::at(paths.config_dir().join("moses"))
+    }
+
+    /// Numa pasta dada (testes).
+    #[must_use]
+    pub const fn at(dir: PathBuf) -> Self {
+        Self { dir }
+    }
+
+    /// A pasta.
+    #[must_use]
+    pub fn dir(&self) -> &Path {
+        &self.dir
+    }
+
+    /// Quem ele é.
+    #[must_use]
+    pub fn soul(&self) -> PathBuf {
+        self.dir.join("SOUL.md")
+    }
+
+    /// A memória.
+    #[must_use]
+    pub fn memory(&self) -> PathBuf {
+        self.dir.join("MEMORY.md")
+    }
+
+    /// As rotinas (um `.toml` por rotina).
+    #[must_use]
+    pub fn routines_dir(&self) -> PathBuf {
+        self.dir.join("routines")
+    }
+
+    /// As execuções (uma pasta por rotina).
+    #[must_use]
+    pub fn runs_dir(&self) -> PathBuf {
+        self.dir.join("runs")
+    }
+
+    /// Cria o que falta e reescreve as regras. `exodus` é como o agente
+    /// chama a CLI (o caminho do binário que abriu).
+    ///
+    /// # Errors
+    /// Quando a pasta ou um arquivo não grava.
+    pub fn prepare(&self, exodus: &str) -> Result<(), MosesError> {
+        for dir in [self.dir.clone(), self.routines_dir(), self.runs_dir()] {
+            std::fs::create_dir_all(&dir).map_err(|e| MosesError::io(&dir, e))?;
+        }
+        for (path, seed) in [(self.soul(), SOUL), (self.memory(), MEMORY)] {
+            if !path.exists() {
+                write(&path, seed)?;
+            }
+        }
+        let exodus = super::command::shell_line(&[exodus.to_owned()]);
+        write(
+            &self.dir.join("AGENTS.md"),
+            &AGENTS.replace("{exodus}", &exodus),
+        )?;
+        for name in POINTERS {
+            write(&self.dir.join(name), "@AGENTS.md\n")?;
+        }
+        Ok(())
+    }
+}
+
+/// Grava só se mudou (o vigia da pasta não acorda à toa).
+fn write(path: &Path, text: &str) -> Result<(), MosesError> {
+    if std::fs::read_to_string(path).is_ok_and(|now| now == text) {
+        return Ok(());
+    }
+    crate::config::write_atomic(path, text)
+        .map_err(|e| MosesError::io(path, std::io::Error::other(e)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn prepara_sem_apagar_o_que_e_dele() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = Home::at(tmp.path().join("moses"));
+        home.prepare("/opt/exodus bin/exodus").unwrap();
+        let agents = std::fs::read_to_string(home.dir().join("AGENTS.md")).unwrap();
+        assert!(agents.contains("'/opt/exodus bin/exodus' moses routine add"));
+        assert_eq!(
+            std::fs::read_to_string(home.dir().join("CLAUDE.md")).unwrap(),
+            "@AGENTS.md\n"
+        );
+        assert!(home.routines_dir().is_dir() && home.runs_dir().is_dir());
+        std::fs::write(home.soul(), "eu").unwrap();
+        home.prepare("exodus").unwrap();
+        assert_eq!(std::fs::read_to_string(home.soul()).unwrap(), "eu");
+        let agents = std::fs::read_to_string(home.dir().join("AGENTS.md")).unwrap();
+        assert!(agents.contains("    exodus moses routine list"));
+    }
+}

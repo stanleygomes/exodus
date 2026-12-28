@@ -1,7 +1,7 @@
 //! Reading and writing of each `[section]` of the config.
 
 use super::fields::{Reader, Writer};
-use super::model::{Appearance, Editor, Notifications, Panel, Power, Tabs, Terminal};
+use super::model::{Appearance, Editor, Moses, Notifications, Panel, Power, Tabs, Terminal};
 
 /// A `[section]` of the config file.
 pub(super) trait FileSection: Sized + Default {
@@ -162,5 +162,27 @@ impl FileSection for Panel {
         w.table().remove("width");
         w.choice("tab", self.tab, d.tab);
         w.choice("card", self.card, d.card);
+    }
+}
+
+impl FileSection for Moses {
+    const NAME: &'static str = "moses";
+
+    fn read(r: &mut Reader<'_>) -> Self {
+        let d = Self::default();
+        Self {
+            command: r.string("command", &d.command),
+            skip_permissions: r.boolean("skip_permissions", d.skip_permissions),
+        }
+    }
+
+    fn write(&self, w: &mut Writer<'_>) {
+        let d = Self::default();
+        w.string("command", &self.command, &d.command);
+        w.boolean(
+            "skip_permissions",
+            self.skip_permissions,
+            d.skip_permissions,
+        );
     }
 }

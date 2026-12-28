@@ -67,6 +67,8 @@ pub enum Command {
         /// `--format`: formatar antes (linguagem pelo nome ou pelo texto).
         format: bool,
     },
+    /// `moses routine …`: as rotinas do Moses, sem janela.
+    Moses(crate::moses::MosesCmd),
     /// `notes …`: as notas, sem janela.
     Notes(crate::notes::NotesCmd),
     /// `theme check|install`: temas, sem janela (`list` e `set` são
@@ -164,6 +166,7 @@ fn subcommand(sub: &str, args: Vec<String>) -> Result<Command, ArgsError> {
         "events" if n == 0 => Command::App(AppCall::Events),
         "focus" => app::focus(args)?,
         "notes" => Command::Notes(notes(args)?),
+        "moses" => crate::moses::parse(&args)?,
         "theme" | "themes" => theme::theme(&args)?,
         "skill" => theme::skill(&args)?,
         "version" if n == 0 => Command::Update(UpdateCmd::Version),

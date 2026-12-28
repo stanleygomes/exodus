@@ -26,8 +26,8 @@ use toml_edit::{DocumentMut, Item};
 
 pub use fields::Choice;
 pub use model::{
-    Appearance, CardSide, CloseLastTab, Config, CursorStyle, Editor, InhibitSuspend, Notifications,
-    Panel, PanelTab, Power, Tabs, Terminal, ThemeMode,
+    Appearance, CardSide, CloseLastTab, Config, CursorStyle, Editor, InhibitSuspend, Moses,
+    Notifications, Panel, PanelTab, Power, Tabs, Terminal, ThemeMode,
 };
 pub use paths::Paths;
 pub use warning::{Invalid, Warning, WarningKind};
@@ -56,13 +56,15 @@ pub enum Section {
     Panel,
     /// `[editor]`.
     Editor,
+    /// `[moses]`.
+    Moses,
     /// `[keybindings]`.
     Keybindings,
 }
 
 impl Section {
     /// Every section, in file order.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::Appearance,
         Self::Terminal,
         Self::Tabs,
@@ -71,6 +73,7 @@ impl Section {
         Self::Hosts,
         Self::Panel,
         Self::Editor,
+        Self::Moses,
         Self::Keybindings,
     ];
 }
@@ -106,7 +109,7 @@ pub struct Loaded {
     pub warnings: Vec<Warning>,
 }
 
-const KNOWN: [&str; 9] = [
+const KNOWN: [&str; 10] = [
     "appearance",
     "terminal",
     "tabs",
@@ -115,6 +118,7 @@ const KNOWN: [&str; 9] = [
     "hosts",
     "panel",
     "editor",
+    "moses",
     "keybindings",
 ];
 
@@ -134,6 +138,7 @@ impl Config {
             hosts: read_section(&doc, &mut warnings),
             panel: read_section(&doc, &mut warnings),
             editor: read_section(&doc, &mut warnings),
+            moses: read_section(&doc, &mut warnings),
             keybindings: read_keybindings(&doc, &mut warnings),
         };
         for (key, _) in doc.iter().filter(|(k, _)| !KNOWN.contains(k)) {
@@ -174,6 +179,7 @@ impl Config {
             (Section::Hosts, self.hosts == other.hosts),
             (Section::Panel, self.panel == other.panel),
             (Section::Editor, self.editor == other.editor),
+            (Section::Moses, self.moses == other.moses),
             (Section::Keybindings, self.keybindings == other.keybindings),
         ];
         checks
