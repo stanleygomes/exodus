@@ -47,6 +47,7 @@ mod diff;
 mod diff_parse;
 mod error;
 mod graph;
+mod ignored;
 mod log;
 mod patch;
 mod repo;

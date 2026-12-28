@@ -11,6 +11,7 @@
 
 mod glyph;
 pub mod kind;
+pub mod marks;
 mod render;
 pub mod tree;
 
@@ -24,6 +25,7 @@ use gpui::{
 use crate::notes::style;
 use crate::text_edit::highlight::Plain;
 use crate::text_edit::{EditorEvent, TextEditor};
+use marks::Marks;
 use tree::Tree;
 
 /// O que a aba pede à casca.
@@ -58,6 +60,9 @@ pub struct FilesView {
     /// O arquivo aberto no cartão (marcado na lista).
     selected: Option<PathBuf>,
     task: Option<Task<()>>,
+    /// O que o git diz da pasta (ignorados).
+    marks: Marks,
+    marks_task: Option<Task<()>>,
     _subs: Vec<Subscription>,
 }
 
@@ -78,6 +83,8 @@ impl FilesView {
             hits: Vec::new(),
             selected: None,
             task: None,
+            marks: Marks::default(),
+            marks_task: None,
             _subs: subs,
         };
         view.set_place(place, cx);
@@ -97,6 +104,8 @@ impl FilesView {
         self.place = place;
         self.files = None;
         self.hits.clear();
+        self.marks = Marks::default();
+        self.load_marks(cx);
         if !self.query.trim().is_empty() {
             self.run_search(cx);
         }
@@ -109,6 +118,7 @@ impl FilesView {
         if let Some(tree) = &mut self.tree {
             tree.refresh();
         }
+        self.load_marks(cx);
         self.files = None;
         if !self.query.trim().is_empty() {
             self.run_search(cx);
@@ -175,6 +185,23 @@ impl FilesView {
                 v.files = Some(files);
                 v.hits = hits;
                 cx.notify();
+            });
+        }));
+    }
+
+    /// Relê as marcas do git numa thread de fundo.
+    fn load_marks(&mut self, cx: &mut Context<Self>) {
+        let Some(root) = self.tree.as_ref().map(|t| t.root().to_path_buf()) else {
+            self.marks_task = None;
+            return;
+        };
+        self.marks_task = Some(cx.spawn(async move |this, cx| {
+            let marks = cx.background_spawn(async move { Marks::load(&root) }).await;
+            let _ = this.update(cx, |v, cx| {
+                if v.marks != marks {
+                    v.marks = marks;
+                    cx.notify();
+                }
             });
         }));
     }

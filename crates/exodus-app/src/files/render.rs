@@ -5,12 +5,13 @@ use std::ops::Range;
 use std::path::PathBuf;
 
 use gpui::{
-    AnyElement, Context, InteractiveElement, IntoElement, ParentElement, Render, SharedString,
+    AnyElement, Context, Div, InteractiveElement, IntoElement, ParentElement, Render, SharedString,
     Styled, Window, div, prelude::FluentBuilder, px, radians, uniform_list,
 };
 
 use super::glyph::glyph;
 use super::kind;
+use super::marks::is_hidden;
 use super::tree::Row;
 use super::{FilesView, Place};
 use crate::app::chrome::icon;
@@ -19,6 +20,8 @@ use crate::press::Press;
 
 /// Altura de uma linha (a da lista do Git).
 const LIST_ROW_H: f32 = 28.0;
+/// Opacidade da linha oculta ou ignorada.
+const FADED: f32 = 0.5;
 /// Recuo por nível da árvore.
 const INDENT: f32 = 12.0;
 
@@ -98,6 +101,8 @@ impl FilesView {
             folder,
         } = self.parts(line);
         let on = !dir && self.selected.as_ref() == Some(&path);
+        // Oculto e ignorado pelo git ficam apagados (como no Finder).
+        let faded = is_hidden(&name) || self.marks.is_ignored(&path);
         let target = path.clone();
         let row = div()
             .id(("files-row", i))
@@ -127,14 +132,7 @@ impl FilesView {
                 }
             }))
             .child(chevron(dir, open))
-            .child(glyph(kind::of(&path, dir), on))
-            .child(
-                div()
-                    .flex_none()
-                    .max_w(px(260.0))
-                    .truncate()
-                    .child(SharedString::from(name)),
-            )
+            .child(label(&path, name, dir, on, faded))
             .when(!folder.is_empty(), |d| d.child(folder_label(folder, on)));
         div()
             .w_full()
@@ -157,6 +155,24 @@ impl FilesView {
             )
             .into_any_element()
     }
+}
+
+/// Ícone e nome; `faded`: oculto ou ignorado.
+fn label(path: &std::path::Path, name: String, dir: bool, on: bool, faded: bool) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(6.0))
+        .min_w_0()
+        .when(faded, |d| d.opacity(FADED))
+        .child(glyph(kind::of(path, dir), on))
+        .child(
+            div()
+                .flex_none()
+                .max_w(px(260.0))
+                .truncate()
+                .child(SharedString::from(name)),
+        )
 }
 
 /// A pasta do arquivo, apagada, ao lado do nome (resultado da busca).

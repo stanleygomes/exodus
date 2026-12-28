@@ -21,6 +21,19 @@ fn status_on_empty_repo_has_branch_without_commit() {
 }
 
 #[test]
+fn ignored_lists_folders_once() {
+    require_git!();
+    let sb = common::init();
+    sb.write(".gitignore", "target/\n*.log\n");
+    sb.write("target/debug/a.o", "x");
+    sb.write("run.log", "x");
+    sb.write("src/main.rs", "fn main() {}\n");
+    let mut ignored = sb.repo.ignored().expect("ignored");
+    ignored.sort();
+    assert_eq!(ignored, ["run.log", "target/"]);
+}
+
+#[test]
 fn status_has_all_groups() {
     require_git!();
     let sb = common::init();
