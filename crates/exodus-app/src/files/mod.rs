@@ -16,6 +16,7 @@ pub mod kind;
 pub mod marks;
 mod menu;
 pub mod ops;
+mod pathbar;
 mod render;
 pub mod tree;
 mod watch;

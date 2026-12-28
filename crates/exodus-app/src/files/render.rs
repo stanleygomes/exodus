@@ -343,6 +343,7 @@ impl Render for FilesView {
                     )
                     .child(body),
             )
+            .children(self.path_bar(cx))
             .children(self.menu_view(cx))
     }
 }
