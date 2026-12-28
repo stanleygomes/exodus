@@ -1,14 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-22 23 512 512" fill="none" stroke="#000" stroke-width="24" stroke-linecap="round" stroke-linejoin="round">
-  <!-- rosto e a barba ao vento -->
-  <path d="M330 240V212A112 112 0 0 0 106 212V250C106 350 96 420 44 462C190 490 330 410 330 240"/>
-  <!-- faixa -->
-  <path d="M109 186C172 154 264 154 327 186"/>
-  <!-- bigode -->
-  <path d="M106 262C134 316 192 314 218 278C244 314 302 316 330 262"/>
-  <!-- fio da barba -->
-  <path d="M228 366C220 392 200 410 176 420"/>
-  <!-- cajado -->
-  <path d="M424 484V106A38 38 0 0 0 348 106"/>
-  <circle cx="180" cy="228" r="15" fill="#000" stroke="none"/>
-  <circle cx="258" cy="228" r="15" fill="#000" stroke="none"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="6 6.5 36 36">
+  <!-- as duas tábuas da lei; o rosto é recortado nelas -->
+  <mask id="face">
+    <rect x="6" y="6.5" width="36" height="36" fill="#fff"/>
+    <circle cx="16.4" cy="23.5" r="2.3" fill="#000"/>
+    <circle cx="31.6" cy="23.5" r="2.3" fill="#000"/>
+    <path d="M18.5 30.2c2 2 9 2 11 0" fill="none" stroke="#000" stroke-width="2.4" stroke-linecap="round"/>
+  </mask>
+  <g mask="url(#face)">
+    <path d="M8.5 21c0-5.200 3-8.300 7.200-8.300s7.100 3.100 7.100 8.300v15.500H10.700a2.200 2.200 0 0 1-2.200-2.200z"/>
+    <path d="M25.200 21c0-5.200 2.900-8.300 7.100-8.300s7.200 3.100 7.200 8.300v13.300a2.200 2.200 0 0 1-2.200 2.200H25.200z"/>
+  </g>
 </svg>
