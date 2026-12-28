@@ -17,6 +17,8 @@ pub(super) struct ChangesList {
     pub focus: FocusHandle,
     /// A rolagem.
     pub scroll: UniformListScrollHandle,
+    /// O menu de clique direito aberto.
+    pub menu: Option<super::list_menu::RowMenu>,
 }
 
 impl ChangesList {
@@ -25,6 +27,7 @@ impl ChangesList {
             cursor: None,
             focus: cx.focus_handle(),
             scroll: UniformListScrollHandle::new(),
+            menu: None,
         }
     }
 }

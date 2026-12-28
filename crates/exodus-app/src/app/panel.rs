@@ -89,6 +89,7 @@ impl Root {
                 PanelEvent::Note(e) => r.on_note_event(e, window, cx),
                 PanelEvent::OpenFile(path) => r.open_file_card(path.clone(), None, window, cx),
                 PanelEvent::Terminal(dir) => r.new_tab_in(dir, cx),
+                PanelEvent::Reveal(path) => r.reveal_in_files(path.clone(), window, cx),
             }),
         );
         self.panel.view = Some(view.clone());

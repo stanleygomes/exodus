@@ -15,6 +15,7 @@ use gpui::{
 };
 
 use crate::files::{FilesEvent, FilesView, Place};
+use crate::git_panel::list_menu::GitEvent;
 use crate::git_panel::{GitTarget, GitView};
 use crate::notes::{NotesEvent, NotesView};
 use crate::workspace::dock::App;
@@ -28,6 +29,8 @@ pub enum PanelEvent {
     OpenFile(PathBuf),
     /// A aba Arquivos pediu uma aba de terminal nesta pasta.
     Terminal(PathBuf),
+    /// O Git pediu para mostrar o arquivo na aba Arquivos.
+    Reveal(PathBuf),
 }
 
 /// As vistas dos apps (o cartão de cada um é da casca).
@@ -44,6 +47,7 @@ pub struct PanelView {
     active_note: Option<PathBuf>,
     _notes_sub: Option<Subscription>,
     _files_sub: Option<Subscription>,
+    _git_sub: Option<Subscription>,
 }
 
 impl EventEmitter<PanelEvent> for PanelView {}
@@ -63,6 +67,7 @@ impl PanelView {
             active_note: None,
             _notes_sub: None,
             _files_sub: None,
+            _git_sub: None,
         }
     }
 
@@ -165,6 +170,11 @@ impl PanelView {
         }
         let (target, mono) = (self.git_target.clone(), self.mono.clone());
         let git = cx.new(|cx| GitView::new(target, mono, window, cx));
+        self._git_sub = Some(cx.subscribe(&git, |_, _, e: &GitEvent, cx| match e {
+            GitEvent::OpenFile(path) => cx.emit(PanelEvent::OpenFile(path.clone())),
+            GitEvent::Reveal(path) => cx.emit(PanelEvent::Reveal(path.clone())),
+            GitEvent::Terminal(dir) => cx.emit(PanelEvent::Terminal(dir.clone())),
+        }));
         self.git = Some(git.clone());
         git
     }
@@ -190,6 +200,11 @@ impl PanelView {
             files.update(cx, |f, cx| f.set_place(p, cx));
         }
         self.files_place = place;
+    }
+
+    /// A aba Arquivos, criada agora se ainda não existe.
+    pub fn files_now(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<FilesView> {
+        self.ensure_files(window, cx)
     }
 
     /// Arquivos, se já foi criada (a casca marca o arquivo aberto).

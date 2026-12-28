@@ -65,8 +65,7 @@ impl GitView {
         };
         let id = SharedString::from(format!("git-entry-{g}-{e}"));
         let pill = look == Look::Pill;
-        let open = entry.clone();
-        let mut row = div()
+        let row = div()
             .id(id.clone())
             .group(id.clone())
             .h_full()
@@ -86,11 +85,6 @@ impl GitView {
                     .text_color(c(TEXT))
                     .hover(|s| s.bg(c(HOVER))),
             })
-            .on_press(cx.listener(move |v, _, w, cx| {
-                v.list.cursor = Some((kind, open.path.clone()));
-                w.focus(&v.list.focus, cx);
-                v.open_entry(kind, &open, cx);
-            }))
             .child(glyph(
                 crate::files::kind::of(std::path::Path::new(&entry.path), false),
                 pill,
@@ -102,18 +96,48 @@ impl GitView {
                 self.entry_actions(kind, &entry, g, e, cx),
             ))
             .child(letter(entry.letter, pill));
-        if let Some(full) = self.full_path(&entry.path) {
-            let name = SharedString::from(entry.name().to_owned());
-            row = row.on_drag(payload(full), move |_, _, _, cx| {
-                cx.new(|_| FileGhost(name.clone()))
-            });
-        }
+        let row = self.row_events(row, kind, &entry, cx);
         div()
             .w_full()
             .h(px(ui::LIST_ROW_H))
             .px(px(6.0))
             .child(row)
             .into_any_element()
+    }
+
+    /// Clique (abre o diff), clique direito (menu) e arrastar (caminho).
+    fn row_events(
+        &self,
+        row: gpui::Stateful<gpui::Div>,
+        kind: GroupKind,
+        entry: &Entry,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
+        let open = entry.clone();
+        let mut row = row
+            .on_press(cx.listener(move |v, _, w, cx| {
+                v.list.cursor = Some((kind, open.path.clone()));
+                w.focus(&v.list.focus, cx);
+                v.open_entry(kind, &open, cx);
+            }))
+            // no-pointer: o clique direito abre o menu, não é ação.
+            .on_mouse_down(
+                gpui::MouseButton::Right,
+                cx.listener({
+                    let entry = entry.clone();
+                    move |v, e: &gpui::MouseDownEvent, _, cx| {
+                        cx.stop_propagation();
+                        v.open_row_menu(e.position, kind, entry.clone(), cx);
+                    }
+                }),
+            );
+        if let Some(full) = self.full_path(&entry.path) {
+            let name = SharedString::from(entry.name().to_owned());
+            row = row.on_drag(payload(full), move |_, _, _, cx| {
+                cx.new(|_| FileGhost(name.clone()))
+            });
+        }
+        row
     }
 
     fn entry_actions(

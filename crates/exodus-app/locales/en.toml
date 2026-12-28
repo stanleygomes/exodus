@@ -528,6 +528,12 @@ untracked = "Untracked"
 empty = "No commits yet."
 loading = "Reading history…"
 
+[git.menu]
+ignore = "Add to .gitignore"
+ignore_failed = "Could not write .gitignore."
+open = "Open File"
+reveal = "Show in Files"
+
 [git.message]
 line2_empty = "leave line 2 empty"
 

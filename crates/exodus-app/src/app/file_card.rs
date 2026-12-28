@@ -194,6 +194,21 @@ impl Root {
         }
     }
 
+    /// Mostra o arquivo na aba Arquivos (abre o app se preciso).
+    pub(super) fn reveal_in_files(
+        &mut self,
+        path: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.show_app(App::Files, window, cx);
+        let Some(view) = self.panel.view.clone() else {
+            return;
+        };
+        let files = view.update(cx, |p, cx| p.files_now(window, cx));
+        files.update(cx, |f, cx| f.set_selected(Some(path), cx));
+    }
+
     fn mark_file(&self, path: Option<PathBuf>, cx: &mut Context<Self>) {
         // O menu do caminho no terminal oferece comparar com este.
         cx.set_global(OpenFileCard(path.is_some()));

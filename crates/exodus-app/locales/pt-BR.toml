@@ -528,6 +528,12 @@ untracked = "Não rastreados"
 empty = "Sem commits ainda."
 loading = "Lendo o histórico…"
 
+[git.menu]
+ignore = "Adicionar ao .gitignore"
+ignore_failed = "Não deu para gravar o .gitignore."
+open = "Abrir arquivo"
+reveal = "Mostrar em Arquivos"
+
 [git.message]
 line2_empty = "deixe a linha 2 vazia"
 

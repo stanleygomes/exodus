@@ -75,7 +75,7 @@ impl Root {
     }
 
     /// Mostra o app da aba (sem esconder se já estiver aberto).
-    fn show_app(&mut self, app: App, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn show_app(&mut self, app: App, window: &mut Window, cx: &mut Context<Self>) {
         if !self.shown_apps().contains(&app) {
             self.toggle_app(app, window, cx);
         }

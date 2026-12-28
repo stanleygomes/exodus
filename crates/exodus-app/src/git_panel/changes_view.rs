@@ -104,6 +104,7 @@ impl GitView {
                     .min_h_0()
                     .child(list),
             )
+            .children(self.row_menu_view(cx))
             .when(hidden, |d| {
                 d.child(
                     div()
