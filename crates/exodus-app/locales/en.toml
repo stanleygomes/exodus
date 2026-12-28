@@ -1121,9 +1121,9 @@ intro = "Moses is the agent of this computer: for things that don't belong to a 
 agent = "Agent"
 found = "Installed"
 not_found = "Not found on PATH"
-command = "Command"
+command = "Command line"
 placeholder = "claude --model opus"
-command_hint = "Click to edit, Enter saves, Esc gives up. Model and effort live in the command, so routines use them too. Empty turns Moses off."
+command_hint = "Built from the choices above, and it's what the chat and the routines run. Click to add flags: Enter saves, Esc gives up."
 test = "Test"
 testing = "Testing…"
 test_ok = "It answered: {version}"
@@ -1146,6 +1146,9 @@ skip_hint = "The agent acts without asking first, in the chat and in the routine
 folder = "Folder"
 folder_label = "Home of Moses"
 open_folder = "Open"
+off = "Off"
+off_hint = "Moses waits in the sidebar until you pick an agent."
+need_agent = "Pick an agent above first."
 
 [moses]
 name = "Moses"

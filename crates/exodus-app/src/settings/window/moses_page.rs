@@ -49,6 +49,7 @@ fn error_text(e: &MosesError) -> String {
     match e {
         MosesError::UnknownAgent(a) => t!("settings.moses.unknown_agent", agent = a),
         MosesError::Quote => t!("settings.moses.quote").to_owned(),
+        MosesError::NotConfigured => t!("settings.moses.need_agent").to_owned(),
         other => other.to_string(),
     }
 }
@@ -64,13 +65,14 @@ impl SettingsWindow {
         }
         let command = self.moses_command(cx);
         let skip = self.live.read(cx).config().moses.skip_permissions;
-        let agents: Vec<AnyElement> = self
+        let mut agents: Vec<AnyElement> = self
             .moses
             .found
             .clone()
             .into_iter()
             .map(|k| self.moses_agent_row(k, &command, cx))
             .collect();
+        agents.push(self.moses_off_row(&command, cx));
         let skip_row = row(
             t!("settings.moses.skip"),
             Some(t!("settings.moses.skip_hint").to_owned()),
@@ -90,13 +92,13 @@ impl SettingsWindow {
             .child(footnote(t!("settings.moses.intro")))
             .child(section(t!("settings.moses.agent")))
             .child(card(agents))
+            .children(self.moses_tune(&command, cx))
+            .child(section(t!("settings.moses.permissions")))
+            .child(card(vec![skip_row]))
             .child(section(t!("settings.moses.command")))
             .child(card(vec![self.moses_field_row(&command, cx)]))
             .child(footnote(t!("settings.moses.command_hint")))
             .children(self.moses.note.clone().map(footnote))
-            .children(self.moses_tune(&command, cx))
-            .child(section(t!("settings.moses.permissions")))
-            .child(card(vec![skip_row]))
             .child(section(t!("settings.moses.folder")))
             .child(card(vec![self.moses_folder_row(cx)]))
             .into_any_element()
@@ -124,6 +126,22 @@ impl SettingsWindow {
             name,
             Some(detail.to_owned()),
             now.as_deref() == Some(name),
+            Box::new(click),
+        )
+    }
+
+    /// "Desligado": sem agente, o Moses mostra o convite para configurar.
+    fn moses_off_row(&self, command: &str, cx: &mut Context<Self>) -> AnyElement {
+        let off = matches!(MosesCommand::parse(command), Err(MosesError::NotConfigured));
+        let click = cx.listener(|this: &mut Self, _: &ClickEvent, _, cx| {
+            this.moses.field = None;
+            this.save_moses(String::new(), cx);
+        });
+        choice(
+            "moses-agent-off",
+            t!("settings.moses.off"),
+            Some(t!("settings.moses.off_hint").to_owned()),
+            off,
             Box::new(click),
         )
     }
@@ -278,7 +296,14 @@ impl SettingsWindow {
     }
 
     /// Roda `<agente> --version` e mostra o que ele disse.
+    /// Com o campo aberto, testa (e salva) o que está escrito nele.
     fn test_moses(&mut self, cx: &mut Context<Self>) {
+        if let Some(text) = self.moses.field.clone() {
+            self.save_moses(text, cx);
+            if self.moses.field.is_some() {
+                return;
+            }
+        }
         let command = match MosesCommand::parse(&self.moses_command(cx)) {
             Ok(c) => c,
             Err(e) => {
