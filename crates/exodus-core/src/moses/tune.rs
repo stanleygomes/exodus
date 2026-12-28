@@ -2,7 +2,7 @@
 //! Sinai): o comando é o único lugar onde a escolha mora, então vale também
 //! para as rotinas.
 
-use super::command::{base_name, words};
+use super::command::{agent_at, base_name, words};
 
 /// Como cada agente recebe o effort.
 enum Effort {
@@ -57,18 +57,18 @@ impl Tune {
     #[must_use]
     pub fn read(command: &str) -> Option<Self> {
         let words = words(command).ok()?;
-        let (name, args) = words.split_first()?;
-        Some(split(tool(name)?, args).0)
+        let at = agent_at(&words)?;
+        Some(split(tool(&words[at])?, &words[at + 1..]).0)
     }
 
     /// O mesmo comando com esta escolha no lugar da que tinha.
     #[must_use]
     pub fn write(&self, command: &str) -> Option<String> {
         let words = words(command).ok()?;
-        let (name, args) = words.split_first()?;
-        let tool = tool(name)?;
-        let mut out = vec![name.clone()];
-        out.extend(split(tool, args).1);
+        let at = agent_at(&words)?;
+        let tool = tool(&words[at])?;
+        let mut out = words[..=at].to_vec();
+        out.extend(split(tool, &words[at + 1..]).1);
         if let Some(model) = &self.model {
             let flag = tool.model.first().copied().unwrap_or_default();
             out.extend([flag.to_owned(), model.clone()]);
@@ -86,7 +86,7 @@ impl Tune {
     #[must_use]
     pub fn has_effort(command: &str) -> bool {
         let words = words(command).unwrap_or_default();
-        let tool = words.first().and_then(|n| tool(n));
+        let tool = agent_at(&words).and_then(|at| tool(&words[at]));
         tool.is_some_and(|t| !matches!(t.effort, Effort::None))
     }
 }
@@ -190,6 +190,15 @@ mod tests {
         assert!(Tune::read("vim").is_none());
         assert!(!Tune::has_effort("gemini"));
         assert!(Tune::has_effort("claude"));
+        let wrapped = Tune {
+            model: Some("sonnet".into()),
+            effort: None,
+        };
+        assert_eq!(
+            wrapped.write("mia launch claude --model opus").as_deref(),
+            Some("mia launch claude --model sonnet")
+        );
+        assert!(Tune::has_effort("mia launch claude"));
     }
 
     #[test]

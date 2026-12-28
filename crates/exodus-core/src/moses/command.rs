@@ -45,10 +45,21 @@ pub fn known() -> impl Iterator<Item = &'static str> {
     TOOLS.iter().map(|t| t.program)
 }
 
+/// Onde está o agente nas palavras do comando: a primeira cujo nome é de
+/// um agente conhecido. O que vem antes é um wrapper
+/// (`mia launch claude …`).
+pub(super) fn agent_at(words: &[String]) -> Option<usize> {
+    words
+        .iter()
+        .position(|w| TOOLS.iter().any(|t| t.program == base_name(Path::new(w))))
+}
+
 /// O comando da pessoa, já separado.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MosesCommand {
-    /// O programa (`claude`, ou um caminho).
+    /// O que vem antes do agente (`mia launch`), ou nada.
+    pub wrapper: Vec<String>,
+    /// O agente (`claude`, ou um caminho).
     pub program: String,
     /// O resto, como foi escrito.
     pub args: Vec<String>,
@@ -62,15 +73,15 @@ impl MosesCommand {
     /// o Moses não sabe abrir.
     pub fn parse(text: &str) -> Result<Self, MosesError> {
         let words = words(text)?;
-        let (program, args) = words.split_first().ok_or(MosesError::NotConfigured)?;
-        let cmd = Self {
-            program: program.clone(),
-            args: args.to_vec(),
+        let first = words.first().ok_or(MosesError::NotConfigured)?;
+        let Some(at) = agent_at(&words) else {
+            return Err(MosesError::UnknownAgent(base_name(Path::new(first))));
         };
-        if cmd.tool().is_none() {
-            return Err(MosesError::UnknownAgent(cmd.name()));
-        }
-        Ok(cmd)
+        Ok(Self {
+            wrapper: words[..at].to_vec(),
+            program: words[at].clone(),
+            args: words[at + 1..].to_vec(),
+        })
     }
 
     /// O nome do programa, sem a pasta.
@@ -94,11 +105,26 @@ impl MosesCommand {
         out
     }
 
+    /// O wrapper e o agente: o começo de toda linha que roda.
+    fn head(&self) -> Vec<String> {
+        let mut words = self.wrapper.clone();
+        words.push(self.program.clone());
+        words
+    }
+
+    /// Pergunta a versão ao agente (pelo wrapper, se tem): o "Testar".
+    #[must_use]
+    pub fn version(&self) -> Vec<String> {
+        let mut words = self.head();
+        words.push("--version".to_owned()); // no-i18n: opção
+        words
+    }
+
     /// A conversa no terminal, já com a primeira mensagem: a linha para
     /// digitar no shell.
     #[must_use]
     pub fn interactive(&self, skip: bool, hello: &str) -> String {
-        let mut words = vec![self.program.clone()];
+        let mut words = self.head();
         words.extend(self.base(skip));
         if let Some(flag) = self.tool().and_then(|t| t.hello) {
             words.push(flag.to_owned());
@@ -111,7 +137,7 @@ impl MosesCommand {
     #[must_use]
     pub fn batch(&self, skip: bool, prompt: &str) -> Vec<String> {
         let (before, flag) = self.tool().map_or((&[][..], &[][..]), |t| t.batch);
-        let mut words = vec![self.program.clone()];
+        let mut words = self.head();
         words.extend(before.iter().map(|w| (*w).to_owned()));
         words.extend(self.base(skip));
         words.extend(flag.iter().map(|w| (*w).to_owned()));
@@ -196,6 +222,26 @@ mod tests {
         ));
         let c = MosesCommand::parse("/usr/bin/claude --model opus").unwrap();
         assert_eq!(c.name(), "claude");
+    }
+
+    #[test]
+    fn agente_atras_de_wrapper() {
+        let c = MosesCommand::parse("mia launch claude --model opus").unwrap();
+        assert_eq!(c.name(), "claude");
+        assert_eq!(c.wrapper, ["mia", "launch"]);
+        assert_eq!(
+            c.interactive(false, "oi"),
+            "mia launch claude --model opus oi"
+        );
+        assert_eq!(
+            c.batch(false, "faz"),
+            ["mia", "launch", "claude", "--model", "opus", "-p", "faz"]
+        );
+        assert_eq!(c.version(), ["mia", "launch", "claude", "--version"]);
+        assert!(matches!(
+            MosesCommand::parse("mia launch vim"),
+            Err(MosesError::UnknownAgent(a)) if a == "mia"
+        ));
     }
 
     #[test]

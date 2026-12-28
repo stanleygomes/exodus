@@ -134,7 +134,10 @@ pub fn run(
     record.code = Some(status.as_ref().map_or(-1, |s| s.code().unwrap_or(-1)));
     runs.note(&record)?;
     runs.prune();
-    status.map_err(|e| MosesError::io(Path::new(&command.program), e))?;
+    let program = words
+        .first()
+        .map_or(command.program.as_str(), String::as_str);
+    status.map_err(|e| MosesError::io(Path::new(program), e))?;
     Ok(record)
 }
 

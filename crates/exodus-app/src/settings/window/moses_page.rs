@@ -117,15 +117,19 @@ impl SettingsWindow {
         } else {
             t!("settings.moses.not_found")
         };
+        let on = now.as_deref() == Some(name);
+        // Já escolhido, o clique não apaga um wrapper (`mia launch claude`).
         let click = cx.listener(move |this: &mut Self, _: &ClickEvent, _, cx| {
-            this.moses.field = None;
-            this.save_moses(name.to_owned(), cx);
+            if !on {
+                this.moses.field = None;
+                this.save_moses(name.to_owned(), cx);
+            }
         });
         choice(
             SharedString::from(format!("moses-agent-{name}")),
             name,
             Some(detail.to_owned()),
-            now.as_deref() == Some(name),
+            on,
             Box::new(click),
         )
     }
@@ -313,10 +317,11 @@ impl SettingsWindow {
         };
         self.moses.note = Some(t!("settings.moses.testing").into());
         cx.notify();
-        let program = command.program.clone();
+        let words = command.version();
         let run = cx.background_spawn(async move {
-            std::process::Command::new(&program)
-                .arg("--version")
+            let (program, args) = words.split_first().unzip();
+            std::process::Command::new(program.map_or("", String::as_str))
+                .args(args.unwrap_or_default())
                 .output()
         });
         cx.spawn(async move |this, cx| {
