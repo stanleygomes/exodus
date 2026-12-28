@@ -149,6 +149,35 @@ impl GitView {
     }
 }
 
+/// A contagem da aba: pílula pequena, cor de destaque na aba ativa.
+fn tab_badge(n: usize, active: bool) -> AnyElement {
+    let text = if n > 99 {
+        "99+".to_owned()
+    } else {
+        n.to_string()
+    };
+    div()
+        .flex_none()
+        .min_w(px(16.0))
+        .h(px(16.0))
+        .px(px(4.0))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded_full()
+        .text_size(px(10.5))
+        .font_weight(gpui::FontWeight::SEMIBOLD)
+        .map(|d| {
+            if active {
+                d.bg(c(theme::ACCENT)).text_color(theme::solid(0xFF_FFFF))
+            } else {
+                d.bg(c(HOVER)).text_color(c(TEXT_DIM))
+            }
+        })
+        .child(SharedString::from(text))
+        .into_any_element()
+}
+
 /// Selo pequeno do quanto falta enviar (↑) ou receber (↓).
 fn count_badge(arrow: &str, n: u32) -> AnyElement {
     div()
@@ -169,11 +198,7 @@ impl GitView {
     /// Mudanças · Histórico · Stash.
     pub(super) fn segments(&self, cx: &mut Context<Self>) -> AnyElement {
         let count = self.status.as_ref().map_or(0, groups::total);
-        let changes = if count > 0 {
-            t!("git.tab.changes_count", count = count)
-        } else {
-            t!("git.tab.changes").to_owned()
-        };
+
         div()
             .flex_none()
             .mx(px(12.0))
@@ -182,25 +207,34 @@ impl GitView {
             .flex()
             .rounded(px(9.0))
             .bg(c(GROUP_BG))
-            .child(self.segment(Tab::Changes, changes, cx))
-            .child(self.segment(Tab::History, t!("git.tab.history").to_owned(), cx))
-            .child(self.segment(Tab::Stash, t!("git.tab.stash").to_owned(), cx))
+            .child(self.segment(Tab::Changes, t!("git.tab.changes"), count, cx))
+            .child(self.segment(Tab::History, t!("git.tab.history"), 0, cx))
+            .child(self.segment(Tab::Stash, t!("git.tab.stash"), self.stashes.len(), cx))
             .into_any_element()
     }
 
-    fn segment(&self, tab: Tab, label: String, cx: &mut Context<Self>) -> AnyElement {
+    /// Uma aba; `count` > 0 vira um selo pequeno ao lado do nome.
+    fn segment(
+        &self,
+        tab: Tab,
+        label: &'static str,
+        count: usize,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let active = self.tab == tab && self.screen == Screen::Main;
         div()
             .id(SharedString::from(format!("git-seg-{label}")))
-            .flex_1()
+            .flex_auto()
             .min_w_0()
             .h(px(26.0))
             .flex()
             .items_center()
             .justify_center()
+            .gap(px(5.0))
+            .px(px(6.0))
+            .overflow_hidden()
             .rounded(px(7.0))
             .text_size(px(12.5))
-            .truncate()
             .map(|d| {
                 if active {
                     d.bg(c(ROW_SELECTED))
@@ -212,7 +246,8 @@ impl GitView {
             })
             .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_press(cx.listener(move |v, _, _, cx| v.set_tab(tab, cx)))
-            .child(SharedString::from(label))
+            .child(div().min_w_0().truncate().child(label))
+            .when(count > 0, |d| d.child(tab_badge(count, active)))
             .into_any_element()
     }
 }

@@ -570,7 +570,6 @@ untracked_on = "☑ Untracked"
 
 [git.tab]
 changes = "Changes"
-changes_count = "Changes {count}"
 history = "History"
 stash = "Stash"
 
