@@ -47,6 +47,9 @@ pub(super) struct Search {
     pub selected: usize,
     pub focus: FocusHandle,
     pub scroll: ScrollHandle,
+    /// Fase do pisca do cursor ([`super::search_caret`]).
+    pub caret: crate::blink::Phase,
+    _blink_task: Task<()>,
     _notes_task: Option<Task<()>>,
     _fonts_task: Option<Task<()>>,
 }
@@ -91,6 +94,8 @@ impl Root {
             selected: 0,
             focus: cx.focus_handle(),
             scroll: ScrollHandle::new(),
+            caret: crate::blink::Phase::new(std::time::Instant::now()),
+            _blink_task: Self::start_search_blink(cx),
             _notes_task: notes_task,
             _fonts_task: None,
         };
@@ -170,6 +175,7 @@ impl Root {
             "down" => self.move_selection(1, cx),
             _ => self.type_key(k, cx),
         }
+        self.restart_search_caret();
         cx.notify();
     }
 

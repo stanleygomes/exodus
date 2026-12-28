@@ -95,17 +95,7 @@ impl Root {
         } else {
             t!("search.placeholder")
         };
-        let text = if search.query.is_empty() {
-            // O cursor aparece já vazio: sem ele o campo não parecia focado.
-            div().flex().min_w_0().child(CARET).child(
-                div()
-                    .truncate()
-                    .text_color(theme::color(TEXT_DIM))
-                    .child(hint),
-            )
-        } else {
-            div().truncate().child(format!("{}{CARET}", search.query))
-        };
+        let text = self.search_text(search, hint, cx);
         let field = div()
             .flex_1()
             .min_w_0()
@@ -141,6 +131,33 @@ impl Root {
             .gap(px(8.0))
             .child(field)
             .child(self.search_close(cx))
+    }
+
+    /// O texto do campo com o cursor (pisca: [`super::search_caret`]); vazio,
+    /// a dica apagada depois do cursor.
+    fn search_text(&self, search: &Search, hint: &'static str, cx: &Context<Self>) -> gpui::Div {
+        // Apagado, o cursor fica transparente: o texto não pula.
+        let caret = div()
+            .flex_none()
+            .when(!self.search_caret_lit(cx), |d| {
+                d.text_color(gpui::transparent_black())
+            })
+            .child(CARET);
+        if search.query.is_empty() {
+            // O cursor aparece já vazio: sem ele o campo não parecia focado.
+            div().flex().min_w_0().child(caret).child(
+                div()
+                    .truncate()
+                    .text_color(theme::color(TEXT_DIM))
+                    .child(hint),
+            )
+        } else {
+            div()
+                .flex()
+                .min_w_0()
+                .child(div().truncate().child(search.query.clone()))
+                .child(caret)
+        }
     }
 
     /// O `×` redondo ao lado do campo: fecha a busca.

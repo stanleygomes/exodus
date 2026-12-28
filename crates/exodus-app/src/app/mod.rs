@@ -52,6 +52,7 @@ mod requests;
 mod rows;
 mod scratch;
 mod search;
+mod search_caret;
 mod search_catalog;
 mod search_list;
 mod search_ports;
