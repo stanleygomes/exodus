@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-22 23 512 512" fill="none" stroke="#000" stroke-width="32" stroke-linecap="round" stroke-linejoin="round">
+  <!-- rosto e a barba ao vento -->
+  <path d="M330 240V212A112 112 0 0 0 106 212V250C106 350 96 420 44 462C190 490 330 410 330 240"/>
+  <!-- faixa -->
+  <path d="M109 186C172 154 264 154 327 186"/>
+  <!-- bigode -->
+  <path d="M106 262C134 316 192 314 218 278C244 314 302 316 330 262"/>
+  <!-- cajado -->
+  <path d="M424 484V106A38 38 0 0 0 348 106"/>
+  <circle cx="180" cy="228" r="18" fill="#000" stroke="none"/>
+  <circle cx="258" cy="228" r="18" fill="#000" stroke="none"/>
+</svg>

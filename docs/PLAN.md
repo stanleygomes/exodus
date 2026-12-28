@@ -364,7 +364,8 @@ máquina que não dependem de um projeto.
   de reiniciar. A execução roda o agente sem tela (`claude -p`, `codex
   exec`, `gemini -p`) na pasta e grava em `runs/<id>/`. O painel só mostra;
   mudar é pedir ao Moses.
-- **Logo:** o do Sinai (`assets/moses.svg`) até o dono definir outro.
+- **Rosto** (dono, 2026-12-28): o mesmo do Sinai (`assets/moses.svg`), traço
+  branco com barba ao vento e cajado sobre a cor de destaque do tema.
 
 ## 8. Release e depois da v1
 

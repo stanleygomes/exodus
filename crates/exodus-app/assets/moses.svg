@@ -1,54 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <defs>
-    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffc66b"/>
-      <stop offset="0.55" stop-color="#ff8f3a"/>
-      <stop offset="1" stop-color="#e8590f"/>
-    </linearGradient>
-    <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#d99c6c"/>
-      <stop offset="1" stop-color="#bf7d4f"/>
-    </linearGradient>
-    <linearGradient id="beard" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffffff"/>
-      <stop offset="1" stop-color="#dcdde6"/>
-    </linearGradient>
-    <linearGradient id="cloth" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#3a63c8"/>
-      <stop offset="1" stop-color="#27428f"/>
-    </linearGradient>
-    <clipPath id="disc"><circle cx="256" cy="256" r="256"/></clipPath>
-  </defs>
-  <g clip-path="url(#disc)">
-    <rect width="512" height="512" fill="url(#sky)"/>
-    <circle cx="256" cy="206" r="176" fill="#fff3d9" fill-opacity="0.38"/>
-    <path d="M0 372 L92 268 L150 322 L214 262 L330 344 L418 250 L512 356 V512 H0 Z" fill="#a83c0c" fill-opacity="0.42"/>
-    <!-- cajado -->
-    <path d="M430 512 V214 C430 158 378 160 382 204" fill="none" stroke="#6b3a1c" stroke-width="22" stroke-linecap="round"/>
-    <!-- túnica -->
-    <path d="M52 512 C58 408 142 366 256 366 C370 366 454 408 460 512 Z" fill="#f4ead9"/>
-    <path d="M52 512 C58 424 112 384 184 372 L226 512 Z" fill="url(#cloth)"/>
-    <path d="M460 512 C454 424 400 384 328 372 L286 512 Z" fill="url(#cloth)"/>
-    <!-- manto na cabeça -->
-    <path d="M256 62 C152 62 112 142 116 238 C118 308 108 356 92 398 C150 420 196 402 214 372 H298 C316 402 362 420 420 398 C404 356 394 308 396 238 C400 142 360 62 256 62 Z" fill="url(#cloth)"/>
-    <path d="M128 190 C146 122 194 98 256 98 C318 98 366 122 384 190 L386 214 C360 146 318 124 256 124 C194 124 152 146 126 214 Z" fill="#f2b33d"/>
-    <!-- cabelo -->
-    <path d="M256 118 C182 118 150 166 152 252 L176 280 H336 L360 252 C362 166 330 118 256 118 Z" fill="url(#beard)"/>
-    <!-- rosto -->
-    <path d="M256 148 C200 148 174 184 174 240 C174 300 208 338 256 338 C304 338 338 300 338 240 C338 184 312 148 256 148 Z" fill="url(#skin)"/>
-    <!-- barba -->
-    <path d="M166 236 C160 330 178 436 256 470 C334 436 352 330 346 236 C338 268 322 280 300 278 C280 276 270 270 256 270 C242 270 232 276 212 278 C190 280 174 268 166 236 Z" fill="url(#beard)"/>
-    <path d="M206 344 C210 384 224 414 240 432 M306 344 C302 384 288 414 272 432 M256 350 V440" fill="none" stroke="#c3c5d2" stroke-width="7" stroke-linecap="round"/>
-    <!-- bigode e sorriso -->
-    <path d="M256 274 C238 262 210 270 196 298 C220 308 244 304 256 290 C268 304 292 308 316 298 C302 270 274 262 256 274 Z" fill="#ffffff"/>
-    <path d="M236 310 C246 320 266 320 276 310" fill="none" stroke="#a65a3a" stroke-width="8" stroke-linecap="round"/>
-    <!-- nariz -->
-    <path d="M256 222 C252 240 242 252 244 260 C250 268 262 268 268 260 C270 252 260 240 256 222 Z" fill="#b06f45"/>
-    <!-- olhos e sobrancelhas -->
-    <ellipse cx="219" cy="228" rx="10" ry="12" fill="#33211a"/>
-    <ellipse cx="293" cy="228" rx="10" ry="12" fill="#33211a"/>
-    <circle cx="223" cy="223" r="3.6" fill="#fff"/>
-    <circle cx="297" cy="223" r="3.6" fill="#fff"/>
-    <path d="M194 204 C206 188 228 188 240 200 M272 200 C284 188 306 188 318 204" fill="none" stroke="#ffffff" stroke-width="14" stroke-linecap="round"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-22 23 512 512" fill="none" stroke="#000" stroke-width="24" stroke-linecap="round" stroke-linejoin="round">
+  <!-- rosto e a barba ao vento -->
+  <path d="M330 240V212A112 112 0 0 0 106 212V250C106 350 96 420 44 462C190 490 330 410 330 240"/>
+  <!-- faixa -->
+  <path d="M109 186C172 154 264 154 327 186"/>
+  <!-- bigode -->
+  <path d="M106 262C134 316 192 314 218 278C244 314 302 316 330 262"/>
+  <!-- fio da barba -->
+  <path d="M228 366C220 392 200 410 176 420"/>
+  <!-- cajado -->
+  <path d="M424 484V106A38 38 0 0 0 348 106"/>
+  <circle cx="180" cy="228" r="15" fill="#000" stroke="none"/>
+  <circle cx="258" cy="228" r="15" fill="#000" stroke="none"/>
 </svg>
