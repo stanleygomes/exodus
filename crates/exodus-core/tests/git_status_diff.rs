@@ -34,6 +34,19 @@ fn ignored_lists_folders_once() {
 }
 
 #[test]
+fn folders_skip_ignored() {
+    require_git!();
+    let sb = common::init();
+    sb.write(".gitignore", "target/\n");
+    sb.write("target/debug/a.o", "x");
+    sb.write("src/deep/lib.rs", "x");
+    sb.git(&["add", "src"]);
+    sb.write("loose/new.txt", "u\n");
+    let folders = sb.repo.folders().expect("folders");
+    assert_eq!(folders, ["", "loose", "src", "src/deep"]);
+}
+
+#[test]
 fn status_has_all_groups() {
     require_git!();
     let sb = common::init();
