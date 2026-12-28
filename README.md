@@ -29,8 +29,11 @@ the way the book of Exodus is the departure into freedom.
 - **Git panel.** Changes, staging, commit, history, stash and a side-by-side diff
   for the active tab's repository.
 - **Notes.** Markdown notes listed like Apple Notes, each opening in its own tab.
-- **Built-in editor** for quick edits, plus search across tabs, sessions and
-  notes (Ctrl+K).
+- **Built-in editor** for quick edits: a clickable path bar, a status bar,
+  indent guides, bracket matching, highlighting for 23 languages, images,
+  a Markdown preview (Ctrl+Shift+M) and optional cleanup on save. Open any
+  file of the project with Ctrl+Shift+O.
+- **Search** across tabs, sessions and notes (Ctrl+K).
 - **An API for agents and scripts.** `exodus open`, `show`, `notify`,
   `tabs`, `agents`, `events` and more, from any terminal or over a socket:
   see [Exodus as an API](#exodus-as-an-api).

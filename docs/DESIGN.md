@@ -537,6 +537,40 @@ perto da borda esquerda, direita, de cima ou de baixo da área da aba põe ele
 ali, salvo em `[panel] card`. Ele fica em volta da árvore inteira (terminais
 e apps).
 
+### Editor
+
+O mesmo editor no cartão, nas notas e em aba própria. Visual no jeito do
+Xcode e do Quick Look (dono, 2026-12-28):
+
+- **Título** do cartão: ícone do tipo (o pack da aba Arquivos), nome e ●
+  de não salvo. Embaixo, o **caminho** como a barra do Finder: `~` na casa,
+  as pastas de cima viram "…" antes da mais perto do arquivo, e cada pasta
+  clicável mostra ela na aba Arquivos (aberta e dentro dela) ou no
+  gerenciador do sistema.
+- **Botões de ícone** com dica, à direita do caminho: prévia (só em
+  Markdown), quebra de linha (acesa na cor de destaque), ver mudanças,
+  comparar com a área de transferência, formatar (quando há) e salvar.
+- **Barra de status** embaixo: linha e coluna, cursores, só leitura; à
+  direita o recuo adivinhado do arquivo, LF ou CRLF e a linguagem.
+- **Guias de recuo** finas em cada nível (a linha vazia segue o vizinho) e
+  **moldura no par** do parêntese, colchete ou chave junto do cursor.
+- **Realce** de 23 linguagens, com INI (`.desktop`, `.service`,
+  `.editorconfig`), Lua, Ruby, Makefile e `.env` (pela gramática do Bash).
+- **Imagem** abre no cartão (reduzida para caber, nunca esticada), com
+  tamanho e tipo no rodapé; clicar num caminho de imagem no terminal
+  também. Outro binário abre a pasta.
+- **Prévia de Markdown** (botão do olho ou Ctrl+Shift+M): coluna de
+  leitura centrada, títulos com linha, código em mono num fundo leve,
+  citação com barra, tabelas e links clicáveis.
+- **Abrir arquivo** (Ctrl+Shift+O, o "Open Quickly" do Xcode): subnível
+  da busca global com os arquivos do projeto do terminal focado (raiz do
+  git, ou a pasta), com a busca da aba Arquivos; Enter abre no cartão. O
+  Ctrl+P fica com o histórico do shell.
+- **Ao salvar** (Configurações › Arquivos, `[editor]` no `config.toml`,
+  desligados por padrão): tirar espaços do fim das linhas e terminar com
+  uma quebra. As trocas seguem o cursor e entram no desfazer; Markdown
+  mantém o espaço do fim (dois espaços são quebra de linha lá).
+
 ### Notas
 
 No jeito do Apple Notes (dono, 2026-12-14): o app mostra só a lista,
