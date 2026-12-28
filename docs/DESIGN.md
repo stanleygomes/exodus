@@ -610,33 +610,56 @@ outro não, não dava para saber de quem era o Git):
 - Focar um painel fora de repositório não troca o Git: ele fica no último e
   avisa ("o painel focado não é repositório: fica neste").
 
-**Visual** (dono, 2026-12-14: "mais cara de Apple"; a lateral é a régua):
-topo com o nome do repositório em destaque e a branch numa pílula com ícone;
-Mudanças · Histórico · Stash num controle segmentado; a caixa do commit num
-cartão arredondado com o botão azul na largura toda; linhas de arquivo de
-28 px com cantos arredondados, selo de estado colorido e o arquivo aberto no
-diff marcado; stage/unstage/descartar em ícones de 14 px (com dica) no hover;
-faixas de aviso em cartões arredondados.
+**Visual** (dono, 2026-12-14: "mais cara de Apple"; a lateral é a régua;
+2026-12-28: "as melhorias do Files no Git"): topo com o nome do repositório
+em destaque e, à direita, Fetch · Pull · Push em ícones com dica; embaixo a
+branch numa pílula com ícone, ↑↓ em selos e a origem. Mudanças · Histórico ·
+Stash num controle segmentado, com a contagem num selo pequeno (na cor de
+destaque na aba ativa). A caixa do commit num cartão arredondado com o botão
+na cor de destaque na largura toda. As linhas de arquivo são as da aba
+Arquivos: 28 px, ícone do mesmo pack, nome que encolhe com "…" e a pasta
+apagada depois, letra do estado no fim na cor dela, zebra leve; o arquivo
+aberto no diff fica na pílula da cor de destaque (com a lista focada, a
+pílula é do cursor e o aberto fica cinza). Stage/unstage/descartar em ícones
+de 14 px (com dica) no hover; faixas de aviso em cartões arredondados.
 
 - **Mudanças**: grupos Conflitos / Staged / Alterações / Não rastreados, com
   contagem; ações por arquivo (abrir diff, stage, unstage, descartar com
-  confirmação) e por grupo (stage all, unstage all).
+  confirmação) e por grupo (stage all, unstage all). Busca em pílula acima
+  dos grupos (filtra pelo caminho; contagem e stage all valem para o que
+  está na tela) e, ao lado, lista ↔ árvore (pastas com a seta e a pasta na
+  cor de destaque, fecham com um clique).
+  - **Teclado** (dono, 2026-12-28: "espaço faz stage"): ↑/↓ andam (com um
+    diff aberto, ele segue), Home/End, Enter abre o diff, **Espaço faz stage
+    ou unstage** e passa ao próximo, Backspace/Delete descartam perguntando;
+    ↑ no primeiro volta à busca, ↓ na busca entra na lista.
+  - **Clique direito**: abrir o arquivo no editor, stage/unstage, descartar,
+    mostrar na aba Arquivos, terminal na pasta, copiar caminho (completo e
+    relativo) e, no não rastreado, adicionar ao `.gitignore`.
+  - **Arrastar** a linha para o terminal cola o caminho, como no Files.
+  - **Atualiza sozinho**: além do `index`/`HEAD`, vigia cada pasta que o git
+    não ignora (sem subpastas, então `target/` e `node_modules/` não gastam
+    vigia); arquivo salvo por outro programa aparece sem clicar.
 - **Diff**: lado a lado ou unificado, realce de sintaxe, navegar entre trechos;
   **stage/unstage por trecho e por linha selecionada**. Abre num **painel
   próprio à direita dos terminais** (dono, 2026-12-14: no painel do Git
   ficava apertado), com maximizar e fechar; clicar em outro arquivo troca o
   diff no mesmo painel.
-- **Commit**: caixa de mensagem (primeira linha com contador de 72), commit,
-  amend; aviso se nada staged.
-- **Sincronizar** (dono, 2026-12-14): sem fetch/pull/push soltos. O botão
-  azul é **Commit** enquanto há o que commitar e vira **Push** quando não há:
+- **Commit**: caixa de mensagem (contador de 72 só a partir de 50 no
+  assunto, ou com aviso), commit, amend; aviso se nada staged.
+- **Sincronizar** (dono, 2026-12-14; em 2026-12-28 voltaram Fetch, Pull só
+  com avanço rápido e Push em ícones no topo, para quando se quer um só). O
+  botão azul é **Commit** enquanto há o que commitar e vira **Push** quando
+  não há:
   puxa com rebase (`--autostash`) e envia; branch nova é publicada. Conflito
   para o rebase no meio e uma faixa oferece **Continuar** (sem conflito
   aberto) ou **Abortar** (volta como estava).
 - **Branches**: trocar, criar, apagar, renomear; busca rápida.
 - **Stash**: criar (com mensagem), aplicar, pop, apagar, ver diff.
-- **Histórico**: log com grafo de branches, ver commit (arquivos + diff),
-  copiar hash.
+- **Histórico**: log com grafo de branches, avatar com as iniciais do autor
+  (cor de uma coluna do grafo, estável por nome) e data relativa; ver commit
+  (arquivos como na lista de mudanças: ícone, +/− e letra; diff), copiar
+  hash.
 - **Conflitos**: marcar trechos, aceitar nosso/deles/ambos por trecho, marcar
   resolvido.
 - **Blame** do arquivo no diff (opcional, se couber).
