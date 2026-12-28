@@ -15,7 +15,7 @@ use super::marks::is_hidden;
 use super::tree::Row;
 use super::{FilesView, Place};
 use crate::app::chrome::{icon, search_pill};
-use crate::app::theme::{self, ACCENT, GROUP_BG, HOVER, TEXT, TEXT_DIM};
+use crate::app::theme::{self, ACCENT, GROUP_BG, HOVER, ROW_SELECTED, TEXT, TEXT_DIM};
 use crate::git_panel::ui::letter_color;
 use crate::press::Press;
 
@@ -29,24 +29,24 @@ const FADED: f32 = 0.5;
 const INDENT: f32 = 12.0;
 
 /// O que uma linha mostra (ver [`FilesView::parts`]).
-struct Parts {
-    path: PathBuf,
-    name: String,
-    depth: usize,
-    dir: bool,
-    open: bool,
-    folder: String,
+pub(super) struct Parts {
+    pub(super) path: PathBuf,
+    pub(super) name: String,
+    pub(super) depth: usize,
+    pub(super) dir: bool,
+    pub(super) open: bool,
+    pub(super) folder: String,
 }
 
 /// Uma linha da lista: da árvore ou da busca (caminho relativo).
 #[derive(Debug, Clone)]
-enum Line {
+pub(super) enum Line {
     Tree(Row),
     Hit(String),
 }
 
 impl FilesView {
-    fn lines(&self) -> Vec<Line> {
+    pub(super) fn lines(&self) -> Vec<Line> {
         if !self.query.trim().is_empty() {
             return self.hits.iter().cloned().map(Line::Hit).collect();
         }
@@ -69,7 +69,7 @@ impl FilesView {
 
     /// O que uma linha mostra: caminho, nome, nível, se é pasta (e
     /// aberta) e, na busca, a pasta do arquivo.
-    fn parts(&self, line: &Line) -> Parts {
+    pub(super) fn parts(&self, line: &Line) -> Parts {
         match line {
             Line::Tree(r) => Parts {
                 path: r.node.path.clone(),
@@ -94,7 +94,7 @@ impl FilesView {
         }
     }
 
-    fn line(&self, i: usize, line: &Line, cx: &mut Context<Self>) -> AnyElement {
+    fn line(&self, i: usize, line: &Line, focused: bool, cx: &mut Context<Self>) -> AnyElement {
         let Parts {
             path,
             name,
@@ -103,7 +103,13 @@ impl FilesView {
             open,
             folder,
         } = self.parts(line);
-        let on = !dir && self.selected.as_ref() == Some(&path);
+        // A pílula de destaque é do cursor com a lista focada; fora dela, do
+        // arquivo aberto no cartão. O aberto que não é o cursor fica cinza
+        // (a seleção inativa do Finder).
+        let opened = !dir && self.selected.as_ref() == Some(&path);
+        let at_cursor = self.cursor.as_ref() == Some(&path);
+        let on = if focused { at_cursor } else { opened };
+        let dim_pill = focused && opened && !at_cursor;
         // Oculto e ignorado pelo git ficam apagados (como no Finder).
         let faded = is_hidden(&name) || self.marks.is_ignored(&path);
         let target = path.clone();
@@ -121,12 +127,17 @@ impl FilesView {
             .map(|d| {
                 if on {
                     d.bg(theme::color(ACCENT)).text_color(on_pill())
+                } else if dim_pill {
+                    d.bg(theme::color(ROW_SELECTED))
+                        .text_color(theme::on_selected(TEXT))
                 } else {
                     d.text_color(theme::color(TEXT))
                         .hover(|s| s.bg(theme::color(HOVER)))
                 }
             })
-            .on_press(cx.listener(move |v, _, _, cx| {
+            .on_press(cx.listener(move |v, _, window, cx| {
+                v.cursor = Some(target.clone());
+                window.focus(&v.list_focus, cx);
                 if dir {
                     v.toggle(&target, cx);
                 } else {
@@ -171,6 +182,12 @@ impl FilesView {
             .p(px(8.0))
             .child(
                 search_pill(SEARCH_H)
+                    .capture_key_down(cx.listener(|v, e: &gpui::KeyDownEvent, window, cx| {
+                        if e.keystroke.key == "down" {
+                            cx.stop_propagation();
+                            v.enter_list(window, cx);
+                        }
+                    }))
                     .child(
                         div()
                             .flex_1()
@@ -257,8 +274,9 @@ fn chevron(dir: bool, open: bool) -> AnyElement {
 }
 
 impl Render for FilesView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let lines = self.lines();
+        let focused = self.list_focus.is_focused(window);
         let body = match self.message() {
             Some(text) if lines.is_empty() => div()
                 .p(px(14.0))
@@ -271,10 +289,11 @@ impl Render for FilesView {
                 lines.len(),
                 cx.processor(move |v: &mut Self, range: Range<usize>, _, cx| {
                     range
-                        .filter_map(|i| lines.get(i).map(|l| v.line(i, l, cx)))
+                        .filter_map(|i| lines.get(i).map(|l| v.line(i, l, focused, cx)))
                         .collect::<Vec<_>>()
                 }),
             )
+            .track_scroll(&self.scroll)
             .size_full()
             .into_any_element(),
         };
@@ -283,6 +302,13 @@ impl Render for FilesView {
             .flex()
             .flex_col()
             .child(self.search_bar(cx))
-            .child(div().flex_1().min_h_0().child(body))
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .track_focus(&self.list_focus)
+                    .on_key_down(cx.listener(Self::on_list_key))
+                    .child(body),
+            )
     }
 }

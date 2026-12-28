@@ -10,6 +10,7 @@
 //! remoto a aba avisa.
 
 mod glyph;
+mod keys;
 pub mod kind;
 pub mod marks;
 mod render;
@@ -20,7 +21,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use gpui::{
-    AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, Subscription, Task, Window,
+    AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, Subscription, Task,
+    UniformListScrollHandle, Window,
 };
 
 use crate::notes::style;
@@ -60,6 +62,10 @@ pub struct FilesView {
     hits: Vec<String>,
     /// O arquivo aberto no cartão (marcado na lista).
     selected: Option<PathBuf>,
+    /// A linha do teclado ([`keys`]): a pílula com a lista focada.
+    cursor: Option<PathBuf>,
+    list_focus: FocusHandle,
+    scroll: UniformListScrollHandle,
     task: Option<Task<()>>,
     /// O que o git diz da pasta (ignorados).
     marks: Marks,
@@ -85,6 +91,9 @@ impl FilesView {
             files: None,
             hits: Vec::new(),
             selected: None,
+            cursor: None,
+            list_focus: cx.focus_handle(),
+            scroll: UniformListScrollHandle::new(),
             task: None,
             marks: Marks::default(),
             marks_task: None,
