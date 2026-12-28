@@ -1,5 +1,5 @@
-//! "Precisa de atenção" na lateral (DESIGN.md): a bolinha nos cabeçalhos
-//! de host e sessão (mesmo recolhidos) e o "N precisam de você" no topo,
+//! "Precisa de atenção" na lateral (DESIGN.md): a bolinha no ícone da aba
+//! e, recolhidos, nos cabeçalhos de host e sessão; e o "N precisam de você" no topo,
 //! que leva à primeira aba em `blocked`.
 
 use crate::press::Press;
@@ -40,14 +40,16 @@ pub(super) fn named(name: Div, dot: Option<Div>) -> Div {
 }
 
 impl Root {
-    /// Bolinha do cabeçalho do host.
+    /// Bolinha do cabeçalho do host: só recolhido. Aberto, a bolinha fica
+    /// no ícone da aba (dono, 2026-12-28, como nos Ajustes do iOS).
     pub(super) fn host_attention(&self, host: &Host) -> Option<Div> {
-        badge(self.ws.attention_on_host(&host.id))
+        badge(self.ws.attention_on_host(&host.id)).filter(|_| host.collapsed)
     }
 
-    /// Bolinha do cabeçalho da sessão.
+    /// Bolinha do cabeçalho da sessão: só recolhida (o mesmo do host).
     pub(super) fn session_attention(&self, host: &Host, s: &Session) -> Option<Div> {
-        badge(self.ws.attention_in_session(&host.id, &s.id))
+        let hidden = s.collapsed || host.collapsed;
+        badge(self.ws.attention_in_session(&host.id, &s.id)).filter(|_| hidden)
     }
 
     /// "N precisam de você" (clique: a primeira); `None` sem ninguém.

@@ -164,6 +164,17 @@ fn behind(d: &Detection, side: f32, mono: bool) -> Div {
     tile(shade(g.bg, -0.22), side)
 }
 
+/// A aba pede atenção: sino não visto, ou o agente parado esperando,
+/// com erro ou terminado sem ter sido visto (a bolinha do ícone).
+fn wants_you(tab: &Tab) -> bool {
+    use crate::workspace::AgentState;
+    tab.unseen
+        || matches!(
+            tab.agent,
+            Some(AgentState::Blocked | AgentState::Error | AgentState::Done)
+        )
+}
+
 /// O ícone da linha da aba: um só, ou empilhado quando a janela tem
 /// splits (o focado na frente, até dois cartões atrás).
 pub(super) fn tab_badge(tab: &Tab) -> AnyElement {
@@ -174,7 +185,7 @@ pub(super) fn tab_badge(tab: &Tab) -> AnyElement {
 /// barra de abas).
 pub(super) fn tab_badge_with(tab: &Tab, side: f32, mono: bool) -> AnyElement {
     if tab.panes.is_empty() {
-        return badge(&tab.detection, tab.unseen, side, mono);
+        return badge(&tab.detection, wants_you(tab), side, mono);
     }
     let n = tab.panes.len().min(MAX_BEHIND);
     let w = width_of(side.round());
@@ -201,7 +212,7 @@ pub(super) fn tab_badge_with(tab: &Tab, side: f32, mono: bool) -> AnyElement {
         .children(cards)
         .child(div().absolute().top(px(half)).left_0().child(badge(
             &tab.detection,
-            tab.unseen,
+            wants_you(tab),
             side,
             mono,
         )))
