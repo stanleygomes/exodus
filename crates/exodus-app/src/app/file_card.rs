@@ -70,6 +70,11 @@ impl Root {
             next: None,
             _sub: sub,
         });
+        // Abriu, já dá para digitar: o foco vai ao texto quando ele chega.
+        if let Some(card) = &self.panel.file_card {
+            let focus = card.view.focus_handle(cx);
+            window.focus(&focus, cx);
+        }
         self.mark_file(Some(path), cx);
         cx.notify();
     }
