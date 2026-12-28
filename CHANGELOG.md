@@ -1,5 +1,31 @@
 # Changelog
 
+## v1.9.0 — 2026-12-28
+
+### Novidades
+- feat(app): põe o mar aberto no ícone ([d53881a](https://github.com/stanleygomes/exodus/commit/d53881a71a8b53d3d3dae0b520b0bffb21a83eec))
+- feat(moses): acompanha o que ficou pela metade na conversa ([8e6e9ed](https://github.com/stanleygomes/exodus/commit/8e6e9ed0400ed62b5988bdc82b077d5f9481ce82))
+- feat(moses): conta na abertura o que as rotinas fizeram ([7504cf7](https://github.com/stanleygomes/exodus/commit/7504cf7574675e69d903970b7639f6698cb49b47))
+- feat(sidebar): põe a bolinha de atenção no ícone da aba ([33e980c](https://github.com/stanleygomes/exodus/commit/33e980c1d6994b2ca2756e77a9848ae66edab31d))
+- feat(moses): volta o perfil pelo cabeçalho e leva às configurações ([d6835e6](https://github.com/stanleygomes/exodus/commit/d6835e66aadf92d7b6a061226e7f791f0f6d3b88))
+- feat(moses): mostra com quem o Moses abre no perfil ([590276a](https://github.com/stanleygomes/exodus/commit/590276aa729e3a5d557e213a0870f6fa2d0603ac))
+- feat(moses): aceita o agente atrás de um wrapper ([466f9c2](https://github.com/stanleygomes/exodus/commit/466f9c2e1a262b7a6ec49b2ff726cc56d2176737))
+- feat(moses): dá ao Moses o rosto das tábuas, igual ao do Sinai ([f76e30d](https://github.com/stanleygomes/exodus/commit/f76e30dd3fee1a7520214bb3a7ec49a9f81efd68))
+- feat(moses): destaca o Moses na lateral como o cartão de perfil do iOS ([ad9abc0](https://github.com/stanleygomes/exodus/commit/ad9abc057d817489e50e8006d93a4b228dfd9165))
+- feat(moses): dá ao Moses o rosto definitivo, igual ao do Sinai ([828971f](https://github.com/stanleygomes/exodus/commit/828971f1042f2bd57356ae1db0440a6232d6667c))
+- feat(moses): abre o Moses pela lateral com perfil e rotinas ([a6c61d8](https://github.com/stanleygomes/exodus/commit/a6c61d8b6adc7e7ff299b30dda09c358181174a7))
+- feat(settings): página do Moses com agente, comando e permissões ([aa199a5](https://github.com/stanleygomes/exodus/commit/aa199a5ccb0635d6fa1bec719c55ce0f5dd313c0))
+- feat(moses): agenda rotinas do Moses pela CLI e pelo systemd ([b24b8a4](https://github.com/stanleygomes/exodus/commit/b24b8a4b073704418f62c00758cca39b88e9c9bc))
+
+### Correções
+- fix(sidebar): mostra o estado do agente de outro painel da aba ([af26820](https://github.com/stanleygomes/exodus/commit/af268202f6a5b40444db8c98fb3201964ccf6726))
+- fix(editor): foca o texto ao abrir o cartão do editor ([4a5d9ba](https://github.com/stanleygomes/exodus/commit/4a5d9ba02a42bc6ab3691773aca75a264f13ea7b))
+- fix(settings): organiza a página do Moses e testa o que está no campo ([b2b80d8](https://github.com/stanleygomes/exodus/commit/b2b80d8002651c1fc6d901c60168d36a6f99c0f5))
+- fix(terminal): passa a tela aos terminais que o Exodus abre ([573b457](https://github.com/stanleygomes/exodus/commit/573b457f6c615384c3f05f55685ea622cdf06a6e))
+
+### Outros
+- docs: planeja o Moses, agente global da máquina ([28b8a39](https://github.com/stanleygomes/exodus/commit/28b8a396735dcba51ae6e1329b0f6afe252d14fe))
+
 ## v1.8.0 — 2026-12-28
 
 ### Novidades
