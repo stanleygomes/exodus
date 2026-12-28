@@ -113,6 +113,32 @@ impl Tree {
         }
     }
 
+    /// Abre as pastas entre a raiz e `path` (o arquivo aparece na
+    /// árvore). Fora da raiz, nada. Devolve se abriu alguma.
+    pub fn reveal(&mut self, path: &Path) -> bool {
+        let Ok(rel) = path.strip_prefix(&self.root) else {
+            return false;
+        };
+        let mut dir = self.root.clone();
+        let mut opened = false;
+        let parents: Vec<_> = rel
+            .parent()
+            .into_iter()
+            .flat_map(Path::components)
+            .collect();
+        for part in parents {
+            dir.push(part);
+            if !self.open.contains(&dir) {
+                if !self.cache.contains_key(&dir) {
+                    self.load(&dir);
+                }
+                self.open.insert(dir.clone());
+                opened = true;
+            }
+        }
+        opened
+    }
+
     /// Relê a raiz e as pastas abertas (o disco mudou); pastas que
     /// sumiram fecham.
     pub fn refresh(&mut self) {
@@ -303,6 +329,18 @@ mod tests {
         );
         tree.toggle(&d.join("src"));
         assert_eq!(tree.rows().len(), 4);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn reveal_abre_as_pastas_ate_o_arquivo() {
+        let d = tmp("reveal");
+        let mut tree = Tree::new(d.clone());
+        assert!(tree.reveal(&d.join("src/deep/x.rs")));
+        let rows = tree.rows();
+        assert!(rows.iter().any(|r| r.node.name == "x.rs" && r.depth == 2));
+        assert!(!tree.reveal(&d.join("src/deep/x.rs")));
+        assert!(!tree.reveal(Path::new("/fora/daqui.rs")));
         let _ = std::fs::remove_dir_all(&d);
     }
 

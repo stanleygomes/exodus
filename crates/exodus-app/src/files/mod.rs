@@ -141,11 +141,21 @@ impl FilesView {
     }
 
     /// O arquivo aberto no cartão (`None` = fechado).
+    /// Abriu outro: a árvore abre as pastas até ele e rola até a linha
+    /// (revelar, como o VS Code), e o cursor do teclado vai para ele.
     pub fn set_selected(&mut self, path: Option<PathBuf>, cx: &mut Context<Self>) {
-        if self.selected != path {
-            self.selected = path;
-            cx.notify();
+        if self.selected == path {
+            return;
         }
+        if let (Some(p), Some(tree)) = (&path, &mut self.tree) {
+            if tree.reveal(p) {
+                self.rewatch(cx);
+            }
+            let spots = self.spots();
+            self.move_cursor(p.clone(), &spots, cx);
+        }
+        self.selected = path;
+        cx.notify();
     }
 
     fn on_search(
