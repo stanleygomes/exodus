@@ -195,10 +195,10 @@ mod tests {
             effort: None,
         };
         assert_eq!(
-            wrapped.write("mia launch claude --model opus").as_deref(),
-            Some("mia launch claude --model sonnet")
+            wrapped.write("op run -- claude --model opus").as_deref(),
+            Some("op run -- claude --model sonnet")
         );
-        assert!(Tune::has_effort("mia launch claude"));
+        assert!(Tune::has_effort("op run -- claude"));
     }
 
     #[test]

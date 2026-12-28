@@ -174,7 +174,7 @@ fn grava_e_le_o_arquivo() {
     assert_eq!(ResumeStore::load(&path), ResumeStore::default());
 }
 
-/// `mia launch claude --model opus`: o wrapper fica em primeiro plano, o
+/// `op run -- claude --model opus`: o wrapper fica em primeiro plano, o
 /// Claude é filho dele e grava a conversa noutra `CLAUDE_CONFIG_DIR`. A
 /// retomada passa pelo wrapper, com a conversa do filho.
 #[cfg(target_os = "linux")]
@@ -192,13 +192,13 @@ fn claude_atras_de_wrapper_volta_pelo_wrapper() {
         path
     };
     script("claude", "#!/bin/sh\nsleep 30\n");
-    let mia = script(
-        "mia",
-        "#!/bin/sh\nd=$(dirname \"$0\")\nshift\nagent=$1\nshift\n\
+    let op = script(
+        "op",
+        "#!/bin/sh\nd=$(dirname \"$0\")\nshift 2\nagent=$1\nshift\n\
          CLAUDE_CONFIG_DIR=\"$d/cfg\" \"$d/$agent\" \"$@\"\n",
     );
-    let mut child = std::process::Command::new(&mia)
-        .args(["launch", "claude", "--model", "opus", "conserta"])
+    let mut child = std::process::Command::new(&op)
+        .args(["run", "--", "claude", "--model", "opus", "conserta"])
         .spawn()
         .unwrap();
     let wrapper = child.id();
@@ -213,7 +213,7 @@ fn claude_atras_de_wrapper_volta_pelo_wrapper() {
     };
     let sessions = bin.join("cfg").join("sessions");
     std::fs::create_dir_all(&sessions).unwrap();
-    let body = format!(r#"{{"pid":{claude},"sessionId":"da-empresa"}}"#);
+    let body = format!(r#"{{"pid":{claude},"sessionId":"da-conversa"}}"#);
     std::fs::write(sessions.join(format!("{claude}.json")), body).unwrap();
     let front = procs::read(wrapper).unwrap();
     let home = tempfile::tempdir().unwrap();
@@ -223,17 +223,18 @@ fn claude_atras_de_wrapper_volta_pelo_wrapper() {
         .status();
     let _ = child.kill();
     let _ = child.wait();
-    let mia = mia.to_string_lossy().into_owned();
+    let op = op.to_string_lossy().into_owned();
     assert_eq!(
         got.unwrap(),
         strings(&[
-            &mia,
-            "launch",
+            &op,
+            "run",
+            "--",
             "claude",
             "--model",
             "opus",
             "--resume",
-            "da-empresa"
+            "da-conversa"
         ])
     );
 }

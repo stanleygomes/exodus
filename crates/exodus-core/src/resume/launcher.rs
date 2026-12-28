@@ -1,10 +1,10 @@
-//! O wrapper que abriu o agente (`mia launch claude --model opus`): o
+//! O wrapper que abriu o agente (`op run -- claude --model opus`): o
 //! comando da retomada repete o começo dele até o nome do agente e põe as
 //! flags e a conversa depois.
 
 use std::path::Path;
 
-/// Interpretadores que rodam o script do wrapper (`/bin/sh /usr/bin/mia`).
+/// Interpretadores que rodam o script do wrapper (`/bin/sh /usr/bin/op`).
 const RUNNERS: &[&str] = &[
     "sh", "bash", "zsh", "dash", "node", "nodejs", "bun", "deno", "python", "python3", "env",
 ];
@@ -30,8 +30,8 @@ pub fn split(
     Some((argv[..end].to_vec(), argv[end..].to_vec()))
 }
 
-/// O comando como se digita: `/bin/sh /usr/local/bin/mia …` vira
-/// `mia …` (ou o caminho, se o nome sozinho não achar o mesmo arquivo no
+/// O comando como se digita: `/bin/sh /usr/local/bin/op …` vira
+/// `op …` (ou o caminho, se o nome sozinho não achar o mesmo arquivo no
 /// `PATH`).
 #[must_use]
 pub fn typed(argv: &[String], path_var: Option<&str>) -> Vec<String> {
@@ -79,31 +79,35 @@ mod tests {
     #[test]
     fn corta_no_agente() {
         let is = |n: &str| n == "claude";
-        let (head, tail) = split(&v(&["mia", "launch", "claude", "--model", "opus"]), &is).unwrap();
-        assert_eq!(head, v(&["mia", "launch", "claude"]));
+        let (head, tail) =
+            split(&v(&["op", "run", "--", "claude", "--model", "opus"]), &is).unwrap();
+        assert_eq!(head, v(&["op", "run", "--", "claude"]));
         assert_eq!(tail, v(&["--model", "opus"]));
-        let (head, tail) = split(&v(&["mia", "claude", "--", "-c"]), &is).unwrap();
-        assert_eq!((head, tail), (v(&["mia", "claude", "--"]), v(&["-c"])));
+        let (head, tail) = split(&v(&["op", "claude", "--", "-c"]), &is).unwrap();
+        assert_eq!((head, tail), (v(&["op", "claude", "--"]), v(&["-c"])));
         assert!(
             split(&v(&["claude", "--model", "x"]), &is).is_none(),
             "o agente não é wrapper"
         );
-        assert!(split(&v(&["mia", "code"]), &is).is_none());
+        assert!(split(&v(&["op", "code"]), &is).is_none());
     }
 
     #[test]
     fn script_vira_o_nome_digitado() {
         let dir = tempfile::tempdir().unwrap();
-        let mia = dir.path().join("mia");
-        std::fs::write(&mia, "#!/bin/sh\n").unwrap();
-        let script = mia.to_string_lossy().into_owned();
-        let argv = v(&["/bin/sh", &script, "launch", "claude"]);
+        let op = dir.path().join("op");
+        std::fs::write(&op, "#!/bin/sh\n").unwrap();
+        let script = op.to_string_lossy().into_owned();
+        let argv = v(&["/bin/sh", &script, "run", "--", "claude"]);
         let path = dir.path().to_string_lossy().into_owned();
-        assert_eq!(typed(&argv, Some(&path)), v(&["mia", "launch", "claude"]));
+        assert_eq!(typed(&argv, Some(&path)), v(&["op", "run", "--", "claude"]));
         assert_eq!(
             typed(&argv, Some("/nada")),
-            v(&[&script, "launch", "claude"])
+            v(&[&script, "run", "--", "claude"])
         );
-        assert_eq!(typed(&v(&["mia", "launch"]), None), v(&["mia", "launch"]));
+        assert_eq!(
+            typed(&v(&["op", "run", "--"]), None),
+            v(&["op", "run", "--"])
+        );
     }
 }

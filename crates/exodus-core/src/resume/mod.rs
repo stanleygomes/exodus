@@ -14,7 +14,7 @@
 //! - Codex: a conversa roda num serviço à parte, sem rastro no processo do
 //!   painel; retoma a mais recente da pasta (`codex resume --last`).
 //!
-//! Atrás de um wrapper (`mia launch claude …`, [`procs`]): acha o agente
+//! Atrás de um wrapper (`op run -- claude …`, [`procs`]): acha o agente
 //! entre os filhos ou o wrapper entre os pais, e a retomada passa pelo
 //! wrapper. A pasta da conversa do Claude segue o `CLAUDE_CONFIG_DIR` do
 //! processo.

@@ -47,7 +47,7 @@ pub fn known() -> impl Iterator<Item = &'static str> {
 
 /// Onde está o agente nas palavras do comando: a primeira cujo nome é de
 /// um agente conhecido. O que vem antes é um wrapper
-/// (`mia launch claude …`).
+/// (`op run -- claude …`).
 pub(super) fn agent_at(words: &[String]) -> Option<usize> {
     words
         .iter()
@@ -57,7 +57,7 @@ pub(super) fn agent_at(words: &[String]) -> Option<usize> {
 /// O comando da pessoa, já separado.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MosesCommand {
-    /// O que vem antes do agente (`mia launch`), ou nada.
+    /// O que vem antes do agente (`op run --`), ou nada.
     pub wrapper: Vec<String>,
     /// O agente (`claude`, ou um caminho).
     pub program: String,
@@ -90,7 +90,7 @@ impl MosesCommand {
         base_name(Path::new(&self.program))
     }
 
-    /// Quem abre o Moses, para mostrar: o wrapper, se tem (`mia`), senão o
+    /// Quem abre o Moses, para mostrar: o wrapper, se tem (`op`), senão o
     /// agente (`claude`).
     #[must_use]
     pub fn launcher(&self) -> String {
@@ -235,24 +235,24 @@ mod tests {
 
     #[test]
     fn agente_atras_de_wrapper() {
-        let c = MosesCommand::parse("mia launch claude --model opus").unwrap();
+        let c = MosesCommand::parse("op run -- claude --model opus").unwrap();
         assert_eq!(c.name(), "claude");
-        assert_eq!(c.wrapper, ["mia", "launch"]);
-        assert_eq!(c.launcher(), "mia");
+        assert_eq!(c.wrapper, ["op", "run", "--"]);
+        assert_eq!(c.launcher(), "op");
         let plain = MosesCommand::parse("/usr/bin/codex").unwrap();
         assert_eq!(plain.launcher(), "codex");
         assert_eq!(
             c.interactive(false, "oi"),
-            "mia launch claude --model opus oi"
+            "op run -- claude --model opus oi"
         );
         assert_eq!(
             c.batch(false, "faz"),
-            ["mia", "launch", "claude", "--model", "opus", "-p", "faz"]
+            ["op", "run", "--", "claude", "--model", "opus", "-p", "faz"]
         );
-        assert_eq!(c.version(), ["mia", "launch", "claude", "--version"]);
+        assert_eq!(c.version(), ["op", "run", "--", "claude", "--version"]);
         assert!(matches!(
-            MosesCommand::parse("mia launch vim"),
-            Err(MosesError::UnknownAgent(a)) if a == "mia"
+            MosesCommand::parse("op run -- vim"),
+            Err(MosesError::UnknownAgent(a)) if a == "op"
         ));
     }
 

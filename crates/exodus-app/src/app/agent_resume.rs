@@ -55,7 +55,7 @@ impl Root {
         for (session, block, process) in self.ws.block_processes(LOCAL_HOST) {
             let Some(p) = process else { continue };
             // Não é shell: pode ser o agente ou um wrapper que o rodou
-            // (`mia launch claude`); o core procura o agente entre os
+            // (`op run -- claude`); o core procura o agente entre os
             // filhos e diz se há o que retomar.
             if is_shell(&p) {
                 self.on_shell(&session, &block, cx);

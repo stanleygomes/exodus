@@ -440,11 +440,11 @@ permissões), sem o prompt solto.
 - Codex: `codex resume … --last` (a conversa roda num serviço à parte, sem
   id no processo do painel: retoma a mais recente da pasta).
 
-**Atrás de um wrapper** (dono, 2026-12-28: no notebook da empresa o Claude
-roda como `mia launch claude …` e não voltava): se o primeiro plano não é
+**Atrás de um wrapper** (dono, 2026-12-28: o Claude rodava por um wrapper,
+como `op run -- claude …`, e não voltava): se o primeiro plano não é
 agente, procura o agente entre os filhos; se o agente tem um pai até o shell
 com o nome dele nos argumentos, a retomada passa por esse pai
-(`mia launch claude --model opus --resume <id>`, flags as que o wrapper
+(`op run -- claude --model opus --resume <id>`, flags as que o wrapper
 recebeu). A pasta das conversas do Claude segue o `CLAUDE_CONFIG_DIR` do
 processo.
 

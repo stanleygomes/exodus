@@ -118,7 +118,7 @@ impl SettingsWindow {
             t!("settings.moses.not_found")
         };
         let on = now.as_deref() == Some(name);
-        // Já escolhido, o clique não apaga um wrapper (`mia launch claude`).
+        // Já escolhido, o clique não apaga um wrapper (`op run -- claude`).
         let click = cx.listener(move |this: &mut Self, _: &ClickEvent, _, cx| {
             if !on {
                 this.moses.field = None;

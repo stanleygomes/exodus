@@ -1,11 +1,11 @@
 //! A árvore de pids do host local (`/proc`), para achar o agente
-//! atrás de um wrapper (dono, 2026-12-28: no notebook da empresa o Claude
-//! roda como `mia launch claude …` e não voltava depois de reiniciar).
+//! atrás de um wrapper (dono, 2026-12-28: o Claude rodava por um wrapper,
+//! como `op run -- claude …`, e não voltava depois de reiniciar).
 //!
 //! O processo em primeiro plano pode ser o wrapper (o agente é filho
 //! dele) ou o próprio agente (o wrapper é o pai). Nos dois casos a
 //! retomada precisa do agente (o pid dá a conversa) e do wrapper (o
-//! comando a digitar passa por ele, com o ambiente da empresa).
+//! comando a digitar passa por ele, com o ambiente do wrapper).
 
 use crate::detect::ForegroundProcess;
 
