@@ -7,7 +7,12 @@ all-features = false
 [advisories]
 version = 2
 yanked = "deny"
-ignore = []
+ignore = [
+  # zbus 5 (vem do GPUI) para de ler o D-Bus com cabeçalho estranho; o
+  # conserto só existe no zbus 6, que o GPUI ainda não aceita. Risco
+  # baixo: exige processo local no D-Bus. Tirar quando o GPUI subir.
+  { id = "RUSTSEC-2026-0724", reason = "zbus 6 bloqueado pelo GPUI" },
+]
 
 [licenses]
 version = 2
