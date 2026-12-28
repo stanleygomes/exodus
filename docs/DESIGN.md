@@ -264,8 +264,9 @@ nossos (traço de 1,5 px, grade de 16), nunca glifo de fonte.
 ### Topo e rodapé da lateral
 
 **Topo** (dono, 2026-12-13): abaixo da barra (recolher lateral) e acima
-dos hosts, o **campo de busca** no estilo do macOS: fundo sutil, cantos
-arredondados, 28 px de altura, 6 px abaixo dos botões do topo, lupa,
+dos hosts, o **campo de busca** no estilo da busca global (dono,
+2026-12-28: todos os campos de busca iguais): pílula de cantos inteiros
+no fundo do selecionado, 28 px de altura, 6 px abaixo dos botões do topo, lupa,
 "Buscar" e o atalho (Ctrl+K; Ctrl+Shift+K também vale) discreto à
 direita. O modal abre sobre o véu escuro das Configurações, no tom da
 lateral do tema (dono, 2026-12-16). Clicar abre a busca global (o modal); o campo não guarda
