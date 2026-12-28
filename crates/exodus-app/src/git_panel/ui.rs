@@ -56,6 +56,10 @@ pub mod icon {
     pub const BRANCH: &[u8] = ui!("git-branch");
     /// Enviar.
     pub const PUSH: &[u8] = ui!("git-push");
+    /// Ver em árvore.
+    pub const TREE: &[u8] = ui!("list-tree");
+    /// Ver em lista.
+    pub const FLAT: &[u8] = ui!("list-flat");
     /// Buscar do remoto.
     pub const FETCH: &[u8] = ui!("git-fetch");
     /// Receber.

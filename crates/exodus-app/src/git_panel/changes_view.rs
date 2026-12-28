@@ -27,11 +27,22 @@ pub(super) struct Spot {
     pub entry: Entry,
 }
 
-/// Uma linha da lista: cabeçalho do grupo ou arquivo.
-#[derive(Debug, Clone, Copy)]
-enum ListRow {
+/// Uma linha da lista: cabeçalho do grupo, pasta (na árvore) ou
+/// arquivo (grupo, índice, profundidade).
+#[derive(Debug, Clone)]
+pub(super) enum ListRow {
     Group(usize),
-    Entry(usize, usize),
+    Folder(usize, FolderRow),
+    Entry(usize, usize, usize),
+}
+
+/// Uma pasta na árvore.
+#[derive(Debug, Clone)]
+pub(super) struct FolderRow {
+    pub path: String,
+    pub name: SharedString,
+    pub depth: usize,
+    pub open: bool,
 }
 
 impl GitView {
@@ -41,7 +52,7 @@ impl GitView {
             .into_iter()
             .enumerate()
             .filter_map(|(row, r)| match r {
-                ListRow::Entry(g, e) => {
+                ListRow::Entry(g, e, _) => {
                     let group = self.groups.get(g)?;
                     let entry = group.entries.get(e)?.clone();
                     Some(Spot {
@@ -50,7 +61,7 @@ impl GitView {
                         entry,
                     })
                 }
-                ListRow::Group(_) => None,
+                ListRow::Group(_) | ListRow::Folder(..) => None,
             })
             .collect()
     }
@@ -59,13 +70,17 @@ impl GitView {
         let mut rows = Vec::new();
         let q = self.list.query.as_str();
         for (g, group) in self.groups.iter().enumerate() {
-            let hits: Vec<_> = (0..group.entries.len())
+            let hits: Vec<usize> = (0..group.entries.len())
                 .filter(|&e| super::list_filter::matches(&group.entries[e].path, q))
-                .map(|e| ListRow::Entry(g, e))
                 .collect();
-            if !hits.is_empty() {
-                rows.push(ListRow::Group(g));
-                rows.extend(hits);
+            if hits.is_empty() {
+                continue;
+            }
+            rows.push(ListRow::Group(g));
+            if self.list.tree {
+                rows.extend(self.tree_rows(g, &hits));
+            } else {
+                rows.extend(hits.into_iter().map(|e| ListRow::Entry(g, e, 0)));
             }
         }
         rows
@@ -92,8 +107,7 @@ impl GitView {
                 cx.processor(move |v: &mut Self, range: Range<usize>, window, cx| {
                     let focused = v.list.focus.is_focused(window);
                     range
-                        .filter_map(|i| rows.get(i).copied())
-                        .map(|r| v.list_row(r, focused, cx))
+                        .filter_map(|i| rows.get(i).cloned().map(|r| v.list_row(i, r, focused, cx)))
                         .collect::<Vec<_>>()
                 }),
             )
@@ -129,19 +143,26 @@ impl GitView {
             .into_any_element()
     }
 
-    fn list_row(&self, row: ListRow, focused: bool, cx: &mut Context<Self>) -> AnyElement {
+    fn list_row(
+        &self,
+        i: usize,
+        row: ListRow,
+        focused: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         match row {
             ListRow::Group(g) => self.group_row(g, cx),
-            ListRow::Entry(g, e) => {
-                let look = self.look_of(g, e, focused);
-                self.entry_row((g, e, 0), look, cx)
+            ListRow::Folder(g, f) => self.folder_row(g, &f, i % 2 == 1, cx),
+            ListRow::Entry(g, e, depth) => {
+                let look = self.look_of(g, e, focused, i % 2 == 1);
+                self.entry_row((g, e, depth), look, cx)
             }
         }
     }
 
     /// Com a lista focada a pílula é do cursor e o arquivo aberto fica
     /// cinza; sem foco, a pílula é do arquivo aberto no diff.
-    fn look_of(&self, g: usize, e: usize, focused: bool) -> Look {
+    fn look_of(&self, g: usize, e: usize, focused: bool, odd: bool) -> Look {
         let Some((kind, entry)) = self
             .groups
             .get(g)
@@ -158,7 +179,7 @@ impl GitView {
         match (focused, cursor, open) {
             (true, true, _) | (false, _, true) => Look::Pill,
             (true, false, true) => Look::Inactive,
-            _ => Look::Plain(e % 2 == 1),
+            _ => Look::Plain(odd),
         }
     }
 

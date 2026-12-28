@@ -24,6 +24,10 @@ pub(super) struct ChangesList {
     pub filter: Entity<TextEditor>,
     /// O texto da busca.
     pub query: String,
+    /// Em árvore (pastas) em vez de lista.
+    pub tree: bool,
+    /// Pastas fechadas na árvore, por grupo.
+    pub closed: std::collections::HashSet<(GroupKind, String)>,
 }
 
 impl ChangesList {
@@ -38,6 +42,8 @@ impl ChangesList {
                 TextEditor::new("", style, Box::new(Plain), cx)
             }),
             query: String::new(),
+            tree: false,
+            closed: std::collections::HashSet::new(),
         }
     }
 }

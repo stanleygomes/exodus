@@ -85,11 +85,14 @@ impl GitView {
                     .text_color(c(TEXT))
                     .hover(|s| s.bg(c(HOVER))),
             })
+            .when(self.list.tree, |d| {
+                d.child(crate::files::glyph::chevron(false, false))
+            })
             .child(glyph(
                 crate::files::kind::of(std::path::Path::new(&entry.path), false),
                 pill,
             ))
-            .child(name_and_folder(&entry, pill))
+            .child(name_and_folder(&entry, pill, !self.list.tree))
             .child(div().flex_1())
             .child(ui::hover_actions(
                 id,
@@ -210,7 +213,7 @@ pub(super) const fn source_of(kind: GroupKind) -> Option<DiffSource> {
 }
 
 /// O nome (encolhe com "…") e a pasta apagada depois.
-fn name_and_folder(entry: &Entry, pill: bool) -> AnyElement {
+fn name_and_folder(entry: &Entry, pill: bool, with_folder: bool) -> AnyElement {
     let dim = if pill { on_pill() } else { c(TEXT_DIM) };
     div()
         .flex()
@@ -224,7 +227,7 @@ fn name_and_folder(entry: &Entry, pill: bool) -> AnyElement {
                 .truncate()
                 .child(SharedString::from(entry.name().to_owned())),
         )
-        .when(!entry.folder().is_empty(), |d| {
+        .when(with_folder && !entry.folder().is_empty(), |d| {
             d.child(
                 div()
                     .min_w_0()

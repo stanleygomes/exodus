@@ -435,6 +435,8 @@ unstage = "Unstage"
 unstage_all = "Unstage tudo"
 unstage_tip = "Unstage"
 untracked_hidden = "Arquivos não rastreados ocultos (status.showUntrackedFiles=no no seu git config)."
+view_list = "Ver em lista"
+view_tree = "Ver em árvore"
 
 [git.branch]
 ask_delete = "Apagar a branch {name}?"

@@ -6,8 +6,10 @@ use gpui::{
     Context, Entity, Focusable, InteractiveElement, IntoElement, ParentElement, Styled, div, px,
 };
 
+use super::ui::{self, icon};
 use super::view::GitView;
 use crate::app::chrome::search_pill;
+use crate::press::Press;
 use crate::text_edit::{EditorEvent, TextEditor};
 
 /// Altura da pílula (a da aba Arquivos).
@@ -41,24 +43,42 @@ impl GitView {
 
     /// A pílula de busca.
     pub(super) fn filter_view(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        div().flex_none().px(px(8.0)).pt(px(8.0)).pb(px(2.0)).child(
-            search_pill(PILL_H)
-                .capture_key_down(cx.listener(|v, e: &gpui::KeyDownEvent, window, cx| {
-                    if e.keystroke.key == "down" {
-                        cx.stop_propagation();
-                        v.list.cursor = None;
-                        window.focus(&v.list.focus, cx);
-                        v.on_list_key(e, window, cx);
-                    }
-                }))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .h(px(18.0))
-                        .child(self.list.filter.clone()),
-                ),
-        )
+        let (svg, tip) = if self.list.tree {
+            (icon::FLAT, t!("git.view_list"))
+        } else {
+            (icon::TREE, t!("git.view_tree"))
+        };
+        let toggle = ui::icon_button("git-tree-toggle", svg, tip)
+            .on_press(cx.listener(|v, _, _, cx| v.toggle_tree(cx)));
+        div()
+            .flex_none()
+            .flex()
+            .items_center()
+            .gap(px(4.0))
+            .px(px(8.0))
+            .pt(px(8.0))
+            .pb(px(2.0))
+            .child(
+                search_pill(PILL_H)
+                    .flex_1()
+                    .min_w_0()
+                    .capture_key_down(cx.listener(|v, e: &gpui::KeyDownEvent, window, cx| {
+                        if e.keystroke.key == "down" {
+                            cx.stop_propagation();
+                            v.list.cursor = None;
+                            window.focus(&v.list.focus, cx);
+                            v.on_list_key(e, window, cx);
+                        }
+                    }))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .h(px(18.0))
+                            .child(self.list.filter.clone()),
+                    ),
+            )
+            .child(toggle)
     }
 
     /// Foca a busca (↑ no topo da lista).

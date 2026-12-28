@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use gpui::{
     AnyElement, AppContext, Context, Div, InteractiveElement, IntoElement, ParentElement, Render,
     SharedString, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
-    radians, uniform_list,
+    uniform_list,
 };
 
 use super::glyph::glyph;
@@ -144,7 +144,7 @@ impl FilesView {
                         .hover(|s| s.bg(theme::color(HOVER)))
                 }
             })
-            .child(chevron(dir, open))
+            .child(super::glyph::chevron(dir, open))
             .child(label(&path, name, dir, on, faded))
             .when(!folder.is_empty(), |d| d.child(folder_label(folder, on)))
             .when(self.wide, |d| d.child(div().flex_1()))
@@ -293,21 +293,6 @@ fn folder_label(folder: String, on: bool) -> impl IntoElement {
             theme::color(TEXT_DIM)
         })
         .child(SharedString::from(folder))
-}
-
-/// A seta das pastas (vazio do mesmo tamanho nos arquivos, para alinhar).
-fn chevron(dir: bool, open: bool) -> AnyElement {
-    if !dir {
-        return div().flex_none().size(px(13.0)).into_any_element();
-    }
-    let angle: f32 = if open { 0.0 } else { -90.0 };
-    gpui::svg()
-        .data(icon::CHEVRON_DOWN)
-        .flex_none()
-        .size(px(13.0))
-        .text_color(theme::color(TEXT_DIM))
-        .with_transformation(gpui::Transformation::rotate(radians(angle.to_radians())))
-        .into_any_element()
 }
 
 impl Render for FilesView {

@@ -2,7 +2,7 @@
 //! destaque do tema (dono, 2026-12-28), o glifo de marca na cor dela e o
 //! resto no cinza do texto apagado.
 
-use gpui::{AnyElement, IntoElement, Styled, px, svg};
+use gpui::{AnyElement, IntoElement, Styled, div, px, radians, svg};
 
 use super::kind::Kind;
 use super::render::on_pill;
@@ -62,6 +62,21 @@ fn legible(color: u32, light: bool) -> u32 {
         c = theme::over(toward, 0.2, c);
     }
     c
+}
+
+/// A seta das pastas (vazio do mesmo tamanho nos arquivos, para alinhar).
+pub fn chevron(dir: bool, open: bool) -> AnyElement {
+    if !dir {
+        return div().flex_none().size(px(13.0)).into_any_element();
+    }
+    let angle: f32 = if open { 0.0 } else { -90.0 };
+    gpui::svg()
+        .data(icon::CHEVRON_DOWN)
+        .flex_none()
+        .size(px(13.0))
+        .text_color(theme::color(TEXT_DIM))
+        .with_transformation(gpui::Transformation::rotate(radians(angle.to_radians())))
+        .into_any_element()
 }
 
 #[cfg(test)]
