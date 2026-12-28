@@ -1,7 +1,7 @@
 //! O que fazer com um caminho clicado no terminal (M12): resolve contra a
 //! pasta da aba e abre no editor do Exodus (no cartão ao lado dos
-//! terminais), no `$EDITOR` numa aba nova do Rex (na pasta do arquivo) ou
-//! a pasta pelo sistema (`xdg-open`).
+//! terminais; binário abre a pasta), no `$EDITOR` numa aba nova do Rex
+//! (na pasta do arquivo) ou a pasta pelo sistema (`xdg-open`).
 
 use std::path::{Path, PathBuf};
 
@@ -10,6 +10,7 @@ use gpui::{Context, Window};
 use serde_json::json;
 
 use super::{LOCAL_HOST, Root};
+use crate::editor::file::looks_binary;
 use crate::editor::path_link::{PathHit, resolve};
 use crate::terminal_view::path_hover::{PathEvent, editor_command};
 use crate::workspace::TabKey;
@@ -49,8 +50,9 @@ impl Root {
     }
 
     /// Abrir no editor. Local: no cartão ao lado dos terminais, na mesma
-    /// aba (dono, 2026-12-18). Remoto: o cartão só lê disco local, vai em
-    /// aba.
+    /// aba (dono, 2026-12-18); binário (imagem, PDF) abre a pasta pelo
+    /// sistema, que o editor só lê texto (dono, 2026-12-28). Remoto: o
+    /// cartão só lê disco local, vai em aba.
     fn open_path_hit(
         &mut self,
         key: &TabKey,
@@ -60,7 +62,9 @@ impl Root {
         cx: &mut Context<Self>,
     ) {
         let at = hit.line.map(|l| (l, hit.col.unwrap_or(1)));
-        if key.host == LOCAL_HOST {
+        if key.host == LOCAL_HOST && looks_binary(&path) {
+            open_folder(&path, cx);
+        } else if key.host == LOCAL_HOST {
             self.open_file_card(path, at, window, cx);
         } else {
             self.open_editor(path, at, Some(key.clone()), window, cx);

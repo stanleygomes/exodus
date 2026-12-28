@@ -84,6 +84,21 @@ pub fn is_binary(bytes: &[u8]) -> bool {
     bytes[..bytes.len().min(SNIFF_BYTES)].contains(&0) || std::str::from_utf8(bytes).is_err()
 }
 
+/// O arquivo em disco parece binário? Lê só o começo; um caractere UTF-8
+/// cortado no fim da amostra não conta. Erro de leitura: não.
+#[must_use]
+pub fn looks_binary(path: &Path) -> bool {
+    use std::io::Read;
+    let mut head = Vec::with_capacity(SNIFF_BYTES);
+    let read =
+        std::fs::File::open(path).and_then(|f| f.take(SNIFF_BYTES as u64).read_to_end(&mut head));
+    read.is_ok() && sniff(&head)
+}
+
+fn sniff(head: &[u8]) -> bool {
+    head.contains(&0) || std::str::from_utf8(head).is_err_and(|e| e.error_len().is_some())
+}
+
 /// Lê o arquivo.
 pub fn load(path: &Path) -> Result<Loaded, FileError> {
     let meta = std::fs::metadata(path).map_err(not_found)?;
@@ -234,6 +249,20 @@ mod tests {
             } => (text, stamp, read_only),
             other => panic!("{other:?}"),
         }
+    }
+
+    #[test]
+    fn fareja_binario_sem_ler_tudo() {
+        let dir = tempfile::tempdir().unwrap();
+        let png = dir.path().join("a.png");
+        std::fs::write(&png, [0x89, b'P', b'N', b'G', 0, 0xff]).unwrap();
+        assert!(looks_binary(&png));
+        let txt = dir.path().join("a.txt");
+        std::fs::write(&txt, "ação\n").unwrap();
+        assert!(!looks_binary(&txt));
+        assert!(!looks_binary(&dir.path().join("nada")));
+        // "ç" cortado no fim da amostra continua texto.
+        assert!(!sniff(&"aç".as_bytes()[..2]));
     }
 
     #[test]
