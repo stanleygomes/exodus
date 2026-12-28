@@ -196,16 +196,13 @@ fn label(path: &std::path::Path, name: String, dir: bool, on: bool, faded: bool)
         .flex()
         .items_center()
         .gap(px(6.0))
+        // Encolhe antes da letra do git: o nome corta com "…", não passa
+        // por cima dela.
+        .flex_shrink(1.0)
         .min_w_0()
         .when(faded, |d| d.opacity(FADED))
         .child(glyph(kind::of(path, dir), on))
-        .child(
-            div()
-                .flex_none()
-                .max_w(px(260.0))
-                .truncate()
-                .child(SharedString::from(name)),
-        )
+        .child(div().min_w_0().truncate().child(SharedString::from(name)))
 }
 
 /// O estado do git no fim da linha: a letra do arquivo (cor do painel
