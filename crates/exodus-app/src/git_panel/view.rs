@@ -100,6 +100,8 @@ pub struct GitView {
     /// Rebase ou merge parado num conflito (faixa com continuar/abortar).
     pub(super) in_progress: Option<exodus_core::git::InProgress>,
     pub(super) groups: Vec<Group>,
+    /// Cursor, foco e rolagem da lista de mudanças.
+    pub(super) list: super::list::ChangesList,
     pub(super) tab: Tab,
     pub(super) screen: Screen,
     pub(super) layout: Layout,
@@ -183,6 +185,7 @@ impl GitView {
             status: None,
             in_progress: None,
             groups: Vec::new(),
+            list: super::list::ChangesList::new(cx),
             tab: Tab::Changes,
             screen: Screen::Main,
             layout: Layout::Unified,

@@ -10,7 +10,7 @@
 //! remoto a aba avisa.
 
 pub(crate) mod columns;
-mod drag;
+pub(crate) mod drag;
 pub(crate) mod glyph;
 mod keys;
 pub mod kind;
