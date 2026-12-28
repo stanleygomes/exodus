@@ -703,6 +703,24 @@ app Portas eram informação demais).
   máquina são reusados em vez de abrir outro.
 - **Ao fechar o app**, os túneis dele fecham no host. O túnel é nativo
   (`rex.data.bytes.v1`, PROTOCOL.md §9) e serve a qualquer host.
+## Moses (dono, 2026-12-28)
+
+Regras em PLAN § 7.9.
+
+- **Lateral:** linha fixa logo abaixo da busca, acima do "N precisam de
+  você": avatar pequeno, "Moses" e as marcas de estado do agente (`•••`,
+  espera). Aberto, a linha fica no fundo do selecionado do tema, como uma
+  aba. A sessão dele não aparece na árvore dos hosts.
+- **Aberto:** é uma aba como qualquer outra (dividir, abrir Git, Arquivos,
+  Notas, editor). À esquerda o terminal com o agente; à direita o app
+  **Moses**: o perfil (avatar grande, nome, comando), os arquivos
+  (`SOUL.md`, `MEMORY.md`; clicar abre no editor) e as rotinas (nome,
+  quando, última execução), só para ver, com a dica de pedir ao Moses
+  para mudar.
+- **Sem configurar:** o cartão mostra o estado vazio: avatar grande,
+  título, subtítulo e o botão "Configurar o Moses →", que abre
+  Configurações › Moses.
+
 ## Configurações (ref: `mac/IMG_8019`, `ios/*`)
 
 Layout macOS: **painel por cima da janela principal** (dono, 2026-12-14: a

@@ -332,6 +332,40 @@ notificações, commit no app, celular via Rex, remoto via Rex).
 - **Fora:** comentar no diff e mandar ao agente; responder permissão pela
   interface (exige hooks por agente); navegador embutido; GitHub/Linear.
 
+### 7.9 Moses, o agente da máquina (dono, 2026-12-28)
+
+Um agente só (nada da lista de bots do Orca), para ações globais da
+máquina que não dependem de um projeto.
+
+- **Pasta:** `~/.config/exodus/moses/`, cwd fixo do agente, então todo o
+  histórico de conversa do agente fica num lugar só (o do próprio agente,
+  por pasta; a retomada de sempre vale). Dentro: `SOUL.md` (quem ele é),
+  `MEMORY.md` (memória, uma linha por fato), `AGENTS.md` (escrito pelo
+  Exodus a cada abertura, com as regras e os comandos), `CLAUDE.md` e
+  `GEMINI.md` (só `@AGENTS.md`), `routines/` e `runs/`.
+- **Conversa = terminal do Rex**, não chat nativo: o agente de verdade, com
+  ferramentas, permissões, estado na lateral e retomada. Sessão própria no
+  host local (`Moses`), escondida da árvore da lateral.
+- **Injeção ao abrir:** o `AGENTS.md` da pasta (os agentes leem sozinhos) e
+  uma primeira mensagem pedindo para ler `SOUL.md` e `MEMORY.md` e dar
+  boas-vindas. Só na conversa nova; voltar à aba não repete.
+- **Configurações › Moses**, no padrão do Sinai (§ 5.15 de lá): o comando
+  (`[moses] command`, ex.: `claude --model opus --effort high`), os
+  agentes achados no computador (um clique configura), modelo e effort
+  escritos no próprio comando, e "pular permissões"
+  (`[moses] skip_permissions`; só aqui, o Sinai continua sem). Vazio = não
+  configurado.
+- **Rotinas:** quem agenda é o agente, pela CLI (`exodus moses routine
+  add|list|show|edit|rm|run|runs`), como no Orca (`orca automations`). O
+  `CronCreate` do Claude não serve: vive só na sessão e não grava nada.
+  Cada rotina é um arquivo em `routines/<id>.toml` (cron de 5 campos ou uma
+  vez numa data); o disparo é um timer do `systemd --user`
+  (`exodus-moses-<id>.timer`), então roda com o Exodus fechado e depois
+  de reiniciar. A execução roda o agente sem tela (`claude -p`, `codex
+  exec`, `gemini -p`) na pasta e grava em `runs/<id>/`. O painel só mostra;
+  mudar é pedir ao Moses.
+- **Logo:** o do Sinai (`assets/moses.svg`) até o dono definir outro.
+
 ## 8. Release e depois da v1
 
 **Release (só com o OK do dono, depois de validar na mão):**
