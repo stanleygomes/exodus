@@ -38,7 +38,7 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.tag || github.ref }}
       - name: Bibliotecas do sistema (GPUI)
@@ -87,14 +87,14 @@ jobs:
           "$RUNNER_TEMP"/exodus-*/install.sh --prefix "$prefix" --uninstall
       - name: Pacotes do teste (artefato do workflow)
         if: ${{ !inputs.upload }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pacotes
           path: build/dist/
           retention-days: 7
       - name: Atestar a origem dos pacotes
         if: ${{ inputs.upload }}
-        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
             build/dist/*.tar.gz
