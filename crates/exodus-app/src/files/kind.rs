@@ -6,7 +6,7 @@
 
 use std::path::Path;
 
-use crate::editor::lang::Lang;
+use crate::editor::lang::{Lang, PLAIN_ICON};
 
 /// O que a linha desenha.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -117,7 +117,7 @@ pub fn of(path: &Path, dir: bool) -> Kind {
     if let Some((_, id)) = NAMES.iter().find(|(n, _)| *n == name) {
         return Kind::Brand(id);
     }
-    if let Some(lang) = Lang::of_path(path) {
+    if let Some(lang) = Lang::of_path(path).filter(|l| l.icon() != PLAIN_ICON) {
         return Kind::Brand(lang.icon());
     }
     let ext = name.rsplit_once('.').map_or("", |(_, e)| e);
@@ -157,7 +157,11 @@ mod tests {
     #[test]
     fn toda_marca_tem_glifo() {
         let ids = NAMES.iter().chain(EXTENSIONS).map(|(_, id)| *id);
-        for id in ids.chain(Lang::ALL.iter().map(|l| l.icon())) {
+        let langs = Lang::ALL
+            .iter()
+            .map(|l| l.icon())
+            .filter(|i| *i != PLAIN_ICON);
+        for id in ids.chain(langs) {
             assert!(crate::icons::svg(id).is_some(), "{id} sem SVG");
             assert!(exodus_core::detect::color_of(id).is_some(), "{id} sem cor");
         }

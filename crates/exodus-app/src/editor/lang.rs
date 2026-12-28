@@ -49,6 +49,14 @@ pub enum Lang {
     Sql,
     /// Dockerfile.
     Dockerfile,
+    /// INI, `.desktop`, `.conf` com seções.
+    Ini,
+    /// Lua.
+    Lua,
+    /// Ruby.
+    Ruby,
+    /// Makefile.
+    Make,
 }
 
 /// Extensões (sem o ponto) de cada linguagem.
@@ -75,6 +83,26 @@ const EXTENSIONS: &[(Lang, &[&str])] = &[
     (Lang::Css, &["css"]),
     (Lang::Sql, &["sql"]),
     (Lang::Dockerfile, &["dockerfile", "containerfile"]),
+    (
+        Lang::Ini,
+        &[
+            "ini",
+            "desktop",
+            "cfg",
+            "conf",
+            "service",
+            "timer",
+            "socket",
+            "mount",
+            "editorconfig",
+            "gitconfig",
+            "properties",
+        ],
+    ),
+    (Lang::Lua, &["lua"]),
+    (Lang::Ruby, &["rb", "rake", "gemspec", "ru"]),
+    (Lang::Make, &["mk", "make"]),
+    (Lang::Bash, &["env"]),
 ];
 
 /// Nomes de arquivo sem extensão útil.
@@ -85,11 +113,19 @@ const NAMES: &[(&str, Lang)] = &[
     (".zshrc", Lang::Bash),
     (".profile", Lang::Bash),
     ("cargo.lock", Lang::Toml),
+    ("makefile", Lang::Make),
+    ("gnumakefile", Lang::Make),
+    (".env", Lang::Bash),
+    (".editorconfig", Lang::Ini),
+    (".gitconfig", Lang::Ini),
+    (".gitmodules", Lang::Ini),
+    ("gemfile", Lang::Ruby),
+    ("rakefile", Lang::Ruby),
 ];
 
 impl Lang {
     /// Todas.
-    pub const ALL: [Lang; 19] = [
+    pub const ALL: [Lang; 23] = [
         Lang::Rust,
         Lang::Python,
         Lang::JavaScript,
@@ -109,6 +145,10 @@ impl Lang {
         Lang::Css,
         Lang::Sql,
         Lang::Dockerfile,
+        Lang::Ini,
+        Lang::Lua,
+        Lang::Ruby,
+        Lang::Make,
     ];
 
     /// A linguagem do arquivo, pelo nome.
@@ -120,6 +160,9 @@ impl Lang {
         }
         if name.starts_with("dockerfile.") || name.ends_with(".dockerfile") {
             return Some(Lang::Dockerfile);
+        }
+        if name.starts_with(".env.") {
+            return Some(Lang::Bash);
         }
         let ext = name.rsplit_once('.').map(|(_, e)| e)?;
         EXTENSIONS
@@ -141,6 +184,8 @@ impl Lang {
             p if p.starts_with("python") => Some(Lang::Python),
             "node" | "deno" | "bun" => Some(Lang::JavaScript),
             "php" => Some(Lang::Php),
+            "ruby" => Some(Lang::Ruby),
+            "lua" => Some(Lang::Lua),
             _ => None,
         }
     }
@@ -168,6 +213,10 @@ impl Lang {
             Lang::Css => "css",
             Lang::Sql => "sql",
             Lang::Dockerfile => "dockerfile",
+            Lang::Ini => "ini",
+            Lang::Lua => "lua",
+            Lang::Ruby => "ruby",
+            Lang::Make => "makefile",
         }
     }
 
@@ -193,6 +242,9 @@ impl Lang {
             Lang::Css => "file.css",
             Lang::Sql => "file.sql",
             Lang::Dockerfile => "tool.docker",
+            Lang::Lua => "lang.lua",
+            Lang::Ruby => "lang.ruby",
+            Lang::Ini | Lang::Make => PLAIN_ICON,
         }
     }
 
@@ -200,9 +252,15 @@ impl Lang {
     #[must_use]
     pub const fn comment(self) -> Option<CommentStyle> {
         Some(match self {
-            Lang::Python | Lang::Bash | Lang::Yaml | Lang::Toml | Lang::Dockerfile => {
-                CommentStyle::Line("#")
-            }
+            Lang::Python
+            | Lang::Bash
+            | Lang::Yaml
+            | Lang::Toml
+            | Lang::Dockerfile
+            | Lang::Ini
+            | Lang::Ruby
+            | Lang::Make => CommentStyle::Line("#"),
+            Lang::Lua => CommentStyle::Line("--"),
             Lang::Sql => CommentStyle::Line("--"),
             Lang::Html | Lang::Markdown => CommentStyle::Block("<!--", "-->"),
             Lang::Css => CommentStyle::Block("/*", "*/"),
@@ -217,7 +275,8 @@ impl Lang {
         match self {
             Lang::Python => ":([{",
             Lang::Yaml => ":[{",
-            Lang::Markdown | Lang::Dockerfile => "",
+            Lang::Markdown | Lang::Dockerfile | Lang::Ini | Lang::Make => "",
+            Lang::Ruby | Lang::Lua => "([{",
             _ => "{([",
         }
     }
@@ -239,7 +298,10 @@ mod tests {
         assert_eq!(of("Dockerfile.prod"), Some(Lang::Dockerfile));
         assert_eq!(of("a/Cargo.lock"), Some(Lang::Toml));
         assert_eq!(of("notas.txt"), None);
-        assert_eq!(of("Makefile"), None);
+        assert_eq!(of("Makefile"), Some(Lang::Make));
+        assert_eq!(of("dev.app.desktop"), Some(Lang::Ini));
+        assert_eq!(of(".env.local"), Some(Lang::Bash));
+        assert_eq!(of("Gemfile"), Some(Lang::Ruby));
         assert_eq!(
             Lang::of_shebang("#!/usr/bin/env python3"),
             Some(Lang::Python)

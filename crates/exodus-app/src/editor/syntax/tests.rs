@@ -202,6 +202,38 @@ fn web_e_outros() {
     );
 }
 
+#[test]
+fn config_lua_ruby_make() {
+    check(
+        Lang::Ini,
+        "[Desktop Entry]\n# c\nName=Sinai\n",
+        &[
+            ("Desktop", K::Type),
+            ("# c", K::Comment),
+            ("Name", K::Property),
+        ],
+    );
+    check(
+        Lang::Lua,
+        "local x = 'a' -- c\nfunction f() end\n",
+        &[
+            ("local", K::Keyword),
+            ("'a'", K::String),
+            ("-- c", K::Comment),
+        ],
+    );
+    check(
+        Lang::Ruby,
+        "def f\n  puts 'a' # c\nend\n",
+        &[("def", K::Keyword), ("'a'", K::String), ("# c", K::Comment)],
+    );
+    check(
+        Lang::Make,
+        "# c\nall: build\n\tcargo build\n",
+        &[("# c", K::Comment)],
+    );
+}
+
 /// Prova a preguiça do [`Registry`] (um registro novo não carrega nada
 /// até pedirem uma linguagem), não a abertura do app: lá a gramática só
 /// é pedida em `EditorTab::load_syntax`, numa tarefa de fundo, quando um

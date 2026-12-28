@@ -160,6 +160,29 @@ fn data_source(lang: Lang) -> (Language, Vec<&'static str>) {
             tree_sitter_containerfile::LANGUAGE.into(),
             vec![tree_sitter_containerfile::HIGHLIGHTS_QUERY],
         ),
+        other => more_source(other),
+    }
+}
+
+/// As que vieram depois (config, Lua, Ruby, Make).
+fn more_source(lang: Lang) -> (Language, Vec<&'static str>) {
+    match lang {
+        Lang::Ini => (
+            tree_sitter_ini::LANGUAGE.into(),
+            vec![tree_sitter_ini::HIGHLIGHTS_QUERY],
+        ),
+        Lang::Lua => (
+            tree_sitter_lua::LANGUAGE.into(),
+            vec![tree_sitter_lua::HIGHLIGHTS_QUERY],
+        ),
+        Lang::Ruby => (
+            tree_sitter_ruby::LANGUAGE.into(),
+            vec![tree_sitter_ruby::HIGHLIGHTS_QUERY],
+        ),
+        Lang::Make => (
+            tree_sitter_make::LANGUAGE.into(),
+            vec![tree_sitter_make::HIGHLIGHTS_QUERY],
+        ),
         _ => (
             tree_sitter_json::LANGUAGE.into(),
             vec![tree_sitter_json::HIGHLIGHTS_QUERY],
