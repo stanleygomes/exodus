@@ -25,8 +25,7 @@ impl Render for EditorTab {
             (None, Body::Loading) => message(t!("editor.opening")).into_any_element(),
             (None, Body::Message(m)) => message(m.clone()).into_any_element(),
         };
-        let status = self.status_text(cx);
-        let header = self.header(status, cx);
+        let header = self.header(cx);
         div()
             .id("editor-tab")
             .key_context("EditorTab")
@@ -40,6 +39,7 @@ impl Render for EditorTab {
             .children(self.notice_bar(cx))
             .children(self.bar_view(cx))
             .child(body)
+            .child(self.status_bar(cx))
     }
 }
 

@@ -24,6 +24,7 @@ pub mod lang;
 pub mod path_link;
 mod render;
 pub mod saved;
+mod status;
 pub mod style;
 pub mod syntax;
 pub mod tab;

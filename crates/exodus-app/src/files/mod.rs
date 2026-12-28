@@ -11,7 +11,7 @@
 
 mod columns;
 mod drag;
-mod glyph;
+pub(crate) mod glyph;
 mod keys;
 pub mod kind;
 pub mod marks;

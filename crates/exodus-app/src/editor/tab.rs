@@ -27,6 +27,8 @@ pub enum TabEvent {
     Modified(bool),
     /// Pode fechar (salvou ou o usuário descartou).
     Close,
+    /// Clicou numa pasta do caminho: mostrá-la.
+    Reveal(PathBuf),
 }
 
 /// O corpo da aba.
@@ -315,33 +317,6 @@ impl EditorTab {
         } else {
             cx.emit(TabEvent::Close);
         }
-    }
-
-    pub(super) fn status_text(&self, cx: &App) -> String {
-        let mut parts = Vec::new();
-        if let Some(ed) = self.editor() {
-            let m = ed.read(cx).model();
-            let (line, _) = m.buffer().point(m.selection().head);
-            let col = m
-                .buffer()
-                .slice(m.buffer().line_start(line)..m.selection().head)
-                .chars()
-                .count();
-            parts.push(t!("editor.cursor_pos", line = line + 1, col = col + 1));
-            let n = m.selections().len();
-            if n > 1 {
-                parts.push(tp!("editor.cursors", n));
-            }
-        }
-        parts.push(
-            self.lang
-                .map_or(t!("editor.plain_text"), Lang::name)
-                .to_owned(),
-        );
-        if let Some(ro) = &self.read_only {
-            parts.push(ro.to_string());
-        }
-        parts.join(" · ")
     }
 }
 

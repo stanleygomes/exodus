@@ -129,6 +129,16 @@ pub(crate) mod icon {
     pub(crate) const SPLIT_RIGHT: &[u8] = ui!("split-right");
     /// Dividir o painel embaixo.
     pub(crate) const SPLIT_DOWN: &[u8] = ui!("split-down");
+    /// Quebra de linha (editor).
+    pub(crate) const WRAP: &[u8] = ui!("wrap");
+    /// Ver as mudanças do git (editor).
+    pub(crate) const DIFF: &[u8] = ui!("diff");
+    /// Comparar lado a lado (editor).
+    pub(crate) const COMPARE: &[u8] = ui!("compare");
+    /// Formatar o documento (editor).
+    pub(crate) const FORMAT: &[u8] = ui!("format");
+    /// Salvar (editor).
+    pub(crate) const SAVE: &[u8] = ui!("save");
     /// Pasta cheia: as pastas da aba Arquivos.
     pub(crate) const FOLDER: &[u8] = ui!("folder");
     /// Arquivo sem marca conhecida.
@@ -218,6 +228,28 @@ pub(crate) fn svg_icon_button(
 ) -> gpui::Stateful<Div> {
     let id: SharedString = id.into();
     icon_frame(&id, size).child(icon_glyph(&id, svg_bytes, glyph))
+}
+
+/// Botão de ícone que liga e desliga (quebra de linha): ligado, o ícone
+/// fica na cor de destaque sobre um fundo dela bem de leve, como os
+/// botões de liga e desliga das barras do macOS.
+pub(crate) fn toggle_icon_button(
+    id: impl Into<SharedString>,
+    svg_bytes: &'static [u8],
+    on: bool,
+) -> gpui::Stateful<Div> {
+    let id: SharedString = id.into();
+    let frame = icon_frame(&id, 24.0);
+    if on {
+        frame.bg(theme::with_alpha(theme::ACCENT >> 8, 0.16)).child(
+            gpui::svg()
+                .data(svg_bytes)
+                .size(px(14.0))
+                .text_color(theme::color(theme::ACCENT)),
+        )
+    } else {
+        frame.child(icon_glyph(&id, svg_bytes, 14.0))
+    }
 }
 
 /// O `⌄` de abrir/recolher da lateral (20 px): um ícone só, que gira com

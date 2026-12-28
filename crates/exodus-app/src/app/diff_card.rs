@@ -136,6 +136,15 @@ impl Root {
             .items_center()
             .gap(px(7.0))
             .text_size(px(14.0))
+            // O arquivo ganha o ícone do tipo (o mesmo da aba Arquivos); a
+            // pasta dele fica na barra de caminho do editor, embaixo.
+            .when(kind == Side::File, |d| {
+                let path = std::path::Path::new(path);
+                d.child(crate::files::glyph::glyph(
+                    crate::files::kind::of(path, false),
+                    false,
+                ))
+            })
             .child(
                 div()
                     .flex_shrink_1()
@@ -154,7 +163,9 @@ impl Root {
                     .min_w_0()
                     .truncate()
                     .text_color(theme::color(TEXT_DIM))
-                    .child(SharedString::from(dir.to_owned())),
+                    .when(kind == Side::Diff, |d| {
+                        d.child(SharedString::from(dir.to_owned()))
+                    }),
             )
             .child(
                 chrome::svg_icon_button("side-zoom", zoom_icon, 26.0, 15.0)

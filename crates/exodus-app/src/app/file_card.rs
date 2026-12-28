@@ -81,6 +81,7 @@ impl Root {
                     card.modified = *m;
                 }
             }
+            TabEvent::Reveal(dir) => self.reveal_dir(dir, cx),
             TabEvent::Close => {
                 let next = self.panel.file_card.take().and_then(|c| c.next);
                 self.mark_file(None, cx);
@@ -171,6 +172,26 @@ impl Root {
         card.view
             .update(cx, |v, cx| v.compare_with(with, window, cx));
         cx.notify();
+    }
+
+    /// Uma pasta do caminho do editor foi clicada: com a aba Arquivos
+    /// aberta e a pasta dentro dela, mostra lá; senão, no gerenciador de
+    /// arquivos do sistema.
+    pub(super) fn reveal_dir(&mut self, dir: &std::path::Path, cx: &mut Context<Self>) {
+        let open = self
+            .active
+            .as_ref()
+            .and_then(|k| self.dock(k))
+            .is_some_and(|d| d.has(App::Files));
+        let files = self
+            .panel
+            .view
+            .as_ref()
+            .and_then(|v| v.read(cx).files().cloned());
+        let shown = open && files.is_some_and(|f| f.update(cx, |f, cx| f.reveal_path(dir, cx)));
+        if !shown {
+            cx.open_with_system(dir);
+        }
     }
 
     fn mark_file(&self, path: Option<PathBuf>, cx: &mut Context<Self>) {

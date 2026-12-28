@@ -237,7 +237,6 @@ ask_close = "Fechar sem salvar?"
 became_binary = "O arquivo virou binário ou grande demais."
 big_read_only = "arquivo grande ({mb} MB): só leitura"
 binary = "Arquivo binário: não abre como texto."
-compare = "Comparar"
 compare_clipboard = "Comparar com a área de transferência"
 cursor_pos = "Ln {line}, Col {col}"
 deleted = "O arquivo foi apagado ou movido."
@@ -258,11 +257,14 @@ save_failed = "Não salvou: {error}"
 too_big = "Arquivo grande demais ({mb} MB)."
 view_changes = "Ver mudanças"
 wrap = "Quebra"
-wrap_on = "Quebra ✓"
 
 [editor.cursors]
 one = "{count} cursor"
 other = "{count} cursores"
+
+[editor.status]
+spaces = "Espaços: {n}"
+tabs = "Tabs"
 
 [editor.diff]
 back = "← Editor"
@@ -299,7 +301,6 @@ replace = "Substituir"
 replace_with = "Substituir por"
 
 [editor.format]
-button = "Formatar"
 tip = "Formata o arquivo (Ctrl+Shift+I) · Shift+clique compacta JSON"
 unsupported = "Dá para formatar JSON, YAML, CSS, SCSS, Less, HTML e XML."
 

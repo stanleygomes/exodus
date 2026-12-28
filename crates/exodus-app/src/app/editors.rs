@@ -228,6 +228,7 @@ impl Root {
                     }
                 }
                 TabEvent::Close => r.remove_editor(&k, window, cx),
+                TabEvent::Reveal(dir) => r.reveal_dir(dir, cx),
             }
         });
         self.editors.subs.insert(key.clone(), sub);

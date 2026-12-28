@@ -79,6 +79,20 @@ impl FilesView {
         )
     }
 
+    /// Mostra `path` na árvore (o caminho do editor clicado). Fora da
+    /// pasta da árvore, `false`.
+    pub fn reveal_path(&mut self, path: &Path, cx: &mut Context<Self>) -> bool {
+        if !self
+            .tree
+            .as_ref()
+            .is_some_and(|t| path.starts_with(t.root()))
+        {
+            return false;
+        }
+        self.go_to(path, cx);
+        true
+    }
+
     /// Leva o cursor até `path` (abre as pastas até ele).
     fn go_to(&mut self, path: &Path, cx: &mut Context<Self>) {
         let is_root = self.tree.as_ref().is_some_and(|t| t.root() == path);

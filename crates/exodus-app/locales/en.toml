@@ -237,7 +237,6 @@ ask_close = "Close without saving?"
 became_binary = "The file became binary or too large."
 big_read_only = "large file ({mb} MB): read-only"
 binary = "Binary file: can’t open as text."
-compare = "Compare"
 compare_clipboard = "Compare with the clipboard"
 cursor_pos = "Ln {line}, Col {col}"
 deleted = "The file was deleted or moved."
@@ -258,11 +257,14 @@ save_failed = "Couldn’t save: {error}"
 too_big = "File too large ({mb} MB)."
 view_changes = "View Changes"
 wrap = "Wrap"
-wrap_on = "Wrap ✓"
 
 [editor.cursors]
 one = "{count} cursor"
 other = "{count} cursors"
+
+[editor.status]
+spaces = "Spaces: {n}"
+tabs = "Tabs"
 
 [editor.diff]
 back = "← Editor"
@@ -299,7 +301,6 @@ replace = "Replace"
 replace_with = "Replace with"
 
 [editor.format]
-button = "Format"
 tip = "Format the file (Ctrl+Shift+I) · Shift+click minifies JSON"
 unsupported = "Formatting works for JSON, YAML, CSS, SCSS, Less, HTML and XML."
 
