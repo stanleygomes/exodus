@@ -170,13 +170,6 @@ pub(crate) mod icon {
 /// Largura que não limita nada (o "livre" de [`show_on_hover`]).
 const UNBOUNDED: f32 = 10_000.0;
 
-/// `el` só aparece com o mouse sobre o grupo `group` e, escondido, não
-/// ocupa lugar. Nunca `hidden()` ↔ `flex()` para isso: no GPUI 0.3 o
-/// hover pode mudar entre o prepaint e o paint do mesmo quadro (a linha
-/// some debaixo do mouse), e o `display` trocado no meio faz pintar filho
-/// que não passou pelo prepaint: o app cai ("must call prepaint before
-/// paint"). Aqui só a largura máxima muda; os filhos sempre passam pelos
-/// dois. `tests/hover_display.rs` reprova o padrão antigo.
 /// O campo de busca em pílula, no visual da busca global (lupa à
 /// esquerda, fundo do selecionado, cantos inteiros), em tamanho pequeno
 /// para a lateral e os painéis. Quem chama põe o texto ou o editor.
@@ -202,6 +195,13 @@ pub(crate) fn search_pill(height: f32) -> Div {
         )
 }
 
+/// `el` só aparece com o mouse sobre o grupo `group` e, escondido, não
+/// ocupa lugar. Nunca `hidden()` ↔ `flex()` para isso: no GPUI 0.3 o
+/// hover pode mudar entre o prepaint e o paint do mesmo quadro (a linha
+/// some debaixo do mouse), e o `display` trocado no meio faz pintar filho
+/// que não passou pelo prepaint: o app cai ("must call prepaint before
+/// paint"). Aqui só a largura máxima muda; os filhos sempre passam pelos
+/// dois. `tests/hover_display.rs` reprova o padrão antigo.
 pub(crate) fn show_on_hover<E>(el: E, group: impl Into<SharedString>) -> E
 where
     E: InteractiveElement + Styled,
