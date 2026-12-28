@@ -16,6 +16,7 @@ use super::tree::Row;
 use super::{FilesView, Place};
 use crate::app::chrome::{icon, search_pill};
 use crate::app::theme::{self, ACCENT, GROUP_BG, HOVER, TEXT, TEXT_DIM};
+use crate::git_panel::ui::letter_color;
 use crate::press::Press;
 
 /// Altura de uma linha (a da lista do Git).
@@ -134,7 +135,8 @@ impl FilesView {
             }))
             .child(chevron(dir, open))
             .child(label(&path, name, dir, on, faded))
-            .when(!folder.is_empty(), |d| d.child(folder_label(folder, on)));
+            .when(!folder.is_empty(), |d| d.child(folder_label(folder, on)))
+            .children(self.marks.letter(&path, dir).map(|l| status(l, dir, on)));
         div()
             .w_full()
             .h(px(LIST_ROW_H))
@@ -204,6 +206,27 @@ fn label(path: &std::path::Path, name: String, dir: bool, on: bool, faded: bool)
                 .truncate()
                 .child(SharedString::from(name)),
         )
+}
+
+/// O estado do git no fim da linha: a letra do arquivo (cor do painel
+/// Git) ou, na pasta, um ponto na cor da mudança mais forte de dentro.
+fn status(letter: char, dir: bool, on: bool) -> AnyElement {
+    let color = if on {
+        on_pill()
+    } else {
+        theme::color(letter_color(letter))
+    };
+    let mark = div().flex_none().ml_auto().pl(px(6.0));
+    if dir {
+        mark.child(div().size(px(6.0)).rounded_full().bg(color))
+            .into_any_element()
+    } else {
+        mark.text_size(px(11.0))
+            .font_weight(gpui::FontWeight::SEMIBOLD)
+            .text_color(color)
+            .child(SharedString::from(letter.to_string()))
+            .into_any_element()
+    }
 }
 
 /// A pasta do arquivo, apagada, ao lado do nome (resultado da busca).

@@ -39,7 +39,7 @@ pub mod snapshot;
 mod stash_view;
 pub mod target;
 mod tasks;
-mod ui;
+pub(crate) mod ui;
 mod view;
 pub mod watch;
 pub mod words;
