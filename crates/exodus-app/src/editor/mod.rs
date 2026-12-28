@@ -19,6 +19,7 @@ mod find_bar;
 mod find_bar_view;
 mod format;
 mod header;
+pub mod image;
 pub mod keys;
 pub mod lang;
 pub mod path_link;

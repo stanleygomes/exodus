@@ -15,6 +15,12 @@ impl EditorTab {
     fn status_parts(&self, cx: &gpui::App) -> (Vec<String>, Vec<String>) {
         let mut left = Vec::new();
         let mut right = Vec::new();
+        if matches!(self.body, super::tab::Body::Image) {
+            let size = std::fs::metadata(&self.path).map(|m| m.len()).unwrap_or(0);
+            left.push(crate::files::columns::size_text(size));
+            right.push(crate::files::columns::kind_text(&self.path, false));
+            return (left, right);
+        }
         if let Some(ed) = self.editor() {
             let m = ed.read(cx).model();
             let b = m.buffer();

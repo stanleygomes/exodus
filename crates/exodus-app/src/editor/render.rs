@@ -22,6 +22,7 @@ impl Render for EditorTab {
                 .min_h_0()
                 .child(ed.clone())
                 .into_any_element(),
+            (None, Body::Image) => super::image::image_body(&self.path),
             (None, Body::Loading) => message(t!("editor.opening")).into_any_element(),
             (None, Body::Message(m)) => message(m.clone()).into_any_element(),
         };

@@ -9,7 +9,7 @@
 //! uma vez por pasta e filtra a cada tecla. Só host local: num terminal
 //! remoto a aba avisa.
 
-mod columns;
+pub(crate) mod columns;
 mod drag;
 pub(crate) mod glyph;
 mod keys;

@@ -37,6 +37,8 @@ pub enum Body {
     Loading,
     /// O editor.
     Ready(Entity<TextEditor>),
+    /// Uma imagem (só mostra).
+    Image,
     /// Não abre como texto (binário, grande demais, erro, remoto).
     Message(SharedString),
 }
@@ -112,6 +114,8 @@ impl EditorTab {
         };
         if remote {
             tab.body = Body::Message(t!("editor.remote_soon").into());
+        } else if super::image::is_viewable_image(&tab.path) {
+            tab.body = Body::Image;
         } else {
             tab.load(window, cx);
         }

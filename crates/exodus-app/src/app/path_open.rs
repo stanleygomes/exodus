@@ -50,8 +50,8 @@ impl Root {
     }
 
     /// Abrir no editor. Local: no cartão ao lado dos terminais, na mesma
-    /// aba (dono, 2026-12-18); binário (imagem, PDF) abre a pasta pelo
-    /// sistema, que o editor só lê texto (dono, 2026-12-28). Remoto: o
+    /// aba (dono, 2026-12-18); imagem também (o cartão mostra); outro
+    /// binário (PDF, zip) abre a pasta pelo sistema (dono, 2026-12-28). Remoto: o
     /// cartão só lê disco local, vai em aba.
     fn open_path_hit(
         &mut self,
@@ -62,7 +62,8 @@ impl Root {
         cx: &mut Context<Self>,
     ) {
         let at = hit.line.map(|l| (l, hit.col.unwrap_or(1)));
-        if key.host == LOCAL_HOST && looks_binary(&path) {
+        let image = crate::editor::image::is_viewable_image(&path);
+        if key.host == LOCAL_HOST && !image && looks_binary(&path) {
             open_folder(&path, cx);
         } else if key.host == LOCAL_HOST {
             self.open_file_card(path, at, window, cx);
