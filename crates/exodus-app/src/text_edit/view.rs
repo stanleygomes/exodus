@@ -215,6 +215,21 @@ impl TextEditor {
         self.after_change(version, window, cx);
     }
 
+    /// Trocas vindas de fora (a limpeza ao salvar), sem janela: o cursor
+    /// segue o texto e o passo entra no desfazer.
+    pub fn apply_edits(
+        &mut self,
+        edits: Vec<(std::ops::Range<usize>, String)>,
+        cx: &mut Context<Self>,
+    ) {
+        if edits.is_empty() {
+            return;
+        }
+        self.model.transact(edits, super::model::After::Follow);
+        cx.emit(EditorEvent::Changed);
+        cx.notify();
+    }
+
     /// O texto foi gravado: some o "modificado".
     pub fn mark_saved(&mut self, cx: &mut Context<Self>) {
         self.model.mark_saved();

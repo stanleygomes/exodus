@@ -53,6 +53,7 @@ impl Root {
             }),
         ];
         self.apply_keymap(cx);
+        self.apply_editor(cx);
         self.apply_look(cx);
         self.sync_power(cx);
         if std::env::var("EXODUS_SETTINGS").is_ok_and(|v| v == "1") {
@@ -91,9 +92,16 @@ impl Root {
             Section::Power => self.sync_power(cx),
             // `[panel]` é lido na hora em que se usa (lado do cartão, app).
             Section::Panel => {}
+            Section::Editor => self.apply_editor(cx),
             Section::Hosts => self.rename_local(cx),
             Section::Tabs | Section::Notifications => {}
         }
+    }
+
+    /// As opções de salvar do editor (`[editor]`), para as abas lerem.
+    fn apply_editor(&self, cx: &mut Context<Self>) {
+        let opts = self.live.read(cx).config().editor.clone();
+        cx.set_global(crate::editor::on_save::ActiveEditor(opts));
     }
 
     fn apply_keymap(&mut self, cx: &mut Context<Self>) {

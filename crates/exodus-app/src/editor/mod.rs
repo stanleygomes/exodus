@@ -23,6 +23,7 @@ pub mod image;
 pub mod keys;
 pub mod lang;
 pub mod markdown;
+pub mod on_save;
 pub mod path_link;
 mod render;
 pub mod saved;

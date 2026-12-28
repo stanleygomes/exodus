@@ -1,7 +1,7 @@
 //! Reading and writing of each `[section]` of the config.
 
 use super::fields::{Reader, Writer};
-use super::model::{Appearance, Notifications, Panel, Power, Tabs, Terminal};
+use super::model::{Appearance, Editor, Notifications, Panel, Power, Tabs, Terminal};
 
 /// A `[section]` of the config file.
 pub(super) trait FileSection: Sized + Default {
@@ -88,6 +88,33 @@ impl FileSection for Power {
         let d = Self::default();
         w.choice("inhibit_suspend", self.inhibit_suspend, d.inhibit_suspend);
         w.boolean("inhibit_lid", self.inhibit_lid, d.inhibit_lid);
+    }
+}
+
+impl FileSection for Editor {
+    const NAME: &'static str = "editor";
+
+    fn read(r: &mut Reader<'_>) -> Self {
+        let d = Self::default();
+        Self {
+            trim_trailing_whitespace: r
+                .boolean("trim_trailing_whitespace", d.trim_trailing_whitespace),
+            insert_final_newline: r.boolean("insert_final_newline", d.insert_final_newline),
+        }
+    }
+
+    fn write(&self, w: &mut Writer<'_>) {
+        let d = Self::default();
+        w.boolean(
+            "trim_trailing_whitespace",
+            self.trim_trailing_whitespace,
+            d.trim_trailing_whitespace,
+        );
+        w.boolean(
+            "insert_final_newline",
+            self.insert_final_newline,
+            d.insert_final_newline,
+        );
     }
 }
 

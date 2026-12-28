@@ -93,6 +93,13 @@ impl EditorTab {
         if self.read_only.is_some() {
             return false;
         }
+        let opts = cx
+            .try_global::<super::on_save::ActiveEditor>()
+            .map(|g| g.0.clone())
+            .unwrap_or_default();
+        let markdown = self.lang == Some(super::lang::Lang::Markdown);
+        let edits = super::on_save::cleanup(&ed.read(cx).text(), &opts, markdown);
+        ed.update(cx, |e, cx| e.apply_edits(edits, cx));
         let text = ed.read(cx).text();
         let ok = match file::save(&self.path, &text, self.stamp.as_ref(), force) {
             Ok(stamp) => {

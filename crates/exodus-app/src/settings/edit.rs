@@ -37,6 +37,10 @@ pub enum Edit {
     Inhibit(InhibitSuspend),
     /// Ignorar a tampa.
     Lid(bool),
+    /// Tirar o espaço do fim das linhas ao salvar.
+    TrimTrailing(bool),
+    /// Terminar o arquivo com uma quebra ao salvar.
+    FinalNewline(bool),
     /// Notificações ligadas.
     Notify(bool),
     /// Som nas notificações.
@@ -74,6 +78,8 @@ pub fn apply(edit: &Edit, c: &mut Config) {
         Edit::CloseLast(v) => c.tabs.close_last = *v,
         Edit::Inhibit(v) => c.power.inhibit_suspend = *v,
         Edit::Lid(v) => c.power.inhibit_lid = *v,
+        Edit::TrimTrailing(v) => c.editor.trim_trailing_whitespace = *v,
+        Edit::FinalNewline(v) => c.editor.insert_final_newline = *v,
         Edit::Notify(v) => c.notifications.enabled = *v,
         Edit::Sound(v) => c.notifications.sound = *v,
         Edit::OnlyUnfocused(v) => c.notifications.only_unfocused = *v,

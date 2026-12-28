@@ -157,6 +157,15 @@ pub struct Panel {
     pub card: CardSide,
 }
 
+/// `[editor]`: what saving a file cleans up.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Editor {
+    /// Remove spaces and tabs at the end of each line.
+    pub trim_trailing_whitespace: bool,
+    /// End the file with a line break.
+    pub insert_final_newline: bool,
+}
+
 /// The whole `config.toml`.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Config {
@@ -174,6 +183,8 @@ pub struct Config {
     pub hosts: HostCache,
     /// Apps as panes and the file/diff card.
     pub panel: Panel,
+    /// Cleanup on save.
+    pub editor: Editor,
     /// Raw `[keybindings]` (`key -> action`); `keymap` interprets it.
     pub keybindings: BTreeMap<String, String>,
 }

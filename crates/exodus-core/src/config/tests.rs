@@ -123,7 +123,13 @@ fn round_trip_writes_only_the_difference() {
         ..Host::default()
     }];
     config.keybindings.insert("alt+1".into(), "none".into());
+    config.editor.insert_final_newline = true;
     let text = config.save_sections(&p, &Section::ALL).unwrap();
+    assert!(
+        text.contains("[editor]\ninsert_final_newline = true"),
+        "{text}"
+    );
+    assert!(!text.contains("trim_trailing"), "{text}");
     assert!(!text.contains("mode"), "{text}");
     assert!(!text.contains("[tabs]"), "{text}");
     assert!(text.contains("dark_theme = \"Dracula\""));

@@ -877,11 +877,15 @@ updates_hint = "asks GitHub once a day; a new version shows a notification and a
 
 [settings.files]
 config = "Settings"
+final_newline = "End the file with a line break"
 folder = "Configuration Folder"
 hint = "config.toml keeps only what differs from the defaults. Themes in Ghostty format go in the themes folder."
+on_save = "When Saving in the Editor"
+on_save_hint = "Markdown keeps the spaces at the end of lines: two of them are a line break there."
 open = "Open"
 open_folder = "Open Folder"
 themes = "Themes"
+trim = "Remove spaces at the end of lines"
 
 [settings.page]
 agents = "Agents"

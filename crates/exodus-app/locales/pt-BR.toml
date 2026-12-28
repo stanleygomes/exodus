@@ -877,11 +877,15 @@ updates_hint = "pergunta ao GitHub uma vez por dia; versão nova aparece numa no
 
 [settings.files]
 config = "Configurações"
+final_newline = "Terminar o arquivo com uma quebra de linha"
 folder = "Pasta de configuração"
 hint = "O config.toml guarda só o que difere do padrão. Temas no formato do Ghostty vão na pasta de temas."
+on_save = "Ao salvar no editor"
+on_save_hint = "O Markdown mantém os espaços do fim das linhas: dois deles são uma quebra de linha lá."
 open = "Abrir"
 open_folder = "Abrir pasta"
 themes = "Temas"
+trim = "Tirar espaços do fim das linhas"
 
 [settings.page]
 agents = "Agentes"

@@ -26,8 +26,8 @@ use toml_edit::{DocumentMut, Item};
 
 pub use fields::Choice;
 pub use model::{
-    Appearance, CardSide, CloseLastTab, Config, CursorStyle, InhibitSuspend, Notifications, Panel,
-    PanelTab, Power, Tabs, Terminal, ThemeMode,
+    Appearance, CardSide, CloseLastTab, Config, CursorStyle, Editor, InhibitSuspend, Notifications,
+    Panel, PanelTab, Power, Tabs, Terminal, ThemeMode,
 };
 pub use paths::Paths;
 pub use warning::{Invalid, Warning, WarningKind};
@@ -54,13 +54,15 @@ pub enum Section {
     Hosts,
     /// `[panel]`.
     Panel,
+    /// `[editor]`.
+    Editor,
     /// `[keybindings]`.
     Keybindings,
 }
 
 impl Section {
     /// Every section, in file order.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Appearance,
         Self::Terminal,
         Self::Tabs,
@@ -68,6 +70,7 @@ impl Section {
         Self::Notifications,
         Self::Hosts,
         Self::Panel,
+        Self::Editor,
         Self::Keybindings,
     ];
 }
@@ -103,7 +106,7 @@ pub struct Loaded {
     pub warnings: Vec<Warning>,
 }
 
-const KNOWN: [&str; 8] = [
+const KNOWN: [&str; 9] = [
     "appearance",
     "terminal",
     "tabs",
@@ -111,6 +114,7 @@ const KNOWN: [&str; 8] = [
     "notifications",
     "hosts",
     "panel",
+    "editor",
     "keybindings",
 ];
 
@@ -129,6 +133,7 @@ impl Config {
             notifications: read_section(&doc, &mut warnings),
             hosts: read_section(&doc, &mut warnings),
             panel: read_section(&doc, &mut warnings),
+            editor: read_section(&doc, &mut warnings),
             keybindings: read_keybindings(&doc, &mut warnings),
         };
         for (key, _) in doc.iter().filter(|(k, _)| !KNOWN.contains(k)) {
@@ -168,6 +173,7 @@ impl Config {
             ),
             (Section::Hosts, self.hosts == other.hosts),
             (Section::Panel, self.panel == other.panel),
+            (Section::Editor, self.editor == other.editor),
             (Section::Keybindings, self.keybindings == other.keybindings),
         ];
         checks

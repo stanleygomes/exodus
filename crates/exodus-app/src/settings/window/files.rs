@@ -1,13 +1,15 @@
 //! Arquivos (dono, 2026-12-14): o `config.toml`, a pasta de
 //! configuração e a de temas num lugar só, cada um com botão de abrir. O
-//! `config.toml` abre no editor do Exodus; as pastas, pelo sistema.
+//! `config.toml` abre no editor do Exodus; as pastas, pelo sistema. Embaixo,
+//! o que o editor limpa ao salvar (dono, 2026-12-28).
 
 use std::path::PathBuf;
 
 use gpui::{AnyElement, ClickEvent, Context, IntoElement, ParentElement, Styled, div};
 
 use super::SettingsWindow;
-use crate::settings::widgets::{card, footnote, row, small_button};
+use crate::settings::edit::Edit;
+use crate::settings::widgets::{card, footnote, row, section, small_button, toggle};
 use crate::settings::window::LiveConfig;
 
 /// Caminho encurtado para mostrar (`~/...`).
@@ -70,6 +72,31 @@ impl SettingsWindow {
                 ),
             ]))
             .child(footnote(t!("settings.files.hint")))
+            .child(self.on_save_section(cx))
+            .into_any_element()
+    }
+
+    /// "Ao salvar no editor": espaço do fim das linhas e quebra no fim.
+    fn on_save_section(&self, cx: &mut Context<Self>) -> AnyElement {
+        let e = self.live.read(cx).config().editor.clone();
+        let (trim, last) = (e.trim_trailing_whitespace, e.insert_final_newline);
+        div()
+            .flex()
+            .flex_col()
+            .child(section(t!("settings.files.on_save")))
+            .child(card(vec![
+                row(
+                    t!("settings.files.trim"),
+                    None,
+                    toggle("trim", trim, self.on(Edit::TrimTrailing(!trim), cx)),
+                ),
+                row(
+                    t!("settings.files.final_newline"),
+                    None,
+                    toggle("final-nl", last, self.on(Edit::FinalNewline(!last), cx)),
+                ),
+            ]))
+            .child(footnote(t!("settings.files.on_save_hint")))
             .into_any_element()
     }
 }
