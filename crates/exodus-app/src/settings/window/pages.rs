@@ -23,6 +23,7 @@ impl SettingsWindow {
             Page::Notifications => self.notifications_page(cx),
             Page::Shortcuts => self.shortcuts_page(cx),
             Page::Agents => self.agents_page(cx),
+            Page::Moses => self.moses_page(cx),
             Page::Files => self.files_page(cx),
             Page::About => self.about_page(cx),
         };

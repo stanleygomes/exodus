@@ -30,92 +30,12 @@ mod import_page;
 pub(crate) mod info;
 mod keys_page;
 mod mode;
+mod moses_page;
+mod page;
 pub mod pages;
 mod terminal;
 
-/// Categorias (PLAN §7.1), na ordem da lista.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Page {
-    /// Hosts.
-    Hosts,
-    /// Aparência.
-    Appearance,
-    /// Idioma.
-    Language,
-    /// Terminal.
-    Terminal,
-    /// Abas.
-    Tabs,
-    /// Energia.
-    Power,
-    /// Notificações.
-    Notifications,
-    /// Atalhos.
-    Shortcuts,
-    /// Agentes de IA (a skill do Exodus).
-    Agents,
-    /// Arquivos.
-    Files,
-    /// Sobre.
-    About,
-}
-
-impl Page {
-    /// Todas, na ordem.
-    pub const ALL: [Self; 11] = [
-        Self::Hosts,
-        Self::Appearance,
-        Self::Language,
-        Self::Terminal,
-        Self::Tabs,
-        Self::Power,
-        Self::Notifications,
-        Self::Shortcuts,
-        Self::Agents,
-        Self::Files,
-        Self::About,
-    ];
-
-    /// Nome na lista (no idioma da interface).
-    #[must_use]
-    pub fn title(self) -> &'static str {
-        match self {
-            Self::Hosts => t!("settings.page.hosts"),
-            Self::Appearance => t!("settings.page.appearance"),
-            Self::Language => t!("settings.page.language"),
-            Self::Terminal => t!("settings.page.terminal"),
-            Self::Tabs => t!("settings.page.tabs"),
-            Self::Power => t!("settings.page.power"),
-            Self::Notifications => t!("settings.page.notifications"),
-            Self::Shortcuts => t!("settings.page.shortcuts"),
-            Self::Agents => t!("settings.page.agents"),
-            Self::Files => t!("settings.page.files"),
-            Self::About => t!("settings.page.about"),
-        }
-    }
-
-    /// Ícone da categoria (SVG nosso, mesmo traço dos ícones da casca).
-    const fn icon(self) -> &'static [u8] {
-        macro_rules! ui {
-            ($name:literal) => {
-                include_bytes!(concat!("../../assets/ui/settings-", $name, ".svg"))
-            };
-        }
-        match self {
-            Self::Hosts => ui!("hosts"),
-            Self::Appearance => ui!("appearance"),
-            Self::Language => ui!("language"),
-            Self::Terminal => ui!("terminal"),
-            Self::Tabs => ui!("tabs"),
-            Self::Power => ui!("power"),
-            Self::Notifications => ui!("notifications"),
-            Self::Shortcuts => ui!("shortcuts"),
-            Self::Agents => ui!("agents"),
-            Self::Files => ui!("files"),
-            Self::About => ui!("about"),
-        }
-    }
-}
+pub use page::Page;
 
 /// A janela.
 pub struct SettingsWindow {
@@ -141,6 +61,8 @@ pub struct SettingsWindow {
     update: info::UpdateState,
     /// Recado da tela Agentes (copiado, erro ao gravar).
     skill_note: Option<gpui::SharedString>,
+    /// A tela Moses.
+    moses: moses_page::MosesEdit,
     _subs: [Subscription; 2],
 }
 
@@ -201,6 +123,7 @@ impl SettingsWindow {
             focus: cx.focus_handle(),
             update: info::UpdateState::Idle,
             skill_note: None,
+            moses: moses_page::MosesEdit::default(),
             _subs: [sub, host_sub],
         }
     }
@@ -255,6 +178,9 @@ impl SettingsWindow {
         }
         if self.page == Page::Shortcuts {
             return self.shortcuts_key(e, cx);
+        }
+        if self.page == Page::Moses && self.moses_key(e, cx) {
+            return;
         }
         let k = &e.keystroke;
         match k.key.as_str() {
