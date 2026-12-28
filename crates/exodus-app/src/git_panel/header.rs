@@ -10,10 +10,12 @@ use gpui::{
 };
 
 use super::groups;
+use super::ops::Op;
 use super::target::Place;
-use super::ui::{c, dim, icon};
+use super::ui::{self, c, dim, icon};
 use super::view::{GitView, Screen, Tab};
 use crate::app::theme::{self, GROUP_BG, HOVER, ROW_SELECTED, TEXT, TEXT_DIM};
+use exodus_core::git::PullMode;
 
 impl GitView {
     /// Repositório, branch e origem.
@@ -37,7 +39,7 @@ impl GitView {
         let top = div()
             .flex()
             .items_center()
-            .gap(px(8.0))
+            .gap(px(2.0))
             .child(
                 div()
                     .flex_shrink_1()
@@ -48,27 +50,65 @@ impl GitView {
                     .text_color(c(TEXT))
                     .child(repo),
             )
-            .child(div().flex_1())
-            .when(ahead > 0, |d| d.child(dim(format!("↑{ahead}"))))
-            .when(behind > 0, |d| d.child(dim(format!("↓{behind}"))))
-            .when_some(self.busy, |d, label| d.child(dim(label)));
+            .child(div().flex_1().min_w(px(6.0)))
+            .when_some(self.busy, |d, _| {
+                d.child(ui::spinner("git-head-spin", 13.0, c(TEXT_DIM)))
+            })
+            .children(self.remote_buttons(cx));
         div()
             .flex_none()
             .flex()
             .flex_col()
             .gap(px(6.0))
             .px(px(12.0))
-            .pt(px(10.0))
+            .pt(px(8.0))
             .pb(px(8.0))
             .child(top)
             .child(
                 div()
                     .flex()
                     .items_center()
-                    .gap(px(8.0))
+                    .gap(px(6.0))
                     .child(self.branch_pill(cx))
+                    .when(ahead > 0, |d| d.child(count_badge("↑", ahead)))
+                    .when(behind > 0, |d| d.child(count_badge("↓", behind)))
                     .child(dim(from).truncate().min_w_0()),
             )
+            .into_any_element()
+    }
+
+    /// Fetch, Pull e Push, à direita do nome.
+    fn remote_buttons(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        vec![
+            self.remote_button("git-fetch", icon::FETCH, t!("git.tip.fetch"), Op::Fetch, cx),
+            self.remote_button(
+                "git-pull",
+                icon::PULL,
+                t!("git.tip.pull"),
+                Op::Pull(PullMode::FastForwardOnly),
+                cx,
+            ),
+            self.remote_button("git-push", icon::PUSH, t!("git.tip.push"), Op::Push, cx),
+        ]
+    }
+
+    /// Fetch, Pull ou Push: ícone com dica; parado enquanto algo roda.
+    fn remote_button(
+        &self,
+        id: &'static str,
+        svg: &'static [u8],
+        tip: &'static str,
+        op: Op,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let idle = self.busy.is_none();
+        ui::icon_button(id, svg, tip)
+            .when(!idle, |b| b.opacity(0.4))
+            .on_press(cx.listener(move |v, _, _, cx| {
+                if v.busy.is_none() {
+                    v.run_op(op.clone(), cx);
+                }
+            }))
             .into_any_element()
     }
 
@@ -107,7 +147,25 @@ impl GitView {
             .child(glyph(icon::CHEVRON, 12.0))
             .into_any_element()
     }
+}
 
+/// Selo pequeno do quanto falta enviar (↑) ou receber (↓).
+fn count_badge(arrow: &str, n: u32) -> AnyElement {
+    div()
+        .flex_none()
+        .px(px(6.0))
+        .h(px(18.0))
+        .flex()
+        .items_center()
+        .rounded_full()
+        .bg(c(GROUP_BG))
+        .text_size(px(11.0))
+        .text_color(c(TEXT_DIM))
+        .child(SharedString::from(format!("{arrow}{n}")))
+        .into_any_element()
+}
+
+impl GitView {
     /// Mudanças · Histórico · Stash.
     pub(super) fn segments(&self, cx: &mut Context<Self>) -> AnyElement {
         let count = self.status.as_ref().map_or(0, groups::total);

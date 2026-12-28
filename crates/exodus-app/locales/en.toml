@@ -574,6 +574,11 @@ changes_count = "Changes {count}"
 history = "History"
 stash = "Stash"
 
+[git.tip]
+fetch = "Fetch from the remote"
+pull = "Pull (fast-forward only)"
+push = "Push"
+
 [host]
 local_down = "the local Rex is down"
 retry = "Try Again"

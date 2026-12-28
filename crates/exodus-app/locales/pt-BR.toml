@@ -574,6 +574,11 @@ changes_count = "Mudanças {count}"
 history = "Histórico"
 stash = "Stash"
 
+[git.tip]
+fetch = "Buscar do remoto"
+pull = "Receber (só avanço rápido)"
+push = "Enviar"
+
 [host]
 local_down = "o Rex local está fora do ar"
 retry = "Tentar de novo"
