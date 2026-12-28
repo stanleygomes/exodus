@@ -17,6 +17,7 @@
 //! vez; todo git roda numa thread de fundo (`tasks.rs`) e a resposta de
 //! um repositório anterior é descartada.
 
+mod avatar;
 pub mod branches;
 mod branches_view;
 mod changes_view;

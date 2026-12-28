@@ -92,7 +92,12 @@ impl GitView {
                 crate::files::kind::of(std::path::Path::new(&entry.path), false),
                 pill,
             ))
-            .child(name_and_folder(&entry, pill, !self.list.tree))
+            .child(name_and_folder(
+                entry.name(),
+                entry.folder(),
+                pill,
+                !self.list.tree,
+            ))
             .child(div().flex_1())
             .child(ui::hover_actions(
                 id,
@@ -213,7 +218,12 @@ pub(super) const fn source_of(kind: GroupKind) -> Option<DiffSource> {
 }
 
 /// O nome (encolhe com "…") e a pasta apagada depois.
-fn name_and_folder(entry: &Entry, pill: bool, with_folder: bool) -> AnyElement {
+pub(super) fn name_and_folder(
+    name: &str,
+    folder: &str,
+    pill: bool,
+    with_folder: bool,
+) -> AnyElement {
     let dim = if pill { on_pill() } else { c(TEXT_DIM) };
     div()
         .flex()
@@ -225,9 +235,9 @@ fn name_and_folder(entry: &Entry, pill: bool, with_folder: bool) -> AnyElement {
             div()
                 .min_w_0()
                 .truncate()
-                .child(SharedString::from(entry.name().to_owned())),
+                .child(SharedString::from(name.to_owned())),
         )
-        .when(with_folder && !entry.folder().is_empty(), |d| {
+        .when(with_folder && !folder.is_empty(), |d| {
             d.child(
                 div()
                     .min_w_0()
@@ -236,14 +246,14 @@ fn name_and_folder(entry: &Entry, pill: bool, with_folder: bool) -> AnyElement {
                     .text_size(px(12.0))
                     .text_color(dim)
                     .opacity(if pill { 0.8 } else { 1.0 })
-                    .child(SharedString::from(entry.folder().to_owned())),
+                    .child(SharedString::from(folder.to_owned())),
             )
         })
         .into_any_element()
 }
 
 /// A letra do estado no fim da linha, na cor dele (branca na pílula).
-fn letter(l: char, pill: bool) -> AnyElement {
+pub(super) fn letter(l: char, pill: bool) -> AnyElement {
     div()
         .flex_none()
         .w(px(12.0))

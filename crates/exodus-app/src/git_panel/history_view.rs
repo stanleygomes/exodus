@@ -1,5 +1,5 @@
 //! Aba Histórico: o log de todas as branches com o grafo desenhado
-//! (uma cor por coluna), hash, refs, assunto, autor e data relativa.
+//! (uma cor por coluna), avatar do autor, refs, assunto e data relativa.
 //! Rolagem infinita: a próxima página é lida quando a tela chega perto
 //! do fim. Clique abre os arquivos do commit.
 
@@ -88,6 +88,7 @@ fn log_row(
                 canvas(|_, _, _| (), move |b, (), w, _| paint_graph(&graph, b, w)).size_full(),
             ),
         )
+        .child(super::avatar::avatar(&commit.author_name, 16.0))
         .children(commit.refs.iter().map(|r| ref_chip(r, gc.graph.color)))
         .child(ui::label(SharedString::from(commit.subject.clone())))
         // Autor e hash ficam no detalhe do commit: na linha, só o assunto

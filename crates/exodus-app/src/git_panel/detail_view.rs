@@ -5,13 +5,16 @@ use crate::press::Press;
 use exodus_core::git::{FileDiff, FileState, LineKind};
 use gpui::{
     AnyElement, ClipboardItem, Context, InteractiveElement, IntoElement, ParentElement,
-    SharedString, StatefulInteractiveElement, Styled, div, px,
+    SharedString, StatefulInteractiveElement, Styled, div, prelude::FluentBuilder, px,
 };
 
 use super::diff_model::{DiffDoc, DiffSource};
-use super::ui::{self, ROW_H, badge, button, c, dim};
+use super::entry_row::{letter, name_and_folder};
+use super::ui::{LIST_ROW_H, button, c, dim};
 use super::view::{Detail, GitView, Screen};
 use crate::app::theme::{BORDER, HOVER, TEXT};
+use crate::files::glyph::glyph;
+use crate::files::kind;
 
 fn state_letter(f: &FileDiff) -> char {
     match f.state {
@@ -21,6 +24,11 @@ fn state_letter(f: &FileDiff) -> char {
         FileState::Copied => 'C',
         FileState::Modified => 'M',
     }
+}
+
+/// O autor no `meta` ("Nome · há 2 dias"); stash não tem autor.
+fn author(meta: &str) -> &str {
+    meta.split(" · ").next().unwrap_or(meta)
 }
 
 fn stats(f: &FileDiff) -> (usize, usize) {
@@ -126,7 +134,14 @@ impl GitView {
                     .flex()
                     .items_center()
                     .gap(px(6.0))
-                    .child(dim(format!("{short} · {}", detail.meta)))
+                    .when(matches!(detail.source, DiffSource::Commit(_)), |d| {
+                        d.child(super::avatar::avatar(author(&detail.meta), 18.0))
+                    })
+                    .child(
+                        dim(format!("{short} · {}", detail.meta))
+                            .min_w_0()
+                            .truncate(),
+                    )
                     .child(button("git-copy-hash", t!("git.copy_hash")).on_press(
                         move |_, _, cx| {
                             cx.write_to_clipboard(ClipboardItem::new_string(hash.clone()))
@@ -144,25 +159,30 @@ impl GitView {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let (added, removed) = stats(f);
+        let path = f.path();
+        let (folder, name) = path.rsplit_once('/').unwrap_or(("", path));
         let file = f.clone();
         let src = source.clone();
         div()
             .id(("git-detail-file", i))
-            .h(px(ROW_H))
+            .h(px(LIST_ROW_H))
             .flex()
             .items_center()
-            .gap(px(4.0))
+            .gap(px(6.0))
             .px(px(10.0))
-            .text_size(px(12.5))
+            .text_size(px(13.0))
+            .text_color(c(TEXT))
             .cursor_pointer()
             .hover(|s| s.bg(c(HOVER)))
             .on_press(cx.listener(move |v, _, _, cx| {
                 v.show_diff(DiffDoc::new(file.clone(), src.clone(), v.layout));
                 cx.notify();
             }))
-            .child(badge(state_letter(f)))
-            .child(ui::label(SharedString::from(f.path().to_owned())))
-            .child(dim(format!("+{added} −{removed}")))
+            .child(glyph(kind::of(std::path::Path::new(path), false), false))
+            .child(name_and_folder(name, folder, false, true))
+            .child(div().flex_1())
+            .child(dim(format!("+{added} −{removed}")).flex_none())
+            .child(letter(state_letter(f), false))
             .into_any_element()
     }
 }

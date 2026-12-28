@@ -177,24 +177,6 @@ pub fn primary(
     }
 }
 
-/// Selo de uma letra (estado do arquivo): quadradinho arredondado com
-/// fundo na cor do estado, como os ícones da lateral.
-pub fn badge(letter: char) -> Div {
-    let color = letter_color(letter);
-    div()
-        .flex_none()
-        .size(px(16.0))
-        .rounded(px(4.0))
-        .flex()
-        .items_center()
-        .justify_center()
-        .bg(crate::app::theme::with_alpha(color >> 8, 0.18))
-        .text_size(px(10.0))
-        .font_weight(gpui::FontWeight::BOLD)
-        .text_color(c(color))
-        .child(SharedString::from(letter.to_string()))
-}
-
 /// Botão de ícone das linhas (22 px, ícone de 14 px), alinhado ao centro
 /// da linha; `tip` no hover.
 pub fn icon_button(
