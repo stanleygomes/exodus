@@ -31,5 +31,24 @@ be set in one cron. Each run starts you without a screen, in this folder,
 with the prompt of the routine, and what you answer goes to runs/<id>/.
 Write the prompt so it works with no one watching.
 
+## Runs
+
+Every run of a routine leaves two files in runs/<id>/, named by the start
+time in Unix seconds:
+
+- <start>.json: {"started": …, "finished": …, "code": …}. code 0 means it
+  went well; any other code, or -1, means it failed. No "finished" means it
+  is still running, or it died without saying.
+- <start>.log: everything the agent answered and printed, or why the run
+  did not even start ("Exodus: …").
+
+`routine runs <id>` lists them, newest first; only the last 30 stay. A run
+that did not leave files at all (Exodus itself did not start) is in the
+systemd journal: journalctl --user -u exodus-moses-<id>.service. When the
+computer was off at the time, the run happens as soon as it is back on.
+
+When Moses opens, the first message says what ran since the last
+conversation. Read the logs of what failed before you tell your owner.
+
 Exodus writes this file, CLAUDE.md and GEMINI.md every time Moses opens;
 edits to them are replaced.

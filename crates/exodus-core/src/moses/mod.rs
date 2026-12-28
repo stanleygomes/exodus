@@ -1,11 +1,12 @@
 //! O Moses, o agente da máquina (PLAN § 7.9): a pasta dele ([`home`]), o
 //! comando do agente ([`command`], [`tune`]), as rotinas ([`routine`],
 //! [`cron`]), o disparo pelo `systemd --user` ([`systemd`]) e as execuções
-//! ([`runs`]). A conversa é um terminal do Rex: aqui não há nada de tela.
+//! ([`runs`]) e o resumo delas na abertura ([`recap`]). A conversa é um terminal do Rex: aqui não há nada de tela.
 
 pub mod command;
 pub mod cron;
 pub mod home;
+pub mod recap;
 pub mod routine;
 pub mod runs;
 pub mod systemd;

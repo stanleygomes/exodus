@@ -142,8 +142,17 @@ impl Context {
     /// Moses sem configurar, rotina que não existe ou agente que não abre.
     pub fn run(&self, id: &str, scheduled: bool) -> Result<Run, MosesError> {
         let mut routine = self.get(id)?;
-        let command = MosesCommand::parse(&self.config.command)?;
-        self.home.prepare(&self_path())?;
+        // Falhou antes do agente: fica anotado nas execuções, para o Moses
+        // e o painel saberem (sem isso, só o journal do systemd sabia).
+        let ready = MosesCommand::parse(&self.config.command)
+            .and_then(|c| self.home.prepare(&self_path()).map(|()| c));
+        let command = match ready {
+            Ok(c) => c,
+            Err(e) => {
+                let _ = runs::failed(&self.home, id, &e.to_string());
+                return Err(e);
+            }
+        };
         let run = runs::run(&self.home, &routine, &command, self.config.skip_permissions)?;
         if scheduled && matches!(routine.when, When::Once(_)) {
             routine.enabled = false;

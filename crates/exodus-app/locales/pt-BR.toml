@@ -1172,6 +1172,10 @@ empty_text = "O agente deste computador, para o que não é de um projeto: cuida
 row_setup = "Configurar o agente"
 with = "com {agent}"
 settings = "Configurações"
+recap_ran = "Desde a nossa última conversa, as rotinas rodaram {runs} vez(es)."
+recap_failed = "Falharam: {names}."
+recap_running = "Ainda rodando: {n}."
+recap_tail = "Veja em runs/ e me conte nas boas-vindas."
 
 [moses.broken]
 one = "{count} arquivo de rotina não lê."

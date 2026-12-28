@@ -32,6 +32,36 @@ pub(super) fn is_moses(label: &str) -> bool {
     label.trim().eq_ignore_ascii_case(SESSION)
 }
 
+/// A primeira mensagem: as boas-vindas e, se as rotinas rodaram desde a
+/// última conversa, o resumo (ele conta ao dar as boas-vindas). Anota a
+/// abertura de agora.
+fn hello(home: &Home) -> String {
+    let recap = home.recap(home.opened());
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    if let Err(e) = home.mark_opened(now) {
+        tracing::warn!(error = %e, "moses: abertura não anotou");
+    }
+    let mut out = t!("moses.hello").to_owned();
+    if recap.is_empty() {
+        return out;
+    }
+    out.push(' ');
+    out.push_str(&t!("moses.recap_ran", runs = recap.runs));
+    if !recap.failed.is_empty() {
+        out.push(' ');
+        out.push_str(&t!("moses.recap_failed", names = recap.failed.join(", ")));
+    }
+    if recap.running > 0 {
+        out.push(' ');
+        out.push_str(&t!("moses.recap_running", n = recap.running));
+    }
+    out.push(' ');
+    out.push_str(t!("moses.recap_tail"));
+    out
+}
+
 /// O tamanho do rosto na linha da lateral.
 const ROW_FACE: f32 = 28.0;
 
@@ -100,7 +130,8 @@ impl Root {
             return tracing::warn!(error = %e, "moses: pasta não preparou");
         }
         let skip = self.config.moses.skip_permissions;
-        self.moses.launch = Some(format!("{}\n", cmd.interactive(skip, t!("moses.hello"))));
+        let hello = hello(&home);
+        self.moses.launch = Some(format!("{}\n", cmd.interactive(skip, &hello)));
         let layout = shell_layout(Some(json!({ "cwd": home.dir().to_string_lossy() })));
         self.create_session_with(LOCAL_HOST, SESSION, layout, cx);
     }

@@ -137,8 +137,43 @@ pub fn run(
     let program = words
         .first()
         .map_or(command.program.as_str(), String::as_str);
+    if let Err(e) = &status {
+        append(
+            &log_path,
+            &format!("Exodus: {program} did not start: {e}\n"),
+        );
+    }
     status.map_err(|e| MosesError::io(Path::new(program), e))?;
     Ok(record)
+}
+
+/// Anota uma execução que falhou antes de o agente abrir (Moses sem
+/// configurar, pasta que não grava): o motivo vai no log, com código -1.
+///
+/// # Errors
+/// Quando a pasta das execuções não grava.
+pub fn failed(home: &Home, id: &str, why: &str) -> Result<Run, MosesError> {
+    let runs = Runs::of(home, id);
+    std::fs::create_dir_all(&runs.dir).map_err(|e| MosesError::io(&runs.dir, e))?;
+    let started = now();
+    let record = Run {
+        started,
+        finished: Some(started),
+        code: Some(-1),
+    };
+    let log = runs.log(&record);
+    std::fs::write(&log, format!("Exodus: the routine did not start: {why}\n"))
+        .map_err(|e| MosesError::io(&log, e))?;
+    runs.note(&record)?;
+    runs.prune();
+    Ok(record)
+}
+
+/// Junta ao log; se nem isso grava, o erro do agente já sobe sozinho.
+fn append(path: &Path, text: &str) {
+    use std::io::Write as _;
+    let file = std::fs::OpenOptions::new().append(true).open(path);
+    let _ = file.and_then(|mut f| f.write_all(text.as_bytes()));
 }
 
 fn spawn(

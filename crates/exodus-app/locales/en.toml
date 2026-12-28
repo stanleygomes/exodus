@@ -1172,6 +1172,10 @@ empty_text = "The agent of this computer, for what doesn't belong to a project: 
 row_setup = "Set up the agent"
 with = "with {agent}"
 settings = "Settings"
+recap_ran = "Since our last conversation, the routines ran {runs} time(s)."
+recap_failed = "These failed: {names}."
+recap_running = "Still running: {n}."
+recap_tail = "Check runs/ and tell me about it in the welcome."
 
 [moses.broken]
 one = "{count} routine file can't be read."
