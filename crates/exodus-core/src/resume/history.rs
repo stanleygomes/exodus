@@ -56,7 +56,8 @@ fn typed_line(
     is_agent: &dyn Fn(&str) -> bool,
 ) -> Option<(Vec<String>, Vec<String>)> {
     text.lines().rev().map(command_of).find_map(|line| {
-        let words: Vec<String> = line.split_whitespace().map(str::to_owned).collect();
+        // O zsh grava as palavras com aspas (`'--model' 'opus'`).
+        let words = crate::moses::command::words(line).ok()?;
         let first = words.first()?;
         (base(first) == wrapper).then(|| split(&words, is_agent))?
     })
@@ -101,5 +102,9 @@ mod tests {
         assert_eq!(head, v(&["/opt/bin/wrap", "run", "--", "claude"]));
         assert_eq!(flags, v(&["-c"]));
         assert!(typed_line("wrap status\nclaude\n", "wrap", &is).is_none());
+        let quoted = ": 1700000000:0;wrap launch claude '--model' 'opus-1.1'\n";
+        let (head, flags) = typed_line(quoted, "wrap", &is).unwrap();
+        assert_eq!(head, v(&["wrap", "launch", "claude"]));
+        assert_eq!(flags, v(&["--model", "opus-1.1"]));
     }
 }
