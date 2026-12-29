@@ -256,3 +256,66 @@ fn wrapper_volta(body: &str) {
         ])
     );
 }
+
+/// O wrapper faz `exec` no Claude (dono, 2026-12-29: o `pstree` mostrou o
+/// Claude filho direto do zsh): não sobra processo dele, mas o `_` que o
+/// shell pôs e a linha do histórico dizem o que foi digitado.
+#[cfg(target_os = "linux")]
+#[test]
+fn wrapper_que_faz_exec_volta_pelo_historico() {
+    use std::os::unix::fs::PermissionsExt;
+    use std::time::{Duration, Instant};
+
+    let home = tempfile::tempdir().unwrap();
+    let bin = home.path().join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let script = |name: &str, body: &str| {
+        let path = bin.join(name);
+        std::fs::write(&path, body).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        path
+    };
+    let claude = script("claude", "#!/bin/sh\nexec sleep 30\n");
+    let wrap = script(
+        "wrap",
+        "#!/bin/sh\nshift\nagent=$1\nshift\nexec \"$(dirname \"$0\")/$agent\" \"$@\"\n",
+    );
+    std::fs::write(
+        home.path().join(".zsh_history"),
+        ": 1700000000:0;wrap launch claude --model opus\n: 1700000001:0;ls\n",
+    )
+    .unwrap();
+    // O shell põe em `_` o caminho do que roda; o `exec` mantém.
+    let mut child = std::process::Command::new(&wrap)
+        .args(["launch", "claude", "--model", "opus", "conserta"])
+        .env("_", &wrap)
+        .spawn()
+        .unwrap();
+    let pid = child.id();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while procs::cmdline(pid).is_none_or(|a| !a.iter().any(|w| w.ends_with("sleep"))) {
+        assert!(Instant::now() < deadline, "o claude de mentira não subiu");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let sessions = home.path().join(".claude").join("sessions");
+    std::fs::create_dir_all(&sessions).unwrap();
+    let body = format!(r#"{{"pid":{pid},"sessionId":"de-antes"}}"#);
+    std::fs::write(sessions.join(format!("{pid}.json")), body).unwrap();
+    // Como o Rex vê: o processo do agente, com o nome dele.
+    let front = ForegroundProcess {
+        name: "claude".to_owned(),
+        argv0: Some(claude.to_string_lossy().into_owned()),
+        argv: strings(&["claude", "--model", "opus", "conserta"]),
+        pid: Some(pid),
+        ..ForegroundProcess::default()
+    };
+    let got = command_for(home.path(), &front);
+    let _ = child.kill();
+    let _ = child.wait();
+    assert_eq!(
+        got.unwrap(),
+        strings(&[
+            "wrap", "launch", "claude", "--model", "opus", "--resume", "de-antes"
+        ])
+    );
+}

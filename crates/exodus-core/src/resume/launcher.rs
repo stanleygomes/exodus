@@ -51,7 +51,7 @@ pub fn typed(argv: &[String], path_var: Option<&str>) -> Vec<String> {
 }
 
 /// O último pedaço do caminho, minúsculo.
-fn base(arg: &str) -> String {
+pub(super) fn base(arg: &str) -> String {
     arg.rsplit('/').next().unwrap_or(arg).to_lowercase()
 }
 

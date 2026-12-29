@@ -16,11 +16,14 @@
 //!
 //! Atrás de um wrapper (`op run -- claude …`, [`procs`]): acha o agente
 //! entre os filhos ou o wrapper entre os pais, e a retomada passa pelo
-//! wrapper. A pasta da conversa do Claude segue o `CLAUDE_CONFIG_DIR` do
+//! wrapper. Wrapper que fez `exec` no agente não deixa processo: a
+//! variável `_` e o histórico do shell dizem quem foi ([`history`]). A
+//! pasta da conversa do Claude segue o `CLAUDE_CONFIG_DIR` do
 //! processo.
 //!
 //! Se um formato mudar, o agente só deixa de ser retomado.
 
+mod history;
 mod launcher;
 pub mod procs;
 
@@ -178,7 +181,7 @@ pub fn command_for(home: &Path, p: &ForegroundProcess) -> Option<Vec<String>> {
         }
         Find::Last => vec!["--last".to_owned()],
     };
-    let (mut argv, flags) = start_and_flags(&agent, icon, recipe);
+    let (mut argv, flags) = start_and_flags(home, &agent, icon, recipe);
     if matches!(recipe.find, Find::Last) {
         argv.push("resume".to_owned());
     }
@@ -191,6 +194,7 @@ pub fn command_for(home: &Path, p: &ForegroundProcess) -> Option<Vec<String>> {
 /// até o shell com o agente nos argumentos), o começo é o dele e as
 /// flags são as que ele recebeu; sem, o programa e as flags do agente.
 fn start_and_flags(
+    home: &Path,
     agent: &ForegroundProcess,
     icon: &str,
     recipe: &Recipe,
@@ -209,6 +213,13 @@ fn start_and_flags(
     if let Some((head, flags)) = found {
         let path = std::env::var("PATH").ok();
         return (launcher::typed(&head, path.as_deref()), flags);
+    }
+    // O wrapper fez `exec`: não há pai, mas o shell deixou rastro.
+    if let Some(found) = agent
+        .pid
+        .and_then(|pid| history::exec_wrapper(home, pid, &is_agent))
+    {
+        return found;
     }
     // O Rex manda só o nome no `argv`; a linha inteira está no /proc
     // (host local).
