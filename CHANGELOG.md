@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.9.1 — 2026-12-29
+
+### Correções
+- fix(resume): lê com aspas a linha do wrapper no histórico ([948a359](https://github.com/stanleygomes/exodus/commit/948a35933e9186317b6a20bb79de8fd03eb4025f))
+- fix(resume): acha o wrapper que fez exec no agente ([7036514](https://github.com/stanleygomes/exodus/commit/70365144ed35f1117bac1170065d25c8f4e3f9a8))
+- fix(resume): acha o wrapper que roda o agente por um sh -c ([5ded7d8](https://github.com/stanleygomes/exodus/commit/5ded7d8ed42c1775182089e8a8eb42aa7088f14a))
+- fix(sidebar): desenha a bolinha por cima da borda do ícone ([0de0cb3](https://github.com/stanleygomes/exodus/commit/0de0cb393b7d8be4d4b97c9d0c263f11153a0eef))
+
+### Outros
+- docs: troca o exemplo de wrapper por op run -- claude ([32e6145](https://github.com/stanleygomes/exodus/commit/32e61452d5dec7ba7ea9b7569f17c66374175feb))
+- docs(readme): atualiza o print com o Moses e o ícone novo ([b6d45d1](https://github.com/stanleygomes/exodus/commit/b6d45d131ccb54b7599594d8bacabb9d80ef765e))
+- ci: atualiza checkout, upload-artifact e attest para o Node 24 ([0b09f50](https://github.com/stanleygomes/exodus/commit/0b09f50af4153c4299890daea5bb702548ec6779))
+
 ## v1.9.0 — 2026-12-28
 
 ### Novidades
