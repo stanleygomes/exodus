@@ -11,8 +11,9 @@ use crate::detect::ForegroundProcess;
 
 /// Quantos níveis descer procurando o agente.
 const DEPTH: usize = 3;
-/// Quantos níveis subir procurando o wrapper.
-const UP: usize = 4;
+/// Quantos níveis subir procurando o wrapper (um wrapper em node pode
+/// passar por `npx`, `sh -c` e o próprio node antes do agente).
+const UP: usize = 8;
 
 /// O processo `pid` como o detector lê: nome (`comm`) e argumentos.
 #[must_use]
@@ -94,6 +95,16 @@ pub fn agent_below(
     None
 }
 
+/// O shell foi aberto para rodar um comando (`sh -c`, `bash -lc`), e não
+/// para alguém digitar nele.
+fn runs_command(p: &ForegroundProcess) -> bool {
+    p.argv
+        .iter()
+        .skip(1)
+        .take_while(|a| a.starts_with('-'))
+        .any(|a| !a.starts_with("--") && a.contains('c'))
+}
+
 /// Os ancestrais de `pid` até o shell (fora ele), do mais perto ao mais
 /// longe, até [`UP`] níveis.
 #[must_use]
@@ -108,7 +119,9 @@ pub fn ancestors(
             break;
         };
         let Some(p) = read(up) else { break };
-        if is_shell(&p) {
+        // Um shell que roda um comando (`sh -c …`) é do wrapper, não o
+        // shell do painel: sobe por cima dele.
+        if is_shell(&p) && !runs_command(&p) {
             break;
         }
         out.push(p);

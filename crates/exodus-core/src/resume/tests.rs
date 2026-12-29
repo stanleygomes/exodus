@@ -180,6 +180,28 @@ fn grava_e_le_o_arquivo() {
 #[cfg(target_os = "linux")]
 #[test]
 fn claude_atras_de_wrapper_volta_pelo_wrapper() {
+    wrapper_volta(
+        "#!/bin/sh\nd=$(dirname \"$0\")\nshift 2\nagent=$1\nshift\n\
+         CLAUDE_CONFIG_DIR=\"$d/cfg\" \"$d/$agent\" \"$@\"\n",
+    );
+}
+
+/// O wrapper roda o Claude por um `sh -c` (dono, 2026-12-29: voltou só
+/// `claude`, sem o wrapper): a subida passa por cima desse shell, que não
+/// é o do painel.
+#[cfg(target_os = "linux")]
+#[test]
+fn wrapper_que_passa_por_sh_c_tambem_volta() {
+    wrapper_volta(
+        "#!/bin/sh\nd=$(dirname \"$0\")\nshift 2\nagent=$1\nshift\n\
+         CLAUDE_CONFIG_DIR=\"$d/cfg\" sh -c '\"$0\" \"$@\"; true' \"$d/$agent\" \"$@\"\n",
+    );
+}
+
+/// Roda `op run -- claude --model opus conserta` com o `op` de `body` e
+/// confere que a retomada passa por ele.
+#[cfg(target_os = "linux")]
+fn wrapper_volta(body: &str) {
     use std::os::unix::fs::PermissionsExt;
     use std::time::{Duration, Instant};
 
@@ -192,11 +214,7 @@ fn claude_atras_de_wrapper_volta_pelo_wrapper() {
         path
     };
     script("claude", "#!/bin/sh\nsleep 30\n");
-    let op = script(
-        "op",
-        "#!/bin/sh\nd=$(dirname \"$0\")\nshift 2\nagent=$1\nshift\n\
-         CLAUDE_CONFIG_DIR=\"$d/cfg\" \"$d/$agent\" \"$@\"\n",
-    );
+    let op = script("op", body);
     let mut child = std::process::Command::new(&op)
         .args(["run", "--", "claude", "--model", "opus", "conserta"])
         .spawn()
