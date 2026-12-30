@@ -110,3 +110,20 @@ fn a_missing_path_fails_the_download() {
     assert!(block_on(c.fs_download(&session, &fs, &paths, true)).is_err());
     assert!(!Path::new(&missing).exists());
 }
+
+#[test]
+fn list_dir_with_a_prefix_finds_one_name() {
+    let server = RexServer::start();
+    let c = server.control();
+    let (session, block) = sh_session(&c);
+    let bin = server.dir().join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    for name in ["exodus", "Exodus-old", "other"] {
+        std::fs::write(bin.join(name), b"").unwrap();
+    }
+    let path = bin.display().to_string();
+    let found = block_on(c.list_dir_prefix(&session, &block, &path, "exodus")).unwrap();
+    let mut names: Vec<_> = found.entries.into_iter().map(|e| e.name).collect();
+    names.sort();
+    assert_eq!(names, ["Exodus-old", "exodus"]);
+}

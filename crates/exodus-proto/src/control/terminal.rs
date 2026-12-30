@@ -313,6 +313,20 @@ impl Control {
         let args = json!({ "path": path, "files": files });
         decode(self.terminal(session, block, "list_dir", args))
     }
+
+    /// `terminal.list_dir` of the entries (files too) whose name starts
+    /// with `prefix`, ignoring case: finds one name in a folder too big
+    /// to list whole (`/usr/bin`).
+    pub fn list_dir_prefix(
+        &self,
+        session: &SessionId,
+        block: &BlockId,
+        path: &str,
+        prefix: &str,
+    ) -> impl Future<Output = Result<DirListing>> + Send + use<> {
+        let args = json!({ "path": path, "files": true, "prefix": prefix });
+        decode(self.terminal(session, block, "list_dir", args))
+    }
 }
 
 async fn decode<T, F>(fut: F) -> Result<T>
