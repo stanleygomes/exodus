@@ -6,6 +6,7 @@
 mod support;
 
 mod fixtures;
+mod fs;
 mod integration;
 mod lifecycle;
 mod remote;

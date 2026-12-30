@@ -179,8 +179,14 @@ would need to be on the tailnet (system tailscaled or embedded tsnet).
   and fidelity is lower (kitty graphics, exotic modes).
 - Exact payload shapes for `block.event` `mouse`/`wheel` (in `raw/llms.txt` method/event
   reference, not tested).
-- `rex.data.bytes.v1` downloads: not exercised (they would create fs blocks). Docs are in
-  llms.txt. **Dial tunnels are exercised** (2026-12-26, captured from `rex forward new -L`):
+- **fs blocks are exercised** (2026-12-30): `session.new_block {flavor:"com.superlogical.fs.fs"}`
+  makes a detached block that only moves files, as tars on `rex.data.bytes.v1`.
+  `com.superlogical.fs.upload_begin {ref:"upload:<uuid>", path, roots, entries, size}`: to an
+  existing directory each top-level entry goes inside it, merging into folders already there and
+  replacing files of the same name. `com.superlogical.fs.download_begin {ref:"download:<uuid>",
+  paths, recursive}`: the server sends the tar, then an empty binary message, then closes with
+  1000; a path that matches nothing fails the call. `~` is the server user's home. See
+  `exodus-proto/src/data/fs.rs`. **Dial tunnels are exercised** (2026-12-26, captured from `rex forward new -L`):
   `session.new_block {flavor:"com.superlogical.tunnel.dial", options:{host, port,
   client_address}, label}` creates a detached block owned by the caller. The client listens on
   its own machine and, per accepted connection, calls `data.connect` with a fresh

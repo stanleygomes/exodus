@@ -27,6 +27,7 @@ pub use control::tunnel::{
     BlockSummary, ClientSelf, ClientSummary, DIAL_FLAVOR, TUNNEL_CREATOR, TunnelInfo,
 };
 pub use control::{ClientInfo, Control, ControlEvent, Response, SeqGap};
+pub use data::fs::TarShape;
 pub use data::tunnel::Forward;
 pub use data::upload::{BatchSlot, UploadSource, UploadTicket};
 pub use data::{DataEvent, DataStream, StreamEnd, Theme};

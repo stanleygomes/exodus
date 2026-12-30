@@ -5,6 +5,7 @@
 //! [`DataEvent`]s, counts consumed bytes, and resumes from the exact byte
 //! after a drop (no new snapshot, nothing lost or repeated).
 
+pub mod fs;
 pub mod handshake;
 pub mod parser;
 #[cfg(test)]
