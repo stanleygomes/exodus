@@ -31,6 +31,7 @@ is missing), one line each: `- YYYY-MM-DD <what is pending> (asked N)`.
 - Something with a date ("remind me tomorrow at 9") is not a follow-up: make
   a routine with --at.
 
+<!-- routines -->
 ## Routines
 
 To do something on a schedule, or once later, use the Exodus command line.
@@ -68,6 +69,7 @@ that did not leave files at all (Exodus itself did not start) is in the
 systemd journal: journalctl --user -u exodus-moses-<id>.service. When the
 computer was off at the time, the run happens as soon as it is back on.
 
+<!-- /routines -->
 When you open, the first message says what ran since the last
 conversation. Read the logs of what failed before you tell your owner.
 

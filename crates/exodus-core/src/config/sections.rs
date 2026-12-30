@@ -175,6 +175,7 @@ impl FileSection for Moses {
             skip_permissions: r.boolean("skip_permissions", d.skip_permissions),
             name: r.string("name", &d.name),
             avatar: r.string("avatar", &d.avatar),
+            host: r.string("host", &d.host),
         }
     }
 
@@ -188,5 +189,6 @@ impl FileSection for Moses {
         );
         w.string("name", &self.name, &d.name);
         w.string("avatar", &self.avatar, &d.avatar);
+        w.string("host", &self.host, &d.host);
     }
 }

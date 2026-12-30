@@ -362,13 +362,16 @@ fn the_agent_name_and_photo_round_trip_and_default_to_moses() {
     let mut config = Config::default();
     assert_eq!(config.moses.name(), Moses::DEFAULT_NAME);
     assert_eq!(config.moses.avatar(), None);
+    assert_eq!(config.moses.host(), None);
     let empty = config.render_sections("", &[Section::Moses]).unwrap();
     assert!(!empty.contains("name"));
     config.moses.name = "Aarão".into();
     config.moses.avatar = "/home/me/.config/exodus/moses/avatar-1.png".into();
+    config.moses.host = "host:0193".into();
     let text = config.render_sections("", &[Section::Moses]).unwrap();
     let loaded = Config::parse(&text).unwrap().config;
     assert_eq!(loaded.moses.name(), "Aarão");
+    assert_eq!(loaded.moses.host(), Some("host:0193"));
     assert_eq!(
         loaded.moses.avatar(),
         Some(std::path::PathBuf::from(

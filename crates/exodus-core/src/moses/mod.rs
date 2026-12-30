@@ -3,6 +3,7 @@
 //! [`cron`]), o disparo pelo `systemd --user` ([`systemd`]) e as execuções
 //! ([`runs`]), a foto ([`photo`]) e o resumo delas na abertura ([`recap`]). A conversa é um terminal do Rex: aqui não há nada de tela.
 
+pub mod bundle;
 pub mod command;
 pub mod cron;
 pub mod home;
@@ -10,6 +11,7 @@ pub mod photo;
 pub mod recap;
 pub mod routine;
 pub mod runs;
+pub mod seed;
 pub mod systemd;
 pub mod tune;
 
@@ -21,6 +23,7 @@ use std::path::Path;
 pub use command::MosesCommand;
 pub use home::Home;
 pub use routine::{Routine, RoutineStore};
+pub use seed::Setup;
 
 /// O que pode dar errado no Moses.
 #[derive(Debug, thiserror::Error)]

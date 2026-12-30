@@ -84,7 +84,11 @@ mod tests {
     fn conta_o_que_rodou_depois_da_ultima_abertura() {
         let tmp = tempfile::tempdir().unwrap();
         let home = Home::at(tmp.path().to_owned());
-        home.prepare("exodus", "Moses").unwrap();
+        home.prepare(&crate::moses::Setup {
+            exodus: Some("exodus"),
+            agent: &crate::config::Moses::default(),
+        })
+        .unwrap();
         let store = RoutineStore::new(home.routines_dir());
         for (id, name) in [("a", "Resumo"), ("b", "Backup")] {
             let text = format!("name = \"{name}\"\ncron = \"0 9 * * *\"\nprompt = \"x\"\n");

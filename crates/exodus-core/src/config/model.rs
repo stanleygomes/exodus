@@ -177,6 +177,9 @@ pub struct Moses {
     pub name: String,
     /// Path of its photo; empty = the built-in face.
     pub avatar: String,
+    /// The host it runs on (`host:<uuid>` from the host list); empty =
+    /// this machine.
+    pub host: String,
 }
 
 impl Moses {
@@ -190,6 +193,12 @@ impl Moses {
             "" => Self::DEFAULT_NAME,
             name => name,
         }
+    }
+
+    /// The remote host it runs on, if one is set.
+    #[must_use]
+    pub fn host(&self) -> Option<&str> {
+        Some(self.host.trim()).filter(|h| !h.is_empty())
     }
 
     /// The photo, if one is set.

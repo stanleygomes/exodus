@@ -38,6 +38,12 @@ impl Context {
             .map(|l| l.config.moses)
             .unwrap_or_default();
         let home = Home::new(&paths);
+        // Num host que só roda o agente (aberto de outro Exodus), o config
+        // daqui não tem o `[moses]`: vale o que a pasta guardou ao abrir.
+        let config = match home.read_agent() {
+            Some(saved) if config.command.trim().is_empty() => saved,
+            _ => config,
+        };
         let store = RoutineStore::new(home.routines_dir());
         Ok(Self {
             home,
@@ -144,11 +150,13 @@ impl Context {
         let mut routine = self.get(id)?;
         // Falhou antes do agente: fica anotado nas execuções, para o Moses
         // e o painel saberem (sem isso, só o journal do systemd sabia).
-        let ready = MosesCommand::parse(&self.config.command).and_then(|c| {
-            self.home
-                .prepare(&self_path(), self.config.name())
-                .map(|()| c)
-        });
+        let exodus = self_path();
+        let setup = exodus_core::moses::Setup {
+            exodus: Some(&exodus),
+            agent: &self.config,
+        };
+        let ready = MosesCommand::parse(&self.config.command)
+            .and_then(|c| self.home.prepare(&setup).map(|()| c));
         let command = match ready {
             Ok(c) => c,
             Err(e) => {

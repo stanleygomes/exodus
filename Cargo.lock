@@ -1530,6 +1530,7 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
+ "tar",
  "tempfile",
  "thiserror 2.0.21",
  "toml_edit 0.25.21+spec-1.1.0",

@@ -127,7 +127,12 @@ impl Root {
             return;
         };
         let name = self.config.moses.name().to_owned();
-        if let Err(e) = home.prepare(&exodus_cli::moses::self_path(), &name) {
+        let exodus = exodus_cli::moses::self_path();
+        let setup = exodus_core::moses::Setup {
+            exodus: Some(&exodus),
+            agent: &self.config.moses,
+        };
+        if let Err(e) = home.prepare(&setup) {
             return tracing::warn!(error = %e, "moses: pasta não preparou");
         }
         let skip = self.config.moses.skip_permissions;
