@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.10.1 — 2026-12-30
+
+### Correções
+- fix(agent): mostra o nome no campo e põe Salvar e Cancelar ([c33b18d](https://github.com/stanleygomes/exodus/commit/c33b18dcf94048476df718944c4abe50122dbeab))
+- fix(moses): reduz a foto do agente com filtro para não borrar ([95ab451](https://github.com/stanleygomes/exodus/commit/95ab4515d6c8d0d6dab46d84f528aa5ac4c58693))
+
 ## v1.10.0 — 2026-12-30
 
 ### Novidades
