@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.10.0 — 2026-12-30
+
+### Novidades
+- feat(moses): deixa o agente rodar em qualquer host conectado ([c5a04af](https://github.com/stanleygomes/exodus/commit/c5a04affbb82a55c280bcef863c71998971718fc))
+- feat(proto): lista só os nomes com um prefixo no list_dir ([caa0edd](https://github.com/stanleygomes/exodus/commit/caa0edd7af1a052611df8642573ce2ab021dddd9))
+- feat(moses): monta a pasta do agente para qualquer host ([302269d](https://github.com/stanleygomes/exodus/commit/302269d2114c2db51aae4c4824eaf2862dfc39f9))
+- feat(proto): move arquivos do host por um bloco fs do Rex ([0fa503e](https://github.com/stanleygomes/exodus/commit/0fa503e7d31986a68bde2aaea9a65addb631b5e0))
+- feat(agent): junta o agente numa aba e deixa trocar nome e foto ([7194513](https://github.com/stanleygomes/exodus/commit/7194513f654d67aaa5d32e29e851032de98fd308))
+
+### Outros
+- build(deps): sobe o zbus para fechar o RUSTSEC-2026-0740 ([2c1142d](https://github.com/stanleygomes/exodus/commit/2c1142d69d8961f66742e454d0f37e2ce2ead3b9))
+- test(proto): garante que o upload não muda o modo de pasta existente ([9d28d2e](https://github.com/stanleygomes/exodus/commit/9d28d2e2d5fb932c55a359e889f4a6036e6ba0ba))
+
 ## v1.9.1 — 2026-12-29
 
 ### Correções
