@@ -22,6 +22,7 @@ use super::widgets::OnClick;
 use crate::app::theme::{self, HOVER, TEXT, TEXT_DIM, UI_FONT, WINDOW_BG};
 
 mod agent_page;
+mod agent_place;
 mod agents_page;
 mod appearance;
 mod files;

@@ -90,6 +90,24 @@ pub fn unpack(tar: &[u8], into: &Path) -> Result<(), MosesError> {
     Ok(())
 }
 
+/// Os ids das rotinas num tar que desceu (`routines/<id>.toml`), sem
+/// abrir no disco: dizem de quais rotinas baixar as execuções.
+#[must_use]
+pub fn routine_ids(tar: &[u8]) -> Vec<String> {
+    let mut archive = tar::Archive::new(tar);
+    let Ok(entries) = archive.entries() else {
+        return Vec::new();
+    };
+    entries
+        .filter_map(Result::ok)
+        .filter_map(|e| {
+            let path = e.path().ok()?.to_string_lossy().into_owned();
+            let name = path.strip_prefix("routines/")?.strip_suffix(".toml")?;
+            super::routine::valid_id(name).then(|| name.to_owned())
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -118,6 +136,24 @@ mod tests {
         assert!(names.contains(&".config/exodus/moses/routines/".to_owned()));
         assert!(!names.iter().any(|n| n.ends_with("SOUL.md")));
         assert_eq!((b.roots, b.entries), (1, names.len()));
+    }
+
+    #[test]
+    fn acha_as_rotinas_do_tar() {
+        let mut b = tar::Builder::new(Vec::new());
+        for path in [
+            "routines/backup.toml",
+            "routines/../x.toml",
+            "MEMORY.md",
+            "routines/a b.toml",
+        ] {
+            let mut h = tar::Header::new_gnu();
+            h.set_size(0);
+            h.as_old_mut().name[..path.len()].copy_from_slice(path.as_bytes());
+            h.set_cksum();
+            b.append(&h, std::io::empty()).unwrap();
+        }
+        assert_eq!(routine_ids(&b.into_inner().unwrap()), ["backup"]);
     }
 
     #[test]

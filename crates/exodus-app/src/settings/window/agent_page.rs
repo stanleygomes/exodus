@@ -121,6 +121,7 @@ impl SettingsWindow {
             .child(card(vec![self.identity_row(cx)]))
             .child(footnote(t!("settings.agent.identity_hint")))
             .children(self.agent.note.clone().map(footnote))
+            .children(self.place_sections(cx))
             .children(self.moses_sections(cx))
             .children(self.skill_sections(cx))
             .into_any_element()

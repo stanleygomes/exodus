@@ -14,6 +14,7 @@ mod hosts;
 mod hover_display;
 mod i18n;
 mod keys_import;
+mod moses_remote;
 mod pointer;
 mod settings;
 mod sidebar;

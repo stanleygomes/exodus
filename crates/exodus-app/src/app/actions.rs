@@ -300,6 +300,7 @@ impl Root {
     /// A lista de sessões chegou; server vazio = cria a sessão padrão
     /// (como o M3 fazia).
     pub(super) fn sessions_loaded(&mut self, host: &str, empty: bool, cx: &mut Context<Self>) {
+        self.moses.loaded.insert(host.to_owned());
         // Sessão padrão só no host local: remoto vazio fica vazio.
         if empty && host == super::LOCAL_HOST && !self.created_default && self.initial.is_none() {
             self.created_default = true;

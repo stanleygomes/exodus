@@ -14,10 +14,12 @@ use gpui::{
 };
 
 use super::face;
-use super::snapshot::{RoutineLine, Snapshot};
+use super::lines::{heading, hint, line, routine_detail};
+use super::place::HostChoice;
+use super::snapshot::Snapshot;
 use crate::app::chrome::icon;
 use crate::app::theme::{self, BORDER, HOVER, ROW_RADIUS, TEXT_DIM};
-use crate::git_panel::history::{from_now, now, relative};
+use crate::git_panel::history::now;
 use crate::press::Press as _;
 
 /// De quanto em quanto tempo relê sem aviso da pasta.
@@ -32,6 +34,10 @@ pub enum MosesEvent {
     Open(PathBuf),
     /// Abrir Configurações › Agente.
     Configure,
+    /// A pasta é de outro host: a casca relê de lá.
+    Refresh,
+    /// Trocar o host onde o agente roda (`local` = este computador).
+    SetHost(String),
 }
 
 /// O app.
@@ -40,6 +46,12 @@ pub struct MosesView {
     /// O `[moses]`: comando (o subtítulo), nome e foto do perfil.
     config: exodus_core::config::Moses,
     snapshot: Snapshot,
+    /// A pasta num host remoto (`None` = a local, em `home`).
+    remote: Option<PathBuf>,
+    /// Os hosts para trocar.
+    pub(super) hosts: Vec<HostChoice>,
+    /// A lista de hosts aberta.
+    pub(super) picking: bool,
     focus: FocusHandle,
     _watcher: Option<notify::RecommendedWatcher>,
     _watch: Option<Task<()>>,
@@ -73,6 +85,9 @@ impl MosesView {
             home,
             config,
             snapshot: Snapshot::default(),
+            remote: None,
+            hosts: Vec::new(),
+            picking: false,
             focus: cx.focus_handle(),
             _watcher: None,
             _watch: None,
@@ -91,8 +106,37 @@ impl MosesView {
         }
     }
 
-    /// Relê a lista no fundo.
+    /// Os hosts para trocar mudaram (nome, conexão ou o escolhido).
+    pub fn set_hosts(&mut self, hosts: Vec<HostChoice>, cx: &mut Context<Self>) {
+        if self.hosts != hosts {
+            self.hosts = hosts;
+            cx.notify();
+        }
+    }
+
+    /// A pasta de outro host (onde fica lá e o que tem), ou `None` para
+    /// voltar à local.
+    pub fn show_remote(&mut self, remote: Option<(PathBuf, Snapshot)>, cx: &mut Context<Self>) {
+        match remote {
+            Some((dir, snap)) => {
+                self.remote = Some(dir);
+                self.snapshot = snap;
+                cx.notify();
+            }
+            None if self.remote.is_some() => {
+                self.remote = None;
+                self.snapshot = Snapshot::default();
+                self.reload(cx);
+            }
+            None => {}
+        }
+    }
+
+    /// Relê a lista: a local no fundo; a de outro host, a casca busca.
     pub fn reload(&mut self, cx: &mut Context<Self>) {
+        if self.remote.is_some() {
+            return cx.emit(MosesEvent::Refresh);
+        }
         let Some(home) = self.home.clone() else {
             return;
         };
@@ -123,7 +167,13 @@ impl MosesView {
             while rx.recv().await.is_ok() {
                 cx.background_executor().timer(DEBOUNCE).await;
                 while rx.try_recv().is_ok() {}
-                if this.update(cx, |v, cx| v.reload(cx)).is_err() {
+                // A pasta local mudou: só interessa mostrando a local.
+                let local = |v: &mut Self, cx: &mut Context<Self>| {
+                    if v.remote.is_none() {
+                        v.reload(cx);
+                    }
+                };
+                if this.update(cx, local).is_err() {
                     break;
                 }
             }
@@ -162,6 +212,7 @@ impl MosesView {
                     .on_press(cx.listener(|_, _, _, cx| cx.emit(MosesEvent::Configure)))
                     .child(subtitle),
             )
+            .child(self.place(cx))
             .child(self.settings_button(cx))
             .into_any_element()
     }
@@ -194,16 +245,22 @@ impl MosesView {
     }
 
     fn files(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let Some(home) = &self.home else {
-            return Vec::new();
+        let dir = match (&self.remote, &self.home) {
+            (Some(remote), _) => remote.clone(),
+            (None, Some(home)) => home.dir().to_owned(),
+            (None, None) => return Vec::new(),
         };
         let memory = match self.snapshot.open {
             0 => t!("moses.memory_hint").to_owned(),
             n => tp!("moses.memory_open", n),
         };
         let items = [
-            ("moses-soul", home.soul(), t!("moses.soul_hint").to_owned()),
-            ("moses-memory", home.memory(), memory),
+            (
+                "moses-soul",
+                dir.join("SOUL.md"),
+                t!("moses.soul_hint").to_owned(),
+            ),
+            ("moses-memory", dir.join("MEMORY.md"), memory),
         ];
         items
             .into_iter()
@@ -255,92 +312,6 @@ impl MosesView {
         out.push(hint(t!("moses.routines_hint")));
         out
     }
-}
-
-/// A segunda linha de uma rotina: quando, a próxima vez e a última.
-fn routine_detail(r: &RoutineLine, now: i64) -> String {
-    let mut parts = vec![r.when.clone()];
-    if !r.enabled {
-        parts.push(t!("moses.off").to_owned());
-    } else if let Some(next) = r.next.and_then(|n| i64::try_from(n).ok()) {
-        parts.push(t!("moses.next", when = from_now(next, now)));
-    }
-    if let Some(last) = &r.last {
-        let at = i64::try_from(last.started).unwrap_or(now);
-        let key = match (last.finished, last.ok()) {
-            (None, _) => t!("moses.running", when = relative(at, now)),
-            (Some(_), true) => t!("moses.last_ok", when = relative(at, now)),
-            (Some(_), false) => t!("moses.last_failed", when = relative(at, now)),
-        };
-        parts.push(key);
-    }
-    parts.join(" · ")
-}
-
-/// Uma linha: ícone, nome e o detalhe apagado.
-fn line(
-    id: impl Into<gpui::ElementId>,
-    glyph: &'static [u8],
-    name: impl Into<SharedString>,
-    detail: String,
-) -> gpui::Stateful<gpui::Div> {
-    div()
-        .id(id)
-        .mx(px(6.0))
-        .px(px(10.0))
-        .py(px(7.0))
-        .flex()
-        .flex_row()
-        .items_center()
-        .gap(px(10.0))
-        .rounded(px(ROW_RADIUS))
-        .hover(|s| s.bg(theme::color(HOVER)))
-        .child(
-            gpui::svg()
-                .data(glyph)
-                .flex_none()
-                .size(px(16.0))
-                .text_color(theme::color(TEXT_DIM)),
-        )
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .flex()
-                .flex_col()
-                .gap(px(1.0))
-                .child(div().text_size(px(13.0)).truncate().child(name.into()))
-                .child(
-                    div()
-                        .text_size(px(11.5))
-                        .text_color(theme::color(TEXT_DIM))
-                        .truncate()
-                        .child(detail),
-                ),
-        )
-}
-
-fn heading(text: &'static str) -> AnyElement {
-    div()
-        .px(px(16.0))
-        .pt(px(14.0))
-        .pb(px(4.0))
-        .text_size(px(11.0))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(theme::color(TEXT_DIM))
-        .child(text)
-        .into_any_element()
-}
-
-fn hint(text: impl Into<SharedString>) -> AnyElement {
-    div()
-        .px(px(16.0))
-        .py(px(6.0))
-        .text_size(px(11.5))
-        .line_height(px(16.0))
-        .text_color(theme::color(TEXT_DIM))
-        .child(text.into())
-        .into_any_element()
 }
 
 impl Render for MosesView {

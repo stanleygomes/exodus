@@ -166,6 +166,8 @@ impl Root {
         tracing::info!(host = %id, "host conectado");
         self.hosts[i].control = Some(control.clone());
         self.hosts[i].requests.reset();
+        // A lista de sessões vem de novo (o Moses espera por ela).
+        self.moses.loaded.remove(id);
         self.set_host_status(id, HostStatus::Online, cx);
         if id == LOCAL_HOST {
             self.refresh_hosts(cx);

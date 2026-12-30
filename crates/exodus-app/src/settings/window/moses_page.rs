@@ -99,6 +99,9 @@ impl SettingsWindow {
             card(vec![self.moses_field_row(&command, cx)]).into_any_element(),
             footnote(t!("settings.moses.command_hint")).into_any_element(),
         ]);
+        if let Some(host) = self.agent_remote(cx) {
+            out.push(footnote(t!("settings.agent.command_there", host = host)).into_any_element());
+        }
         out.extend(
             self.moses
                 .note
@@ -183,11 +186,16 @@ impl SettingsWindow {
             }
             cx.notify();
         }));
-        let test = small_button(
-            "moses-test",
-            t!("settings.moses.test"),
-            Box::new(cx.listener(|this, _: &ClickEvent, _, cx| this.test_moses(cx))),
-        );
+        // O "Testar" roda aqui: com o agente em outro host, não diria nada
+        // de lá.
+        let remote = self.agent_remote(cx).is_some();
+        let test = (!remote).then(|| {
+            small_button(
+                "moses-test",
+                t!("settings.moses.test"),
+                Box::new(cx.listener(|this, _: &ClickEvent, _, cx| this.test_moses(cx))),
+            )
+        });
         div()
             .p(px(10.0))
             .flex()
@@ -195,7 +203,7 @@ impl SettingsWindow {
             .items_center()
             .gap(px(8.0))
             .child(field)
-            .child(test)
+            .children(test)
             .into_any_element()
     }
 
@@ -256,6 +264,15 @@ impl SettingsWindow {
     }
 
     fn moses_folder_row(&self, cx: &mut Context<Self>) -> AnyElement {
+        if let Some(host) = self.agent_remote(cx) {
+            let shown = format!("~/{}", exodus_core::moses::bundle::REMOTE_DIR);
+            let there = t!("settings.agent.folder_there", host = host);
+            return row(
+                t!("settings.moses.folder_label"),
+                Some(format!("{shown} · {there}")),
+                div().into_any_element(),
+            );
+        }
         let dir = exodus_core::config::Paths::from_env()
             .ok()
             .map(|p| exodus_core::moses::Home::new(&p).dir().to_owned());

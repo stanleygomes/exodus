@@ -23,6 +23,21 @@ pub struct RexServer {
 
 impl RexServer {
     pub fn start() -> Self {
+        Self::spawn(false)
+    }
+
+    /// Com o `HOME` numa pasta do teste: o `~` do Rex (e dos shells dele)
+    /// é ela, nunca o home do dono.
+    pub fn start_with_home() -> Self {
+        Self::spawn(true)
+    }
+
+    /// O `HOME` do server de [`RexServer::start_with_home`].
+    pub fn home(&self) -> PathBuf {
+        self.dir.join("home")
+    }
+
+    fn spawn(own_home: bool) -> Self {
         let n = COUNTER.fetch_add(1, Ordering::SeqCst);
         // Caminho curto: socket Unix tem limite de ~108 bytes.
         let dir = std::env::temp_dir().join(format!("exodus-app-{}-{n}", std::process::id()));
@@ -32,7 +47,12 @@ impl RexServer {
         let sock = dir.join("rex.sock");
         let log = std::fs::File::create(dir.join("server.log")).unwrap();
         let rex = std::env::var("REX_BIN").unwrap_or_else(|_| "rex".into());
-        let child = Command::new(&rex)
+        let mut cmd = Command::new(&rex);
+        if own_home {
+            std::fs::create_dir_all(dir.join("home")).unwrap();
+            cmd.env("HOME", dir.join("home"));
+        }
+        let child = cmd
             .args(["server", "run", "--listen"])
             .arg(format!("unix://{}", sock.display()))
             .arg("--state-dir")

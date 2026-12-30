@@ -354,6 +354,21 @@ máquina que não dependem de um projeto.
   do Sinai). A foto escolhida é copiada para a pasta
   (`avatar-<tempo>.<ext>`). O nome vai no `AGENTS.md` a cada abertura, na
   primeira mensagem e no `SOUL.md` que nasce.
+- **Em qualquer host (dono, 2026-12-30):** `[moses] host` (o `host:<uuid>`
+  da lista; vazio = este computador) diz onde ele roda; troca a qualquer
+  hora, nas Configurações ou no chip do perfil. Cada host tem a pasta, a
+  memória e as rotinas dele (`~/.config/exodus/moses` lá). Trocar não fecha
+  nada: a sessão `Moses` do host anterior continua viva lá (escondida da
+  lateral em todo host; dá para ver pelo celular) e volta ao voltar para
+  ele. Num host remoto, nada além do agente é digitado no terminal: a pasta
+  sobe num tar pelo bloco fs do Rex (`SOUL.md` e `MEMORY.md` que existem
+  ficam), as regras acham a CLI do Exodus em `~/.local/bin`, `/usr/local/bin`
+  ou `/usr/bin` (sem ela, dizem que não há rotinas) e o `agent.toml` dá o
+  comando às rotinas de lá. O perfil lê uma cópia da pasta (ao abrir e de
+  minuto em minuto); os arquivos abrem no editor pelo host. Host fora do ar:
+  o cartão diz isso, oferece "Usar este computador" e abre sozinho quando
+  ele volta. Antes da lista de sessões do host chegar, o clique espera (não
+  cria uma segunda sessão).
 - **Configurações › Agente** junta tudo do agente: identidade (nome e foto,
   pelo seletor de arquivos do sistema), o que ele roda e a skill do Exodus
   (a antiga página Agentes). No padrão do Sinai (§ 5.15 de lá): o comando

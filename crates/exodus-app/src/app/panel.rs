@@ -93,6 +93,9 @@ impl Root {
                 PanelEvent::MosesSettings => {
                     r.open_settings_at(crate::settings::window::Page::Agent, window, cx);
                 }
+                PanelEvent::MosesFile(path) => r.open_moses_file(path.clone(), window, cx),
+                PanelEvent::MosesRefresh => r.refresh_remote_moses(cx),
+                PanelEvent::MosesHost(id) => r.set_moses_host(id, cx),
             }),
         );
         let moses = self.config.moses.clone();

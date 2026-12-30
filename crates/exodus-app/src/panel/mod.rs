@@ -34,6 +34,12 @@ pub enum PanelEvent {
     Reveal(PathBuf),
     /// O Moses pediu Configurações › Agente.
     MosesSettings,
+    /// O Moses pediu um arquivo da pasta dele (pode ser de outro host).
+    MosesFile(PathBuf),
+    /// O Moses mostra a pasta de outro host: reler de lá.
+    MosesRefresh,
+    /// Trocar o host do agente (`local` = este computador).
+    MosesHost(String),
 }
 
 /// As vistas dos apps (o cartão de cada um é da casca).
@@ -257,8 +263,10 @@ impl PanelView {
         let config = self.moses_config.clone();
         let moses = cx.new(|cx| MosesView::new(home, config, cx));
         self._moses_sub = Some(cx.subscribe(&moses, |_, _, e: &MosesEvent, cx| match e {
-            MosesEvent::Open(path) => cx.emit(PanelEvent::OpenFile(path.clone())),
+            MosesEvent::Open(path) => cx.emit(PanelEvent::MosesFile(path.clone())),
             MosesEvent::Configure => cx.emit(PanelEvent::MosesSettings),
+            MosesEvent::Refresh => cx.emit(PanelEvent::MosesRefresh),
+            MosesEvent::SetHost(id) => cx.emit(PanelEvent::MosesHost(id.clone())),
         }));
         self.moses = Some(moses.clone());
         moses
@@ -271,5 +279,10 @@ impl PanelView {
             moses.update(cx, |m, cx| m.set_config(c, cx));
         }
         self.moses_config = config;
+    }
+
+    /// O app do Moses, se já nasceu (a casca passa hosts e a pasta remota).
+    pub fn moses_view(&self) -> Option<Entity<MosesView>> {
+        self.moses.clone()
     }
 }

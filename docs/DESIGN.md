@@ -720,6 +720,12 @@ Regras em PLAN § 7.9.
 - **Sem configurar:** o cartão mostra o estado vazio: avatar grande,
   título, subtítulo e o botão "Configurar o Moses →", que abre
   Configurações › Agente.
+- **Onde roda:** no perfil, embaixo do comando, um chip "Neste computador"
+  / "Em vps ▾" abre a lista dos hosts (✓ no escolhido, "desconectado"
+  apagado); um clique troca, e a tela abre a conversa do host novo. A linha
+  da lateral diz o host quando não é este computador. Host fora do ar: o
+  cartão mostra o rosto, "vps está desconectado" e os botões "Usar este
+  computador" e "Configurações".
 - **Nome e foto** são do dono (Configurações › Agente › Identidade): o
   rosto no cartão abre o seletor de arquivos; a foto sai recortada em
   círculo; "Usar o padrão" volta ao rosto do Sinai.

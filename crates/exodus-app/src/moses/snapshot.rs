@@ -3,12 +3,12 @@
 //! execução.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use exodus_core::moses::cron::When;
 use exodus_core::moses::runs::{Run, Runs};
 use exodus_core::moses::systemd::{Systemctl, UserSystemctl, next_runs};
-use exodus_core::moses::{Home, RoutineStore};
+use exodus_core::moses::{Home, MosesError, RoutineStore};
 
 /// Uma rotina na lista.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -84,10 +84,34 @@ impl Snapshot {
     }
 }
 
+/// Uma pasta que veio de outro host: o `systemd` de lá não se vê daqui.
+struct Elsewhere;
+
+impl Systemctl for Elsewhere {
+    fn run(&self, _: &[&str]) -> Result<String, MosesError> {
+        Ok("[]".to_owned())
+    }
+}
+
+impl Snapshot {
+    /// A cópia em `copy` da pasta de outro host, que lá fica em `dir`: sem
+    /// a próxima vez, e as saídas apontam para o caminho de lá (o editor
+    /// abre pelo host).
+    #[must_use]
+    pub fn load_copy(copy: &Home, dir: &Path) -> Self {
+        let mut snap = Self::load_with(copy, &Elsewhere);
+        for r in &mut snap.routines {
+            r.log = r
+                .log
+                .take()
+                .and_then(|l| l.strip_prefix(copy.dir()).ok().map(|rel| dir.join(rel)));
+        }
+        snap
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use exodus_core::moses::MosesError;
-
     use super::*;
 
     struct NoTimers;
@@ -120,5 +144,32 @@ mod tests {
         assert_eq!(snap.routines[0].next, Some(5));
         assert_eq!(snap.routines[0].when, "0 9 * * *");
         assert!(snap.routines[0].last.is_none());
+    }
+
+    #[test]
+    fn a_copia_de_outro_host_aponta_as_saidas_para_la() {
+        let tmp = tempfile::tempdir().unwrap();
+        let copy = Home::at(tmp.path().join("copy"));
+        std::fs::create_dir_all(copy.routines_dir()).unwrap();
+        std::fs::write(
+            copy.routines_dir().join("a.toml"),
+            "name = \"A\"\ncron = \"0 9 * * *\"\nprompt = \"p\"",
+        )
+        .unwrap();
+        let runs = copy.runs_dir().join("a");
+        std::fs::create_dir_all(&runs).unwrap();
+        std::fs::write(
+            runs.join("100.json"),
+            r#"{"started":100,"finished":101,"code":0}"#,
+        )
+        .unwrap();
+        let there = Path::new("/home/vps/.config/exodus/moses");
+        let snap = Snapshot::load_copy(&copy, there);
+        let line = &snap.routines[0];
+        assert_eq!(line.next, None);
+        assert_eq!(
+            line.log.as_deref(),
+            Some(there.join("runs/a/100.log").as_path())
+        );
     }
 }

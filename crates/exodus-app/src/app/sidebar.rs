@@ -139,12 +139,13 @@ impl Root {
         let sessions: Vec<AnyElement> = if host.collapsed {
             Vec::new()
         } else {
-            // A sessão do Moses tem a linha dela no topo.
-            let local = host.id == LOCAL_HOST;
+            // A sessão do Moses tem a linha dela no topo, em qualquer host
+            // (a de um host que deixou de ser o dele segue viva lá, longe
+            // da árvore: aparece de novo ao voltar a ele).
             host.sessions
                 .iter()
                 .enumerate()
-                .filter(|(_, s)| !(local && super::moses::is_moses(&s.label)))
+                .filter(|(_, s)| !super::moses::is_moses(&s.label))
                 .map(|(pos, s)| self.session_block(host, s, pos, cx))
                 .collect()
         };
@@ -256,7 +257,7 @@ impl Root {
             window: tab.window.clone(),
         };
         // Com o estado vazio do Moses na tela, nenhuma aba fica marcada.
-        let selected = self.active.as_ref() == Some(&key) && !self.moses.empty;
+        let selected = self.active.as_ref() == Some(&key) && self.moses.empty.is_none();
         let now = self.ws.agent_now_ms();
         let tip_on = tab.app.is_some() || tab.agent.is_some();
         let tip = tip_on.then(|| {
