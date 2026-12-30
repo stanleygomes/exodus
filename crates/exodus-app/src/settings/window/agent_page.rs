@@ -14,7 +14,7 @@ use super::SettingsWindow;
 use crate::app::theme::{self, ACCENT, BORDER, TEXT_DIM};
 use crate::moses::face;
 use crate::press::Press as _;
-use crate::settings::widgets::{card, footnote, section, small_button};
+use crate::settings::widgets::{card, footnote, primary_button, section, small_button};
 
 /// O maior nome aceito (cabe na linha da lateral).
 const NAME_MAX: usize = 32;
@@ -130,21 +130,6 @@ impl SettingsWindow {
     /// O rosto à esquerda; o nome e os botões da foto à direita.
     fn identity_row(&self, cx: &mut Context<Self>) -> AnyElement {
         let config = self.agent_config(cx);
-        let editing = self.agent.name.is_some();
-        let text = self
-            .agent
-            .name
-            .clone()
-            .unwrap_or_else(|| config.name.trim().to_owned());
-        let field = text_field("agent-name", &text, Moses::DEFAULT_NAME, editing).on_press(
-            cx.listener(|this, _: &ClickEvent, _, cx| {
-                if this.agent.name.is_none() {
-                    this.moses_close_field();
-                    this.agent.name = Some(this.agent_config(cx).name.trim().to_owned());
-                }
-                cx.notify();
-            }),
-        );
         let choose = small_button(
             "agent-photo",
             t!("settings.agent.photo_choose"),
@@ -182,9 +167,56 @@ impl SettingsWindow {
                     .flex()
                     .flex_col()
                     .gap(px(8.0))
-                    .child(div().flex().flex_row().child(field))
+                    .child(self.name_row(cx))
                     .child(buttons),
             )
+            .into_any_element()
+    }
+
+    /// O campo do nome, já com o nome de agora; enquanto edita, Salvar e
+    /// Cancelar ao lado (Enter e Esc também valem).
+    fn name_row(&self, cx: &mut Context<Self>) -> AnyElement {
+        let editing = self.agent.name.is_some();
+        let text = self
+            .agent
+            .name
+            .clone()
+            .unwrap_or_else(|| self.agent_config(cx).name().to_owned());
+        let field = text_field("agent-name", &text, Moses::DEFAULT_NAME, editing).on_press(
+            cx.listener(|this, _: &ClickEvent, _, cx| {
+                if this.agent.name.is_none() {
+                    this.moses_close_field();
+                    this.agent.name = Some(this.agent_config(cx).name().to_owned());
+                }
+                cx.notify();
+            }),
+        );
+        let actions = editing.then(|| {
+            let save = primary_button(
+                "agent-name-save",
+                t!("settings.agent.name_save"),
+                Box::new(cx.listener(|this, _: &ClickEvent, _, cx| {
+                    let text = this.agent.name.clone().unwrap_or_default();
+                    this.save_name(&text, cx);
+                })),
+            );
+            let cancel = small_button(
+                "agent-name-cancel",
+                t!("settings.agent.name_cancel"),
+                Box::new(cx.listener(|this, _: &ClickEvent, _, cx| {
+                    this.agent.name = None;
+                    cx.notify();
+                })),
+            );
+            [save, cancel]
+        });
+        div()
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(px(6.0))
+            .child(field)
+            .children(actions.into_iter().flatten())
             .into_any_element()
     }
 
