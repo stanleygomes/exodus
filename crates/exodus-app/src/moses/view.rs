@@ -30,15 +30,15 @@ const DEBOUNCE: Duration = Duration::from_millis(150);
 pub enum MosesEvent {
     /// Abrir um arquivo no editor.
     Open(PathBuf),
-    /// Abrir Configurações › Moses.
+    /// Abrir Configurações › Agente.
     Configure,
 }
 
 /// O app.
 pub struct MosesView {
     home: Option<Home>,
-    /// O comando configurado (o subtítulo do perfil).
-    command: String,
+    /// O `[moses]`: comando (o subtítulo), nome e foto do perfil.
+    config: exodus_core::config::Moses,
     snapshot: Snapshot,
     focus: FocusHandle,
     _watcher: Option<notify::RecommendedWatcher>,
@@ -56,7 +56,11 @@ impl Focusable for MosesView {
 
 impl MosesView {
     /// Sobre a pasta `home` (`None` = sem `HOME`).
-    pub fn new(home: Option<Home>, command: String, cx: &mut Context<Self>) -> Self {
+    pub fn new(
+        home: Option<Home>,
+        config: exodus_core::config::Moses,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let tick = cx.spawn(async move |this, cx| {
             loop {
                 cx.background_executor().timer(REFRESH).await;
@@ -67,7 +71,7 @@ impl MosesView {
         });
         let mut view = Self {
             home,
-            command,
+            config,
             snapshot: Snapshot::default(),
             focus: cx.focus_handle(),
             _watcher: None,
@@ -79,10 +83,10 @@ impl MosesView {
         view
     }
 
-    /// O comando mudou nas Configurações.
-    pub fn set_command(&mut self, command: String, cx: &mut Context<Self>) {
-        if self.command != command {
-            self.command = command;
+    /// O `[moses]` mudou nas Configurações.
+    pub fn set_config(&mut self, config: exodus_core::config::Moses, cx: &mut Context<Self>) {
+        if self.config != config {
+            self.config = config;
             cx.notify();
         }
     }
@@ -127,7 +131,7 @@ impl MosesView {
     }
 
     fn profile(&self, cx: &mut Context<Self>) -> AnyElement {
-        let subtitle = match MosesCommand::parse(&self.command) {
+        let subtitle = match MosesCommand::parse(&self.config.command) {
             Ok(cmd) => t!("moses.with", agent = cmd.launcher()),
             Err(_) => t!("moses.not_configured").to_owned(),
         };
@@ -139,13 +143,13 @@ impl MosesView {
             .pt(px(22.0))
             .pb(px(16.0))
             .px(px(14.0))
-            .child(face::avatar(face::MEDIUM))
+            .child(face::avatar(face::MEDIUM, self.config.avatar().as_deref()))
             .child(
                 div()
                     .pt(px(4.0))
                     .text_size(px(17.0))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child(t!("moses.name")),
+                    .child(self.config.name().to_owned()),
             )
             .child(
                 div()
@@ -162,7 +166,7 @@ impl MosesView {
             .into_any_element()
     }
 
-    /// "Configurações": leva a Configurações › Moses.
+    /// "Configurações": leva a Configurações › Agente.
     fn settings_button(&self, cx: &mut Context<Self>) -> AnyElement {
         div()
             .id("moses-settings")

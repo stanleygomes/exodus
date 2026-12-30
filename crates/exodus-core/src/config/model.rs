@@ -173,6 +173,31 @@ pub struct Moses {
     pub command: String,
     /// Start the agent skipping its permission prompts.
     pub skip_permissions: bool,
+    /// The name it goes by; empty = [`Moses::DEFAULT_NAME`].
+    pub name: String,
+    /// Path of its photo; empty = the built-in face.
+    pub avatar: String,
+}
+
+impl Moses {
+    /// The name when none is set.
+    pub const DEFAULT_NAME: &'static str = "Moses";
+
+    /// The name to show (the default when empty).
+    #[must_use]
+    pub fn name(&self) -> &str {
+        match self.name.trim() {
+            "" => Self::DEFAULT_NAME,
+            name => name,
+        }
+    }
+
+    /// The photo, if one is set.
+    #[must_use]
+    pub fn avatar(&self) -> Option<std::path::PathBuf> {
+        let path = self.avatar.trim();
+        (!path.is_empty()).then(|| std::path::PathBuf::from(path))
+    }
 }
 
 /// The whole `config.toml`.

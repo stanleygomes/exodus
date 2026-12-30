@@ -19,10 +19,8 @@ pub enum Page {
     Notifications,
     /// Atalhos.
     Shortcuts,
-    /// Agentes de IA (a skill do Exodus).
-    Agents,
-    /// O Moses, o agente da máquina.
-    Moses,
+    /// O agente da máquina (nome, foto, comando) e a skill do Exodus.
+    Agent,
     /// Arquivos.
     Files,
     /// Sobre.
@@ -31,7 +29,7 @@ pub enum Page {
 
 impl Page {
     /// Todas, na ordem.
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 11] = [
         Self::Hosts,
         Self::Appearance,
         Self::Language,
@@ -40,8 +38,7 @@ impl Page {
         Self::Power,
         Self::Notifications,
         Self::Shortcuts,
-        Self::Agents,
-        Self::Moses,
+        Self::Agent,
         Self::Files,
         Self::About,
     ];
@@ -58,8 +55,7 @@ impl Page {
             Self::Power => t!("settings.page.power"),
             Self::Notifications => t!("settings.page.notifications"),
             Self::Shortcuts => t!("settings.page.shortcuts"),
-            Self::Agents => t!("settings.page.agents"),
-            Self::Moses => t!("settings.page.moses"),
+            Self::Agent => t!("settings.page.agent"),
             Self::Files => t!("settings.page.files"),
             Self::About => t!("settings.page.about"),
         }
@@ -81,8 +77,7 @@ impl Page {
             Self::Power => ui!("power"),
             Self::Notifications => ui!("notifications"),
             Self::Shortcuts => ui!("shortcuts"),
-            Self::Agents => ui!("agents"),
-            Self::Moses => ui!("moses"),
+            Self::Agent => ui!("moses"),
             Self::Files => ui!("files"),
             Self::About => ui!("about"),
         }

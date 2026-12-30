@@ -1,16 +1,13 @@
-//! Agentes (dono, 2026-12-23): a skill do Exodus para agentes de IA,
-//! igual ao `exodus skill install`, mas com o estado de cada agente à
-//! vista. Uma linha por agente conhecido (caminho e estado, Instalar ou
+//! A skill do Exodus para agentes de IA (dono, 2026-12-23), na página
+//! Agente: igual ao `exodus skill install`, mas com o estado de cada agente
+//! à vista. Uma linha por agente conhecido (caminho e estado, Instalar ou
 //! Atualizar) e "Outro agente", que copia o texto para colar na pasta de
 //! skills dele.
 
 use std::path::{Path, PathBuf};
 
 use exodus_cli::skill::{self, SkillAgent, State};
-use gpui::{
-    AnyElement, ClickEvent, ClipboardItem, Context, IntoElement, ParentElement, SharedString,
-    Styled, div,
-};
+use gpui::{AnyElement, ClickEvent, ClipboardItem, Context, IntoElement, SharedString};
 
 use super::SettingsWindow;
 use crate::cli::SKILL;
@@ -37,9 +34,10 @@ fn hint(agent: SkillAgent, home: &Path, path: &Path) -> String {
 }
 
 impl SettingsWindow {
-    pub(super) fn agents_page(&self, cx: &mut Context<Self>) -> AnyElement {
+    /// As seções da skill, na página Agente.
+    pub(super) fn skill_sections(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let Some(home) = home() else {
-            return footnote(t!("cli.skill.no_home")).into_any_element();
+            return vec![footnote(t!("cli.skill.no_home")).into_any_element()];
         };
         let mut rows: Vec<AnyElement> = SkillAgent::ALL
             .into_iter()
@@ -58,15 +56,18 @@ impl SettingsWindow {
                 })),
             ),
         ));
-        div()
-            .flex()
-            .flex_col()
-            .child(footnote(t!("settings.agents.intro")))
-            .child(section(t!("settings.agents.section")))
-            .child(card(rows))
-            .children(self.skill_note.clone().map(footnote))
-            .child(footnote(t!("settings.agents.cli")))
-            .into_any_element()
+        let mut out = vec![
+            section(t!("settings.agents.section")).into_any_element(),
+            footnote(t!("settings.agents.intro")).into_any_element(),
+            card(rows).into_any_element(),
+        ];
+        out.extend(
+            self.skill_note
+                .clone()
+                .map(|n| footnote(n).into_any_element()),
+        );
+        out.push(footnote(t!("settings.agents.cli")).into_any_element());
+        out
     }
 
     fn agent_row(&self, agent: SkillAgent, home: &Path, cx: &mut Context<Self>) -> AnyElement {

@@ -32,7 +32,7 @@ pub enum PanelEvent {
     Terminal(PathBuf),
     /// O Git pediu para mostrar o arquivo na aba Arquivos.
     Reveal(PathBuf),
-    /// O Moses pediu Configurações › Moses.
+    /// O Moses pediu Configurações › Agente.
     MosesSettings,
 }
 
@@ -44,8 +44,8 @@ pub struct PanelView {
     git_target: GitTarget,
     files: Option<Entity<FilesView>>,
     moses: Option<Entity<MosesView>>,
-    /// O comando do Moses (guardado até o app nascer).
-    moses_command: String,
+    /// O `[moses]` (guardado até o app nascer).
+    moses_config: exodus_core::config::Moses,
     /// A pasta dos arquivos (guardada até a aba nascer).
     files_place: Place,
     mono: SharedString,
@@ -70,7 +70,7 @@ impl PanelView {
             git_target: GitTarget::default(),
             files: None,
             moses: None,
-            moses_command: String::new(),
+            moses_config: exodus_core::config::Moses::default(),
             files_place: Place::None,
             mono,
             active_note: None,
@@ -254,8 +254,8 @@ impl PanelView {
         let home = exodus_core::config::Paths::from_env()
             .ok()
             .map(|p| exodus_core::moses::Home::new(&p));
-        let command = self.moses_command.clone();
-        let moses = cx.new(|cx| MosesView::new(home, command, cx));
+        let config = self.moses_config.clone();
+        let moses = cx.new(|cx| MosesView::new(home, config, cx));
         self._moses_sub = Some(cx.subscribe(&moses, |_, _, e: &MosesEvent, cx| match e {
             MosesEvent::Open(path) => cx.emit(PanelEvent::OpenFile(path.clone())),
             MosesEvent::Configure => cx.emit(PanelEvent::MosesSettings),
@@ -264,12 +264,12 @@ impl PanelView {
         moses
     }
 
-    /// O comando do Moses mudou (o perfil mostra).
-    pub fn set_moses_command(&mut self, command: String, cx: &mut Context<Self>) {
+    /// O `[moses]` mudou (o perfil mostra comando, nome e foto).
+    pub fn set_moses(&mut self, config: exodus_core::config::Moses, cx: &mut Context<Self>) {
         if let Some(moses) = &self.moses {
-            let c = command.clone();
-            moses.update(cx, |m, cx| m.set_command(c, cx));
+            let c = config.clone();
+            moses.update(cx, |m, cx| m.set_config(c, cx));
         }
-        self.moses_command = command;
+        self.moses_config = config;
     }
 }

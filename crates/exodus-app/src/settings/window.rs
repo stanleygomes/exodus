@@ -21,6 +21,7 @@ use super::live::LiveConfig;
 use super::widgets::OnClick;
 use crate::app::theme::{self, HOVER, TEXT, TEXT_DIM, UI_FONT, WINDOW_BG};
 
+mod agent_page;
 mod agents_page;
 mod appearance;
 mod files;
@@ -63,6 +64,8 @@ pub struct SettingsWindow {
     skill_note: Option<gpui::SharedString>,
     /// A tela Moses.
     moses: moses_page::MosesEdit,
+    /// O nome e a foto do agente.
+    agent: agent_page::AgentEdit,
     _subs: [Subscription; 2],
 }
 
@@ -124,6 +127,7 @@ impl SettingsWindow {
             update: info::UpdateState::Idle,
             skill_note: None,
             moses: moses_page::MosesEdit::default(),
+            agent: agent_page::AgentEdit::default(),
             _subs: [sub, host_sub],
         }
     }
@@ -179,7 +183,7 @@ impl SettingsWindow {
         if self.page == Page::Shortcuts {
             return self.shortcuts_key(e, cx);
         }
-        if self.page == Page::Moses && self.moses_key(e, cx) {
+        if self.page == Page::Agent && self.agent_key(e, cx) {
             return;
         }
         let k = &e.keystroke;

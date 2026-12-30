@@ -91,12 +91,12 @@ impl Root {
                 PanelEvent::Terminal(dir) => r.new_tab_in(dir, cx),
                 PanelEvent::Reveal(path) => r.reveal_in_files(path.clone(), window, cx),
                 PanelEvent::MosesSettings => {
-                    r.open_settings_at(crate::settings::window::Page::Moses, window, cx);
+                    r.open_settings_at(crate::settings::window::Page::Agent, window, cx);
                 }
             }),
         );
-        let command = self.config.moses.command.clone();
-        view.update(cx, |p, cx| p.set_moses_command(command, cx));
+        let moses = self.config.moses.clone();
+        view.update(cx, |p, cx| p.set_moses(moses, cx));
         self.panel.view = Some(view.clone());
         view
     }

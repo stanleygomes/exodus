@@ -1,18 +1,18 @@
-//! Moses (PLAN § 7.9, no padrão da página Agentes do Sinai): o agente da
-//! máquina. Os agentes achados no computador (um clique configura), o
-//! comando (`[moses] command`), modelo e effort escritos no próprio
-//! comando, "pular permissões", a pasta e o "Testar".
+//! O que o agente roda (PLAN § 7.9, no padrão da página Agentes do Sinai),
+//! na página Agente: os agentes de IA achados no computador (um clique
+//! configura), o comando (`[moses] command`), modelo e effort escritos no
+//! próprio comando, "pular permissões", a pasta e o "Testar".
 
 use exodus_core::moses::MosesError;
 use exodus_core::moses::command::{MosesCommand, known};
 use exodus_core::moses::tune::{CLAUDE_MODELS, EFFORTS, Tune, pretty};
 use gpui::{
-    AnyElement, AppContext as _, ClickEvent, Context, InteractiveElement, IntoElement,
-    KeyDownEvent, ParentElement, SharedString, Styled, div, prelude::FluentBuilder, px,
+    AnyElement, AppContext as _, ClickEvent, Context, IntoElement, KeyDownEvent, ParentElement,
+    SharedString, Styled, div, px,
 };
 
 use super::SettingsWindow;
-use crate::app::theme::{self, ACCENT, BORDER, TEXT_DIM};
+use super::agent_page::{FieldKey, text_field, type_into};
 use crate::press::Press as _;
 use crate::settings::widgets::{card, choice, footnote, row, section, small_button, toggle};
 
@@ -59,7 +59,8 @@ impl SettingsWindow {
         self.live.read(cx).config().moses.command.clone()
     }
 
-    pub(super) fn moses_page(&mut self, cx: &mut Context<Self>) -> AnyElement {
+    /// As seções do que o agente roda, na página Agente.
+    pub(super) fn moses_sections(&mut self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         if self.moses.found.is_empty() {
             self.moses.found = known().map(|n| (n, on_path(n))).collect();
         }
@@ -86,22 +87,34 @@ impl SettingsWindow {
                 })),
             ),
         );
-        div()
-            .flex()
-            .flex_col()
-            .child(footnote(t!("settings.moses.intro")))
-            .child(section(t!("settings.moses.agent")))
-            .child(card(agents))
-            .children(self.moses_tune(&command, cx))
-            .child(section(t!("settings.moses.permissions")))
-            .child(card(vec![skip_row]))
-            .child(section(t!("settings.moses.command")))
-            .child(card(vec![self.moses_field_row(&command, cx)]))
-            .child(footnote(t!("settings.moses.command_hint")))
-            .children(self.moses.note.clone().map(footnote))
-            .child(section(t!("settings.moses.folder")))
-            .child(card(vec![self.moses_folder_row(cx)]))
-            .into_any_element()
+        let mut out = vec![
+            section(t!("settings.moses.agent")).into_any_element(),
+            card(agents).into_any_element(),
+        ];
+        out.extend(self.moses_tune(&command, cx));
+        out.extend([
+            section(t!("settings.moses.permissions")).into_any_element(),
+            card(vec![skip_row]).into_any_element(),
+            section(t!("settings.moses.command")).into_any_element(),
+            card(vec![self.moses_field_row(&command, cx)]).into_any_element(),
+            footnote(t!("settings.moses.command_hint")).into_any_element(),
+        ]);
+        out.extend(
+            self.moses
+                .note
+                .clone()
+                .map(|n| footnote(n).into_any_element()),
+        );
+        out.extend([
+            section(t!("settings.moses.folder")).into_any_element(),
+            card(vec![self.moses_folder_row(cx)]).into_any_element(),
+        ]);
+        out
+    }
+
+    /// Fecha o campo do comando (o do nome abriu).
+    pub(super) fn moses_close_field(&mut self) {
+        self.moses.field = None;
     }
 
     /// Um agente conhecido: um clique já configura.
@@ -157,38 +170,19 @@ impl SettingsWindow {
             .field
             .clone()
             .unwrap_or_else(|| command.to_owned());
-        let shown = if text.is_empty() {
-            div()
-                .text_color(theme::color(TEXT_DIM))
-                .child(t!("settings.moses.placeholder"))
-        } else {
-            div().child(text)
-        };
-        let field = div()
-            .id("moses-field")
-            .flex_1()
-            .min_w_0()
-            .h(px(28.0))
-            .px(px(8.0))
-            .flex()
-            .flex_row()
-            .items_center()
-            .overflow_hidden()
-            .rounded(px(6.0))
-            .border_1()
-            .border_color(theme::color(if editing { ACCENT } else { BORDER }))
-            .bg(theme::color(0x0000_0040))
-            .text_size(px(12.5))
-            .on_press(cx.listener(|this, _: &ClickEvent, _, cx| {
-                if this.moses.field.is_none() {
-                    this.moses.field = Some(this.moses_command(cx));
-                }
-                cx.notify();
-            }))
-            .child(shown.truncate())
-            .when(editing, |d| {
-                d.child(div().text_color(theme::color(ACCENT)).child("▏"))
-            });
+        let field = text_field(
+            "moses-field",
+            &text,
+            t!("settings.moses.placeholder"),
+            editing,
+        )
+        .on_press(cx.listener(|this, _: &ClickEvent, _, cx| {
+            if this.moses.field.is_none() {
+                this.agent_close_field();
+                this.moses.field = Some(this.moses_command(cx));
+            }
+            cx.notify();
+        }));
         let test = small_button(
             "moses-test",
             t!("settings.moses.test"),
@@ -345,34 +339,20 @@ impl SettingsWindow {
         .detach();
     }
 
-    /// Teclado com o campo aberto: digitar, apagar, Enter salva, Esc
-    /// desiste, Ctrl+V cola.
+    /// Teclado com o campo do comando aberto (Enter salva, Esc desiste).
     /// Diz se a tecla era do campo.
     pub(super) fn moses_key(&mut self, e: &KeyDownEvent, cx: &mut Context<Self>) -> bool {
-        let k = &e.keystroke;
-        let paste = k.modifiers.control && k.key == "v";
         let Some(field) = &mut self.moses.field else {
             return false;
         };
-        match k.key.as_str() {
-            _ if paste => {
-                if let Some(text) = cx.read_from_clipboard().and_then(|c| c.text()) {
-                    field.push_str(&text.replace('\n', " "));
-                }
-            }
-            "escape" => self.moses.field = None,
-            "enter" => {
+        match type_into(field, e, cx) {
+            FieldKey::Ignored => return false,
+            FieldKey::Typed => {}
+            FieldKey::Cancel => self.moses.field = None,
+            FieldKey::Save => {
                 let text = field.clone();
                 self.save_moses(text, cx);
             }
-            "backspace" => {
-                field.pop();
-            }
-            _ if k.modifiers.control || k.modifiers.alt || k.modifiers.platform => return false,
-            _ => match &k.key_char {
-                Some(text) => field.push_str(text),
-                None => return false,
-            },
         }
         cx.stop_propagation();
         cx.notify();

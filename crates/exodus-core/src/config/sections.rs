@@ -173,6 +173,8 @@ impl FileSection for Moses {
         Self {
             command: r.string("command", &d.command),
             skip_permissions: r.boolean("skip_permissions", d.skip_permissions),
+            name: r.string("name", &d.name),
+            avatar: r.string("avatar", &d.avatar),
         }
     }
 
@@ -184,5 +186,7 @@ impl FileSection for Moses {
             self.skip_permissions,
             d.skip_permissions,
         );
+        w.string("name", &self.name, &d.name);
+        w.string("avatar", &self.avatar, &d.avatar);
     }
 }

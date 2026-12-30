@@ -349,7 +349,14 @@ máquina que não dependem de um projeto.
 - **Injeção ao abrir:** o `AGENTS.md` da pasta (os agentes leem sozinhos) e
   uma primeira mensagem pedindo para ler `SOUL.md` e `MEMORY.md` e dar
   boas-vindas. Só na conversa nova; voltar à aba não repete.
-- **Configurações › Moses**, no padrão do Sinai (§ 5.15 de lá): o comando
+- **Agnóstico (dono, 2026-12-30):** Moses é só o padrão. `[moses] name`
+  troca o nome (vazio = Moses) e `[moses] avatar` a foto (vazio = o rosto
+  do Sinai). A foto escolhida é copiada para a pasta
+  (`avatar-<tempo>.<ext>`). O nome vai no `AGENTS.md` a cada abertura, na
+  primeira mensagem e no `SOUL.md` que nasce.
+- **Configurações › Agente** junta tudo do agente: identidade (nome e foto,
+  pelo seletor de arquivos do sistema), o que ele roda e a skill do Exodus
+  (a antiga página Agentes). No padrão do Sinai (§ 5.15 de lá): o comando
   (`[moses] command`, ex.: `claude --model opus --effort high`), os
   agentes achados no computador (um clique configura), modelo e effort
   escritos no próprio comando, e "pular permissões"

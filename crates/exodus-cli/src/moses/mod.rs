@@ -144,8 +144,11 @@ impl Context {
         let mut routine = self.get(id)?;
         // Falhou antes do agente: fica anotado nas execuções, para o Moses
         // e o painel saberem (sem isso, só o journal do systemd sabia).
-        let ready = MosesCommand::parse(&self.config.command)
-            .and_then(|c| self.home.prepare(&self_path()).map(|()| c));
+        let ready = MosesCommand::parse(&self.config.command).and_then(|c| {
+            self.home
+                .prepare(&self_path(), self.config.name())
+                .map(|()| c)
+        });
         let command = match ready {
             Ok(c) => c,
             Err(e) => {

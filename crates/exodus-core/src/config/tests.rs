@@ -356,3 +356,23 @@ fn panel_section_round_trips_and_drops_the_old_width() {
         .unwrap();
     assert!(!text.contains("width"), "{text}");
 }
+
+#[test]
+fn the_agent_name_and_photo_round_trip_and_default_to_moses() {
+    let mut config = Config::default();
+    assert_eq!(config.moses.name(), Moses::DEFAULT_NAME);
+    assert_eq!(config.moses.avatar(), None);
+    let empty = config.render_sections("", &[Section::Moses]).unwrap();
+    assert!(!empty.contains("name"));
+    config.moses.name = "Aarão".into();
+    config.moses.avatar = "/home/me/.config/exodus/moses/avatar-1.png".into();
+    let text = config.render_sections("", &[Section::Moses]).unwrap();
+    let loaded = Config::parse(&text).unwrap().config;
+    assert_eq!(loaded.moses.name(), "Aarão");
+    assert_eq!(
+        loaded.moses.avatar(),
+        Some(std::path::PathBuf::from(
+            "/home/me/.config/exodus/moses/avatar-1.png"
+        ))
+    );
+}

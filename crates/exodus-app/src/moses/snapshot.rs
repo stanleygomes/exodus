@@ -102,7 +102,7 @@ mod tests {
     fn le_as_rotinas_com_a_proxima_vez() {
         let tmp = tempfile::tempdir().unwrap();
         let home = Home::at(tmp.path().to_owned());
-        home.prepare("exodus").unwrap();
+        home.prepare("exodus", "Moses").unwrap();
         let routines = home.routines_dir();
         std::fs::write(
             routines.join("a.toml"),

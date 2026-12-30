@@ -331,10 +331,10 @@ pub(super) static SETTINGS: [Entry; 20] = [
         false
     ),
     entry!(
-        "set:page_agents",
-        key("settings.page.agents"),
-        Some(key("search.words.page")),
-        Pick::Page(Page::Agents),
+        "set:page_agent",
+        key("settings.page.agent"),
+        Some(key("search.words.page_agent")),
+        Pick::Page(Page::Agent),
         false
     ),
     entry!(

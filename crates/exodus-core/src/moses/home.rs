@@ -72,24 +72,23 @@ impl Home {
     }
 
     /// Cria o que falta e reescreve as regras. `exodus` é como o agente
-    /// chama a CLI (o caminho do binário que abriu).
+    /// chama a CLI (o caminho do binário que abriu); `name` é como ele se
+    /// chama (as regras dizem a cada abertura; a alma, só ao nascer).
     ///
     /// # Errors
     /// Quando a pasta ou um arquivo não grava.
-    pub fn prepare(&self, exodus: &str) -> Result<(), MosesError> {
+    pub fn prepare(&self, exodus: &str, name: &str) -> Result<(), MosesError> {
         for dir in [self.dir.clone(), self.routines_dir(), self.runs_dir()] {
             std::fs::create_dir_all(&dir).map_err(|e| MosesError::io(&dir, e))?;
         }
         for (path, seed) in [(self.soul(), SOUL), (self.memory(), MEMORY)] {
             if !path.exists() {
-                write(&path, seed)?;
+                write(&path, &seed.replace("{name}", name))?;
             }
         }
         let exodus = super::command::shell_line(&[exodus.to_owned()]);
-        write(
-            &self.dir.join("AGENTS.md"),
-            &AGENTS.replace("{exodus}", &exodus),
-        )?;
+        let rules = AGENTS.replace("{exodus}", &exodus).replace("{name}", name);
+        write(&self.dir.join("AGENTS.md"), &rules)?;
         for name in POINTERS {
             write(&self.dir.join(name), "@AGENTS.md\n")?;
         }
@@ -143,7 +142,7 @@ mod tests {
     fn prepara_sem_apagar_o_que_e_dele() {
         let tmp = tempfile::tempdir().unwrap();
         let home = Home::at(tmp.path().join("moses"));
-        home.prepare("/opt/exodus bin/exodus").unwrap();
+        home.prepare("/opt/exodus bin/exodus", "Moses").unwrap();
         let agents = std::fs::read_to_string(home.dir().join("AGENTS.md")).unwrap();
         assert!(agents.contains("'/opt/exodus bin/exodus' moses routine add"));
         assert_eq!(
@@ -152,9 +151,20 @@ mod tests {
         );
         assert!(home.routines_dir().is_dir() && home.runs_dir().is_dir());
         std::fs::write(home.soul(), "eu").unwrap();
-        home.prepare("exodus").unwrap();
+        home.prepare("exodus", "Moses").unwrap();
         assert_eq!(std::fs::read_to_string(home.soul()).unwrap(), "eu");
         let agents = std::fs::read_to_string(home.dir().join("AGENTS.md")).unwrap();
         assert!(agents.contains("    exodus moses routine list"));
+    }
+
+    #[test]
+    fn o_nome_escolhido_vai_nas_regras_e_na_alma_nova() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = Home::at(tmp.path().join("moses"));
+        home.prepare("exodus", "Aarão").unwrap();
+        let agents = std::fs::read_to_string(home.dir().join("AGENTS.md")).unwrap();
+        assert!(agents.starts_with("# Aarão\n\nYou are Aarão,"));
+        let soul = std::fs::read_to_string(home.soul()).unwrap();
+        assert!(soul.contains("I am Aarão,") && !soul.contains("{name}"));
     }
 }

@@ -1,11 +1,12 @@
 //! O Moses, o agente da máquina (PLAN § 7.9): a pasta dele ([`home`]), o
 //! comando do agente ([`command`], [`tune`]), as rotinas ([`routine`],
 //! [`cron`]), o disparo pelo `systemd --user` ([`systemd`]) e as execuções
-//! ([`runs`]) e o resumo delas na abertura ([`recap`]). A conversa é um terminal do Rex: aqui não há nada de tela.
+//! ([`runs`]), a foto ([`photo`]) e o resumo delas na abertura ([`recap`]). A conversa é um terminal do Rex: aqui não há nada de tela.
 
 pub mod command;
 pub mod cron;
 pub mod home;
+pub mod photo;
 pub mod recap;
 pub mod routine;
 pub mod runs;
@@ -54,6 +55,9 @@ pub enum MosesError {
     /// O `systemctl` recusou.
     #[error("systemctl: {0}")]
     Systemctl(String),
+    /// A foto escolhida não é uma imagem que dá para mostrar.
+    #[error("not an image: {0} (png, jpg, webp or gif)")]
+    NotImage(String),
     /// Ler ou gravar falhou.
     #[error("{path}: {source}")]
     Io {

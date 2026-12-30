@@ -708,7 +708,7 @@ app Portas eram informação demais).
 Regras em PLAN § 7.9.
 
 - **Lateral:** linha fixa logo abaixo da busca, acima do "N precisam de
-  você": avatar pequeno, "Moses" e as marcas de estado do agente (`•••`,
+  você": avatar pequeno, o nome (padrão "Moses") e as marcas de estado do agente (`•••`,
   espera). Aberto, a linha fica no fundo do selecionado do tema, como uma
   aba. A sessão dele não aparece na árvore dos hosts.
 - **Aberto:** é uma aba como qualquer outra (dividir, abrir Git, Arquivos,
@@ -719,7 +719,10 @@ Regras em PLAN § 7.9.
   para mudar.
 - **Sem configurar:** o cartão mostra o estado vazio: avatar grande,
   título, subtítulo e o botão "Configurar o Moses →", que abre
-  Configurações › Moses.
+  Configurações › Agente.
+- **Nome e foto** são do dono (Configurações › Agente › Identidade): o
+  rosto no cartão abre o seletor de arquivos; a foto sai recortada em
+  círculo; "Usar o padrão" volta ao rosto do Sinai.
 
 ## Configurações (ref: `mac/IMG_8019`, `ios/*`)
 

@@ -35,7 +35,7 @@ pub(super) fn is_moses(label: &str) -> bool {
 /// A primeira mensagem: as boas-vindas e, se as rotinas rodaram desde a
 /// última conversa, o resumo (ele conta ao dar as boas-vindas). Anota a
 /// abertura de agora.
-fn hello(home: &Home) -> String {
+fn hello(home: &Home, name: &str) -> String {
     let recap = home.recap(home.opened());
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -43,7 +43,7 @@ fn hello(home: &Home) -> String {
     if let Err(e) = home.mark_opened(now) {
         tracing::warn!(error = %e, "moses: abertura não anotou");
     }
-    let mut out = t!("moses.hello").to_owned();
+    let mut out = t!("moses.hello", name = name);
     if recap.is_empty() {
         return out;
     }
@@ -126,11 +126,12 @@ impl Root {
         let Some(home) = self.live.read(cx).store().paths().map(Home::new) else {
             return;
         };
-        if let Err(e) = home.prepare(&exodus_cli::moses::self_path()) {
+        let name = self.config.moses.name().to_owned();
+        if let Err(e) = home.prepare(&exodus_cli::moses::self_path(), &name) {
             return tracing::warn!(error = %e, "moses: pasta não preparou");
         }
         let skip = self.config.moses.skip_permissions;
-        let hello = hello(&home);
+        let hello = hello(&home, &name);
         self.moses.launch = Some(format!("{}\n", cmd.interactive(skip, &hello)));
         let layout = shell_layout(Some(json!({ "cwd": home.dir().to_string_lossy() })));
         self.create_session_with(LOCAL_HOST, SESSION, layout, cx);
@@ -178,15 +179,16 @@ impl Root {
         self.ensure_moses_app(window, cx);
     }
 
-    /// O `[moses]` mudou: o perfil mostra o comando novo; com o estado
-    /// vazio na tela e agora configurado, abre.
+    /// O `[moses]` mudou: o perfil mostra o comando, o nome e a foto
+    /// novos; com o estado vazio na tela e agora configurado, abre.
     pub(super) fn moses_config_changed(&mut self, cx: &mut Context<Self>) {
-        let command = self.config.moses.command.clone();
+        let config = self.config.moses.clone();
+        let configured = MosesCommand::parse(&config.command).is_ok();
         if let Some(view) = self.panel.view.clone() {
-            let c = command.clone();
-            view.update(cx, |p, cx| p.set_moses_command(c, cx));
+            view.update(cx, |p, cx| p.set_moses(config, cx));
         }
-        if self.moses.empty && MosesCommand::parse(&command).is_ok() {
+        cx.notify();
+        if self.moses.empty && configured {
             self.moses.want_open = true;
             cx.notify();
         }
@@ -214,7 +216,7 @@ impl Root {
                 div()
                     .font_weight(FontWeight::MEDIUM)
                     .truncate()
-                    .child(t!("moses.name")),
+                    .child(self.config.moses.name().to_owned()),
             )
             .child(
                 div()
@@ -244,7 +246,10 @@ impl Root {
             })
             .when(!selected, |d| d.hover(|st| st.bg(theme::color(HOVER))))
             .on_press(cx.listener(|this, _, window, cx| this.open_moses(window, cx)))
-            .child(face::avatar(ROW_FACE))
+            .child(face::avatar(
+                ROW_FACE,
+                self.config.moses.avatar().as_deref(),
+            ))
             .child(text)
             .when(marks.is_empty(), |d| d.child(chevron))
             .children(marks)
@@ -286,9 +291,9 @@ impl Root {
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(gpui::white())
             .on_press(cx.listener(|this, _, window, cx| {
-                this.open_settings_at(Page::Moses, window, cx);
+                this.open_settings_at(Page::Agent, window, cx);
             }))
-            .child(t!("moses.setup"))
+            .child(t!("moses.setup", name = self.config.moses.name()))
             .child(
                 gpui::svg()
                     .data(super::chrome::icon::ARROW_RIGHT)
@@ -303,13 +308,16 @@ impl Root {
             .justify_center()
             .gap(px(8.0))
             .p(px(32.0))
-            .child(face::avatar(face::LARGE))
+            .child(face::avatar(
+                face::LARGE,
+                self.config.moses.avatar().as_deref(),
+            ))
             .child(
                 div()
                     .pt(px(14.0))
                     .text_size(px(24.0))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child(t!("moses.empty_title")),
+                    .child(t!("moses.empty_title", name = self.config.moses.name())),
             )
             .child(
                 div()
