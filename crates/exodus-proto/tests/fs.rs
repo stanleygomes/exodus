@@ -6,6 +6,7 @@
 
 use crate::support;
 
+use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 
 use exodus_proto::TarShape;
@@ -77,12 +78,20 @@ fn a_tar_goes_up_merging_folders_and_comes_back_down() {
         ("exodus/moses/SOUL.md", b"soul"),
     ]);
     block_on(c.fs_upload(&session, &fs, &dest, tar, shape)).unwrap();
-    // Second upload: merges into the folders, replaces a file it carries.
+    // Second upload: merges into the folders, replaces a file it carries
+    // and leaves the mode of a folder already there alone.
+    let private = std::fs::Permissions::from_mode(0o700);
+    std::fs::set_permissions(cfg.join("exodus"), private).unwrap();
     let (tar, shape) = tar_of(&[("exodus/moses/AGENTS.md", b"rules v2")]);
     block_on(c.fs_upload(&session, &fs, &dest, tar, shape)).unwrap();
     let home = cfg.join("exodus/moses");
     assert_eq!(std::fs::read(home.join("AGENTS.md")).unwrap(), b"rules v2");
     assert_eq!(std::fs::read(home.join("SOUL.md")).unwrap(), b"soul");
+    let mode = std::fs::metadata(cfg.join("exodus"))
+        .unwrap()
+        .permissions()
+        .mode();
+    assert_eq!(mode & 0o777, 0o700);
 
     let paths = [home.display().to_string()];
     let tar = block_on(c.fs_download(&session, &fs, &paths, true)).unwrap();
