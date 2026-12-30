@@ -2,8 +2,12 @@
 //! (as tábuas da lei com um rosto, em branco sobre a cor de destaque).
 
 use std::path::Path;
+use std::sync::Arc;
 
-use gpui::{Div, ObjectFit, ParentElement as _, Styled as _, StyledImage as _, div, img, px, svg};
+use gpui::{
+    Div, ImageSource, IntoElement as _, ObjectFit, ParentElement as _, Styled as _,
+    StyledImage as _, div, img, px, svg,
+};
 
 use crate::app::theme::{self, ACCENT};
 
@@ -30,18 +34,26 @@ pub fn avatar(size: f32, photo: Option<&Path>) -> Div {
         .flex()
         .items_center()
         .justify_center();
+    let face = move || {
+        svg()
+            .data(FACE)
+            .size(px(size * FILL))
+            .text_color(gpui::white())
+    };
     match photo.filter(|p| p.is_file()) {
-        Some(path) => circle.child(
-            img(path.to_path_buf())
-                .size(px(size))
-                .rounded_full()
-                .object_fit(ObjectFit::Cover),
-        ),
-        None => circle.child(
-            svg()
-                .data(FACE)
-                .size(px(size * FILL))
-                .text_color(gpui::white()),
-        ),
+        Some(path) => {
+            let path = path.to_path_buf();
+            let source = ImageSource::Custom(Arc::new(move |window, _| {
+                Some(super::thumb::thumb(&path, size * window.scale_factor()))
+            }));
+            circle.child(
+                img(source)
+                    .size(px(size))
+                    .rounded_full()
+                    .object_fit(ObjectFit::Cover)
+                    .with_fallback(move || face().into_any_element()),
+            )
+        }
+        None => circle.child(face()),
     }
 }

@@ -1466,6 +1466,7 @@ dependencies = [
  "exodus-term",
  "gpui",
  "gpui_platform",
+ "image",
  "jiff",
  "notify",
  "pollster",
@@ -1522,6 +1523,7 @@ name = "exodus-core"
 version = "1.10.0"
 dependencies = [
  "exodus-proto",
+ "image",
  "malva",
  "markup_fmt",
  "notify",

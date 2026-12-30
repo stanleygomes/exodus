@@ -26,6 +26,8 @@ exodus-cli = { path = "crates/exodus-cli", version = "=1.10.0" }
 thiserror = "2"
 ghostty-vt = { version = "0.9", default-features = false }
 gpui = "0.3"
+# A foto do agente; já vem pelo gpui (nada novo na árvore).
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
 gpui_platform = { version = "0.3", features = ["wayland", "x11"] }
 
 [workspace.lints.rust]

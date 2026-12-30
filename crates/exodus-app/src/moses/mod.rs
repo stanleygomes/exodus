@@ -9,6 +9,7 @@ mod lines;
 mod place;
 pub mod remote;
 pub mod snapshot;
+mod thumb;
 mod view;
 
 pub use place::HostChoice;
